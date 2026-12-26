@@ -5,6 +5,7 @@ import {anchors,site} from '../Elsewhere/src/network.js'
 import {add,centerBox,dist,dot,inShape,line,normal,point,rect,sub,tile,width} from '../src/geo.js'
 import {droppedKerb} from '../src/active-street.js'
 import {planJunctions,touchesJunction} from '../src/junctions.js'
+import {signalPlan} from '../src/signals.js'
 import {streetFeatures} from '../src/street-lots.js'
 import {roadContact} from '../src/road-grip.js'
 import {roadSpace} from '../src/roadside.js'
@@ -202,7 +203,56 @@ test('two opposing long forks share their straight length across the survey boun
   assert.equal(near(fs,-192),undefined)
 })
 
-test('fork paint covers the original dividers and continues the same two outer lines across a tile boundary',t=>{
+test('the Yeniçay fan and the next crossing share one strip across the sector boundary',()=>{
+  const world=new World('Ember-WHZPMV'),p=[8221301.751397833,-12566051.5950139]
+  const fs=streetFeatures(world,centerBox(p,451))
+  const plans=planJunctions(fs,centerBox(p,95))
+  const here=plans.find(j=>inShape(p,j))
+  const next=plans.find(j=>inShape(add(p,[-48.48,21.90]),j))
+  assert.ok(here&&next&&here!==next)
+  assert.ok(inShape(add(p,[-1.35,-.87]),here))
+  assert.ok(inShape(add(p,[-41.93,21.97]),next))
+  assert.equal(here.arms.find(a=>a.fan).fan.count,3)
+  assert.equal(next.arms.find(a=>a.fan).fan.count,2)
+  assert.equal(here.surface,next.surface)
+  assert.equal(here.corners.filter(c=>c.fork).length,2)
+  const a=here.arms.find(a=>a.shared),b=next.arms.find(a=>a.shared)
+  assert.ok(a.divider&&b.divider)
+  // Both outside kerbs and the double yellow meet at the same cut.
+  for(const side of [-1,0,1]){
+    const end=(r,k)=>add(add(r.origin,r.u,r.depth),normal(r.u),k*r.w)
+    assert.ok(dist(end(a,side),end(b,-side))<1e-6)
+  }
+  const west=planJunctions(fs.slice().reverse(),centerBox([8221184,-12566016],64))
+  assert.deepEqual(west.find(j=>inShape(next.centre,j))?.p,next.p)
+  const light=fs.find(f=>f.tags.highway==='traffic_signals'&&dist(f.p[0],p)<.1)
+  const posts=signalPlan(light,fs,plans)
+  const {branch}=here.arms.find(a=>a.fan)
+  const heads=posts.filter(r=>dot(r.u,normal(branch.u))>.999)
+  assert.equal(heads.length,2)
+  assert.equal(heads[0].timing,heads[1].timing)
+  for(const post of posts)assert.ok(!touchesJunction(plans,post.p,.55))
+  for(const {origin,u,depth} of [...here.arms,...next.arms]){
+    for(let x=1;x<depth-.1;x+=.75)assert.ok(touchesJunction([here,next],add(origin,u,x)))
+  }
+})
+
+function wideFork(tags={}){
+  const arm=(id,y,t={})=>line(id,[origin,[20,20*y],[155,155*y]],
+    {highway:'primary',width:9,lanes:2,...t})
+  return [arm('left',-.23),arm('middle',0,{width:10.5,highway:'trunk',...tags}),arm('right',.27),
+    line('west',[origin,[-60,0]],{highway:'tertiary',width:7}),side(),point('lights',origin,{highway:'traffic_signals'})]
+}
+
+test('wide forks look through straight samples but respect levels, direction, lanes and intervening turns',()=>{
+  const fan=fs=>planJunctions(fs,box).find(j=>inShape(origin,j))?.arms.find(a=>a.fan)
+  assert.equal(fan(wideFork()).fan.count,3)
+  for(const tags of [{bridge:'yes'},{tunnel:'yes'},{layer:1},{oneway:'yes'},{lanes:4},{surface:'gravel'}])
+    assert.equal(fan(wideFork(tags)),undefined)
+  assert.equal(fan([...wideFork(),side({},[[24,-1],[24,2]])]),undefined)
+})
+
+function recordPaint(t){
   const records=[]
   globalThis.Path2D=class{
     points=[]
@@ -220,6 +270,25 @@ test('fork paint covers the original dividers and continues the same two outer l
     isContextLost(){return true}
   }
   t.after(()=>{delete globalThis.OffscreenCanvas;delete globalThis.Path2D})
+  return records
+}
+
+test('a three-road fan has just one centre divider and two broken guides after resurfacing',t=>{
+  const records=recordPaint(t),fs=wideFork(),junctions=planJunctions(fs,box)
+  const j=junctions.find(j=>inShape(origin,j)),{branch}=j.arms.find(a=>a.fan)
+  paint({origin,box,fs,shadows:[],junctions,env:{biome:'grass'}},4)
+  const index=records.findLastIndex(s=>!s.size&&s.points.length===j.p.length)
+  assert.ok(index>=0)
+  const ink=records.slice(index+1)
+  const dividers=ink.filter(s=>s.size===.52)
+  assert.equal(dividers.length,1)
+  assert.equal(ink.filter(s=>s.points.length===4&&s.size===.186).length,2)
+  assert.deepEqual(dividers[0].points[0],add(branch.origin,branch.u,branch.line))
+  assert.ok(dividers[0].points.every(p=>dist(p,origin)>6))
+})
+
+test('fork paint covers the original dividers and continues the same two outer lines across a tile boundary',t=>{
+  const records=recordPaint(t)
   const roads=[-5,5].map(x=>line('fork/'+x,[[0,0],[x,-120]],{highway:'tertiary',width:7,lanes:'2'}))
   const fs=[...roads,main]
   function afterFill(z){

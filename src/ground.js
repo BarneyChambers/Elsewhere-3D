@@ -1,3 +1,4 @@
+import {paintMilitary} from './military-ground.js'
 import {turfGrade} from './shire-landscape.js'
 import {area,hits,dist,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,random,add,sub,unit,normal,inside,inShape,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,basis} from './geo.js'
 import {blendApproaches,refuge} from './roundabout-paving.js'
@@ -317,6 +318,43 @@ function paintRoundabout(ctx,j,o){
   }
 }
 
+function doubleLine(ctx,p,m){
+  stroke(ctx,p,m,.52,195,-251)
+  stroke(ctx,p,m,.149,188)
+}
+
+// Carry the outer kerbs around the whole fan. A single centre stripe
+// separates directions until the splitter islands, with short white
+// guides aligned to the streets beyond. Anchor everything in world space.
+function paintFan(ctx,j,index,m,o){
+  const first=j.arms[index],{count,end,controlled,tip}=first.fan
+  const {origin,u,w,line:mouth}=first.branch
+  const at=i=>j.arms[(index+i)%j.arms.length],point=basis(origin,u)
+  const from=point(mouth,0)
+  const taper=Math.min(9,(end-mouth)*.5)
+  const centre=tip?add(tip,u,-taper):add(at(1).origin,at(1).u,at(1).depth)
+  doubleLine(ctx,path({p:[from,centre]},o),m)
+  if(controlled)stroke(ctx,path({p:[point(mouth,.6-w),point(mouth,-.34)]},o),m,.36,198,235)
+  if(tip){
+    // A painted nose widens into the actual island between the two roads.
+    const q=basis(centre,u),v=x=>.21+.43*x/taper
+    for(let x=1.6;x<taper-.45;x+=1.6)
+      stroke(ctx,path({p:[q(x,-v(x)),q(x-.43,0),q(x,v(x))]},o),m,.14,195,186)
+    for(const side of [-1,1])
+      stroke(ctx,path({p:[q(0,side*v(0)),q(taper,side*v(taper))]},o),m,.17,195,204)
+  }
+  for(const side of [-1,1]){
+    const a=at(side<0?0:count-1)
+    const to=add(a.origin,a.u,a.depth)
+    const sep=(w-.6)*.5
+    const bend=(end-mouth)*.34
+    const guide=new Path2D()
+    guide.moveTo(...sub(point(mouth,side*sep),o))
+    guide.bezierCurveTo(...sub(point(mouth+bend,side*sep),o),...sub(add(to,a.u,-bend),o),...sub(to,o))
+    stroke(ctx,guide,m,.186,195,206,[2.2,2.7])
+  }
+}
+
 // Overwrite the independent road strokes with one unmarked turning area.
 // Shoulder lines stop at the mouth and the paving follows the kerb returns.
 function paintJunctions(ctx,junctions,o){
@@ -360,7 +398,9 @@ function paintJunctions(ctx,junctions,o){
       // On wide skew turns one kerb may run several car lengths beyond
       // the other. Bring the dashed divider to the short side, then leave
       // the shared turning space clear.
-      if(a.origin&&a.edges&&a.w<4&&a.lanes===2&&!a.oneWay){
+      if(a.fan)paintFan(ctx,j,index,m,o)
+      if(a.divider)doubleLine(ctx,path({p:[add(a.origin,a.u,a.line),add(a.origin,a.u,a.depth)]},o),m)
+      if(!a.branch&&a.origin&&a.edges&&a.w<4&&a.lanes===2&&!a.oneWay){
         const start=Math.max(6.82,Math.min(...a.edges)+.34,a.mark?a.line:0)
         if(a.depth-start>3.1){
           const guide=new Path2D()
@@ -859,6 +899,9 @@ export function paint(tile,res=1024) {
         ctx.strokeStyle=groundColor(paving,165);ctx.lineWidth=6;ctx.stroke(p)
         continue
       }
+      // The mapped boundary can span kilometres of soil, grass or
+      // mountain. Pave just the real service lanes and encampments.
+      if(t.landuse==='military'&&!t.building)continue
       const m=groundType(t)
       if(m===undefined)continue
       if(t.aeroway==='aerodrome')continue
@@ -933,6 +976,7 @@ export function paint(tile,res=1024) {
   }
   // Meadow blades sample the paint mask even where the street triangles
   // were cut away. Keep road markings on top at the edge of the pavement.
+  if(fs.some(f=>f.tags.landuse==='military'))paintMilitary(tile,ctx,groundColor,mats)
   for(const {p,u,w,d} of tile.busPads||[])strip(ctx,sub(p,o),w,d,paving,196,0,Math.atan2(u[1],u[0]))
   for(const {p,u,w,d} of stationAprons(tile))strip(ctx,sub(p,o),w,d,paving,196,0,Math.atan2(u[1],u[0]))
   for(const apron of tile.shopAprons||[]){

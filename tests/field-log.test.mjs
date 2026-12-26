@@ -6,6 +6,7 @@ import {journeys,changeRule,journeyName,standardRules,rulesPanel,validRules} fro
 import {station,listen,bindFieldNotes,fieldAction,fieldLog,writeNote,recallNote,outlook} from '../src/field-log.js'
 import {utilityCutoff} from '../src/household.js'
 import {FieldMap} from '../src/map.js'
+import {returnTrips} from '../src/map-return.js'
 import {forecast} from '../src/climate.js'
 
 const resume=g=>world({saved:validateSurvivor(structuredClone(g.snapshot()))})
@@ -114,12 +115,54 @@ test('field notes keep independent coordinates and escaped names through edits, 
   assert.throws(()=>validateSurvivor({...g.snapshot(),fieldNotes:Array(49).fill(g.fieldNotes[0])}),/field notes/)
 })
 
-function noteForm(g){
+function noteForm(g,preview){
   const edit={},cancel={},marks={querySelectorAll:()=>[edit]},text={value:''},kind={value:'Camp'}
-  const inputs={'.savedMarks':marks,'#noteText':text,'#noteKind':kind,'[data-do="cancelEdit"]':cancel}
-  bindFieldNotes(g,{querySelector:key=>inputs[key]})
-  return {text,kind,edit,cancel,marks}
+  const position={},inputs={'.savedMarks':marks,'#noteText':text,'#noteKind':kind,'#notePosition':position,'[data-do="cancelEdit"]':cancel}
+  bindFieldNotes(g,{querySelector:key=>inputs[key]},preview)
+  return {text,kind,edit,cancel,marks,position}
 }
+test('recalling the current address keeps directions and a new address keeps the old return point',()=>{
+  const g=world()
+  g.marker=[22,3]
+  writeNote(g,'Camp','Riverbank')
+  writeNote(g,'Water','Spring',undefined,[-9,40])
+  const path=g.route=[[0,0],g.marker]
+  const plan=g.routePlan={p:path,mode:'walk',metres:22,seconds:16}
+  g.navigator={path}
+  g.directions={next:g.marker}
+  assert.ok(recallNote(g,0))
+  assert.equal(g.route,path)
+  assert.equal(g.routePlan,plan)
+  assert.equal(g.navigator.path,path)
+  assert.equal(g.directions.next,g.marker)
+  assert.ok(recallNote(g,1))
+  assert.deepEqual(g.marker,[-9,40])
+  for(const key of ['route','routePlan','navigator','directions'])assert.equal(g[key],null)
+  assert.deepEqual([...returnTrips(g)].find(t=>t.mode==='walk').p,[22,3])
+})
+test('a preview draft keeps its own coordinates while routes, tabs and new views change',()=>{
+  const g=world(),app={game:g},preview={name:'<B & C>',p:[-3,41]}
+  const marker=g.marker=[90,0],route=g.route=[[0,0],marker]
+  const form=noteForm(g,preview)
+  assert.match(fieldLog(g,null,preview),/Viewing · &lt;B &amp; C&gt; · -3, 41/)
+  assert.equal(form.position.textContent,'Viewing · <B & C> · -3, 41')
+  form.text.value='Well';form.kind.value='Water';form.text.oninput()
+  preview.p[0]=20
+  assert.match(fieldLog(g,null,preview),/Draft location · -3, 41/)
+  assert.equal(noteForm(g).position.textContent,'Draft location · -3, 41')
+  assert.ok(fieldAction(app,'writeNote'))
+  assert.equal(g.marker,marker)
+  assert.equal(g.route,route)
+  assert.deepEqual(resume(g).fieldNotes,[{kind:'Water',text:'Well',p:[-3,41]}])
+  const next=noteForm(g)
+  next.text.value='Tent';next.text.oninput()
+  g.marker=[8,5]
+  next.text.oninput()
+  assert.equal(next.position.textContent,'Draft location · 90, 0')
+  next.text.value='';next.text.oninput()
+  assert.equal(next.position.textContent,'At the map waypoint · 8, 5')
+  assert.ok(next.cancel.hidden)
+})
 test('new drafts survive journal rebuilds and stay out of saves and other survivors',()=>{
   const g=world(),app={game:g}
   const {text,kind,edit,cancel}=noteForm(g)

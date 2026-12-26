@@ -22,27 +22,36 @@ const cases={
   batons:[43,226,60,1,0x8c482b,.91],coil:[106,99,58,-1,0x595443,.754],
   basket:[121,133,123,-1,0x896549,.792],seeds:[98,108,47,1,0x6c5d46,.71],
   pack:[277,363,153,0,0x514b38,.852],chalk:[63,89,67,1,0x948973,.803],
+  daypack:[288,322,156,0,0x808080,.872],
   survey:[95,426,79,0,0x735941,.957],tote:[112,198,89,-1,0x7d6c54,.86],
   record:[61,239,131,-1,0x453b39,.948],flag:[64,462,54,0,0x6d5243,.839],
   violin:[194,431,109,0,0x5b3f2e,.692],float:[91,208,76,-1,0x935537,.75],
   pads:[109,158,94,1,0x433733,.79],racket:[169,428,81,0,0x47433a,.577],
-  pad:[167,98,49,-1,0x474138,.872],mail:[142,189,87,1,0x344859,.837]
+  pad:[167,98,49,-1,0x474138,.872],mail:[142,189,87,1,0x344859,.837],
+  ammoFrame:[364,431,244,0,0x465258,.97],eodPack:[396,469,296,0,0x565c3b,.93],
+  powerPack:[378,491,261,0,0x364249,.86]
 }
 export const carriesOnBack=key=>cases[key]?.[3]===0
-const loop=[[-1,-1],[1,-1],[1,1],[-1,1]]
+// A triangular cross section keeps the outside corners of the strip
+// and frees four texels per outfit for the extra armoured rows.
+const loop=[[-1,-1],[1,-1],[0,1]]
+export const kitColumns=24+4*loop.length
 
 // Three octagonal sections support a recessed cup, a tall tube and a
 // tailored case. One curved four-section strip makes a handle or strap.
 export function fitKit(data,start,design,fit,octagon){
   const key=design.carry
   if(key==='-')return
-  const [w,h,d,side,base,foot]=cases[key]
+  const [span,rise,d,side,base,foot]=cases[key]
   const {waist,sx,sz,z0}=fit
+  // Scale framed packs to the wearer. The regular torso rises 442 mm.
+  const day=key==='daypack',fitted=design.plate||day
+  const w=fitted?span*sx:span,h=fitted?rise*fit.rise/442:rise
   const mug=key==='mug',round=mug||key==='tube'||key==='torch'||key==='bottles'||key==='chalk'
   const x0=side*(mug?173*sx+8:(169+.19*w)*sx)
-  const y0=waist+(mug?-49:side?18-h*.5:h*.51-25)
-  const depth=side?(mug?99:64)*sz:-(132+d*.464)*sz
-  const roll=mug?-1.106:side?-.097*side:key==='pack'?.047:.193
+  const y0=waist+(day?fit.rise*.658:mug?-49:side?18-h*.5:h*.51-25)
+  const depth=side?(mug?99:64)*sz:day?-223*sz:-(132+d*.464)*sz
+  const roll=fitted?0:mug?-1.106:side?-.097*side:key==='pack'?.047:.193
   const c=Math.cos(roll),s=Math.sin(roll)
   function emit(x,y,z,color){
     data[start++]=(x0+c*x-s*y)*.001
@@ -58,7 +67,12 @@ export function fitKit(data,start,design,fit,octagon){
     const z=Math.sign(b)*Math.abs(b)**(round?1:.581)
     emit(x*w*size*.5,t*h,z*d*size*.5,shade)
   }
-  if(mug){
+  if(day){
+    // Use the close carrier's handle strip for the zipped outer pocket.
+    for(const [y,span,out,shade] of [[-.433,.291,.436,0x484848],[-.369,.376,.746,0x878787],
+      [-.046,.375,.708,0x999999],[.002,.339,.464,0x414141]])
+      for(const [x,z] of loop)emit(x*w*span,y*h,-d*(z<0?out:.406),shade)
+  }else if(mug){
     // Enamel loop turned up into the waistband, with the opening of
     // the cup facing outwards. The dark inset belongs inside the rim.
     const path=[[-30,-22,-.97],[-61,-22,-.745],[-61,23,.73],[-31,23,.958]]
@@ -96,12 +110,13 @@ export function kitMesh(indices,normals,weights,count,bone,spine,mask,column,lod
     }
   }
   if(lod)return n*levels
-  for(let i=0;i<16;i++){
-    const a=count+24+i,b=count+24+(i&12)+((i+1)%4)
-    if(i>=4)indices.push(a-4,a,b,b,b-4,a-4)
-    const [x,z]=loop[i%4]
-    normals.push(x*.555,.621,z*.555)
-    weights.push(bone,spine,-(column+24+i),mask)
+  const span=loop.length
+  for(let i=24;i<kitColumns;i++){
+    const j=(i-24)%span,a=count+i,b=j===span-1?a+1-span:a+1
+    if(i>=24+span)indices.push(a-span,a,b,b,b-span,a-span)
+    const [x,z]=loop[j],r=1/Math.hypot(x,1.12,z)
+    normals.push(x*r,1.12*r,z*r)
+    weights.push(bone,spine,-(column+i),mask)
   }
-  return 40
+  return kitColumns
 }

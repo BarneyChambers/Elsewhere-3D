@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world,flat,advance} from './fixture.mjs'
 import {infected} from '../src/horde.js'
+import {attireCode} from '../src/wardrobe/encounters.js'
+import {head} from '../src/injury.js'
 import {crowdRange,crowdPresence,lensCoverage,lastVisible,spawnExposed} from '../src/population.js'
 import {dist,tileAt} from '../src/geo.js'
 import {validateSurvivor} from '../src/survivor-save.js'
@@ -281,6 +283,48 @@ test('a dedicated solo copy keeps the last observed wound and never pays a secon
   assert.equal(solo.enemies.length,0)
 })
 
+test('engineer armour survives prediction, authoritative damage and solo save transfer exactly once',()=>{
+  const base=()=>{
+    const tile=district()
+    tile.features.push({kind:'area',id:'post',p:[[18,-5],[28,-5],[28,5],[18,5]],tags:{landuse:'military'}})
+    return tile
+  }
+  const settings={mode:'survival',nonce:9}
+  const host=world(settings,base()),copy=world(settings,base())
+  host.seatId='host'
+  host.readyAtSpawn()
+  copy.serverReplica=true
+  copy.readyAtSpawn()
+  const [z]=host.enemies,hp=z.hp
+  z.attire=attireCode(host.seedInt,z.id,{preset:60})
+  const tx={},rx={}
+  const send=()=>assert(applyFrame(copy,JSON.parse(JSON.stringify(makeFrame(host,tx))),rx))
+  send()
+  const target=copy.enemies[0]
+  assert.equal(target.attire,z.attire)
+  const hit=(g,a)=>g.horde.hurt(a,hp,1,null,false,false,{id:'warden',part:head})
+  hit(copy,target)
+  assert.equal(target.hp,hp)
+  assert(!target.predictedReaction.down)
+  hit(host,z)
+  z.p=[13,0] // Pursuit takes the guard beyond the fence before export.
+  send()
+  const saved=validateSurvivor(JSON.parse(JSON.stringify(copy.snapshot())))
+  assert.deepEqual(saved.enemies[0].home,z.home)
+  assert.equal(saved.injuredInfected[z.id].hp,hp*4/5)
+  const solo=world({...settings,saved},base())
+  solo.readyAtSpawn(true)
+  const [restored]=solo.enemies
+  assert.equal(restored.attire,z.attire)
+  for(let i=0;i<3;i++)hit(solo,restored)
+  assert(restored.hp>0)
+  hit(solo,restored)
+  assert.equal(restored.hp,0)
+  assert.equal(restored.missing,head)
+  assert.equal(solo.stats.kills,1)
+  solo.horde.prune(true)
+  assert.equal(lootCount(solo),1)
+})
 test('a late observer can export public belongings without revealing a distant stash',()=>{
   const settings={mode:'survival',nonce:9}
   const host=world(settings,district()),copy=world(settings,district())

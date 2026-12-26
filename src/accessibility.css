@@ -112,6 +112,89 @@ label.setting+.note{margin-top:9px}
 :root[data-contrast=high] #panel .bindingKeys button{border-color:white}
 #panel .slot b.longKey,#hud .slot b.longKey{left:0;right:0;text-align:center;letter-spacing:-.06em;background:#08140ef2;font-size:11px}
 
+/* One key at a time. Keep the driving view or pack visible alongside the
+   controls. At large text sizes the whole sheet scrolls as one column. */
+#shortcutList{
+ position:fixed;inset:0;z-index:10;display:grid;align-items:center;justify-items:end;
+ padding:2dvh 2vw;background:linear-gradient(90deg,#050c0a26,#050c0aa6);
+ touch-action:pan-y
+}
+#shortcutList section{
+ zoom:var(--menu-scale);width:min(440px,calc(96vw / var(--menu-scale)));
+ max-height:calc(96dvh / var(--menu-scale));overflow:auto;overscroll-behavior:contain;
+ padding:clamp(12px,2.4vw,24px);background:linear-gradient(146deg,#23312c,#101916 80%);
+ border:1px solid #adb9aa75;border-top:3px solid var(--warm);box-shadow:0 18px 68px #0008;
+ scrollbar-color:#92a298 #141a18;scroll-padding:10px;overflow-wrap:anywhere
+}
+#shortcutList header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+#shortcutList .eyebrow{color:var(--warm);font-size:13px;letter-spacing:.1em}
+#shortcutTitle{font-size:30px;margin-top:5px}
+#shortcutHint,#shortcutStatus{font-size:17px;line-height:1.2;margin-top:12px;color:#d3dcd0}
+#shortcutStatus{color:var(--warm)}
+#shortcutStatus:empty{margin:0}
+#shortcutQuery{
+ display:block;width:100%;min-height:42px;font-size:18px;user-select:text;margin-top:13px;
+ background:#0d1716;color:var(--paper);padding:6px 10px;border:1px solid #ccd9d280
+}
+#shortcutQuery::placeholder{color:#bbccc2}
+#shortcutList button{
+ transition:none;min-width:0;min-height:44px;border:1px solid var(--line);padding:8px 11px;
+ font-size:18px;font-weight:600;line-height:1.15;color:var(--paper)
+}
+#shortcutChoices{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-top:14px}
+#shortcutChoices:empty{display:none}
+#shortcutChoices.dodgeChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#shortcutChoices.dodgeChoices :is([data-shortcut=forward],[data-shortcut=backward]){
+ grid-column:1/-1;justify-self:center;width:calc(50% - 4px)
+}
+#shortcutChoices.dodgeChoices button{min-height:60px;justify-content:center;text-align:center}
+#shortcutChoices.dodgeChoices button>span:first-child{flex:0 1 auto}
+#shortcutChoices button{display:flex;align-items:center;flex-wrap:wrap;gap:6px 11px;background:#f1fbe909}
+#shortcutChoices button>span:first-child{flex:1 1 95px}
+#shortcutChoices button>span+span{display:flex;flex-wrap:wrap;gap:5px;max-width:100%}
+#shortcutChoices kbd{
+ display:block;padding:4px 7px;min-width:30px;white-space:normal;text-align:center;
+ background:#101917;border:1px solid #afc6b8a1;color:#ffe0b2;font:500 15px/1.12 Mono,monospace
+}
+#shortcutList button:hover{background:#384a40}
+#shortcutList :focus-visible{outline:3px solid #ffd580;outline-offset:-3px;background:#18353a}
+:root[data-contrast=high] #shortcutList section{background:#020d14;border-color:white}
+:root[data-contrast=high] #shortcutList :is(button,kbd,input){border-color:white;color:white}
+#shortcutPractice{margin:6px 0 12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#shortcutPractice summary{min-height:44px}
+#shortcutPractice[open]{padding-bottom:12px}
+#shortcutPractice .practiceRow{
+ display:flex;align-items:center;justify-content:space-between;gap:7px 14px;flex-wrap:wrap;
+ padding:12px 0;font:600 19px Barlow
+}
+#practiceContext{max-width:100%;min-height:44px}
+#practiceFeedback{scroll-margin-block:12px}
+#practiceHelm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:5px}
+#practiceHelm button{
+ display:block;min-width:0;min-height:46px;overflow-wrap:anywhere;
+ border:2px solid var(--line);color:var(--paper);background:#162520;padding:7px 5px;
+ font:600 18px/1.1 Barlow
+}
+#practiceHelm kbd{font:500 15px/1.1 Mono,monospace;color:#ffe0b2;white-space:normal}
+#practiceHelm button span{display:block;margin-top:3px;font-size:16px;color:#ceddd1}
+#practiceHelm button[data-active=yes]{background:#215149;border-color:var(--warm)}
+#practiceHelm button[data-active=yes] span{color:var(--warm)}
+#practiceHelm:focus-visible,#practiceHelm button:focus-visible{outline:3px solid #ffd580;outline-offset:-3px}
+:root[data-contrast=high] #practiceHelm button{background:#020d14;border-color:white;color:white}
+#practiceLaunch{
+ display:block;width:100%;padding:10px;min-height:44px;border:1px solid var(--warm);
+ background:#223d39;color:var(--paper);font:600 19px Barlow
+}
+#practiceLaunch:focus-visible{outline:3px solid #ffd580;outline-offset:-3px}
+#practiceResult{min-height:1.2em;margin:9px 0 0;color:var(--warm);font-size:18px;line-height:1.2}
+#practiceKeys{
+ display:block;width:100%;min-height:44px;overflow-wrap:anywhere;margin-top:10px;padding:8px 10px;
+ font:600 18px/1.15 Barlow;color:var(--paper);background:#ffffff08;border:1px solid var(--line)
+}
+#practiceKeys:focus-visible{outline:3px solid #ffd580;outline-offset:-3px}
+:root[data-contrast=high] #practiceKeys{background:#020d14;border-color:white;color:white}
+:root[data-contrast=high] :is(#practiceLaunch,#practiceResult){background:#020d14;color:white}
+
 /* Keep the footer and overflow cue outside the scrolling title. */
 @media(max-height:500px){
  :root[data-text="100"] .home-content{bottom:77px;overflow:auto;justify-content:safe center;padding:6px 1.6vw;scroll-padding:8px}
@@ -224,11 +307,13 @@ label.setting+.note{margin-top:9px}
  .sheet .choice>svg{display:none}
 }
 @container sheet (max-width:250px){
- #panel[data-panel-kind=settings] .sheet>header{display:grid;grid-template-columns:1fr auto;gap:6px}
- #panel[data-panel-kind=settings] .sheet>header>div{display:contents}
- #panel[data-panel-kind=settings] .sheet>header h2{grid-column:1/-1;grid-row:2;margin:0}
- #panel[data-panel-kind=settings] .sheet>header .eyebrow{letter-spacing:.06em}
- #panel[data-panel-kind=settings] .sheet>header .eyebrow:before{display:none}
+ #panel:is([data-panel-kind=settings],[data-panel-kind=craft]) .sheet>header{
+   display:grid;grid-template-columns:1fr auto;gap:6px;
+   &>div{display:contents}
+   & h2{grid-column:1/-1;grid-row:2;margin:0}
+   & .eyebrow{letter-spacing:.06em}
+   & .eyebrow:before{display:none}
+ }
 }
 @container pack (max-width:965px){
  .locker .invColumns{grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);grid-template-rows:minmax(170px,1fr) auto}
@@ -278,6 +363,8 @@ label.setting+.note{margin-top:9px}
 /* Keep HUD controls in their own layout grid. The crosshair, projection
    points and steering stick remain at the same world coordinates. */
 .readouts{display:contents}
+#hud #prompts .command{max-width:100%;line-height:1.36;overflow-wrap:anywhere}
+#hud #prompts .command kbd{margin-inline-end:3px;white-space:nowrap}
 :where(:root[data-hud]:not([data-hud="100"])){
  #hud,#messages{zoom:var(--hud-scale)}
  #hud{container:hud / size}
@@ -334,7 +421,7 @@ label.setting+.note{margin-top:9px}
  #hud #prompts .action{padding:7px 14px;gap:7px}
  #hud #loadNotice{top:auto;bottom:calc(50cqh - 3cqh + 25px)}
  #hud .target{font-size:13px}
- #hud .target:not(.selectedTarget){max-width:34%;flex-wrap:wrap;justify-content:center;text-align:center}
+ #hud .target:not(.selectedTarget){width:max-content;max-width:34%;flex-wrap:wrap;justify-content:center;text-align:center}
  #hud .hudReports{right:2%;max-width:30%;overflow-wrap:anywhere}
  #hud .hudReports:has(#telemetry:not(:empty)){top:calc(3% + 66px)}
  #hud #telemetry{font-size:12px}
@@ -438,6 +525,11 @@ label.setting+.note{margin-top:9px}
 .mapTools .button,.mapRoute .button,#mapControls .button{min-height:36px;padding:8px 12px;font-size:17px}
 .mapTools .square{width:37px;height:37px}
 .mapRoute{margin-top:12px}
+#mapLegend{display:flex;flex-wrap:wrap;gap:4px 14px;line-height:1.2;margin-top:7px;overflow-wrap:anywhere}
+#mapLegend b{color:#f3f1e4}
+#mapLegend .mapGoal{color:#ffae72}
+#mapLegend .mapWaypoint{color:#d3fffb}
+#mapLegend .mapDispatch{color:#ffe390}
 #routestatus{font-size:17px;max-width:100%;overflow-wrap:anywhere}
 .mapGrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(250px,30cqw,300px);gap:14px}
 .mapFrame{position:relative;min-height:clamp(245px,calc(47dvh / var(--menu-scale)),580px)}
@@ -458,7 +550,12 @@ label.setting+.note{margin-top:9px}
 }
 #mapControls label{display:grid;gap:4px}
 #mapControls select{width:100%;min-width:0;max-width:100%;background:#102a38;color:var(--paper);border:1px solid var(--line);height:35px;padding:3px 4px;font:inherit}
-#mapControls>label{margin-top:auto}
+#mapControls .mapPlaces{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:auto}
+#mapControls #mapGroup{font-weight:600}
+#mapSelection,#notePosition{overflow-wrap:anywhere}
+#mapSelection{line-height:1.15}
+#mapSelection:empty{display:none}
+#mapControls #mapResume{white-space:normal}
 #mapControls #mapStep{width:auto}
 #mapControls .square{width:33px;height:35px;font:20px/1 sans-serif}
 #mapControls .mapNudge{display:flex;align-items:center;gap:4px}
@@ -485,7 +582,7 @@ label.setting+.note{margin-top:9px}
 .floorTools [aria-pressed=true]:hover{background:#ffa765;color:#171a14}
 .mapGrid:not(.floorView) :is([data-map=fit],[data-map=home],#floorKey,#floorKeys),
 .floorView :is([data-map=pin],#mapKeys,#mapPinPlace,.mapCursor),
-.floorView #mapControls>label{display:none}
+.floorView #mapControls .mapPlaces{display:none}
 #panel .floorView #fieldmap{cursor:grab}
 #panel .floorView #fieldmap:active{cursor:grabbing}
 #floorHere{font-size:16px;line-height:1.2;margin-right:auto;margin-left:8px}
@@ -547,7 +644,6 @@ label.setting+.note{margin-top:9px}
  #hud .hud-top{position:relative;inset:auto;margin:3cqh 2% 0}
  #hud:has(#telemetry:not(:empty),#soundCaptions:not(:empty)) #intro{display:none}
  #hud #context #minimap{width:clamp(90px,calc(27cqw * var(--hud-scale)),125px);justify-self:end}
- #hud .target.waypoint{width:max-content}
  #hud #soundCaptions{position:relative;inset:auto;float:right;transform:none;width:47%;margin:5px 2% 0 0;
    justify-items:end;font-size:clamp(12px,4cqw,15px);overflow-wrap:anywhere}
  #hud #soundCaptions li{padding:4px;gap:1px 5px}
@@ -579,6 +675,86 @@ label.setting+.note{margin-top:9px}
  #hud .hudReports{max-width:28%;top:calc(3% + 55px)}
  #hud #playMessages{font-size:12px}
  #hud #telemetry{font-size:10px}
+}
+
+/* A full line above the map cuts through the reticle on short screens.
+   Use the space between the vitals and map instead. The reload and
+   sighted layouts below reserve their own ammunition column. */
+@container hud (orientation:landscape) and ((max-width:790px) or (max-height:440px)){
+ #hud:not(:has(#ammoHud:not(:empty),#loadNotice:not(:empty))) .readouts{
+  grid-template-columns:auto minmax(0,1fr) auto;
+  grid-template-areas:"status prompts chart" "needs prompts chart" "strip strip strip";
+  gap:4px 7px
+ }
+ #hud #context #minimap{width:min(18cqw,23cqh,117px);justify-self:end}
+ #hud #prompts .action{gap:4px 10px;padding:4px 6px;line-height:1.2}
+ #hud #prompts .command kbd{min-width:20px;padding:2px 4px;font-size:13px}
+ #hud .hudReports:has(#telemetry:not(:empty)){top:calc(3% + 51px);gap:3px}
+ #hud #telemetry:has(+ #playMessages:not(:empty))>span{display:none}
+ #hud #telemetry strong{font-size:13px}
+ #hud #playMessages{font-size:14px;line-height:1.12}
+}
+/* As the driver's view narrows, the wheel instruments take the chart
+   cell. Keep the condition, vitals and gear strip in their own cells. */
+@container hud (max-width:1175px) or (max-height:580px){
+ #hud #context:has(#wheelLoad:not(:empty)){flex-direction:column;align-items:start}
+ #hud #context:has(#wheelLoad:not(:empty)) #minimap{display:none}
+ #hud #wheelLoad:not(:empty){width:min(206px,40cqw);padding:5px 7px;font-size:11px}
+ #wheelLoad header{font-size:17px}
+ #wheelLoad header small,#wheelLoad .patchReadout small{font-size:10px}
+ #wheelLoad article,#wheelLoad .bikeMeasurements{gap:5px 64px;margin:5px 0}
+ #wheelLoad article svg{width:54px;height:54px}
+ #wheelLoad .trike svg{width:39px;height:39px}
+ #wheelLoad footer{padding-top:4px;gap:4px}
+ #wheelLoad .roadClock{padding-top:4px}
+}
+@container hud (max-width:490px) or (max-height:440px){
+ #hud #wheelLoad:not(:empty){width:clamp(144px,37cqw,194px);padding:4px 6px;font-size:10px;letter-spacing:0}
+ #wheelLoad header{font-size:14px}
+ #wheelLoad article,#wheelLoad .bikeMeasurements,#wheelLoad .trike{gap:3px 46px;margin:3px 0}
+ #wheelLoad .bikeMeasurements{grid-template-columns:1.25fr 1fr;column-gap:34px}
+ #wheelLoad .bikeMeasurements svg{left:53%;width:32px}
+ #wheelLoad .patchReadout{align-items:center;line-height:1}
+ #wheelLoad .patchReadout strong{font-size:14px}
+ #wheelLoad .patchReadout i{height:2px;margin:0}
+ #wheelLoad .trike .patchReadout:first-child{width:53px}
+ #wheelLoad article svg{width:42px;height:42px}
+ #wheelLoad .trike svg{width:29px;height:29px}
+ #wheelLoad .bikeMeasurements strong{font-size:14px}
+ #wheelLoad footer{padding-top:3px;white-space:nowrap}
+ #wheelLoad footer span:first-child{white-space:normal}
+ #wheelLoad .roadClock{padding-top:3px}
+}
+@container hud (max-height:350px){
+ #wheelLoad header{display:none}
+ #wheelLoad footer span:first-child{display:none}
+ #wheelLoad article{margin-top:0}
+ #hud #hotbar .dash:not(.aircraftDash){padding:4px;gap:4px}
+ #hud #hotbar .dash:not(.aircraftDash) b{margin:0 2px}
+}
+@container hud (max-height:260px) and (orientation:landscape){
+ #hud .readouts:has(#wheelLoad:not(:empty)){bottom:1%}
+ #hud #wheelLoad:not(:empty){padding-block:2px;line-height:1}
+ #wheelLoad footer,#wheelLoad .roadClock{padding-top:1px}
+ #wheelLoad .patchReadout,#wheelLoad .bikeMeasurements>div{row-gap:0;line-height:1}
+ #hud #hotbar .dash:not(.aircraftDash){padding-block:1px}
+ #hud #hotbar .dash:not(.aircraftDash) strong{font-size:29px}
+}
+@container hud (orientation:landscape) and ((max-width:570px) or (max-height:323px)){
+ #hud #bottom #needs{display:flex;flex-wrap:wrap;max-width:127px;gap:3px}
+ #hud #bottom #needs #health{width:100%;grid-template-columns:18px auto 1fr;gap:1px 3px}
+ #hud #bottom #needs #health :is(svg,strong){grid-row:1/3}
+ #hud #bottom #needs #health span{grid-column:3}
+ #hud #bottom #needs #health strong{font-size:18px}
+ #hud #bottom #needs .need svg{width:21px}
+ #hud #bottom #needs .need{font-size:12px}
+ #hud #prompts .action{padding:3px 4px;gap:3px 8px;font-size:14px}
+ #hud #prompts .command kbd{font-size:12px;min-width:17px;padding:1px 3px}
+ #hud #telemetry>span{display:none}
+ #hud #time .tiny{margin-top:2px;line-height:1.05}
+ #hud .hudReports:has(#telemetry:not(:empty)){top:calc(3% + 42px)}
+ #hud #playMessages{font-size:12px}
+ #hud #playMessages span{padding:3px 4px}
 }
 
 /* On a short screen a third caption reaches the normal reload prompt.

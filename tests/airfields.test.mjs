@@ -6,7 +6,7 @@ import {boardingBridge} from '../src/airfield.js'
 import {Space} from '../src/space.js'
 import {airfields,fieldHeight} from '../src/airfield-grade.js'
 import {airportPlan,findAirfield} from '../src/airfield-plan.js'
-import {airframes,liveries} from '../src/airframes.js'
+import {airframes,liveries,fixedWing} from '../src/airframes.js'
 import {airframeMesh,gearMeshes} from '../src/airframes-mesh.js'
 import {aircraftKey,aircraftStep,parkedPlanes} from '../src/aircraft.js'
 import {add,centerBox,dist,lerp,normal,sub,tile,unit,width} from '../src/geo.js'
@@ -91,8 +91,8 @@ test('multi-terminal airport shares a departure graph and streams gate and check
   assert.ok(reversed&&stopped&&pilot.v>3,'pushes back, stops and turns onto the taxiway')
 })
 
-test('procedural airframes have a bounded mesh and share the same dimensions as their flight models',()=>{
-  for(const [type,d] of Object.entries(airframes)){
+test('fixed-wing airframes have a bounded mesh and share the same dimensions as their flight models',()=>{
+  for(const [type,d] of Object.entries(fixedWing)){
     const {body,props,hullCount}=airframeMesh(type,0)
     assert.ok(hullCount<body.indices.length)
     if(type!=='lark')assert.equal(gearMeshes(type).length,3)

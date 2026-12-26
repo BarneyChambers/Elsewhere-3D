@@ -1,3 +1,4 @@
+import {validMount} from './mount-core.js'
 import {validExpiry} from './food/freshness.js'
 import {isBike,hasSidecar} from './cycles/catalogue.js'
 import {readOrder,seedLabel} from './coach/catalogue.js'
@@ -5,7 +6,11 @@ import {validRoadLife} from './road-life.js'
 import {validRaidState} from './raid-state.js'
 import {validList} from './shopping.js'
 import {validKeepsakes} from './souvenirs.js'
+import {validStories} from './neighbourhood/records.js'
+import {validBoxes} from './letterbox/records.js'
 import {validNotes} from './field-log.js'
+import {validOccupationBook,validRecoveries} from './infected-notes.js'
+import {validPhotoFrame,printLimit,validPrint} from './photo-stamp.js'
 import {validFamilies} from './husbandry.js'
 import {canTrade,saleProduct} from './stock/merchants.js'
 import {validStudy} from './trade-school.js'
@@ -15,7 +20,12 @@ import {accessorySlots,obstructingGear,separateLayers} from './wardrobe/loadout.
 import {validFabrics} from './wardrobe/recovery.js'
 import {validate as validateWardrobe} from './wardrobe/wardrobe.js'
 import {validShelter} from './shelter-care.js'
+import {defence,soundHealth,builtHealth,bracedHealth} from './camp/state.js'
+import {validRack} from './camp/rack-time.js'
+import {validCatchment} from './camp/rain.js'
+import {validPostRun} from './relief/book.js'
 import {validRules} from './world-rules.js'
+import {validRunStart} from './replay-start.js'
 import {gameFormat} from './saves.js'
 import {freeOfSessionState} from './session-state.js'
 import {validCondition} from './wellbeing.js'
@@ -26,7 +36,9 @@ import {usedSlots} from './packing.js'
 import {guns,weapons,loanSize} from './field-kit.js'
 import {opticChoices} from './weapon-design.js'
 import {MAX_INFECTED} from './horde.js'
-import {validInfectedState,validTraveller} from './infected-save.js'
+import {validSeries} from './horde-series.js'
+import {knownProfile,waveLimit} from './horde-rules.js'
+import {validInfectedState,validTraveller,validVault,validDescent} from './infected-save.js'
 import {cars} from './car-models.js'
 import {validSetup} from './tuning.js'
 import {validFleet} from './boats/records.js'
@@ -35,6 +47,9 @@ import {validDNA} from './dna-format.mjs'
 import {outfits} from './survivor.js'
 import {outfits as professions} from './professions.js'
 import {lastRound} from './round-stories.js'
+import {validFirstLight} from './first-light-story.js'
+import {validPassbook} from './crew/passbook.js'
+import {validTickets} from './passenger/stubs.js'
 import {validAttire} from './wardrobe/encounters.js'
 import {ownsOutfit} from './wardrobe/costume-loot.js'
 import {validBar} from './action-bar.js'
@@ -92,23 +107,35 @@ function validRound(a){
 
 // IndexedDB can contain values that would never pass through a JSON file.
 // Local snapshots can also have absent optional properties and shared points.
-function checkTree(v,path=new Set(),depths){
+function checkTree(v,path=new Set(),depths,local=false){
   if(v==null||typeof v==='boolean'||typeof v==='string'||Number.isFinite(v))return
   check((record(v)||Array.isArray(v))&&path.size<=64&&!path.has(v),'saved values')
   // Reusing a checked subtree is safe only at the same or a shallower
   // depth. The same value nested in a longer path could exceed the limit.
   if(depths?.get(v)>=path.size)return
   path.add(v)
-  if(Array.isArray(v))for(const item of v){
-    check(item!==undefined,'list entries')
-    checkTree(item,path,depths)
+  // Only a local structured clone can contain explicit undefined fields.
+  // Rebuild just the branches that differ from their portable form. Never
+  // shift a list, fill a hole, or modify the checkpoint being reviewed.
+  let copy
+  if(Array.isArray(v))for(let i=0;i<v.length;i++){
+    check(v[i]!==undefined,'list entries')
+    const item=checkTree(v[i],path,depths,local)
+    if(item){copy??=v.slice();copy[i]=item}
   }
   else for(const key of Object.keys(v)){
     check(id(key),'record names')
-    checkTree(v[key],path,depths)
+    if(local&&v[key]===undefined){
+      copy??={...v}
+      delete copy[key]
+    }else{
+      const item=checkTree(v[key],path,depths,local)
+      if(item){copy??={...v};copy[key]=item}
+    }
   }
   path.delete(v)
   depths?.set(v,path.size)
+  return copy
 }
 
 // These two retired items are still migrated by upgradeKit, including
@@ -188,6 +215,8 @@ function checkTransport(s){
   const pose=v=>record(v)&&point(v.p)&&direction(v.u)&&finite(v,'yaw','y')
   for(const [key,v] of entries(vehicles,'vehicles')){
     check(pose(v)&&v.id===key&&integer(v.model,0,cars.length-1),'vehicle position or model')
+    if(v.roadKeeper!==undefined)check(typeof v.roadKeeper==='string'&&/^(?:host|guest(?:[2-9]|[1-9]\d|1\d\d)?)$/.test(v.roadKeeper),'vehicle keeper')
+    if(v.mount!==undefined)check(validMount(v),'mounted weapons')
       if(v.motorSeed!==undefined)check(seedLabel(readOrder(key.slice(key.lastIndexOf('~')+1)),v.motorSeed),'vehicle seed')
     if(key.includes('~EB1-')){
       check(isBike(v)&&!v.tow&&!v.tumble,'bike build')
@@ -219,11 +248,17 @@ function checkTransport(s){
   for(const [key,v] of entries(s.wreckage||{},'wreckage'))check(pose(v)&&v.id===key,'wreck position')
   if(s.roadLife!==undefined)check(validRoadLife(s),'street traffic')
   if(s.driving!=null)check(id(s.driving)&&Object.hasOwn(vehicles,s.driving),'driven vehicle')
+  if(s.tickets!==undefined)check(s.mode!=='horde'&&validTickets(s.tickets),'passenger tickets')
+  if(s.roadReturn!=null){
+    const r=s.roadReturn
+    check(record(r)&&id(r.id)&&r.id.length<=512&&Object.hasOwn(vehicles,r.id)&&point(r.p)&&Object.keys(r).length===2,'roadside return')
+  }
   check(validFleet(s),'boats and helm')
   const planes=new Set()
   for(const v of list(s.planes??[],'aircraft')){
     check(record(v)&&id(v.id)&&!planes.has(v.id)&&typeof v.type==='string'&&Object.hasOwn(airframes,v.type)&&
       integer(v.paint,0,liveries.length-1)&&point(v.p)&&finite(v,'yaw','y','v','bank','pitch','climb','throttle'),'aircraft')
+    if(v.mount!==undefined)check(validMount(v),'mounted weapons')
     if(v.taxi!=null)check(list(v.taxi,'taxi route').every(point),'taxi route')
     planes.add(v.id)
   }
@@ -232,6 +267,34 @@ function checkTransport(s){
     const f=s.flight
     check(record(f)&&!s.driving&&point(f.origin)&&within(f.y,-12000,32000)&&Number.isFinite(f.clock)&&within(f.scale,.125,4),'noclip position')
   }
+}
+
+// The player's boarding pose is transient. A companion can still be
+// walking round the car or working its door on the first resumed tick.
+function checkCompanionMotion(a,vehicles){
+  const {vault,descent,board:b,approach}=a
+  for(const k of ['joined','follow','settled','travel','air'])
+    if(a[k]!==undefined)check(typeof a[k]==='boolean','companion state')
+  for(const k of ['speed','attack','stagger','wait','shield','vertical','immersion','damp','stuck'])
+    if(a[k]!=null)check(Number.isFinite(a[k]),'companion movement')
+  if(a.support!=null)check(id(a.support),'companion support')
+  if(vault!=null)check(!descent&&record(vault)&&validVault(vault,point,id),'companion climb')
+  if(descent!=null)check(record(descent)&&validDescent(descent,point),'companion descent')
+  if(approach!=null&&approach!==false)check(a.ride&&!b&&Array.isArray(approach)&&
+    approach.length>0&&approach.every(point),'companion approach')
+  if(b!=null){
+    check(record(b)&&id(b.id)&&Object.hasOwn(vehicles,b.id)&&(!a.ride||a.ride===b.id)&&
+      typeof b.exit==='boolean'&&[-1,1].includes(b.side)&&point(b.p)&&point(b.goal)&&
+      finite(b,'y','yaw','travel','distance','elapsed','duration')&&b.travel>0&&b.duration>0&&b.distance>=0,
+    'companion boarding')
+    if(b.mount!=null)check(Array.isArray(b.mount)&&b.mount.length===4&&b.mount.every(Number.isFinite),'companion door')
+    if(b.limit!==undefined)check(Number.isFinite(b.limit)&&b.limit>0&&b.limit<=1.18,'companion door travel')
+    if(b.sidecar!==undefined)check(b.sidecar===true&&b.side===1&&point(b.walk)&&Number.isFinite(b.direction),'companion sidecar')
+    if(b.path!=null)check(Array.isArray(b.path)&&b.path.length>0&&b.path.every(s=>point(s?.a)&&point(s.b)&&
+      finite(s,'yaw','length','from')&&s.length>0),'companion boarding route')
+  }
+  for(const step of list(a.trail,'companion trail'))check(point(step?.p)&&Number.isFinite(step.y)&&
+    (step.over==null||direction(step.over)),'companion trail')
 }
 
 function checkActors(s,checked,wounds){
@@ -278,7 +341,13 @@ function checkActors(s,checked,wounds){
     check(record(r)&&integer(r.number,1)&&integer(r.size,0,MAX_INFECTED)&&typeof r.cleared==='boolean'&&
       Number.isFinite(r.start)&&(r.remaining===undefined||integer(r.remaining,0,r.size)),'round')
     if(s.mode==='horde')check(living<=r.size&&(!r.cleared||!living&&r.size>0)&&
-      (r.size>0||!enemies.length),'Horde count')
+      (r.size>0||!enemies.length)&&(r.remaining===undefined||!enemies.length&&(!r.cleared||!r.remaining)),'Horde count')
+    if(s.mode==='horde')check(within(r.start,0,s.time)&&(r.duration===undefined||
+      r.cleared&&within(r.duration,0,s.time-r.start+1e-6)),'round time')
+    if(r.profile!==undefined)check(s.mode==='horde'&&knownProfile(r.profile)&&
+      r.size<=waveLimit(r.profile,r.number),'Horde profile')
+    if(r.series!==undefined)check(s.mode==='horde'&&validSeries(r,s.time,MAX_INFECTED,point,s)&&
+      r.series.down+(r.remaining??living)<=r.size,'Horde series')
     if(r.origin!==undefined)check(integer(r.origin,0,s.wave),'wave origin')
     if(r.travellers!==undefined){
       check(s.mode==='horde'&&!enemies.length&&list(r.travellers,'travellers').length===r.remaining,'travellers')
@@ -296,9 +365,10 @@ function checkActors(s,checked,wounds){
       point(a.p)&&point(a.velocity)&&finite(a,'y','yaw')&&within(a.health)&&point(a.post?.p)&&point(a.home?.p),'companion')
     if(a.ride!=null)check(id(a.ride)&&Object.hasOwn(s.vehicles,a.ride),'companion vehicle')
     if(a.foe!=null)check(point(a.foe),'companion target')
-    check(validRound(a),'companion history')
+    checkCompanionMotion(a,s.vehicles)
+    check(validRound(a)&&validFirstLight(a,{record,point,integer,text}),'companion history')
+    check(validPassbook(a,point),'companion passbook')
     if(a.bag!==undefined)inventory(a.bag,'companion inventory')
-    for(const step of list(a.trail,'companion trail'))check(point(step?.p)&&Number.isFinite(step.y),'companion trail')
   }
 }
 
@@ -308,7 +378,19 @@ function checkWorld(s){
     const n=s.navigation
     check(record(n)&&point(s.marker)&&point(n.origin)&&typeof n.regional==='boolean'&&
       ['walk','drive','cycle','wheelchair','park','transit','stepTransit','parkTransit','stepParkTransit'].includes(n.mode)&&
-      integer(n.cursor)&&Object.keys(n).every(k=>['origin','mode','cursor','regional','floors','stops'].includes(k)),'directions')
+      integer(n.cursor)&&Object.keys(n).every(k=>['origin','mode','cursor','regional','floors','stops','ground','meeting','road'].includes(k)),'directions')
+    if(n.meeting!==undefined)check(Number.isSafeInteger(n.meeting)&&n.meeting>0&&n.mode==='walk'&&!n.regional&&
+      n.ground===undefined&&n.floors===undefined&&n.stops===undefined&&n.cursor===0,'meeting walk')
+    if(n.ground!==undefined)check(['post','camp','road'].includes(n.ground)&&n.mode==='walk'&&!n.regional&&
+      n.floors===undefined&&n.stops===undefined&&n.cursor===0,'ground walk')
+    if(n.road!==undefined||n.ground==='road'){
+      const r=n.road
+      check(n.ground==='road'&&record(r)&&Object.keys(r).every(k=>['job','id','tail'].includes(k))&&id(r.id)&&r.id.length<=512&&
+        ['back','wreck','donor','counter','park'].includes(r.job),'road walk')
+      if(r.tail!==undefined)check(Array.isArray(r.tail)&&r.tail.length>0&&
+        r.tail.length<=({wreck:2,donor:1,back:0})[r.job]&&r.tail.every(k=>id(k)&&k.length<=512)&&
+        new Set([r.id,...r.tail]).size===r.tail.length+1,'road stops')
+    }
     if(n.floors!==undefined)check(['walk','wheelchair'].includes(n.mode)&&record(n.floors)&&
       Object.keys(n.floors).length===2&&[-1,0,1].includes(n.floors.startLevel)&&
       [-1,0,1].includes(n.floors.endLevel),'destination floor')
@@ -317,6 +399,7 @@ function checkWorld(s){
       n.stops.every(k=>typeof k==='string'&&k.length<=4096),'journey stops')
   }
   if(s.route!=null)check(list(s.route,'route').every(point),'route')
+  if(s.support!=null)check(id(s.support),'surface support')
   if(s.floor!=null)check(id(s.floor.id)&&(Number.isFinite(s.floor.y)||Number.isFinite(s.floor.above)),'saved floor')
   if(s.mission!=null){
     const m=s.mission
@@ -344,9 +427,13 @@ function checkWorld(s){
     check(id(b?.id)&&point(b.p)&&direction(b.u)&&Number.isFinite(b.y),'camp position')
     check(!built.has(b.id),'duplicate camp structure')
     built.add(b.id)
+    if(b.ratedHealth!==undefined)check(defence(b)&&integer(b.ratedHealth,soundHealth,builtHealth)&&
+      b.ratedHealth%5===0&&integer(b.hp,1,bracedHealth),'camp defence health')
     if(b.door){check(!sealed.has(b.door),'duplicate door boards');sealed.add(b.door)}
     if(b.type==='collector')check(within(b.litres,0,7),'barrel capacity')
+    if(b.catchment!==undefined)check(b.type==='collector'&&validCatchment(b.catchment),'barrel catchment')
     if(b.type==='fire')check(Number.isFinite(b.until),'campfire expiry')
+    if(b.rack!==undefined)check(validRack(b),'camp drying rack')
     if(b.type==='stash')check(b.storage===true&&Object.hasOwn(s.cache,b.id),'camp storage')
     if(b.type==='plot'){
       if(b.crop!==undefined)check(!b.pear&&typeof b.crop==='string'&&seasonalCrop(b.crop),'seasonal crop')
@@ -356,7 +443,7 @@ function checkWorld(s){
     }
     if(b.type==='patch')check(id(b.pane)&&within(b.span,.01,128)&&within(b.rise,.01,128),'window patch')
     else if(b.type==='board')check(id(b.door),'door boards')
-    else check(id(b.type)&&items[b.type]?.place&&['w','d','h'].every(k=>within(b[k],.01,128)),'camp dimensions')
+    else check(id(b.type)&&b.type!=='coldFire'&&items[b.type]?.place&&['w','d','h'].every(k=>within(b[k],.01,128)),'camp dimensions')
   }
   for(const d of list(s.drops,'dropped supplies')){
     check(id(d?.id)&&point(d.p)&&Number.isFinite(d.y)&&occupation(d.outfit),'dropped supplies')
@@ -367,6 +454,7 @@ function checkWorld(s){
   if(s.homePin!=null)check(point(s.homePin.p),'home location')
   for(const k of ['finds','prints'])for(const e of list(s[k]??[],k)){
     check(point(e?.p)&&(e.target==null||point(e.target.p)),k)
+    if(k==='prints'&&e.frame!==undefined)check(s.prints.length<=printLimit&&validPrint(e.jpeg)&&validPhotoFrame(e.frame),k)
     if(e.target?.goods!==undefined)inventory(e.target.goods,'parcel contents')
   }
   check(list(s.open,'open doors').every(id),'open doors')
@@ -378,6 +466,13 @@ export function validateSurvivor(state,seed=state?.seed){
   return validate(state,seed)
 }
 
+// Validate the unmodified input first. Omission must never hide a missing
+// inventory quantity or other required value. Recheck a migrated copy
+// before it can replace simulation defaults or go to the native writer.
+export function validateLocalCheckpoint(state,seed=state?.seed){
+  return validate(state,seed,undefined,true)
+}
+
 // A dedicated checkpoint contains repeated references to the same actor
 // and world data. No validation result survives this synchronous pass.
 export function validateSurvivors(states,seed){
@@ -385,15 +480,17 @@ export function validateSurvivors(states,seed){
   for(const s of states)validate(s,seed,cache)
 }
 
-function validate(state,seed,cache){
+function validate(state,seed,cache,local=false){
   check(record(state),'the save file')
   if(state.format!==gameFormat)throw Error('Unsupported survivor format. Use the version of Elsewhere 3D that created this save.')
   check(freeOfSessionState(state),'session state')
-  checkTree(state,undefined,cache?.depths)
+  const copy=checkTree(state,undefined,cache?.depths,local)
   check(text(seed)&&seed===state.seed&&seed===seed.trim()&&seed.length<=80&&!/[\r\n]/.test(seed),'world seed')
   check(['survival','explore','horde'].includes(state.mode),'game mode')
   if(state.swimming!==undefined)check(state.swimming===true,'swimming')
+  if(state.militaryStart!==undefined)check(state.militaryStart===true&&state.mode==='survival'&&seed==='Halcyon','military start')
   if(state.nightfall!==undefined)check(state.nightfall===true&&state.mode==='survival'&&seed==='Halcyon','nightfall start')
+  if(state.runStart!==undefined)check(record(state.runStart)&&validRunStart(state),'original start')
   if(state.rules!==undefined)check(state.mode==='survival'&&validRules(state.rules),'survival settings')
   check(integer(state.nonce)&&text(state.town),'survivor identity')
   if(state.slot!==undefined)check(typeof state.slot==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(state.slot),'save slot')
@@ -401,7 +498,15 @@ function validate(state,seed,cache){
   if(state.dna!==undefined)check(validDNA(state.dna),'survivor DNA')
   if(state.outfit!==undefined)check(id(state.outfit)&&Object.hasOwn(outfits,state.outfit),'outfit')
   check(point(state.p)&&(state.centre===undefined||point(state.centre))&&finite(state,'yaw','camYaw','pitch'),'survivor position')
+  // A bad shoulder multiplier can invalidate the camera before the
+  // survivor has even moved. Older saves can omit either preference.
+  if(state.shoulder!==undefined)check(state.shoulder===1||state.shoulder===-1,'camera shoulder')
+  if(state.skyYaw!==undefined)check(Number.isFinite(state.skyYaw),'camera heading')
   check(finite(state,'time','clock')&&state.time>=0&&state.clock>=0,'world time')
+  if(state.alarm!==undefined)check(integer(state.alarm,-1,1439),'watch alarm')
+  if(state.lastPlayed!==undefined)check(Number.isFinite(state.lastPlayed),'playback time')
+  if(state.skills!==undefined)for(const [,value] of entries(state.skills,'skills'))
+    check(Number.isFinite(value)&&value>=0,'skill progress')
   if(state.lures!==undefined){
     const lures=list(state.lures,'noise lures')
     check(lures.length<=8&&lures.every((e,i)=>record(e)&&point(e.p)&&within(e.y,-12000,32000)&&
@@ -414,6 +519,7 @@ function validate(state,seed,cache){
   if(state.tradeskills!==undefined)check(validStudy(state.tradeskills),'trades')
   if(state.trailPack!==undefined)check(state.mode!=='horde'&&validPack(state.trailPack,state.seed),'trail pack')
   if(state.shelter!==undefined)check(state.mode==='survival'&&validShelter(state.shelter,state),'shelter')
+  if(state.postRun!==undefined)check(state.mode==='survival'&&validPostRun(state.postRun,state.clock),'relief posts')
   if(state.finishedShelves!==undefined)for(const [key,day] of entries(state.finishedShelves,'household jobs')){
     check(key.endsWith('/shelf')&&Object.hasOwn(state.cache||{},key)&&
       integer(day,1,1+Math.floor(state.clock/1440)),'household jobs')
@@ -421,17 +527,21 @@ function validate(state,seed,cache){
   if(state.bleed!==undefined)check(within(state.bleed,0,4),'bleeding')
   for(const k of ['wet','rain','snow','packSnow'])if(state[k]!==undefined)check(within(state[k],0,1),k)
   for(const k of ['notes','serial','wave','kitRevision'])if(state[k]!==undefined)check(integer(state[k]),k)
-  for(const k of ['crouch','walkView','torch','testKit','issuedCamp','cockpit','telemetry','telemetryKnown'])
+  for(const k of ['crouch','walkView','torch','testKit','issuedCamp','cockpit','telemetry','telemetryKnown','bikeTelemetry'])
     if(state[k]!==undefined)check(typeof state[k]==='boolean',k)
   for(const k of ['stamina','food','water','energy','warmth','mood','pain','infection','illness','charge'])
     if(state[k]!==undefined)check(within(state[k]),k)
-  for(const k of ['skills','killed','doorDamage','crashed','perishable','storedExpiry','brokenPanes','breaks','prepared',
+  for(const k of ['killed','doorDamage','crashed','perishable','storedExpiry','brokenPanes','breaks','prepared',
     'sightings','livestock','shopVisits','trades','garages','caravans','wreckage','deck','salvaged'])
     if(state[k]!==undefined)check(record(state[k]),k)
   const stats=state.stats
   if(state.shopping!==undefined)check(validList(state.shopping,state.mode),'shopping list')
   if(state.keepsakes!==undefined)check(validKeepsakes(state.keepsakes,point),'keepsakes')
+  if(state.localStories!==undefined)check(state.mode!=='horde'&&validStories(state.localStories,point),'local stories')
+  if(state.trailBoxes!==undefined)check(state.mode!=='horde'&&validBoxes(state.trailBoxes,point,state.mode),'trail boxes')
   if(state.fieldNotes!==undefined)check(validNotes(state.fieldNotes,point),'field notes')
+  if(state.occupationBook!==undefined)check(validOccupationBook(state.occupationBook),'infected field guide')
+  if(state.occupationRewards!==undefined)check(validRecoveries(state.occupationRewards),'specialist rewards')
   if(stats?.archivedParcels!==undefined)check(integer(stats.archivedParcels),'parcel statistics')
   if(stats?.broadcast!==undefined)check(integer(stats.broadcast,0,Math.floor(state.clock/360)),'local radio')
   check(record(stats)&&['kills','searched','built','crafted'].every(k=>integer(stats[k]))&&
@@ -443,5 +553,5 @@ function validate(state,seed,cache){
   checkTransport(state)
   checkActors(state,cache?.actors,cache?.wounds)
   checkWorld(state)
-  return state
+  return copy?validateSurvivor(copy,seed):state
 }

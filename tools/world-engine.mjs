@@ -1,5 +1,6 @@
 import {Worker} from 'node:worker_threads'
 import {Game} from '../src/game.js'
+import {applyMountInput} from '../src/mount-wire.js'
 import {validDNA} from '../src/dna-format.mjs'
 import {validSeat} from '../src/shared-state.js'
 import {partition} from './population-grid.mjs'
@@ -72,6 +73,7 @@ function ring(p){
 function update(g,controls,dt){
   const {paused,camYaw,pitch,input}=controls
   const state=paused||g.passenger||g.helmSeat>0?{...neutral,jump:!!g.helm}:{...neutral,...input}
+  if(controls.mount||paused&&g.gunner)applyMountInput(g,controls,state,performance.now())
   if(Number.isFinite(camYaw))g.camYaw=camYaw
   if(Number.isFinite(pitch))g.pitch=pitch
   g.focus=!!(state.focus&&!g.driving&&!g.pilot&&!g.helm&&!g.seat)
@@ -81,6 +83,7 @@ function update(g,controls,dt){
   // next network packet. Driving uses jump as a held parking brake.
   if(input){
     input.tap=input.shove=false
+    if(input.mountCycle||input.mountLoad)input.mountCycle=input.mountLoad=false
     if(paused||!g.driving&&!g.helm)input.jump=false
   }
 }
@@ -321,7 +324,7 @@ export class WorldEngine{
         return null
       }
       if(this.loading.get(role)!==ticket||!check()||g.dead||g.driving||g.passenger||g.pilot||g.helm)return null
-      if(destination.trip&&(canTravel(g,destination.trip)||!finishTrip(g,destination.trip)))return null
+      if(destination.trip&&(canTravel(g,destination.trip)||!finishTrip(g,destination.trip,destination)))return null
       const peer=this.games.get(otherRole(role))
       if(peer?.streetOwner===g){
         this.independentTraffic(peer,true)

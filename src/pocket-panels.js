@@ -1,6 +1,7 @@
 import {at as point,basis,scale} from './geo.js'
 import {T,STRIDE} from './mesh.js'
 import {openAmount} from './interaction.js'
+import {pocketTrim} from './door-view/hardware.js'
 
 const lining=0x424846,seal=0x242a29
 const paint=[0x35575a,0x667064,0xb39870,0x6b4344]
@@ -78,7 +79,7 @@ export function viewer(m,f,at,x,z){
   m.observe?.(start,'peephole')
 }
 
-export function pocketLeaf(m,f,coarse,motion){
+export function pocketLeaf(m,f,coarse,motion,room){
   const at=basis(f.p,f.u),first=m.n
   const {finish,tone}=f,ward=finish==='clinical',wet=finish==='wet',screen=finish==='lattice'
   const wood=finish==='walnut'?scale(grain[tone],.68):grain[tone]
@@ -115,7 +116,10 @@ export function pocketLeaf(m,f,coarse,motion){
         for(const k of [-1,1])face(k*(w/2-.018),.041,.021,.022,1.988,trim)
       }
       if(lead)fingerPull(m,f,at,f.w/2-.074,z)
-      if(lead&&(f.role==='apartment'||f.role==='studioApartment'))viewer(m,f,at,x,z)
+      if(lead&&(f.role==='apartment'||f.role==='studioApartment')){
+        viewer(m,f,at,x,z)
+        if(room)pocketTrim(m,f,room)
+      }
     }
     motion?.push({f,start,end:m.n,travel:lead?f.travel:f.travel/2,open:0})
   }

@@ -2,9 +2,12 @@ import {add,clamp,decay,dist,facing,normal,turn} from '../geo.js'
 import {driveControls} from '../drive-input.js'
 import {electrics} from '../vehicle-electrics.js'
 import {looseStep} from '../car-impact.js'
+import {coastRecording,captureStep} from '../crash/record.js'
+import {brushBike} from '../car-pair.js'
 import {cargoWeight} from '../items.js'
 import {coachPlan} from '../coach/plan.js'
-import {contactPlane,settleBike,advanceBike} from './contact.js'
+import {contactPlane,settleBike,advanceBike,sidecarLoad} from './contact.js'
+import {roadDirt} from '../road-dirt.js'
 import {pedalForce,throttleForce,energyUse} from './transmission.js'
 
 const approach=(a,b,d)=>a+clamp(b-a,-d,d)
@@ -62,13 +65,13 @@ function propel(g,v,p,road,controls,kg,dt){
   }else if(p.electric)v.regen=0
   steer(v,p,road,controls.steer,dt)
 }
-function roll(g,v,p,dt){
+function roll(g,v,p,dt,brush){
   if(Math.abs(v.v)<.0001){v.v=0;return 0}
   const travelled=v.v*dt,angle=v.spin*dt
   const mid=v.yaw+angle*.5,u=facing(mid)
   const next=add(add(v.p,u,travelled),normal(u),p.base*angle*.5)
   const old=v.p
-  if(!advanceBike(g,v,p,next,facing(v.yaw+angle)))return 0
+  if(!advanceBike(g,v,p,next,facing(v.yaw+angle),brush))return 0
   v.yaw+=angle
   const actual=Math.min(Math.abs(travelled),dist(v.p,old))
   const sign=Math.sign(travelled)
@@ -94,16 +97,21 @@ export function rideStep(g,input,dt){
   if(p.pedal&&input.pad?.slow)controls.slow=!!input.slow
   const occupied=p.sidecar&&(g.partner?.ride===v.id||g.passengerOf?.(v.id))
   const kg=p.kg+(occupied?148:74)+g.load+cargoWeight(g,'boot/'+v.id)
+  const share=p.sidecar?sidecarLoad(p,kg,occupied):0
+  const brush=(deck,pt,u,l,w)=>brushBike(g,v,deck,kg,pt,u,l,w)
   const initial=v.yaw
   const n=Math.max(1,Math.ceil(dt*clamp(Math.abs(v.v)*3.1,120,320))),step=dt/n
-  let road=contactPlane(g.space,v,p,g),metres=0
+  const capture=g.rolling.size&&coastRecording(g,dt,n)
+  let road=contactPlane(g.space,v,p,g,share),metres=0
   v.lateral=v.slip=v.skid=v.burnout=0
   for(let i=0;i<n;i++){
     propel(g,v,p,road,controls,kg,step)
-    const travel=roll(g,v,p,step)
+    const travel=roll(g,v,p,step,brush)
+    if(travel||v.dirt)roadDirt(g,v,road,travel,step)
     metres+=travel
     if(g.rolling.size){g.space.reposition(v);looseStep(g,step)}
-    if(travel)road=contactPlane(g.space,v,p,g)
+    if(capture)captureStep(capture,g,capture.car)
+    if(travel)road=contactPlane(g.space,v,p,g,share)
   }
   settleBike(g.space,v,p,road)
   v.springY=v.y+v.ride

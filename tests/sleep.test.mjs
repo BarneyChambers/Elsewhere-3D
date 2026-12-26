@@ -138,6 +138,31 @@ test('detects incoming exposure and advanced infection during short rests',()=>{
   assert.equal(b.sleep(30),0)
 })
 
+test('cold fingers can warm beside a lit fire. When the last ember goes out, wake before exposure',()=>{
+  const g=world({testKit:false})
+  g.warmth=0;g.health=7;g.bag={fire:1}
+  assert.equal(g.sleep(30),0)
+  assert(g.use('fire'))
+  const [fire]=g.structures
+  fire.until=g.clock+4.25
+  assert.equal(g.sleep(30),4.25)
+  assert.equal(g.clock,fire.until)
+  assert(Math.abs(g.warmth-4.25*.27)<1e-8)
+  assert.match(g.messages.at(-1).text,/Woke.*cold/)
+  assert.equal(g.sleep(30),0)
+})
+
+test('one long rest and shorter naps repay the same energy from exhaustion or partial fatigue',()=>{
+  for(const initial of [0,1,8,45,90]){
+    const a=bedroom(),b=bedroom()
+    a.energy=b.energy=initial
+    assert.equal(a.sleep(240),240)
+    for(let i=0;i<8;i++)assert.equal(b.sleep(30),30)
+    assert(Math.abs(a.energy-b.energy)<1e-8)
+    assert(Math.abs(a.energy-Math.min(100,initial+240*.186))<1e-8)
+  }
+})
+
 test('unsafe attempts do not heal, drain needs, or advance the clock',()=>{
   for(const state of [{health:0},{bleed:1},{food:0},{water:0},{illness:80},{infection:100},{enemies:[{hp:1,p:[0,0]}]}]){
     const g=bedroom()

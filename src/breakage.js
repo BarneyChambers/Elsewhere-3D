@@ -63,7 +63,7 @@ export function breakThrough(g,v,tune,c,speed,wx,wz){
   const cost=2*energy*inverse/kg
   if(speed*speed<cost)return 0
   const code=(Math.round(Math.atan2(-wz,-wx)*128/Math.PI)&255)+(Math.round(Math.min(speed,60)*4)<<8)
-  if(s.lamp)g.sound('clang',s.a,.96)
+  if(s.lamp)g.sound('clang',s.a,.96,v.y)
   else if(s.tree)fellTree(g,d,s,v,speed,[-wx,-wz],tune.halfWidth)
   else if(prop)dislodge(g,d,prop,code,v)
   else{
@@ -86,18 +86,18 @@ export function breakThrough(g,v,tune,c,speed,wx,wz){
   const loss=hit*(kind==='rail'?9.6:green?3.4:6.8)*(1+speed*speed/625)
   if(s.lamp||s.tree){
     if(s.tree){
-      g.sound('snapFence',p,.68+hit)
-      g.sound('splinter',p,.53+hit)
-    }else g.sound('crash',p,.38+hit*.38)
+      g.sound('snapFence',p,.68+hit,v.y)
+      g.sound('splinter',p,.53+hit,v.y)
+    }else g.sound('crash',p,.38+hit*.38,v.y)
     if(driver)g.carImpact={id:v.id,time:g.time,speed,p,y:v.y+.56,out:[wx,wz],x:c.x,z:c.z,intensity:hit,tree:!!s.tree}
   }else if(prop){
-    g.sound(prop.key==='box'?'splinter':'tumbling',p,.71+hit)
-    g.sound(prop.key==='hydrant'?'clang':'suspension',p,.53+hit)
+    g.sound(prop.key==='box'?'splinter':'tumbling',p,.71+hit,v.y)
+    g.sound(prop.key==='hydrant'?'clang':'suspension',p,.53+hit,v.y)
   }else{
-    g.sound(green?'brush':'snapFence',p,.68+hit)
-    g.sound(green?'suspension':'splinter',p,.53+hit)
+    g.sound(green?'brush':'snapFence',p,.68+hit,v.y)
+    g.sound(green?'suspension':'splinter',p,.53+hit,v.y)
   }
-  g.horde.hear(p,(green?16:39)+49*hit,1.1)
+  g.horde.hear(p,(green?16:39)+49*hit,1.1,false,v.y,null,v.id)
   if(driver){
     v.heaveSpeed=(v.heaveSpeed||0)-hit*.33
     v.pitchRate=(v.pitchRate||0)+hit*c.nx

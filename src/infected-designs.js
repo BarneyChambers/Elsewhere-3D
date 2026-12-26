@@ -297,6 +297,29 @@ function headwear(key,top,trim,crown,brim,box){
       cap(key==='cycle'?trim:top)
       if(key==='visor'||key==='cycle')glasses(key==='cycle'?ink:slate)
       break
+    // Keep the face guard in the first box, the only head detail
+    // sampled by all three crowd meshes. All heights use the eye pivot.
+    case 'support':
+      crown(0,99,-6,253,165,293,top,.754)
+      brim(0,42,-1,264,39,310,ink,.96)
+      box(0,49,151,115,39,22,ink)
+      box(0,-33,13,265,125,68,top)
+      box(0,-31,18,273,61,49,ink)
+      break
+    case 'blast':
+      crown(0,27,4,334,372,351,top,.737)
+      brim(0,-143,-2,397,63,419,trim,.859)
+      box(0,5,179,262,183,44,0x3c514e)
+      box(0,13,23,358,155,149,top)
+      box(0,-116,181,132,38,31,ink)
+      break
+    case 'engineer':
+      crown(0,13,6,294,317,327,top,.924)
+      brim(0,-92,17,257,115,299,ink,.88)
+      box(0,3,165,217,78,46,0x465857)
+      box(0,-75,121,203,93,88,ink)
+      box(0,-91,161,69,88,31,trim)
+      break
     case 'shield':case 'comms':case 'hard':case 'brimhard':case 'fireman':case 'rescue':
       {
         const c=key==='fireman'?ruby:key==='rescue'?snow:key==='brimhard'?lemon:trim
@@ -341,7 +364,7 @@ function chestwear(key,top,trim,box){
     for(let i=0;i<3;i++)box(x+11*i,t+.013*i,0,5,37+i*4,5,i===1?c:ink,-.064*i)
   }
   switch(key){
-    case 'cross':case 'knot':break
+    case 'cross':case 'knot':case 'plate':break
     case 'badge':patch(77,.573,29,36);box(77,.578,4,18,7,2,milk);break
     case 'pass':card();break
     case 'festival':card(-68,.562,ruby);break
@@ -420,6 +443,7 @@ function design(line){
 }
 
 export const designs=styles.map(design)
+export {patterns as uniformPatterns}
 // Restricted to the distant representation of a military outfit selected
 // by the encounter system. These are visual rows and have no loot IDs.
 export const fieldKits=[
@@ -428,6 +452,14 @@ export const fieldKits=[
   'FIELD-3 snow stone snow comms pockets kit gloves boots belt vest',
   'FIELD-4 slate ink slate comms pockets kit gloves boots belt vest'
 ].map(design)
+// Separate field kits for the three armoured presets. The first chest
+// piece and the back case remain visible in the cheapest shared band.
+// Front plates use width, sternum depth and the lower/upper torso levels.
+export const armouredKits={
+  48:{...design('FIELD-48 moss fir ink support plate ammoFrame gloves boots belt vest knees'),plate:[410,184,-.07,.873]},
+  49:{...design('FIELD-49 moss moss fir blast plate eodPack gloves boots pads quilt'),plate:[454,205,-.147,.967]},
+  60:{...design('FIELD-60 slate ink amber engineer plate powerPack gloves boots pads knees'),plate:[441,199,.06,.91]}
+}
 export const streetFlags=['short','trainers'].reduce((bits,key)=>bits|1<<patterns.indexOf(key),0)
 
 export const uniformCloth=weave(patterns)

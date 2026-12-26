@@ -11,6 +11,13 @@ export const infectedBuilds=[
 export const infectedRig=model=>(model-1)%infectedBuilds.length
 export const infectedFemale=rig=>infectedBuilds[rig].female
 
+// Heavy plate, a bomb suit or the engineer's full blast kit. A plain
+// vest, an occupation or a base address confers no bonus.
+export function heavyInfected(attire){
+  const preset=attire&1023
+  return preset===48||preset===49||preset===60
+}
+
 // Preserve the established random stream including yaw, alert and gait
 // rolls after these three. Two female and two male rigs are equiprobable.
 export function rollInfectedBody(r){

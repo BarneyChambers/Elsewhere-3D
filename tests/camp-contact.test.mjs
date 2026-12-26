@@ -9,6 +9,7 @@ import {finishTrip} from '../src/transit.js'
 import {vicinity} from '../src/vicinity.js'
 import {campContact,triggerSnare,campHint} from '../src/camp-contact.js'
 import {validateSurvivor} from '../src/survivor-save.js'
+import {campRequest,planCamp} from '../src/camp-plan.js'
 
 function site(divided=false){
   const t=flat()
@@ -129,12 +130,58 @@ test('each portable camp item has a single return and persistent or occupied sit
     }
     assert.ok(g.useBuild(s,true),type)
     assert.equal(g.useBuild(s,true),false)
-    assert.equal(g.bag[type],1)
+    const recovered=type==='fire'?'coldFire':type
+    assert.equal(g.bag[recovered],1)
     assert.equal(g.structures.length,0)
     g.camYaw=-1
-    assert.ok(g.use(type))
+    assert.ok(g.use(recovered))
+    assert.equal(g.structures[0].type,type)
     assert.notEqual(g.structures[0].id,s.id)
   }
+})
+
+test('a fire ring stays cold across repeated packing, dropping and a save until refuelled',()=>{
+  const g=site()
+  g.bag={wood:2,matches:1}
+  assert.ok(g.craft('fire'))
+  assert.ok(g.use('fire'))
+  assert.equal(g.activeFires.length,1)
+  assert.equal(g.atFire,true)
+  assert.equal(g.useBuild(g.structures[0],true),false)
+  assert(g.advance(420))
+  assert.equal(g.atFire,false)
+  assert(g.useBuild(g.structures[0],true))
+  assert.deepEqual(g.bag,{coldFire:1})
+  assert(g.drop('coldFire'))
+  const saved=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  const next=world({saved,testKit:false})
+  next.readyAtSpawn(true)
+  const ring=next.drops.find(f=>next.cache[f.id]?.coldFire)
+  assert.equal(next.transfer(ring,'coldFire'),1)
+  const before=next.skills.craft
+  for(let i=0;i<4;i++){
+    assert.ok(next.use('coldFire',{placement:campRequest(planCamp(next,'coldFire'))}))
+    const hearth=next.structures[0]
+    assert.equal(hearth.type,'fire')
+    assert.equal(hearth.until,next.clock)
+    assert.equal(next.atFire,false)
+    assert.equal(next.activeFires.length,0)
+    assert.match(campHint(next,hearth),/cold ring/)
+    next.useBuild(hearth)
+    assert.equal(next.atFire,false)
+    if(i<3)assert(next.useBuild(hearth,true))
+  }
+  assert.equal(next.skills.craft,before)
+  const lit=next.structures[0]
+  assert(next.give('wood'))
+  next.useBuild(lit)
+  assert.equal(next.bag.wood,undefined)
+  assert.equal(lit.until,next.clock+420)
+  assert.equal(next.atFire,true)
+  assert.equal(next.useBuild(lit,true),false)
+  const corrupt=structuredClone(next.snapshot())
+  corrupt.structures[0].type='coldFire'
+  assert.throws(()=>validateSurvivor(corrupt),/camp dimensions/)
 })
 
 test('boards ignore only their own leaf and unseal exactly once',()=>{

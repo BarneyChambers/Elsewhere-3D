@@ -1,15 +1,26 @@
 import {needsRelayPart} from './mission-rules.js'
 import {autoWear,items,weight} from './items.js'
-import {fits,roomFor} from './packing.js'
+import {fits,packingAfter,roomFor} from './packing.js'
+import {packAt} from './food/freshness.js'
+import {phrase} from './message-format.js'
 import {shoppingPlan} from './shopping.js'
 import {wornSlots} from './wardrobe/loadout.js'
 
 export const transferLimit=10000
 export const validAmount=n=>Number.isSafeInteger(n)&&n>=1&&n<=transferLimit
-export function transferPlan(g,source,contents,id,deposit=false){
+// Exact single takes can wear an item immediately. Bulk pickups and
+// stacks of two or more must fit as cargo, even with an empty wear slot.
+export function moveProjection(g,source,id,n,deposit=false){
+  g=packAt(g)
+  const wear=!deposit&&n===1&&autoWear(g,id,source)
+  const equip=wear?{...g.equip,[items[id].slot]:id}:g.equip
+  return {...packingAfter(g,{[id]:deposit?-n:n},equip),wear}
+}
+export function transferPlan(g,source,contents,id,deposit=false,budget){
   const blocked=reason=>({available:0,max:0,reason})
   if(!source||!contents||!Object.hasOwn(items,id))return blocked('Source unavailable')
   if(deposit&&!source.storage)return blocked('This container cannot store items')
+  g=packAt(g)
   const available=(deposit?g.bag:contents)[id]
   if(!Number.isSafeInteger(available)||available<1)return blocked('Item no longer available')
   let max=Math.min(available,transferLimit),reason=available>transferLimit?'Move up to '+transferLimit+' at once':''
@@ -19,18 +30,20 @@ export function transferPlan(g,source,contents,id,deposit=false){
       if(free<max){max=free;reason='Return borrowed items to the playtest rack'}
     }
     if(source.capacity&&items[id].weight>0){
-      const space=Math.max(0,Math.floor((source.capacity+.00001-weight(contents))/items[id].weight))
+      const space=Math.max(0,Math.floor((source.capacity+.00001-(budget?.storageLoad??weight(contents)))/items[id].weight))
       if(space<max){max=space;reason=source.companion?'Their pack is full':'Storage weight limit'}
     }
     // Stowing the last copy can also remove the worn bag and all its slots.
-    if(max===available&&roomFor(g,{[id]:-max})){
+    if(max===available&&items[id].slot&&g.equip[items[id].slot]===id&&roomFor(g,{[id]:-max})){
       max--
       reason='Empty some pockets before stowing worn gear'
     }
   }else{
-    const fit=fits(g,id,max)
+    const estimate=budget?.incoming?.(id,max)
+    let fit=estimate?.max??fits(g,id,max)
+    if(!fit&&autoWear(g,id,source)&&!moveProjection(g,source,id,1).reason)fit=1
     if(fit<max){
-      reason=roomFor(g,{[id]:fit+1})||'Backpack full'
+      reason=estimate?.max===fit?estimate.reason:roomFor(g,{[id]:fit+1})||'Backpack full'
       max=fit
     }
   }
@@ -41,16 +54,15 @@ export function transferPlan(g,source,contents,id,deposit=false){
 // silently collects fewer units after another survivor edits the stash.
 export function moveAmount(g,f,id,n,deposit=false){
   if(!validAmount(n)||!f||!Object.hasOwn(items,id))return 0
-  g.checkStorage(f.id)
-  if(!deposit&&n===1&&autoWear(g,id,f))return g.wearFrom(f,id,'auto')
+  g.prepareTransfer(f.id)
   const plan=transferPlan(g,f,g.cache[f.id],id,deposit)
   if(n>plan.max){
     g.message(!plan.available&&plan.reason?plan.reason:n>plan.available?'Quantity changed · '+plan.available+' available':plan.reason||'Choose a smaller quantity')
     return 0
   }
   const last=g.messages.at(-1)
-  const moved=g.transfer(f,id,n,deposit)
-  if(!moved&&last===g.messages.at(-1))g.message(g.coopWorld?'Waiting for supplies':'Move closer and try again')
+  const moved=!deposit&&n===1&&autoWear(g,id,f)?g.wearFrom(f,id,'auto'):g.transfer(f,id,n,deposit,true)
+  if(!moved&&last===g.messages.at(-1))g.message(g.coopWorld?.pending?.size?'Waiting for supplies':'Move closer and try again')
   return moved
 }
 
@@ -119,18 +131,31 @@ export function pickupOrder(g,sources,scope){
   return first.concat(rest,clothing)
 }
 
-export function takeContainer(g,f,scope){
-  if(!validScope(scope))return 0
-  g.checkStorage(f.id)
-  let moved=0,left=0
-  for(const [,id,n] of pickupOrder(g,[f],scope)){
-    const accepted=g.transfer(f,id,n)
+// Do not issue a denial for every row in a full pack. Keep the first
+// actionable limit, and do not count pending guest receipts as shortages.
+export function takeStacks(g,sources,scope){
+  let moved=0,left=0,reason=''
+  const pending=g.coopWorld?.pending
+  const before=pending?.size??0
+  for(const [f,id,n] of pickupOrder(g,sources,scope)){
+    const prior=g.messages.at(-1)
+    const block=roomFor(packAt(g),{[id]:1})
+    const accepted=block?0:g.transfer(f,id,n)
     moved+=accepted
     left+=n-accepted
+    if(accepted<n&&!reason)reason=block||(!accepted&&prior!==g.messages.at(-1)?g.messages.at(-1).text:roomFor(g,{[id]:1}))||'Source out of reach or empty'
   }
-  if(scope==='needed'&&g.coopWorld?.pending?.size)g.message('Waiting for supplies')
+  const waiting=pending?.size>before||scope==='needed'&&pending?.size
+  return {moved,left,reason,waiting}
+}
+
+export function takeContainer(g,f,scope){
+  if(!validScope(scope))return 0
+  g.prepareTransfer(f.id)
+  const {moved,left,reason,waiting}=takeStacks(g,[f],scope)
+  if(waiting)g.message('Waiting for supplies')
   else if(!moved&&!left)g.message(scope==='needed'?'Nothing on the list here':'No supplies left')
-  else if(left)g.message('Took '+moved+' · '+left+' left in '+(f.name||'storage'))
+  else if(left)g.message(phrase('inventory.leftIn','Took {moved} · {left} left in {source}',{moved,left,source:f.name||'storage'})+(reason?' · '+reason:''))
   else g.message('Took '+moved+' item'+(moved===1?'':'s'))
   return moved
 }

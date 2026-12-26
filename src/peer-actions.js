@@ -7,6 +7,9 @@ export function visualBoard(b){
   if(b.bike)return {...b}
   const {id,k,side,mount,sill,exit,p,y,goal,yaw,duration,travel,distance,elapsed,motion,hingeY,skin,path}=b
   const board={id,k,side,mount,sill,exit,p,y,goal,yaw,duration,travel,distance,elapsed,motion,hingeY,skin,path}
+  if(b.limit!=null)board.limit=b.limit
+  if(typeof b.exitClip==='boolean')board.exitClip=b.exitClip
+  if(b.sidecar)board.sidecar=true
   updateBoard(board)
   return board
 }
@@ -42,7 +45,8 @@ export function sampleAction(s,l,r,f,dt){
   if(l.vault||r?.vault){
     const v=l.vault||r.vault,next=r?.vault
     const progress=!l.vault?v.progress-(r.stamp-l.stamp)*.001*(1-f)/v.duration:
-      next&&next.progress>=v.progress?mix(v.progress,next.progress,f):v.progress+dt/v.duration
+      next&&(next.progress>=v.progress||v.kind==='ladder'&&next.kind==='ladder')?
+        mix(v.progress,next.progress,f):v.progress+dt/v.duration
     if(progress>=0&&progress<=1){
       s.vault={...v,progress}
       s.y=travelFrame(s,0).y

@@ -1,0 +1,70 @@
+/* A three-place order slip on the ordinary loot and recipe sheets. */
+.bakeCard,.ovenStrip{
+  --glaze:#f5d399;--tick:#bde2b2;--ticket:#f3e7c931;
+  min-width:0;overflow-wrap:anywhere;container-type:inline-size;
+  border:1px solid var(--ticket);border-inline-start:4px solid #be874f;
+  margin-bottom:16px;padding:9px 13px;background:#2d271e75;color:var(--paper)
+}
+.bakeCard summary,.sheet .bakeCard h3{cursor:pointer;color:var(--glaze);font-weight:700;font-size:1.12rem;padding:3px 0;min-height:28px}
+.sheet .bakeCard h3{cursor:default}
+.sheet .bakeCard :is(summary,h3){text-wrap:balance}
+.bakeCard summary small{font-size:.88em;font-weight:500;color:var(--paper);margin-inline-start:6px}
+.sheet .bakeCard p{margin:4px 0;color:var(--paper);font-size:.94rem}
+.sheet .bakeCard .bakeStorage{color:var(--glaze);font-weight:600}
+.bakeShelf{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin:7px 0;padding-block:5px;border-block:1px solid var(--ticket);font-size:.94rem}
+.bakeShelf>b{color:var(--glaze)}
+.bakeShelf ul{list-style:none;min-width:0;flex:1 1 16em;padding:0;margin:0}
+.bakeShelf li b{font-weight:600;margin-inline-end:5px;color:var(--glaze)}
+.sheet .bakeCard .bakeNote{border-top:1px dashed var(--ticket);margin-top:9px;padding-top:7px;color:#c8cabe}
+.trayRows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.trayRow{
+  display:flex;flex-direction:column;min-width:0;line-height:1.16;
+  background:#10151399;border:1px solid var(--ticket)
+}
+.trayRow span,.ovenStrip strong{min-width:0;overflow-wrap:anywhere}
+.trayRow button,.ovenStrip button{
+  min-width:0;overflow-wrap:anywhere;padding:6px 9px;line-height:1.13;
+  background:#3f3930;border:1px solid var(--ticket);font-weight:600;
+  color:var(--glaze);min-height:42px;font-size:1rem
+}
+.trayRow button.trayRecipe{
+  display:flex;align-items:center;gap:8px;min-height:60px;
+  background:#273432;color:var(--paper);text-align:start
+}
+.trayRecipe small,.ovenStrip strong small,.bakeCard summary small{font:500 .87rem/1.16 Barlow,Arial,sans-serif;letter-spacing:.01em;text-transform:none}
+.trayRecipe small,.ovenStrip strong small{display:block;color:var(--glaze);margin-top:3px}
+.trayRecipe .painted,.trayRecipe svg{width:43px;aspect-ratio:1;flex:none;display:block;background-size:contain;background-position:center;background-repeat:no-repeat}
+.trayRow>span{display:flex;align-items:center;gap:6px;padding:6px 10px;font-size:.93rem}
+.trayRow>span:nth-child(2){flex:1}
+.trayRow>span:last-child{color:#c8cabe}
+.trayRow.on>span{color:var(--tick)}
+.trayRow.on>span:last-child{min-height:42px;justify-content:center;background:#42653944}
+.trayRow>span svg,.ovenStrip svg{flex:none}
+.ovenStrip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 10px}
+.ovenStrip strong{font-weight:600;margin-inline-end:auto;line-height:1.12}
+.ovenStrip button{display:flex;gap:5px;align-items:center;justify-content:center}
+:is(.trayRow,.ovenStrip) button:is(:hover,:focus-visible){background:#59482f;border-color:var(--warm)}
+.bakeCard :is(button,summary):focus-visible,.ovenStrip button:focus-visible{outline:2px solid var(--warm);outline-offset:2px;z-index:1}
+@container (max-width:520px){
+  .trayRows{grid-template-columns:minmax(0,1fr);gap:5px}
+  .trayRow{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .trayRow .trayRecipe{grid-column:1;grid-row:1}
+  .trayRow>span:nth-child(2){grid-column:1/-1;grid-row:2}
+  .trayRow>:nth-child(3){grid-column:2;grid-row:1;max-width:6em}
+  .trayRow>span{padding:4px 6px}
+  .trayRow button.trayRecipe{min-height:50px;padding:5px}
+  .trayRecipe .painted,.trayRecipe svg{width:34px}
+  .ovenStrip button{font-size:.92rem;flex:1 1 26%}
+  .ovenStrip strong{flex:1 1 100%}
+  .ovenStrip strong small{display:inline-block;margin-inline-start:7px}
+}
+@container (max-width:280px){
+  .bakeCard summary small{display:block;margin:3px 0 0}
+  .trayRecipe .painted,.trayRecipe svg{display:none}
+  .trayRow>:nth-child(3){max-width:4.3em}
+  .ovenStrip button{flex:1 1 100%}
+}
+:root[data-contrast=high] :is(.bakeCard,.ovenStrip){
+  background:var(--ink);--glaze:var(--warm);--tick:white;--ticket:var(--line);border-color:var(--line)
+}
+:root[data-contrast=high] .bakeCard :is(.bakeNote,.trayRow>span){color:white}

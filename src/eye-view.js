@@ -76,15 +76,17 @@ export class EyeView {
     arms.bindMode=T.DetachedBindMode
     arms.bind(mesh.skeleton,mesh.bindMatrix)
     arms.frustumCulled=false;arms.matrixAutoUpdate=false
-    const prop=this.prop=new T.Mesh(source.geometry,source.material)
+    const prop=this.prop=new T.Mesh(source?.geometry||mesh.geometry,source?.material||mesh.material)
     prop.frustumCulled=false
     this.scene.add(arms,prop)
   }
   sync(view,g,dt){
     const {player,cam:eye,settings}=view
     const pose=player.fieldPose,id=g.equip.gun
-    this.active=!!(player.clothes&&!g.photo&&!g.talking&&visibleProp(g)&&pose.show&&!player.root.visible)
-    this.scoped=this.active&&view.lensPower>1
+    const service=player.service?.active&&!g.flight&&!g.glasses&&!g.board&&!g.driving&&!g.dead&&
+      !g.pilot&&!g.helm&&!g.trainTrip&&!g.passenger
+    this.active=!!(player.clothes&&!g.photo&&!g.talking&&!player.root.visible&&(service||visibleProp(g)&&pose.show))
+    this.scoped=this.active&&!service&&view.lensPower>1
     if(!this.active){
       this.sway=this.dip=this.obstructed=0
       this.lastYaw=g.camYaw;this.lastPitch=g.pitch
@@ -93,9 +95,25 @@ export class EyeView {
     // Keep the real survivor for shadows. Hide this version in just the
     // colour and silhouette passes and draw the sleeves at the eye instead.
     player.root.visible=true
+    if(service){
+      // These tools touch the world. Keep its real depth and projection
+      // so the sleeves and socket always agree with the vehicle panel.
+      this.attach(player)
+      this.prop.visible=false
+      this.arms.matrix.copy(this.arms.bindMatrix)
+      this.arms.matrixWorldNeedsUpdate=true
+      this.cam.position.copy(eye.position)
+      this.cam.quaternion.copy(eye.quaternion)
+      this.cam.projectionMatrix.copy(eye.projectionMatrix)
+      this.cam.updateMatrixWorld()
+      this.sway=this.dip=this.obstructed=0
+      this.lastYaw=g.camYaw;this.lastPitch=g.pitch
+      return
+    }
     const optic=g.gunOptics?.[id],source=view.props.get(id,optic)
     this.attach(player,source)
     const {arms,prop,cam}=this
+    prop.visible=true
     prop.geometry=source.geometry
     prop.material=source.material
     cam.position.copy(eye.position);cam.quaternion.copy(eye.quaternion)
@@ -147,14 +165,19 @@ export class EyeView {
     // across the receiver. Keep both hands attached and the centre clear
     // even during the high part of the working hand's arc.
     const returnHand=a==='break'||id==='fw189'?r.lower*(1-r.turn):0
-    const carry=id==='fw030'?1:fit.tube?.26:magazine?0:.43
-    const cross=Math.max(r.work,a==='bolt'?work:returnHand,r.clasp*carry)
+    const carry=id==='fw030'||id==='fw186'?1:fit.tube?.26:magazine?0:.43
+    // Hold the piece to the side until the returning hand has cleared
+    // the line of sight. The last part of a rack crosses it on the way down.
+    const cross=Math.max(r.work*(2-r.work),a==='bolt'?work:returnHand,r.clasp*carry)
     const reveal=Math.max(r.lower,cross)
     const lift=magazine?.041:-.018
     const seat=r.clasp*(1-m.feed)*r.lower
     const feedHeight=id==='fw030'?.069:magazine?.103:.029
-    prop.position.set(side+x+.092*withdraw+.113*r.turn+.119*cross+.048*m.open,
-      -rise+bob+.037*kick-.087*withdraw+lift*r.lower-.016*r.bounce-.092*cross-.035*m.open-.019*stroke-feedHeight*seat,
+    // A sidearm lifts with the hands. A stock pivots higher up at the
+    // shoulder, keeping the support fingers below the target as it rises.
+    const pivot=hold.short?.032:-.021
+    prop.position.set(side+x+.092*withdraw+.113*r.turn+.132*cross+.048*m.open,
+      -rise+bob+pivot*kick-.087*withdraw+lift*r.lower-.016*r.bounce-.109*cross-.035*m.open-.019*stroke-feedHeight*seat,
       -hold.eye+hold.drive*pose.pull+.046*withdraw-.123*reveal-.052*cross+.012*stroke)
     prop.rotation.set(-tilt-hold.rise*kick+.243*withdraw-.026*r.lower-.062*r.bounce+.056*stroke-.064*hinge,
       Math.PI+yaw+x*.62+.327*withdraw+sweep*r.turn-lean+.044*stroke,

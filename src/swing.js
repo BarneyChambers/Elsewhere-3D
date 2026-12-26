@@ -28,7 +28,7 @@ export class ArmSwing{
       const a=axis.clone();a.x*=s
       return {...hull(actor.mesh,hand),upper:get('Arm'),hand,thigh:get('UpLeg'),knee:get('Leg'),
         a,c:v().crossVectors(a,new Vector3(0,0,1)).normalize().multiplyScalar(s),
-        range:0,s}
+        range:0,slack:0,s}
     })
     this.radius=actor.name==='fisherman'?.155:actor.name==='hiker'?.131:.138
     this.waist=actor.name==='fisherman'?.284:actor.name==='hiker'?.244:.258
@@ -38,12 +38,15 @@ export class ArmSwing{
     this.sample=v();this.offset=v();this.guide=v();this.leg=v()
     this.from=v();this.to=v();this.pivot=v();this.side=v();this.hip=v()
   }
-  reset(){for(const arm of this.arms)arm.range=0}
+  reset(){for(const arm of this.arms)arm.range=arm.slack=0}
   fit(actor,weight,dt){
     const {skin,sample,hip,leg,guide,offset,pivot,from,to,side,q}=this
     if(weight<.001){this.reset();return}
     pos(this.body,actor.hips)
     this.front.set(0,0,1).applyQuaternion(actor.root.quaternion)
+    const relaxed=actor.view.player===actor&&!actor.motion&&!actor.fieldPose.show&&
+      actor.relaxed>.5&&actor.balance.shield<.5&&actor.clothes?
+      (actor.relaxed*2-1)**2*(1-2*actor.balance.shield):0
     for(const arm of this.arms){
       side.set(arm.s,0,0).applyQuaternion(actor.root.quaternion)
       pos(hip,arm.thigh)
@@ -83,8 +86,15 @@ export class ArmSwing{
       push=clamp(push,0,.165)
       arm.range=decay(arm.range,push,push>arm.range?42:19,dt)
       const allowance=actor.name==='fisherman'?.32:.6
-      const amount=Math.max(push*.97,arm.range)*weight*(1-allowance*actor.relaxed)
-      if(amount<.0002)continue
+      let amount=Math.max(push*.97,arm.range)*weight*(1-allowance*actor.relaxed)
+      const rest=relaxed*(arm.s>0?1-actor.balance.repose:1)
+      const slack=rest>0?actor.restingArm.slack(actor,arm,skin)*rest:0
+      // Give the shoulder time to gather when the fists come up. The
+      // guard already moves the wrists forward and away from the belt.
+      const gather=actor.fight.guard>0&&actor.brace>actor.fight.guard
+      arm.slack=decay(arm.slack,slack*weight,slack>arm.slack?9:gather?12:31,dt)
+      amount-=arm.slack
+      if(Math.abs(amount)<.0002)continue
       pos(pivot,arm.upper)
       pos(from,arm.hand).sub(pivot)
       to.copy(from).addScaledVector(side,amount)

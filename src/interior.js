@@ -1,5 +1,8 @@
 import {shopStock,mallKiosk,mallFloor} from './venues/mall-shops.js'
 import {machinePiece} from './venues/machines.js'
+import {fitBakehouse} from './bakery/fit.js'
+import {bakeryMaterials} from './bakery/joinery.js'
+import {pastryCase} from './bakery/counter.js'
 import {gymTrusses} from './venues/gymnasium.js'
 import {sportFloor} from './venues/sport-rooms.js'
 import {campusFitting} from './venues/academic-rooms.js'
@@ -12,7 +15,7 @@ import {doorTrack,pocketLeaf} from './pocket-panels.js'
 import {unitAt,unitName} from './room-power.js'
 import {roomFinish,roomTrim,floorShadow,ceilingLamp,floorTextiles} from './room-style.js'
 import {paneKey} from './windows.js'
-import {hangShade,shadeCode} from './window-dressing.js'
+import {hangShade,shadeCode,curtainPanel} from './window-dressing.js'
 import {livingSpace,inBay} from './garage-space.js'
 import {hallPlan,hallPiece,hallSizes} from './halls.js'
 import {interiorStyle,hangPictures,furnishingHeight} from './interior-art.js'
@@ -40,6 +43,7 @@ import {galleryLevels,galleryBay,deckSpace,suspendTrack,galleryLights} from './g
 import {domesticPlan} from './domestic-plan.js'
 import {fittingFrame,streetFitting} from './fitting-tools.js'
 import {bedchamber,radialCeiling} from './bedchamber.js'
+import {householdPress,footFolio} from './household/press.js'
 import {outerwear} from './hall-storage.js'
 import {commonHall,airer,letterBoxes} from './common-hall.js'
 import {wetFloors} from './inlaid-floors.js'
@@ -223,7 +227,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
       const q=add(p,piece.u,piece.w*.25)
       tile.loot(key,q,floor+.98,'wash','Washstand',id,{place:'wash',fitting:'washbasin'})
     }else if(type==='trunk'||type==='displayCase'||type==='shelf'){
-      const name=type==='trunk'?'Travel trunk':type==='shelf'?'Wall shelves':'Display case'
+      const name=type==='trunk'?'Travel trunk':type==='shelf'?'Wall shelves':room.workplace?.kind==='bakery'?'Pastry case':'Display case'
       tile.loot(key,p,floor+Math.min(h,1.1),type==='trunk'?'bag':room.type,name,id,{...context,fitting:type==='shelf'?'rack':type})
     }else if(type==='kitchen'||type==='kitchenette'||type==='sinkUnit'){
       const tap=piece.sink==null?p:add(p,piece.u,piece.sink)
@@ -245,6 +249,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
   }
   if(!room.ghost)placeFind(tile,room,placeType)
   stairStorage(tile,room,reachable?grid:null)
+  if(room.workplace?.kind==='bakery')fitBakehouse(tile,room,reachable?grid:null)
   return grid
 }
 
@@ -331,11 +336,11 @@ function lining(m,room,r,style,brokenPanes){
         const rod=m.n
         m.beam(at(p(L-.18,.28),bar),at(p(R+.18,.28),bar),.021,0x534334,T.metal,6)
         m.observe?.(rod,'curtainRod')
+        const limit=(x,w)=>furnishingHeight(room,p(x,.28),u,w,.126)
         for(const s of [-1,1]){
-          const width=r(.13,.35)*w,lo=s>0?R-width+.09:L-.09
-          const limit=furnishingHeight(room,p(lo+width*.5,.28),u,width+.024,.126)
-          const base=room.y+Math.max(r(.18,.64),limit+.094)
-          if(bar-base<.32)continue
+          const panel=curtainPanel(cut,s,y,limit,0,false,r)
+          if(!panel)continue
+          const {lo,width,base}=panel
           const witness=m.n
           const folds=m.streetBlock?3:m.lightDetail?6:9
           for(let j=0;j<folds;j++)m.wall(p(lo+j*width/folds,.256+j%2*.049),p(lo+(j+1)*width/folds,.256+(j+1)%2*.049),base,bar-.01-base,scale(drape,j%2?.77:1.28),T.cloth,1.8/folds,1.7)
@@ -348,7 +353,7 @@ function lining(m,room,r,style,brokenPanes){
   if(room.finish.shire)return shirePictures(m,room,style)
   return hangPictures(m,room,style)
 }
-function fitting(m,f,y,r,style,room,visited,coarse){
+function fitting(m,f,y,r,style,room,visited,coarse,bay){
   const {u,w,d,h,type}=f,pt=basis(f.p,u),timber=r.pick(wood),iron=0x414444
   const box=(x,z,a,b,c,e,color,tex=T.wood)=>m.box(pt(x,z),y+a,b,c,e,color,tex,u,true)
   const pot=(x,z,base,size)=>{
@@ -364,6 +369,7 @@ function fitting(m,f,y,r,style,room,visited,coarse){
   if(!coarse||!m.campus)floorShadow(m,room,f)
   if(type==='gunSafe')return drawGunSafe(m,f,y,visited,coarse)
   if(type==='mallKiosk')return mallKiosk(m,f,y,visited,coarse)
+  if(m.bakehouse&&type==='displayCase')return pastryCase(fittingFrame(m,f,y),f,visited)
   if(f.machine){
     machinePiece(m,f,y)
     return
@@ -382,6 +388,7 @@ function fitting(m,f,y,r,style,room,visited,coarse){
     if(room.finish.shire&&shireFitting(frame,f,room,style,visited,coarse))return
     if(coarse&&room.business==='hospital'&&room.venue&&hospitalStreet(frame,f,style))return
     if(coarse&&streetFitting(frame,f,style))return
+    if(bay&&f===bay.plan.f){householdPress(frame,f,style,bay);return}
     const rng=random(hash(type+'/'+room.fittings.indexOf(f),room.brief.seed))
     if(f.outerwear){outerwear(frame,f,style,rng,visited);return}
     if(type==='airer'){airer(frame,f,style);return}
@@ -389,7 +396,10 @@ function fitting(m,f,y,r,style,room,visited,coarse){
     if(room.workplace&&room.layout==='clinic'&&clinicFitting(frame,f,style,rng,visited,room.stairs?.ceiling||2.92))return
     if(room.workplace&&shopFitting(frame,f,style,rng,visited))return
     if(room.workplace&&serviceFitting(frame,f,style,rng,room.workplace.kind))return
-    if(bedchamber(frame,f,style,rng,room.stairs?.ceiling||2.92))return
+    if(bedchamber(frame,f,style,rng,room.stairs?.ceiling||2.92)){
+      if(bay&&f===bay.plan.bed)footFolio(frame,f,bay)
+      return
+    }
     if(kitchen(frame,f,style,rng,room.stairs?.ceiling||2.92,homeKitchen(room)?room.salt:undefined))return
     if(sittingRoom(frame,f,style,rng,visited))return
     if(partitions(frame,f,style,rng))return
@@ -581,6 +591,7 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   m.dense=ward||largeHall||!!room.subdivision&&(room.units.length>=8||room.fittings.length>=121)
   m.streetBlock=!!(power?.coarse&&(room.subdivision||ward))
   m.coarse=!!power?.coarse
+  if(room.workplace?.bakehouse)m.bakehouse=bakeryMaterials(room,power)
   m.captions=power?.captions
   m.words=power?.words
   m.press=power?.press
@@ -674,7 +685,7 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
     // and waiting chairs affordable on a full hospital floor.
     if(ward||f.shower&&room.subdivision&&room.units.length>=5)m.lightDetail=true
     m.plumbing=domestic&&(f.type==='shower'||f.type==='bath'||f.type==='washbasin')
-    fitting(m,f,y,r,localStyle,localRoom,stock?.[f.stock]||0,power?.coarse)
+    fitting(m,f,y,r,localStyle,localRoom,stock?.[f.stock]||0,power?.coarse,power?.household?.byPiece.get(f))
     m.plumbing=false
     m.lightDetail=detail
     if(f.type==='fridge'&&!f.model)m.observe?.(first,'refrigerator')
@@ -704,7 +715,7 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   }
   for(const f of room.pockets||[]){
     doorTrack(m,f,power?.coarse)
-    pocketLeaf(m,f,power?.coarse,power?.motion)
+    pocketLeaf(m,f,power?.coarse,power?.motion,power?.viewers?room:null)
   }
   // The indoor prints are ink on paper, even when their street signs glow.
   if(m.imprint)printEditions({

@@ -36,6 +36,32 @@ test('terrain encoding preserves all column kinds and quantised depths in a floa
   assert.equal(waterTag(0),T.grass)
 })
 
+test('joining dry or unequal channel soundings changes the velocity on both sides of the seam',()=>{
+  for(const reverse of [false,true]){
+    const a=sector(0,0,.15,false,'river'),b=sector(1,0,3,false,'river')
+    const tiles=new Map()
+    for(const d of [a,b]){
+      d.cover=new Uint8Array(count).fill(119)
+      d.waterCurrent=Float32Array.from({length:50},(_,i)=>i%2?0:1)
+    }
+    b.waterColumns[0]=0
+    for(const d of reverse?[b,a]:[a,b])insert(tiles,d)
+    const left=tiles.get(a.key).floor.geometry,right=tiles.get(b.key).floor.geometry
+    const byte=(geo,k)=>geo.attributes.surfaceData.getY(k)&65535
+    const shallow=byte(left,width),deep=byte(right,width+1)
+    assert.ok(shallow<deep)
+    for(let i=1;i<width;i++){
+      const current=byte(left,i*width+GRID)
+      assert.equal(current,byte(right,i*width))
+      assert.ok(current>shallow&&current<deep)
+      assert.equal(left.attributes.surfaceData.getY(i*width+GRID)>>16,119)
+    }
+    assert.equal(byte(left,GRID),0)
+    assert.equal(byte(right,0),0)
+    left.dispose();right.dispose()
+  }
+})
+
 test('neighbours join the same four corner soundings in either stream order without editing worker packets',()=>{
   for(const order of [[0,1,2,3],[3,0,2,1],[2,1,3,0]]){
     const sectors=[sector(0,0,4,true),sector(1,0,8),sector(0,1,6),sector(1,1,10)]

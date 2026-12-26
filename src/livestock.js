@@ -1,6 +1,7 @@
 import {cattleHealth,sheepHealth} from './cattle.js'
 import {domestic,species} from './habitats.js'
 import {add,dist,sub,unit} from './geo.js'
+import {packAt} from './food/freshness.js'
 import {herdName,juvenile,pasture,validFamilies} from './husbandry.js'
 import {roomFor} from './packing.js'
 import {noteAnimal} from './observations.js'
@@ -35,6 +36,9 @@ export function careHistory(g,raw=g.livestock){
 function exchange(g,a){
   if(a.down)return {reason:'Animal has fallen'}
   if(a.alert||a.speed>.81)return {reason:'Give the animal some space'}
+  // A shared clock can cross a batch date before the next inventory tick.
+  // Quote the same fresh feed and free slots the exchange will see.
+  g=packAt(g)
   const productInfo=product[a.kind]
   const watered=g.livestock.pastures?.[pasture(a)]
   const ready=watered<g.day&&watered>=g.day-2

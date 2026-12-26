@@ -105,6 +105,57 @@ test('a vanished quantity button returns to its remaining item before the next r
   }
 })
 
+test('taking the last row cannot focus Stow, a disabled action or an adjacent quantity',t=>{
+  const {host,add,pane}=mock(t)
+  for(const verb of ['take','stow']){
+    host.items=[]
+    add({do:verb+':wire'},'boot')
+    add({do:verb+'Amount:wire'},'boot')
+    add({do:verb+':water'},'boot').focus()
+    pane.scrollTop=618
+    const saved=rememberPanel(host)
+    host.items=[];pane.scrollTop=0
+    const wire=add({do:verb+':wire'},'boot')
+    add({do:verb+'Amount:wire'},'boot')
+    add({do:verb+':water'},'boot').disabled=true
+    add({do:(verb==='take'?'stow':'take')+':water'},'boot')
+    restorePanel(host,saved)
+    assert.equal(document.activeElement,wire)
+    assert.equal(pane.scrollTop,618)
+    const last=rememberPanel(host)
+    host.items=[]
+    add({do:verb+':wire'},'other')
+    const close=add({do:'close'})
+    restorePanel(host,last)
+    assert.equal(document.activeElement,close)
+  }
+})
+test('selection in a reindexed nearby container follows its next take and skips Equip',t=>{
+  const {host,add}=mock(t)
+  add({inv:'take:1:boots'},'north').focus()
+  add({inv:'wear:1:boots'},'north')
+  add({inv:'take:1:cloth'},'north')
+  const state=rememberPanel(host)
+  host.items=[]
+  add({inv:'take:1:boots'},'south')
+  add({inv:'wear:1:boots'},'south')
+  const row=add({inv:'take:0:cloth'},'north')
+  restorePanel(host,state)
+  assert.equal(document.activeElement,row)
+})
+test('a newly enabled bag cannot steal focus from the next existing stow row',t=>{
+  const {host,add}=mock(t)
+  add({do:'stow:satchel'}).disabled=true
+  add({do:'stow:water'}).focus()
+  add({do:'stow:cloth'})
+  const state=rememberPanel(host)
+  host.items=[]
+  add({do:'stow:satchel'})
+  const cloth=add({do:'stow:cloth'})
+  restorePanel(host,state)
+  assert.equal(document.activeElement,cloth)
+})
+
 test('an emptied stack reveals the replacement selection without jumping to another section',t=>{
   const {host,add,pane}=mock(t)
   add({inv:'pick:water',cell:'0'})

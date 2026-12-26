@@ -66,7 +66,9 @@ test('trace earned drops through the actual first-day actor including chef layer
 
 test('execute each keyed preparation, the four gathering actions and filling a jar',()=>{
   const rows=checkedRecipes()
-  assert.equal(rows.length,preparations.length+2)
+  assert.equal(rows.length,preparations.length+4)
+  assert.deepEqual(rows.find(r=>r.id==='roadTin'),{id:'roadTin',kind:'fill',n:1,cost:{scrap:1},station:'vehicle'})
+  assert.deepEqual(rows.find(r=>r.id==='coldFire'),{id:'coldFire',kind:'pack',n:1,cost:{fire:1}})
   assert.deepEqual(rows.find(r=>r.id==='waterjar').cost,{water:2,crock:1})
   assert.deepEqual(rows.find(r=>r.id==='dirty').cost,{empty:1})
   assert.equal(rows.find(r=>r.id==='crock').cost.book,1)

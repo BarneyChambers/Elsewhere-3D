@@ -14,7 +14,7 @@ export const burning=(g,id)=>(g.hearths?.[id]||0)>g.clock
 export const canCook=(g,f)=>f.hearth?burning(g,f.room):poweredFloor(g,f.room)
 export function stoveLabel(g,f){
   if(f.hearth)return burning(g,f.room)?f.name:'Add timber to hearth'
-  return canCook(g,f)?liveLabel(g,f,f.name):powerHint(g,'Hob')
+  return canCook(g,f)?liveLabel(g,f,f.name):powerHint(g,f.oven?'Deck oven':'Hob')
 }
 export const switchedOff=(g,room)=>!!room?.zones&&(!poweredFloor(g,room.id)||!!g.unlit?.[room.id])
 export function switchLabel(g,f){
@@ -54,7 +54,7 @@ export function flipSwitch(g,f){
 export function cookInside(g,f){
   if(!g.canUseService(f))return
   if(canCook(g,f)){
-    g.onPanel('craft',{group:'Cooking'})
+    g.onPanel('craft',f.oven?{group:'Cooking',inspectItem:'bread',recipeCount:1}:{group:'Cooking'})
     return
   }
   if(!f.hearth){

@@ -5,12 +5,34 @@ import {dist2} from './geo.js'
 // gets through. Only the source position at the time of the call travels.
 const rank={investigate:1,packCall:2,spotted:2,warning:3}
 const reach=24
-function muted(h,name){
-  const old=h.call,now=h.g.time
-  return old&&now>=old.at&&rank[name]<=rank[old.row[0]]&&now-old.at<1.35
+const warningInterval=.381
+
+// Only called as an attack begins. Preserve the single network call
+// and its timing. A second local attack from the opposite side (or one
+// after a visitor's warning) deserves its own bearing in sound and text.
+export function warnLunge(h,z,y){
+  const g=h.g,t=g.time,first=h.lunge
+  const dx=z.p[0]-g.p[0],dz=z.p[1]-g.p[1]
+  if(!first||t<first.at||t>=first.at+warningInterval){
+    h.lunge={at:t,dx,dz,local:!z.onFriend}
+    signalPursuit(h,z,'warning',y)
+    return
+  }
+  if(z.onFriend||!z.see||z.attack!==1||t<h.nextFlank)return
+  if(first.local&&dx*first.dx+dz*first.dz>=-.35*Math.hypot(dx,dz)*Math.hypot(first.dx,first.dz))return
+  h.nextFlank=t+warningInterval
+  g.sound('warning',z.p,1,y,z)
 }
-export function signalPursuit(h,z,name,y){
-  if(name!=='warning'&&muted(h,name))return
+
+function muted(h,name,redirect){
+  const old=h.call,now=h.g.time
+  if(!old||now<old.at||rank[name]>rank[old.row[0]])return false
+  // A successful lure can change the intent of a recent spotter.
+  // Preserve the longer quiet interval for the rest of the pack.
+  return now-old.at<(redirect&&rank[old.row[0]]===2?.83:1.35)
+}
+export function signalPursuit(h,z,name,y,redirect=false){
+  if(name!=='warning'&&muted(h,name,redirect))return
   const g=h.g,row=[name,z.p[0],z.p[1],y]
   h.call={at:g.time,row}
   h.groan=Math.max(h.groan,g.time+1.35)
@@ -20,7 +42,7 @@ export function signalPursuit(h,z,name,y){
   // warning cannot displace an immediate threat to that listener.
   if(h.shared)for(const other of h.shared.listeners){
     if(other===g||other.dead||other.flight||Math.abs(other.y-y)>3||dist2(other.p,z.p)>reach**2)continue
-    if(!muted(other.horde,name))other.horde.call={at:other.time,row}
+    if(!muted(other.horde,name,redirect))other.horde.call={at:other.time,row}
   }
 }
 

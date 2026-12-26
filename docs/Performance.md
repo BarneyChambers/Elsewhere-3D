@@ -26,9 +26,45 @@ Open [the horde benchmark with capture disabled](http://127.0.0.1:4173/?benchmar
 
 These development runs used High at 1,920 × 900, a Ryzen 9 5950X and a GeForce RTX 3090 Ti with Chrome through ANGLE D3D11. Each started a fresh headless Chrome process with frame limiting and GPU vsync disabled. The single HTML file came from a local HTTP server. User settings, power limits, refresh rate and background work all affect the result.
 
+### Lighting, surface detail and crowd budgets
+
+The weather update owns two RGB fill vectors. Daylight sets the initial gradient, twilight adds horizon colour, storms reduce the overhead term, snow returns light to downward surfaces and wet soil absorbs bounce. The common material shader interpolates by the perturbed normal. Room, shelter, direct sun and lightning remain separate. The sun shadow blends to the same visibility used outside the map. Performance mode skips the sun depth pass.
+
+Terrain sends a separate two-component origin modulo 8,192 m. Each frequency used for broad variation, grit and asphalt pools completes a whole number of 256-cell noise tiles across this period. Keep smaller repeat periods for other textures. Detail normals on gravel and tarmac assume the red and blue means of their source sheets. Update the fallback colours alongside any replacement assets. Flooring takes derivatives before adding random board or slab offsets so a joint cannot enlarge the sampling footprint. Wet paving uses the existing noise and reflection pass. The same shader falls back to the analytic sky without a mirror.
+
+The first world opened on Performance uses 512 × 512 sheets, while Balanced and High use 768 × 768. The same 32-layer array stays resident between worlds. Reopen the game after switching presets to resize it. The brick shader uses the loaded texel size. Sector masks, labels, cutout IDs and the world generator retain their own contracts. The compact base array uses 32 MiB instead of 72 MiB. Its nominal RGBA8 mip chain uses 42.67 MiB instead of 96 MiB.
+
+Wet stone uses a fifth-power Fresnel term and the existing joint and grain masks. Recessed mortar attenuates reflections. High takes two bilinear taps on paved reflections. The sun, colour and mirror paths share the same periodically anchored vegetation wind. Contacts attenuate the combined terrain light so snow, lamps and wet highlights cannot erase them.
+
+Ten actor contact slots are shared. Peer players, the survivor, companions, civilians and wildlife write before infected. Only slots with zero weight are available to the crowd. The last two uniforms belong to the survivor's feet. Recently promoted infected can exceed the near radius by five percent during the existing 220 ms priority hold, within the same per-preset detail cap. This changes mesh selection only. Preserve the gameplay contact pose when changing the animation bands.
+
+### Pass ownership and geometry
+
+The colour camera, planar mirror and sun share the worker's terrain block bounds. Each pass owns its last safe index selection. The scan allowance covers 786,432 source indices and the upload allowance targets 196,608 selected indices per pass. The last sector can cross either target. Camera turns prevent new speculative cuts. A missing, stale or unsafe selection falls back to the full source. Room lamps and headlights retain the separate room path. A completed pass, the next camera after a failed pass, and context suspension all restore temporary meshes before new work.
+
+Inside rooms and below ground, render the opaque walls, furniture and slabs before terrain, with strict depth comparison for the terrain. This lets early depth rejection hide covered ground. On equal depths the slab still wins. The original outdoor ordering remains in use on streets and in flight. A local depth pass clears the override material even on a failed draw.
+
+The close infected bands borrow middle-detail silhouettes for sunlight. A small mirror projection can use the same geometry, with hysteresis between 62 and 76 pixels per metre. The borrowed geometry shares the middle shape and near instance streams. Photographs, missing limbs and ragdolls preserve the original silhouette. Replaced base bodies are removed from the active stream before appending fragments. The fit inherits current view layers even while a change in detail is pending. Hit poses, contact volumes, simulation, and transmitted state are independent of these substitutions.
+
+### Fitted clothing and face detail
+
+The fitting worker and synchronous builder both encode the two joint IDs, blend and region mask in four half floats per vertex. IDs and masks remain exact. The maximum blend error is below 1/2048. A disconnected garment must retain the half-float attribute type after copying its bytes. Player skin weights stay at full precision. A closed vest compresses the layer below it. Omit only the enclosed courses and covered hardware. The open collar, shoulder seam, rank, hood and coat tail remain part of the visible garment.
+
+A fitted infected face retains the control points around its eyes, central features and neck. The builder removes an intermediate subdivision across each cheek. This saves 536 triangles, 272 vertices and about 20 KB of typed storage per eligible close head with 16-bit indices. All passes read the same mesh. A second index for the sun was more complex, required more storage and showed no consistent timing gain. The live builder keeps the full profile for survivors and peers.
+
+Beyond five metres, a small projected face can use an existing static portrait. Measure with the native focal length and a body-size allowance so adaptive resolution cannot flip the choice. Use thresholds of 78 and 98 pixels per metre. Attacks, focus, magnification, photos and ragdolls bypass that reduction. The existing assembly budget, demotion hold and body fallback stay active.
+
+### Visibility and material detail
+
+The near view and distant chart integrate the same shallow mist layer across their shared range. Sample the sight line at one quarter and three quarters. Fade the local density over 19 metres above a smoothed terrain reference. The extinction rule is shared across quality settings. Flight retains its cloud model.
+
+Close glazing can trace a bounded room using pane coordinates, the existing view ray and per-unit variation. Keep the playable-room fade. The effect fades out on tiny windows and skips Performance. On eligible near skin, wrap a small part of the diffuse response at the light boundary and allow thin features to pick up backlight. Neither operation adds a light or a render target. Existing surface masks drive the relief at masonry edges.
+
 ### Separating the mirror from the rest of a frame
 
 On High the planar mirror is eligible outdoors on foot. A worker records terrain materials as it repairs the coverage mask. If no visible ground bounds can contain a receiving material, the renderer skips the mirror. Unsurveyed data and water banks remain conservative. An eligible photograph refreshes immediately, as does the first eligible frame after a skip, resize or rebase.
+
+After one reuse, a second is possible only within 35 ms of capture and with less than 10 cm total reflected-eye movement, small angular change and unchanged field of view. Driving, piloting, sailing and lightning exclude this extension. The original capture remains the reference for projection and motion. Photos always request a fresh eligible image.
 
 For a dry control open [the inland heath](http://127.0.0.1:4173/?capture=off#seed=Ember-Field&x=1981312&y=-6192640&z=17). Repeat at Millham Trader and Neon rain. Turn back towards water, check both edges of the viewport and compare a photograph. A clear sky alone does not rule out wet road reflections.
 
@@ -50,7 +86,7 @@ The JSON lists completed frames in order and repeats the ten longest under `slow
 
 Use `pnpm review:timings` with a local copy of Playwright and Chrome available. The runner alternates five fresh, isolated browser processes per configuration, saves the raw JSON and result images in a new directory under `dist/review`, and checks the packaged build. The fixed workload uses Ember-Field, nonce 47, a 1280 × 720 viewport, no pointer capture and the automatic 20-second Horde sweep. Test display pacing on the intended physical display separately.
 
-Use `?capture=off&profile=gpu` on a local file to instrument any route. Press **P** to record gameplay. Each fourth draw, including the first draw on startup, is eligible for an asynchronous WebGL timer and a zero-timeout fence. There are at most 16 pending samples. Timers expire after three seconds. The export distinguishes missing support, late results, disjoint clocks, context loss, valid execution time and the first observation of command completion. The latter starts after CPU submission and includes queue and polling delays. The GPU clock spans the submitted commands and can include waits while the CPU compiles shaders. Check the first draw against its own submission time. Neither measure gives monitor latency. Inspect `breakdown` alongside the raw ten slowest callbacks. CPU, worker and graphics activity overlap.
+Use `?capture=off&profile=gpu` on a local file to instrument any route. Press **P** to record gameplay. Every fifth draw, including the first draw on startup, is eligible for an asynchronous WebGL timer and a zero-timeout fence. The odd stride samples both phases of alternating reflections. Check the sampled mirrorPass counts before comparing GPU costs. There are at most 16 pending samples. Timers expire after three seconds. The export distinguishes missing support, late results, disjoint clocks, context loss, valid execution time and the first observation of command completion. The latter starts after CPU submission and includes queue and polling delays. The GPU clock spans the submitted commands and can include waits while the CPU compiles shaders. Check the first draw against its own submission time. Neither measure gives monitor latency. Inspect `breakdown` alongside the raw ten slowest callbacks. CPU, worker and graphics activity overlap.
 
 The timing export includes a random trial ID, browser version, platform, GPU renderer, resolution, viewport, pixel ratio, field of view, quality, build, generator and profile. Only benchmarks include the seed and nonce. Keep these files private unless you choose to share them. The game does not upload results.
 

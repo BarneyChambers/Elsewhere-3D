@@ -1,4 +1,6 @@
-import {firstExpiry} from './food/freshness.js'
+import {firstExpiry,packAt} from './food/freshness.js'
+import {phrase} from './message-format.js'
+import {equipmentComparison} from './equipment-comparison.js'
 import {groundName} from './stock/loose.js'
 import {chooseAmount} from './quantity.js'
 import {inScope,lootCounts,moveAmount,transferPlan,neededItems} from './transfer-plan.js'
@@ -26,7 +28,7 @@ import {rack,equipped} from './field-kit.js'
 import {actionSlots} from './hud.js'
 import {canUse,bindable,binding,bindAction,slotLabel,actionName} from './action-bar.js'
 import {cap,keyText} from './control-labels.js'
-import {fits,packing,placeStack,slotBonus,shoulder,stackSize,storedCount,onRack} from './packing.js'
+import {incomingSpace,packing,placeStack,roomFor,slotBonus,shoulder,stackSize,storedCount,onRack} from './packing.js'
 import {canWear,collectNearby,takeNearby,vicinity,wearSet} from './vicinity.js'
 import {showPackStage} from './pack-stage.js'
 import {packCare} from './recovery-panel.js'
@@ -37,7 +39,7 @@ import {gearLabels as titleOf,accessorySlots} from './wardrobe/loadout.js'
 const equipSlots=['body','back','legs','hands','feet','gun']
 const meta=id=>slotBonus(id)?'+'+slotBonus(id)+' slots':items[id].group
 const flag=(v,attr)=>v?' '+attr:''
-const clickable=(text,code,label=text,style='')=>`<button class="invButton ${style}" data-inv="${code}" aria-label="${esc(label)}">${text}</button>`
+const clickable=(text,code,label=text,style='',disabled=false)=>`<button class="invButton ${style}" data-inv="${code}" aria-label="${esc(label)}"${disabled?' disabled':''}>${text}</button>`
 const amount=n=>n>1?' × '+n:''
 function gear(g,selection,outfit){
   const inPack=new Set(Object.keys(g.bag).map(id=>items[id]?.slot))
@@ -84,23 +86,34 @@ function takeScope({supplies,clothing,needed},scope){
     `<button data-inv="filter:${key}" aria-pressed="${(scope||'all')===key}" aria-label="${label} · ${n} stack${n===1?'':'s'}">${label} <b>${n}</b></button>`).join('')}</div>`
 }
 function nearby(g,sources,valueOf,sort,selected,scope){
+  g=packAt(g)
+  const incoming=incomingSpace(g)
   const sections=lootOrder(sources,valueOf,sort).map(({index,ids})=>{
     const {f,bag,distance,full}=sources[index]
-    const storage=f.capacity?weight(full??bag).toFixed(1)+' / '+f.capacity+' kg':null
-    const stow=f.storage&&stackNote(g,f,selected,true)
+    const load=f.capacity?weight(full??bag):0
+    const storage=f.capacity?load.toFixed(1)+' / '+f.capacity+' kg':null
+    const plan=f.storage&&g.bag[selected]&&transferPlan(g,f,full??bag,selected,true,{storageLoad:load})
+    const limit=plan?.reason&&(plan.max?phrase('inventory.partial','{max} fit · {reason}',{max:plan.max,reason:plan.reason}):plan.reason)
+    const stow=plan&&[stackNote(g,f,selected,true),limit].filter(Boolean).join(' · ')
+    const label=plan?phrase('inventory.stow','Stow {item}',{item:items[selected].name}):'Stow selected item'
     const rows=ids.map(id=>{
       const i=items[id],count=bag[id],direct=count===1&&autoWear(g,id,f)
-      const n=direct?Number(canWear(g,id)):fits(g,id,count)
+      const estimate=!direct&&incoming(id,count)
+      const n=direct?Number(canWear(g,id)):estimate.max
       const fit=!direct&&i.slot&&g.equip[i.slot]!==id&&canWear(g,id)
+      const comparison=equipmentComparison(g,id,'source')
+      const block=direct?!n&&roomFor(g,{[id]:1},{...g.equip,[i.slot]:id}):estimate.reason
       const value=valueOf(id),{unit,rate,label,price,tone,status,tracking}=value
       const text=itemMass(count*i.weight)
       const amountLabel=unit?Math.round(sort==='rate'?rate:unit):'—'
       const note=stackNote(g,f,id)
-      const help=[tracking,direct?'Take and equip':'',note,label,price,unit&&!value.cash?Math.round(rate)+' coins/kg':'',status!==label?status:'',i.note].filter(Boolean).join(' · ')
+      const help=[tracking,direct?'Take and equip':'',note,label,price,unit&&!value.cash?Math.round(rate)+' coins/kg':'',status!==label?status:'',i.note,comparison,block].filter(Boolean).join(' · ')
       return `<div class="vicRow" data-loot="${index}:${id}" data-worth="${tone}" draggable="false">
         <button data-inv="take:${index}:${id}" aria-label="Take ${esc(i.name+amount(count)+' · '+help)}" title="${esc(help)}" class="vicTake">
-          ${packStamp(g,id,undefined,f)}<span>${esc(i.name)}<b>${amount(count)}</b><small><strong class="lootTag">${direct?'Take and equip':label}</strong> · ${text}${n<count?' · '+(n?n+' fit':'Full'):''}</small>
-          ${tracking?'<small class="trackedFind">★ '+esc(tracking)+'</small>':''}</span>
+          ${packStamp(g,id,undefined,f)}<span>${esc(i.name)}<b>${amount(count)}</b><small><strong class="lootTag">${direct?'Take and equip':label}</strong> · <span class="lootMass">${text}</span>${n<count?' · '+(n?n+' fit':'Full'):''}</small>
+          ${tracking?'<small class="trackedFind">★ '+esc(tracking)+'</small>':''}
+          ${comparison?'<small class="gearCompare">'+esc(comparison)+'</small>':''}
+          ${block?'<small class="packLimit">'+esc(block)+'</small>':''}</span>
           <em class="vicBid">${unit?icon('coins',16):''}${amountLabel}</em>
           ${note?'<small class="stackNote">'+esc(note)+'</small>':''}
         </button>
@@ -110,10 +123,10 @@ function nearby(g,sources,valueOf,sort,selected,scope){
     }).join('')
     return `<section class="vicSource" data-source-id="${esc(f.id)}" ${f.storage?'data-zone="store" data-source="'+index+'"':''}>
       <div class="invSub"><strong>${esc(groundName(g,f)||'Supplies')}</strong><small>${storage||distance.toFixed(1)+' m'}</small></div>
+      ${f.storage?`<div class="depositRow" data-item="${esc(selected||'')}"><button class="deposit" data-inv="deposit:${index}"${plan?.max?'':' disabled'}>${icon('pack',15)}<span>${esc(label)}${stow?'<br><small class="stackNote">'+esc(stow)+'</small>':''}</span></button>
+        ${g.bag[selected]>1?clickable('Qty','storeAmount:'+index,'Choose how many '+items[selected].name+' to stow in '+f.name,'moveCount',!plan.max):''}</div>`:''}
       ${scope==='needed'?'':dressButton(g,f,bag,index)}
       ${rows}
-      ${f.storage?`<div class="depositRow"><button class="deposit" data-inv="deposit:${index}">${icon('pack',15)}<span>Stow selected item${stow?'<br><small class="stackNote">'+esc(stow)+'</small>':''}</span></button>
-        ${g.bag[selected]>1?clickable('Qty','storeAmount:'+index,'Choose how many '+items[selected].name+' to stow in '+f.name,'moveCount'):''}</div>`:''}
     </section>`
   }).join('')
   if(!sections&&scope)return `<div class="noVic filtered" role="status"><strong>No ${scope==='needed'?'listed items':scope} in reach</strong>${clickable('Show all','filter:all','Show all nearby items')}</div>`
@@ -154,16 +167,18 @@ function detail(g,id,valueOf,outfit){
   const n=g.bag[id],worn=i.slot&&g.equip[i.slot]===id
   const care=garmentNote(g,id),cover=worn&&hiddenBy(outfit,id)
   const warning=consumptionWarning(g,i)
+  const comparison=equipmentComparison(g,id)
   const cmd=id==='seed'?'Sow':i.place?'Place':i.slot?(worn?'Remove':'Equip'):i.action||(i.group==='Provisions'?(sip(id)?'Drink':'Eat'):'Use')
   const dates=g.perishable[id]
   const freshness=i.perish&&dates!=null?(Array.isArray(dates)?' · Oldest · ':' · ')+Math.max(0,Math.ceil((firstExpiry(dates)-g.clock)/60))+' h left':''
   const batches=Array.isArray(dates)?`<details class="foodDates"><summary>${dates.length} batches · Oldest used first</summary>
     ${dates.map(([time,count])=>`<span>${count} × ${esc(i.name)} · ${Math.max(0,Math.ceil((time-g.clock)/60))} h left</span>`).join('')}</details>`:''
   const supply=i.slot==='gun'?' · '+(g.bag.ammo||0)+' ammo':''
-  return `<div class="invInspect"><div class="invFacts" role="group" aria-label="Item details">
+  return `<div class="invInspect"><div class="invFacts" data-item="${id}" role="group" aria-label="Item details">
     <div class="invIdentity">${studyButton(g,id)}<div><h3>${esc(i.name)}${amount(n)}</h3>
       <small>${meta(id)} · ${itemMass(n*i.weight)}${freshness}${supply}</small></div></div>
     ${batches}
+    ${comparison?'<p class="gearCompare">'+esc(comparison)+'</p>':''}
     ${picker(g,id)}
     <div class="saleNote" data-worth="${value.tone}">${value.unit?icon('coins',17):''}<span>${esc(saleSummary(g,id,value))}</span></div>
     <p>${cover?'<strong>'+esc(cover)+'</strong><br>':''}${esc(id==='seed'||i.sows?sowingPlan(g,id).note:i.note)}${care?'<br>'+care+' · '+keyText('journal')+' → Condition':''}</p>${i.group==='Care'?packCare(g,i):benefitLine(i)}
@@ -283,7 +298,48 @@ export function inventory(app,previousClick){
   restore()
   watchOverflow(root.querySelector('.invFacts'))
   watchOverflow(root.querySelector('.wearGrid'))
+  watchOverflow(root.querySelector('#nearList'))
+  watchOverflow(root.querySelector('#pocketList'))
   const notify=message=>{document.getElementById('packNote').textContent=message}
+  const finishPack=()=>{
+    // The displayed pocket order can differ from acquisition order. If
+    // the last selected copy moved, stay beside it in the same grid.
+    const at=layout.order.findIndex(key=>key?.split(':')[0]===app.selected)
+    if(at>=0&&!g.bag[app.selected]){
+      const rest=layout.order.slice(at+1).concat(layout.order.slice(0,at).reverse())
+      app.selected=rest.map(key=>key?.split(':')[0]).find(id=>g.bag[id])
+    }
+    app.packChanged=true
+    g.order=packing(g).order
+  }
+  // A moving vehicle, another survivor or a changed floor can invalidate
+  // a rendered source. Re-resolve by identity even on a tap or drop.
+  const transfer=(f,item,requested,deposit,dragged=false,dye)=>{
+    const source=vicinity(g).find(s=>s.f.id===f.id)
+    if(!source||deposit&&!source.f.storage){
+      inventory(app);notify('Source out of reach or empty');g.sound('deny');return
+    }
+    const live=source.f
+    g.order=layout.order
+    g.reveal(live)
+    const before=g.messages.at(-1)
+    const plan=dragged&&transferPlan(g,live,g.cache[live.id],item,deposit)
+    const n=dragged?Math.min(plan.max,requested):requested
+    const moved=n&&withDye(g,item,dye,()=>moveAmount(g,live,item,n,deposit))
+    if(moved){
+      const action=packAction(deposit?'deposit':'take',item,live,false,n)
+      if(dye)action.dye=dye
+      app.online?.command(action)
+      if(!deposit){g.cleanDrop(live);app.selected=item}
+    }else{
+      if(g.messages.at(-1)===before)g.message(plan.reason||'Item no longer available')
+      if(!g.coopWorld?.pending?.size)g.sound('deny')
+    }
+    const partial=moved&&moved<requested&&plan.reason
+    finishPack()
+    inventory(app,itemClick)
+    notify((g.messages.at(-1)?.text||'')+(partial?' · '+partial:''))
+  }
   root.addEventListener('focusin',e=>{
     const slot=e.target.closest('[data-inv^="bind:"]')
     if(slot)notify(slot.getAttribute('aria-label'))
@@ -301,26 +357,14 @@ export function inventory(app,previousClick){
     const f=sources[Number(k)]?.f
     if((cmd==='amount'||cmd==='storeAmount')&&f){
       const deposit=cmd==='storeAmount',item=deposit?selected:id
-      chooseAmount(g,f,sources[k].bag,item,deposit,n=>{
+      chooseAmount(g,f,sources[k].full??sources[k].bag,item,deposit,n=>{
         if(app.panelId!=='pack'||app.game!==g||!root.isConnected)return
-        const source=vicinity(g).find(s=>s.f.id===f.id)
-        if(!source){
-          inventory(app);notify('Source out of reach or empty');g.sound('deny');return
-        }
-        app.online?.command(packAction(deposit?'deposit':'take',item,source.f,false,n))
-        g.reveal(source.f)
-        const moved=moveAmount(g,source.f,item,n,deposit)
-        if(moved){
-          if(!deposit)g.cleanDrop(source.f)
-          app.selected=item;app.packChanged=true
-          g.order=packing(g).order
-        }else g.sound('deny')
-        inventory(app)
-        notify(g.messages.at(-1)?.text||'')
+        transfer(f,item,n,deposit)
       })
       return
     }
-    if(cmd==='deposit'&&!g.bag[selected]){
+    if(cmd==='deposit'){
+      if(f&&g.bag[selected])return transfer(f,selected,1,true)
       notify('Select a carried item to stow');g.sound('deny');return
     }
     if(cmd==='armory'){
@@ -356,8 +400,8 @@ export function inventory(app,previousClick){
     }
     if(cmd==='use'&&items[k]?.place){app.startPlacement(k);return}
     const pickup=cmd==='take'||cmd==='pocket'||cmd==='wear'
-    if(pickup||['deposit','drop','stack','all','use'].includes(cmd)){
-      const item=cmd==='all'?scope:cmd==='deposit'?selected:pickup?id:k
+    if(pickup||['drop','stack','all','use'].includes(cmd)){
+      const item=cmd==='all'?scope:pickup?id:k
       const message=packAction(cmd,item,f,one,count)
       if(dye)message.dye=dye
       app.online?.command(message)
@@ -387,16 +431,12 @@ export function inventory(app,previousClick){
         app.selected=id
         if(cmd==='pocket'&&cell!==undefined)placeStack(g,id,cell)
       }else{
-        if(before===g.messages.at(-1))g.message(g.coopWorld?'Waiting for supplies':'Source out of reach or empty')
-        g.sound('deny')
+        if(before===g.messages.at(-1))g.message(g.coopWorld?.pending?.size?'Waiting for supplies':'Source out of reach or empty')
+        if(!g.coopWorld?.pending?.size)g.sound('deny')
       }
     }
-    if(cmd==='deposit'&&f?.storage&&g.bag[selected]){
-      g.reveal(f)
-      if(!moveAmount(g,f,selected,1,true))g.sound('deny')
-    }
     if(app.panelId!=='pack')return
-    if(cmd!=='pick'){app.packChanged=true;g.order=packing(g).order}
+    if(cmd!=='pick')finishPack()
     inventory(app,itemClick)
     if(g.messages.at(-1)!==before)notify(g.messages.at(-1)?.text||'')
   }
@@ -417,6 +457,7 @@ export function inventory(app,previousClick){
         Math.hypot(e.clientX-previousClick.x,e.clientY-previousClick.y)<6))return
       itemClick={intent,time:e.timeStamp,x:e.clientX,y:e.clientY}
     }
+    if(action!==document.activeElement)action.focus?.({preventScroll:true})
     perform(key,e.shiftKey,undefined,undefined,action.dataset.dye)
   }
   root.oncontextmenu=e=>{
@@ -429,7 +470,7 @@ export function inventory(app,previousClick){
       app.selected=id
       if(g.equip[items[id].slot]===id){inventory(app);return}
     }
-    if(id)perform((items[id]?.risk?'pick:':'use:')+id)
+    if(id)perform((consumptionWarning(g,items[id])?'pick:':'use:')+id)
   }
   // Explicit pointer capture also works in the embedded browser, where
   // dragging an HTML element can be intercepted by the application shell.
@@ -490,14 +531,7 @@ export function inventory(app,previousClick){
       if(target.zone==='drop')perform(e.shiftKey?'drop:'+held:'stack:'+held,false,undefined,count,dye)
       if(target.zone==='store'){
         const f=sources[target.source]?.f
-        if(f?.storage){
-          g.reveal(f)
-          const plan=transferPlan(g,f,g.cache[f.id],held,true)
-          const n=Math.min(plan.max,e.shiftKey?1:count??stackSize(held))
-          if(n)app.online?.command({...packAction('deposit',held,f,e.shiftKey,n),dye})
-          if(!n||!withDye(g,held,dye,()=>moveAmount(g,f,held,n,true)))g.sound('deny')
-          app.packChanged=true;inventory(app);notify(g.messages.at(-1)?.text||'')
-        }
+        if(f?.storage)transfer(f,held,e.shiftKey?1:count??stackSize(held),true,true,dye)
       }
       if(target.zone==='wear'&&items[held]?.slot&&select(held,dye)){
         app.selected=held

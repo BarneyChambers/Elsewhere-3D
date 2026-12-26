@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {spokenLine,orders,attackOrder,callRaidLine} from '../src/raid-lines.js'
@@ -181,6 +182,20 @@ function audioContext(){
   }
 }
 const banks={index,action:'YQ==',place:'YQ=='}
+
+test('a centre hub thumps down the middle and paired tyres keep their own side',async()=>{
+  const s=new Sound(fakeSettings(),random),ctx=audioContext()
+  await s.attach(ctx,banks)
+  for(const key of ['trike','sedan'])for(const i of [0,1,2,3]){
+    const car={...orderVehicle(buildOrder('Ridge',key,2)),flats:[0,0,0,0]}
+    car.flats[i]=1
+    const g={p:[0,0],y:0,time:ctx.currentTime,camYaw:0,driving:car.id,vehicles:{[car.id]:car}}
+    assert(s.play('flatBeat',g,g.p,.6))
+    const pan=[...s.mixer.voices].at(-1).pan.pan.value
+    assert.equal(Math.sign(pan),key==='trike'&&i>=2?0:i%2?1:-1)
+    ctx.currentTime+=.5
+  }
+})
 
 test('patrol signals use three short directional patterns within the original effects bank',async()=>{
   const s=new Sound(fakeSettings(),random),ctx=audioContext(),heights=[]

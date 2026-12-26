@@ -52,7 +52,7 @@ test('angled postcards face a clear walk to the advertised door past parked vehi
   const stop={w:false,a:false,s:false,d:false},walk={...stop,w:true}
   for(const id of [
     'stave','basilica','folded','carved-temple','observatory','ateliers','botanical',
-    'children','chemist','boxing','cold-store','air-cargo','dairy'
+    'children','chemist','boxing','cold-store','air-cargo','dairy','oast'
   ]){
     const {seed,point,space,door}=inspectVisit(id)
     const key='building-'+id

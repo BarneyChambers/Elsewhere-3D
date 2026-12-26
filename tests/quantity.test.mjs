@@ -3,8 +3,8 @@ import test from 'node:test'
 import {flat,world} from './fixture.mjs'
 import {items} from '../src/items.js'
 import {moveAmount,transferPlan,takeContainer,pickupOrder} from '../src/transfer-plan.js'
-import {readAmount} from '../src/quantity.js'
-import {action,packAction,menuAction} from '../src/server-actions.js'
+import {amountHint,readAmount} from '../src/quantity.js'
+import {action,packAction,menuAction,liveSource} from '../src/server-actions.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 
 function crate(){
@@ -58,6 +58,62 @@ test('storage limits, stale quantities, absent items and borrowed equipment refu
   assert.equal(moveAmount(g,f,'water',1,true),0)
   assert.equal(g.bag.water,6)
 })
+test('an expired part of a carried stack cannot turn a confirmed stow into a smaller move',()=>{
+  const {g,f}=crate()
+  g.testKit=false
+  const now=g.clock,dates=[[now+2,3],[now+30,1]]
+  g.bag={berries:4};g.perishable={berries:dates};g.cache.box={}
+  assert.equal(transferPlan(g,f,g.cache.box,'berries',true).max,4)
+  g.clock+=3
+  assert.equal(moveAmount(g,f,'berries',3,true),0)
+  assert.match(g.messages.at(-1).text,/changed · 1 available/)
+  assert.deepEqual(g.cache.box,{})
+  assert.equal(transferPlan(g,f,g.cache.box,'berries',true).max,1)
+  assert.equal(moveAmount(g,f,'berries',1,true),1)
+  assert.deepEqual(g.bag,{spoiled:3})
+  assert.deepEqual(g.storedExpiry.box,{berries:now+30})
+})
+test('a newly split spoiled stack uses a pocket before a quantity is promised or equipped',()=>{
+  const {g,f}=crate()
+  g.testKit=false
+  g.bag={radio:10,berries:4};g.perishable={berries:[[g.clock,3],[g.clock+30,1]]}
+  g.cache.box={wire:4}
+  assert.equal(transferPlan(g,f,g.cache.box,'wire').max,0)
+  assert.equal(g.bag.berries,4,'preview never mutates the live pack')
+  assert.equal(moveAmount(g,f,'wire',2),0)
+  assert.deepEqual(g.cache.box,{wire:4})
+  assert.match(g.messages.at(-1).text,/Pockets full/)
+})
+test('one auto-equipped item can fit even if a stack of two cannot be packed',()=>{
+  const {g,f}=crate()
+  g.testKit=false
+  g.bag={radio:12}
+  g.cache.box={cargo:2}
+  const plan=transferPlan(g,f,g.cache.box,'cargo')
+  assert.equal(plan.max,1)
+  const preview=amountHint(g,f,g.cache.box,'cargo',1,false,2)
+  assert(preview.wear)
+  assert.match(preview.text,/12 \/ 18 slots/)
+  assert.equal(moveAmount(g,f,'cargo',2),0)
+  assert.equal(moveAmount(g,f,'cargo',1),1)
+  assert.equal(g.equip.legs,'cargo')
+  assert.equal(g.cache.box.cargo,1)
+})
+test('a stowed last bag projects the actual lower limits and the destination weight',()=>{
+  const {g,f}=crate()
+  g.testKit=false
+  g.equip={back:'ruck'}
+  g.bag={ruck:1,wire:2}
+  g.cache.box={water:1}
+  f.capacity=3
+  const preview=amountHint(g,f,g.cache.box,'ruck',1,true,1)
+  assert.match(preview.text,/Pack after · 1 \/ 12 slots · 0.26 \/ 17 kg/)
+  assert.match(preview.text,/Storage after · 2.18 \/ 3 kg/)
+  assert.equal(moveAmount(g,f,'ruck',1,true),1)
+  assert.equal(g.equip.back,undefined)
+  assert.equal(g.capacity,17)
+  assert.equal(g.load,.26)
+})
 test('take all reports remaining items and can resume after freeing space',()=>{
   const {g,f}=crate()
   g.cache.box={water:80}
@@ -65,6 +121,7 @@ test('take all reports remaining items and can resume after freeing space',()=>{
   assert.ok(n>0&&n<80)
   assert.equal(g.cache.box.water,80-n)
   assert.match(g.messages.at(-1).text,new RegExp((80-n)+' left'))
+  assert.match(g.messages.at(-1).text,/Weight limit|Pockets full/)
   assert.ok(g.give('water',-2))
   assert.equal(takeContainer(g,f),2)
   assert.equal(g.cache.box.water,78-n)
@@ -89,6 +146,38 @@ test('dedicated host checks count and live source for both the pack and the open
   assert.ok(!send('take',1))
   assert.ok(!action(g,menuAction('stow','berries',f,2)))
   assert.equal(g.cache.box.berries,10)
+})
+
+test('mixed exact and implicit count commands cannot quietly take one or everything',()=>{
+  const {g,f}=crate()
+  g.onPanel('loot',f)
+  for(const kind of ['take','deposit','pocket','wear']){
+    assert(!action(g,packAction(kind,'berries',f,true,4)))
+  }
+  assert(!action(g,{...menuAction('all',undefined,f),count:1}))
+  assert.equal(g.cache.box.berries,15)
+  assert(action(g,packAction('take','berries',f,false,2)))
+  assert(action(g,packAction('deposit','berries',f,true,1)),'an older shift-drag carrying one remains valid')
+  assert.equal(g.cache.box.berries,14)
+})
+
+test('a live source rechecks actual travel and boot identity without exposing another boot',()=>{
+  const {g,f}=crate()
+  g.onPanel('loot',f)
+  assert.equal(liveSource(g,f),f)
+  for(const key of ['passenger','pilot','helm','trainTrip','driving','board','flight']){
+    g[key]='trip'
+    assert.equal(liveSource(g,f),undefined,key)
+    assert(!action(g,menuAction('take','berries',f,2)),key)
+    assert(!action(g,packAction('take','berries',f,false,2)),key)
+    g[key]=null
+  }
+  const original={...f,vehicle:'one'}
+  g.bootSource=()=>({...original,capacity:32})
+  assert.equal(liveSource(g,original).capacity,32)
+  g.bootSource=()=>({...original,id:'another'})
+  assert.equal(liveSource(g,original),undefined)
+  assert.equal(g.cache.box.berries,15)
 })
 
 test('relay pickup receipts become one summary, even in a bulk transfer with other loot',()=>{

@@ -1,0 +1,74 @@
+#hud #prompts .viewerHint{white-space:normal;color:#e4d7ae}
+#hud #prompts :is(.viewerRaise,.viewerLower){
+  display:inline-flex;align-items:center;justify-content:center;gap:.44em;pointer-events:auto;
+  min-height:36px;max-width:100%;border:1px solid #ae8853;border-radius:5px;
+  color:#ffebc6;background:#14201ff0;white-space:normal;overflow-wrap:anywhere;
+  padding:4px .55em;text-align:center;font-weight:600
+}
+#hud #prompts :is(.viewerRaise,.viewerLower):is(:focus-visible,:hover){border-color:#ffda91;background:#4f3421}
+#hud #prompts :is(.viewerRaise,.viewerLower) kbd{font-size:.82em;white-space:normal}
+#hud.doorSight :is(.hud-top,#markers,#reticle,#raidGlance,#context,#bottom,#loadNotice,#wheelLoad,#telemetry){display:none}
+#hud.doorSight .readouts{display:contents}
+#hud.doorSight #prompts:not(.lifting){
+  position:absolute;display:block;inset:0;width:100%;height:100%;max-width:none;transform:none;
+  grid-area:auto;justify-self:stretch;align-self:stretch;
+  white-space:normal;line-height:1.24;font-size:17px;pointer-events:none
+}
+#hud.doorSight #touchPause{top:4%;right:4%;transform:none}
+#hud.doorSight #prompts .viewerLabel{
+  position:absolute;top:max(4.1%,env(safe-area-inset-top));left:max(3.1%,env(safe-area-inset-left));
+  display:grid;gap:.22em;max-width:35%;text-align:start;border-inline-start:2px solid #e8b66f;
+  color:#d6d9d5;padding-inline-start:.7em;overflow-wrap:anywhere
+}
+#hud.doorSight #prompts .viewerLabel strong{
+  color:#efd9ab;font:400 1.68em/1.16 Bill,Barlow,sans-serif;letter-spacing:.055em;text-transform:uppercase
+}
+#hud.doorSight #prompts .viewerWarning{color:#ffb58b;font-weight:700}
+#hud.doorSight #prompts .viewerLook{
+  position:absolute;bottom:max(4.1%,env(safe-area-inset-bottom));right:max(3.1%,env(safe-area-inset-right));
+  display:flex;align-items:center;justify-content:end;flex-wrap:wrap;gap:4px;max-width:30%;padding:9px;
+  color:var(--dim);overflow-wrap:anywhere
+}
+#hud.doorSight #prompts .viewerLower{
+  position:absolute;bottom:max(4.1%,env(safe-area-inset-bottom));left:max(3.1%,env(safe-area-inset-left));
+  max-width:36%;min-height:44px;padding:.38em .86em
+}
+:root[data-contrast=high] #hud #prompts :is(.viewerRaise,.viewerLower){color:#fff;background:#050505;border-color:#fff}
+#hud.doorSight #prompts .viewerDrag{display:none}
+@media(pointer:coarse){
+  #hud #prompts .viewerRaise{min-height:44px}
+  #hud.doorSight #prompts .viewerDrag{display:block}
+  #hud.doorSight #prompts .viewerLook{display:none}
+}
+@media(max-width:830px),(max-height:480px){
+  #hud.doorSight #prompts:not(.lifting){font-size:15px}
+  #hud.doorSight #prompts .viewerLook{display:none}
+  #hud.doorSight #prompts .viewerLower{max-width:45%;padding:.34em .6em}
+}
+@media(max-aspect-ratio:3/4){
+  #hud.doorSight #prompts .viewerLabel{max-width:64%;top:6%;left:6%}
+  #hud.doorSight #prompts .viewerLower{max-width:80%;bottom:6%;left:6%}
+}
+@media(pointer:coarse) and (max-aspect-ratio:3/4){
+  #hud.doorSight #prompts .viewerLabel{max-width:calc(89% - 100px)}
+}
+
+/* On a phone with the largest HUD, keep the watch under the clock
+   while a lens is in reach. Keep both the door action and Pause clear. */
+@container hud (max-width:290px) and (max-height:540px) and (orientation:portrait){
+  #hud:has(.viewerRaise){
+    .hud-top>div:first-child{grid-row:1/3}
+    #compass{display:none}
+    #nightWatch{grid-area:2/2;width:100%;max-width:100%;align-self:start;font-size:12px}
+    .watchReading{display:grid;justify-content:center;justify-items:center;gap:0;padding:.2em}
+    .watchSky,#watchHint{display:none}
+    #watchTitle,#watchTime{font-size:1.4em}
+    #prompts{margin-bottom:12px}
+    #context #minimap{width:min(33cqw,16cqh)}
+    #context #condition:not(:empty){max-width:46cqw;font-size:12px;line-height:1.08;padding:3px}
+    #bottom #needs:not(:empty){gap:2px;padding:2px}
+    #bottom .need svg{width:17px}
+    #bottom .need{font-size:10px}
+    #touchPause{top:60%;min-height:38px;padding:.2em .45em}
+  }
+}

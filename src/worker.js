@@ -10,6 +10,7 @@ import {lookUpCars} from './classifieds-world.js'
 import {lookUpShops} from './directory-world.js'
 import {nearestMotor} from './motor-sites.js'
 import {findAirfield} from './airfield-plan.js'
+import {searchCommands} from './military-search.js'
 import {streetFeatures} from './street-lots.js'
 import {centerBox,pad} from './geo.js'
 import {panorama} from './panorama.js'
@@ -66,7 +67,7 @@ self.onmessage=async ({data:q})=>{
         world=createWorld(q.seed,{cacheScale:.21})
         land=new Land(world)
       }
-      data=land.generate(q.i,q.j,q.detail,q.mode,q.coarse?'coarse':'full')
+      data=land.generate(q.i,q.j,q.detail,q.mode,q.coarse?'coarse':'full',q.mazeNonce)
       generated=performance.now()
       // Avoid scanning the full vertex buffers on the main thread when
       // a new sector arrives in the middle of a drive.
@@ -75,7 +76,7 @@ self.onmessage=async ({data:q})=>{
       packBlocks(data.base,files);packBlocks(data.near,files)
       packSectorObstacles(data,files)
     }else if(op==='near'){
-      data=land.generate(q.i,q.j,0,q.mode,'near')
+      data=land.generate(q.i,q.j,0,q.mode,'near',q.mazeNonce)
       generated=performance.now()
       data.sphere=batchSphere(data.data,true)
       files=[data.data.buffer,data.indices.buffer]
@@ -88,8 +89,10 @@ self.onmessage=async ({data:q})=>{
       data=lookUpShops(world,q.p)
     }else if(op==='airport'){
       data=findAirfield(world,q.p,q.terminal,q.departed)??null
+    }else if(op==='commands'){
+      data=searchCommands(land,q.p)
     }else if(op==='garage'){
-      data=nearestMotor(world,q.p)??null
+      data=nearestMotor(world,q.p,q.excluded)??null
     }else if(op==='route'){
       data=planRoute(world,q.a,q.b,{mode:q.mode,floors:q.floors},q.regional?'atlas':'field')
     }else if(op==='save'){
@@ -100,7 +103,7 @@ self.onmessage=async ({data:q})=>{
       data=await readWorldSave(q.text)
       requireGameWorld(data)
     }else if(op==='details'){
-      data=inspect(world,q.p)
+      data=inspect(world,q.p,land)
     }else throw Error('Unknown world request')
     const end=performance.now()
     const cost=[(generated??end)-start,end-(generated??end)]

@@ -48,8 +48,39 @@ export function splitExpiry(value,total,n){
   return {taken:pack(take),left:pack(keep)}
 }
 
-export function coolExpiry(value,minutes){
-  return Array.isArray(value)?ordered(value.map(([time,n])=>[time+minutes,n])):value+minutes
+export function coolExpiry(value,minutes,minimum=-Infinity){
+  if(!Array.isArray(value))return Math.max(minimum,value+minutes)
+  return ordered(value.map(([time,n])=>[Math.max(minimum,time+minutes),n]))
+}
+
+// Closed crates and packs awaiting their next tick keep the original
+// dates. Never mutate the live stock to answer a workbench or journal
+// query. Leave newer portions and their exact batch boundaries intact.
+export function stockAt(stock,expiry,clock){
+  const bag={...stock},dates={...expiry}
+  for(const id of Object.keys(dates))spoil(bag,dates,id,clock)
+  return {bag,dates}
+}
+
+// A shared clock may jump between two commands, before this survivor's
+// first active tick. Use a detached view only when something has turned.
+export function packAt(g){
+  for(const id in g.perishable)if(firstExpiry(g.perishable[id])<=g.clock){
+    const {bag,dates}=stockAt(g.bag,g.perishable,g.clock)
+    return Object.assign(Object.create(g),{bag,perishable:dates})
+  }
+  return g
+}
+
+export function expiredCount(value,n,clock){
+  if(!n||!(firstExpiry(value)<=clock))return 0
+  if(!Array.isArray(value))return n
+  let lost=0
+  for(const [time,count] of value){
+    if(time>clock)break
+    lost+=count
+  }
+  return lost
 }
 
 // A long sleep may cross several dates. Only the portions that expired
@@ -57,15 +88,8 @@ export function coolExpiry(value,minutes){
 export function spoil(bag,times,id,clock){
   const value=times[id],n=bag[id]
   if(!n){delete times[id];return 0}
-  if(firstExpiry(value)>clock)return 0
-  let lost=n
-  if(Array.isArray(value)){
-    lost=0
-    for(const [time,count] of value){
-      if(time>clock)break
-      lost+=count
-    }
-  }
+  const lost=expiredCount(value,n,clock)
+  if(!lost)return 0
   if(lost===n){
     delete times[id]
     delete bag[id]

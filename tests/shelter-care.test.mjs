@@ -51,6 +51,20 @@ test('shelter care is opt-in and binds a generated bed and work surface to the c
   for(const mode of ['explore','horde'])assert(!shelterAction(house({mode}),'claim'))
 })
 
+test('smoke costs the full energy dose and blocks ordinary recovery while exposed',()=>{
+  const g=camp()
+  assert(shelterAction(g,'rescue'))
+  g.energy=40
+  assert(g.advance(1))
+  assert(Math.abs(g.energy-39.68)<1e-8)
+  g.energy=0
+  assert(g.advance(1))
+  assert.equal(g.energy,0)
+  assert(shelterAction(g,'douse/0'))
+  assert(g.advance(1))
+  assert(Math.abs(g.energy-.1)<1e-8)
+})
+
 test('an urgent fire advances to the bed, damages local walls and persists until put out or burned out',()=>{
   const g=camp(),wall=g.structures.find(b=>b.type==='wall')
   assert(shelterAction(g,'rescue'))
@@ -74,6 +88,23 @@ test('an urgent fire advances to the bed, damages local walls and persists until
   assert.equal(wall.hp,140)
   assert.equal(shelterWarning(g),'')
   assert.equal(g.bag.wood,2)
+})
+
+test('an imminent shelter fire interrupts a nap at the exact ignition minute without smoke before waking',()=>{
+  const g=camp()
+  assert(shelterAction(g,'claim'))
+  const [s]=g.shelter
+  s.condition=25
+  s.next=g.clock+4.75
+  g.wellbeing.stress=0
+  const before=g.energy
+  assert.equal(g.sleep(30),4.75)
+  assert.equal(s.stage,1)
+  assert.equal(g.wellbeing.stress,0)
+  assert(Math.abs(g.energy-(before+4.75*.186))<1e-8)
+  assert.match(g.messages.at(-1).text,/Woke.*Shelter fire/)
+  assert(g.advance(1))
+  assert(g.wellbeing.stress>0)
 })
 
 test('a check during sleep wakes the survivor. A saved fire burns out while the sector is unloaded',()=>{

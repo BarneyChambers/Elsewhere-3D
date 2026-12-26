@@ -341,6 +341,14 @@ test('frozen severed sleeves keep their fitted weave, old grip, floor and shadow
   const fx=street.wounds
   assert.equal(fx.parts.length,1)
   const {mesh,frame,row}=fx.parts[0]
+  const joints=mesh.geometry.attributes.rigJoints
+  assert.equal(joints.isFloat16BufferAttribute,true)
+  let sleeve=0
+  for(let i=0;i<joints.count;i++){
+    if(joints.getW(i)===rightArm)sleeve++
+    assert(joints.getX(i)*16<stride&&joints.getY(i)*16<stride)
+  }
+  assert.ok(sleeve>0)
   assert.deepEqual(frame,prior)
   assert.ok(row>live.slot)
   assert.deepEqual(tex.image.data.slice(row*stride,(row+1)*stride),prior)

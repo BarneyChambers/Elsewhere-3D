@@ -5,6 +5,7 @@ import {Mesh,Object3D,PerspectiveCamera,ShaderMaterial,Vector2,Vector3 as V,Vect
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {world,input,flat} from './fixture.mjs'
 import {View} from '../src/renderer.js'
+import {segDist2} from '../src/geo.js'
 import {Photo} from '../src/photo.js'
 import {gunIds,guns,starterIds} from '../src/field-kit.js'
 import {pressFocus,liftFocus,reloadField,releaseFocus,selectGun} from '../src/field-state.js'
@@ -48,6 +49,221 @@ function render(view,g,n=1){
     eyeView.scene.updateMatrixWorld(true)
   }
 }
+test('a short shoulder orbit clears the crown and reticle and settles against the door frame',()=>{
+  // The lintel projects a centimetre farther into the room than its jamb.
+  const wall=(z,y,h)=>({a:[-2,z],b:[2,z],y,h,r:.07})
+  const g=world({mode:'explore'},flat(0,0,[wall(1.21,0,1.98),wall(1.199,1.98,.75)]))
+  g.walkView=false;g.room={y:g.y}
+  for(const side of [-1,1])for(const pitch of [-.25,.01,.145,.47]){
+    const v=fixture()
+    g.shoulder=side;g.pitch=pitch
+    cam(v,g)
+    assert(v.player.root.visible&&v.camDistance<1.2)
+    const pos=v.cam.position.clone()
+    for(const x of [-.131,.131]){
+      const crown=new V(x,g.y+1.811,.073).project(v.cam)
+      assert(crown.y<.94&&crown.x*side<0,'keep the head on the shoulder side')
+    }
+    assert(g.space.cast(g.p,1.23,g.aim.p,g.aim.y,.209)>.999)
+    assert(Math.abs(g.aim.axis[1]+Math.sin(pitch))<1e-6)
+    for(let i=0;i<45;i++){
+      cam(v,g,1)
+      assert(v.player.root.visible&&pos.distanceTo(v.cam.position)<.0001)
+    }
+  }
+})
+
+test('the shoulder eases past a gallery rail, a low cabinet and a grazing kitchen worktop',()=>{
+  // Measured from the Arcades rooms in the survivor's local frame.
+  for(const [h,r,a,b,yaw,pitch,clear] of [
+    [1.108,.067,[.345,-.197],[5.442,-8.115],3.954,.52],
+    [.913,.055,[.556,2.901],[.381,-.091],-.166,-.155],
+    [.805,.055,[.407,-.552],[1.14,-2.224],3.916,-.155,true]
+  ]){
+    const g=world({mode:'explore'},flat(0,0,[{a,b,h,r,y:0}]))
+    Object.assign(g,{walkView:false,room:{y:0},pitch,shoulder:1,torch:false,equip:{}})
+    for(const hz of [30,60,120]){
+      const sightFade=unit(0),v=fixture({root:new Object3D(),outfitMaterial:{uniforms:{sightFade}}})
+      g.camYaw=yaw-.56
+      cam(v,g)
+      const visible=v.player.root.visible
+      const home=v.cam.position.clone()
+      const last=v.cam.position.clone()
+      let partial=false
+      for(let i=1;i<=hz;i++){
+        g.camYaw=yaw-.56+Math.min(i,hz-i)*2.1/hz
+        v.camera(g,1/hz)
+        const gap=Math.max(0,Math.sqrt(segDist2(g.aim.p,a,b))-r)
+        assert(Math.hypot(gap,Math.max(g.aim.y-h,0))>=.1,'protect the near plane')
+        assert(last.distanceTo(v.cam.position)*hz<22,'avoid cutting to the wall')
+        assert(Math.abs(g.aim.axis[1]+Math.sin(pitch))<1e-6,'preserve look direction')
+        last.copy(v.cam.position)
+        if(clear){
+          assert(v.camDistance>1.38&&v.player.root.visible)
+          assert.equal(sightFade.value,0,'a low worktop clears the body without a flash')
+        }
+        if(v.player.root.visible&&sightFade.value>0&&sightFade.value<1)partial=true
+      }
+      assert.equal(partial,!clear,'fade only for the rail and cabinet that reach the survivor')
+      cam(v,g,78)
+      assert.equal(v.player.root.visible,visible)
+      assert.equal(sightFade.value,visible?0:1,'no lingering partial fade after turning back')
+      assert(home.distanceTo(v.cam.position)<.0001)
+      const still=v.cam.position.clone()
+      v.camera(g,0)
+      assert(still.distanceTo(v.cam.position)<.0001)
+    }
+  }
+})
+
+test('an accelerating turn anticipates a cabinet top between the sides of the record room',()=>{
+  // Local edges of the low cabinet and taller shelving at the next
+  // corner. A downward camera boom can meet the top before a side.
+  const edges=[
+    [[-.50756,.41581],[.35996,.36513],.948],
+    [[.35996,.36513],[.41571,1.3195],.948],
+    [[1.68112,.87939],[1.63995,.17459],1.785],
+    [[1.63995,.17459],[2.26887,.13785],1.785]
+  ].map(([a,b,h])=>({a,b,h,y:0,r:.055}))
+  const g=world({mode:'explore'},flat(0,0,edges))
+  Object.assign(g,{walkView:false,room:{y:0},pitch:-.155,torch:false,equip:{}})
+  for(const hz of [30,60,120])for(const side of [-1,1]){
+    const sightFade=unit(0),v=fixture({root:new Object3D(),outfitMaterial:{uniforms:{sightFade}}})
+    v.settings.motion=false
+    g.camYaw=-2.0107;g.shoulder=side
+    cam(v,g)
+    const home=v.cam.position.clone(),last=home.clone()
+    let previous=sightFade.value,hidden=false
+    for(let i=1;i<=hz*1.5;i++){
+      g.camYaw=-2.0107+.95*(1-Math.cos(i/hz*Math.PI*4/3))
+      v.camera(g,1/hz)
+      const speed=last.distanceTo(v.cam.position)*hz
+      assert(speed<23&&last.distanceTo(v.cam.position)<.5,'ease in ahead of the top')
+      // During a two-frame fade at 30 Hz the last step can take the
+      // rest of the coverage after the first 14/30 of the transition.
+      assert(Math.abs(previous-sightFade.value)<(hz===30?.54:hz===60?.32:.19),'avoid cutting straight to invisible')
+      for(const {a,b,h,r} of edges){
+        const gap=Math.max(0,Math.sqrt(segDist2(g.aim.p,a,b))-r)
+        assert(Math.hypot(gap,Math.max(g.aim.y-h,0))>=.1,'keep the lens clear')
+      }
+      hidden||=!v.player.root.visible
+      previous=sightFade.value
+      last.copy(v.cam.position)
+    }
+    assert(hidden)
+    cam(v,g,90)
+    assert.equal(sightFade.value,0)
+    assert(home.distanceTo(v.cam.position)<.0001)
+  }
+})
+
+test('short turns clear the top of a bookcase and release gently from the side of a rail',()=>{
+  const shelf=[
+    [[1.427,1.39161],[1.38582,.68682]],[[1.38582,.68682],[2.01475,.65008]]
+  ].map(([a,b])=>({a,b,r:.055,y:0,h:1.785}))
+  const rail=[{a:[2.45949,1.11036],b:[-2.24944,-1.92061],r:.067,h:1.108,y:0}]
+  for(const edges of [shelf,rail]){
+    const g=world({mode:'explore'},flat(0,0,edges))
+    const v=fixture({root:new Object3D(),outfitMaterial:{uniforms:{sightFade:unit(0)}}})
+    Object.assign(g,{walkView:false,room:{y:0},shoulder:-1,torch:false,equip:{}})
+    const last=v.cam.position.clone()
+    let corrected=false
+    for(let i=0;i<=18;i++){
+      if(edges===shelf){
+        g.camYaw=i?-1.55691:-1.59182
+        g.pitch=.52
+      }else{
+        const t=(120+i)/60
+        g.camYaw=1.022+.46*t
+        g.pitch=-.155+.59*Math.sin(3*t)
+      }
+      cam(v,g,i?1:60)
+      if(i)assert(last.distanceTo(v.cam.position)<.325,'no jump when grazing the top edge')
+      corrected||=v.orbit.distance<v.camDistance-.1
+      last.copy(v.cam.position)
+    }
+    if(edges===rail)assert(corrected,'exercise the final near-plane correction')
+    cam(v,g,90)
+    last.copy(v.cam.position)
+    cam(v,g,10)
+    assert(last.distanceTo(v.cam.position)<.0001,'no oscillation against a stationary surface')
+  }
+})
+
+test('a small step into the hide distance finishes the fade and never resurrects a hidden body',()=>{
+  const wall={a:[-3,1.068],b:[3,1.068],r:.055,h:3,y:0}
+  const g=world({mode:'explore'},flat(0,0,[wall]))
+  Object.assign(g,{walkView:false,room:{y:0},pitch:0,camYaw:0,shoulder:1,torch:false,equip:{}})
+  for(const hz of [30,60,120]){
+    const sightFade=unit(0),v=fixture({root:new Object3D(),outfitMaterial:{uniforms:{sightFade}}})
+    g.p=[0,0];cam(v,g)
+    assert(v.camDistance>.8&&v.player.root.visible&&sightFade.value===0)
+    g.p=[0,.025]
+    let previous=0
+    for(let i=0;i<Math.ceil(hz/14)+2;i++){
+      v.camera(g,1/hz)
+      assert(v.camDistance<.8)
+      assert(sightFade.value>=previous&&sightFade.value-previous<=14/hz+1e-6)
+      assert.equal(v.player.root.visible,sightFade.value<1)
+      previous=sightFade.value
+      v.camera(g,0)
+      assert.equal(sightFade.value,previous)
+    }
+    assert.equal(previous,1)
+    g.torch=true;cam(v,g,1)
+    assert(!v.player.root.visible&&sightFade.value===0)
+    g.torch=false;cam(v,g,1)
+    assert(!v.player.root.visible&&sightFade.value===1)
+    g.p=[0,0];cam(v,g)
+    assert(v.player.root.visible&&sightFade.value===0)
+    g.p=[0,.32];cam(v,g,1)
+    assert(!v.player.root.visible,'hide immediately if there is no safe space')
+  }
+})
+
+test('a nearly clear loft wall cannot alternate between two lens corrections',()=>{
+  const wall={a:[3.65028,3.73678],b:[-1.34762,.5198],r:.055,y:0,h:3}
+  const g=world({mode:'explore'},flat(0,0,[wall]))
+  Object.assign(g,{walkView:false,room:{y:0},camYaw:6.1895874,pitch:.145,shoulder:1,torch:false,equip:{}})
+  const v=fixture({root:new Object3D(),outfitMaterial:{uniforms:{sightFade:unit(0)}}})
+  cam(v,g)
+  assert(v.orbit.distance<v.camDistance)
+  const still=v.cam.position.clone()
+  for(let i=0;i<18;i++){
+    v.camera(g,i===5?0:1/60)
+    assert(still.distanceTo(v.cam.position)<.0001)
+  }
+})
+
+test('a resting camera clears oblique furniture and releases the fade for props and sight changes',()=>{
+  const a=[1.1344,-1.8674],b=[.1342,-.8945],r=.055
+  const g=world({mode:'explore'},flat(0,0,[{a,b,r,y:0,h:1.329}]))
+  const sightFade=unit(0),v=fixture({root:new Object3D(),outfitMaterial:{uniforms:{sightFade}}})
+  Object.assign(g,{walkView:false,room:{y:0},camYaw:-2.851,pitch:-.155,shoulder:-1,torch:false,equip:{}})
+  cam(v,g)
+  assert(Math.sqrt(segDist2(g.aim.p,a,b))-r>=.105)
+  assert(v.player.root.visible&&sightFade.value===0)
+  const still=v.cam.position.clone()
+  let casts=0
+  const cast=g.space.cast.bind(g.space)
+  g.space.cast=(...args)=>{casts++;return cast(...args)}
+  cam(v,g,30)
+  assert.equal(casts,30,'a stationary camera needs no prediction')
+  assert(still.distanceTo(v.cam.position)<.0001)
+  v.orbit.fade=sightFade.value=.6
+  g.torch=true
+  cam(v,g,1)
+  assert.equal(sightFade.value,0)
+  g.torch=false
+  cam(v,g,1)
+  assert.equal(sightFade.value,0)
+  v.orbit.fade=sightFade.value=.6
+  g.focus=true
+  cam(v,g,1)
+  assert.equal(v.orbit,null)
+  assert.equal(sightFade.value,0)
+})
+
 test('interaction follows the rendered shoulder and pitch even with an unchanged heading',()=>{
   const t=flat()
   for(const side of [-1,1]){

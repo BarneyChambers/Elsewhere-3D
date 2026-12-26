@@ -9,6 +9,7 @@ import {livingSpace} from '../src/garage-space.js'
 import {roomBatch} from '../src/interior.js'
 import {STRIDE} from '../src/mesh.js'
 import {overlap} from '../src/interior-space.js'
+import {unitAt} from '../src/room-power.js'
 
 test('2,048 furnished home sections match their pixels and all essential fixtures remain approachable',t=>{
   const expected=JSON.parse(readFileSync(new URL('residential-pixels.json',import.meta.url)))
@@ -24,6 +25,10 @@ test('2,048 furnished home sections match their pixels and all essential fixture
     const grid=walkingGrid(livingSpace(r,r.garage),r.level?r.door:add(r.door,door.out,-.87))
     assert(grid.walk(r.fittings),name+' stair')
     assert(r.brief.radial||r.switch&&grid.approach(r.switch),name+' switch')
+    for(const z of r.units||[]){
+      const landing=z.switch&&grid.approach(z.switch)
+      assert(landing&&unitAt(r,landing)===z,name+' light control reachable inside '+z.unit)
+    }
     assert(r.fittings.some(f=>f.type==='bed'||f.type==='cot'),name+' sleep')
     assert(r.fittings.some(f=>f.basin||f.type==='bath'),name+' wash')
     assert(r.fittings.some(f=>f.hob!=null||f.type==='hearth'),name+' cook')

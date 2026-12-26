@@ -1,5 +1,6 @@
 import {add,clamp,dist,dot,heading,lerp,normal,sub,unit} from './geo.js'
 import {onRoof,parked,roofAt,roofPoint} from './vehicle-surface.js'
+import {footImpact} from './action-noise.js'
 
 const radius=.347
 const gravity=12.25
@@ -13,7 +14,7 @@ function clear(space,start,land,y,top,id){
     const q=lerp(start,land,i/n)
     if(!space.get(q)||space.solid(q,y,radius,top-y+1.86,id))return false
   }
-  return !space.room(land)&&!space.water(land)
+  return !space.room(land,y)&&!space.water(land,y)
 }
 function clamber(space,p,y,deck,ledge,x,z,dir,fromCab=false){
   const land=roofPoint(space,deck,x,z),u=unit(sub(land,p))
@@ -71,7 +72,7 @@ export function planCab(space,p,y,dir,id,avoid){
 }
 export function deckFloor(space,actor,p=actor.p){
   const deck=space.decks.get(actor.support)
-  return deck?roofAt(space,deck,p).y:space.ground(p)
+  return deck?roofAt(space,deck,p).y:space.ground(p,actor.floorY??actor.y)
 }
 export function placeCargo(g,drop,support){
   const deck=g.space.decks.get(support)
@@ -85,9 +86,11 @@ export function shedCargo(g,v){
   const side=normal(v.u)
   for(const drop of g.drops)if(drop.support===v.id){
     const dir=dot(sub(drop.p,v.p),side)>0?1:-1
-    const q=g.space.safeSpot(add(v.p,side,dir*1.62),.281,true,5)
+    // Keep loose gear beside its vehicle even below an occupied street.
+    const ref=g.space.publicFloor(v.p,v.y)?.y
+    const q=g.space.safeSpot(add(v.p,side,dir*1.62),.281,true,5,null,ref)
     if(q)drop.p=q
-    drop.y=g.space.ground(drop.p)+.12
+    drop.y=g.space.ground(drop.p,v.y)+.12
     delete drop.support
   }
 }
@@ -103,8 +106,9 @@ export function restoreSupport(g){
   }
   // A regenerated sector may no longer have the old vehicle.
   g.support=null
-  g.p=a.safeSpot(g.p,.41,true,8)||g.p
-  g.y=a.ground(g.p)
+  const ref=a.metro(g.p,deck?.v.y??g.y,true)?.y
+  g.p=a.safeSpot(g.p,.41,true,8,null,ref)||g.p
+  g.y=a.ground(g.p,ref)
 }
 function descent(actor,y,land,floor,retain){
   const vertical=actor.vertical||0
@@ -119,7 +123,7 @@ function departure(space,actor,y,deck,axis,drifting){
   const offset=(Math.abs(dot(axis,a.u))>.5?deck.span??2.23:deck.radius??.965)+.468-along
   const distance=clamp(offset,.56,2.41)
   for(const extra of [.449,0]){
-    const q=add(actor.p,axis,distance+extra),floor=space.ground(q)
+    const q=add(actor.p,axis,distance+extra),floor=space.ground(q,a.y)
     if(floor>y+.19||!clear(space,actor.p,q,floor,y,a.id))continue
     if(!drifting&&space.solid(q,floor,.362,1.85))continue
     descent(actor,y,q,floor,false)
@@ -176,10 +180,12 @@ export function dropFrame(actor,dt){
   return {distance,y:f>=1?v.floor:v.y+v.vertical*t-.5*gravity*t*t}
 }
 export function landStep(g,dt){
+  const drop=g.descent.y-g.descent.floor
   const {distance,y}=dropFrame(g,dt)
-  g.y=y;g.stats.distance+=distance;g.speed=distance/dt
+  g.y=y;g.stats.distance+=distance;g.speed=distance/dt;g.volume=0
   if(!g.air){
     g.velocity=[0,0]
-    g.footfall(g.p)
+    footImpact(g,13+clamp(drop,0,3)*4)
+    g.footfall(g.p,1,undefined,1.12)
   }
 }

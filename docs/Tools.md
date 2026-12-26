@@ -76,6 +76,10 @@ Run `pnpm build` and then `node tools/architecture-lab.mjs`. Open **dist/Archite
 
 For reproducible exports, run `node tools/architecture-study.mjs house.png --seed 104` or intersect Getty branches with `node tools/architecture-study.mjs house.png 300005694 300014107`. Parcel seeds describe individual designs. See [the shared schema, coverage and construction references](https://github.com/BarneyChambers/Elsewhere/blob/main/architecture/Architecture.md). The atlas pin check, integration tests and 4,096 image comparisons run in the atlas parity workflow.
 
+## Survival supply trials
+
+Run `node tools/supply-trial.mjs --start farm --route home --days 7` from this checkout. Use `--help` for other starts, rules and choices. The runs use private in-memory snapshots and leave player slots alone. The multi-season comparison is opt-in. See the [supply trial notes](Supply-trials.md) for the limits of these figures and the 96-day results.
+
 ## Production review
 
 The [release assessment](Production-readiness.md) and [worklist](Production-backlog.json) cover 237 items across 29 disciplines. Search **Regional architecture** for the [seven tasks in the district overhaul](Regional-architecture.md). The first 221 findings use game revision `0b28c92`. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. **Follow-ups** shows later work against the original findings. A check mark records a personal review on this browser.

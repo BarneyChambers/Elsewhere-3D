@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {flat,world,advance} from './fixture.mjs'
 import {Flow,infected} from '../src/horde.js'
 import {alertTurn,chooseCue,motionTrack} from '../src/infected-motion.js'
-import {dist,heading,sub,turn} from '../src/geo.js'
+import {dist,heading,random,sub,turn} from '../src/geo.js'
+import {wanderStreet} from '../src/infected-search.js'
 
 function street(solids=[],p=[0,0],force=false){
   const g=world({mode:'explore'},flat(0,0,solids)),z=infected('listener',p,7,force)
@@ -36,6 +37,52 @@ test('a new wander starts with a pivot, without walking backwards towards the ne
   assert.ok(z.yaw>1)
   run(g,.75)
   assert.ok(z.p[1]>.2&&z.p[1]<.4&&Math.abs(z.yaw-Math.PI)<.01)
+})
+
+test('quiet street routes check the whole leg and wait when boxed in or unloaded',()=>{
+  const wall=(a,b)=>({a,b,r:.07,y:0,h:1.72})
+  const barrier=wall([-8,-1.8],[8,-1.8])
+  const {g,z}=street([barrier])
+  z.wander=7
+  const q=g.space
+  let moved=0
+  for(let i=0;i<100;i++){
+    const p=wanderStreet(q,z,0,random(i))
+    if(dist(p,z.p)>1)moved++
+    assert.ok(p[1]>-1.45&&q.cast(z.p,.81,p,.81,.29)>.999)
+  }
+  assert.ok(moved>90)
+  for(const rule of ['get','water','height']){
+    const space=Object.create(q)
+    space[rule]=p=>dist(z.p,p)>.43&&dist(z.p,p)<1.21?(rule==='get'?undefined:1):q[rule](p)
+    assert.deepEqual(wanderStreet(space,z,0,random(47)),z.p)
+  }
+  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]]
+  const box=street(corners.map((p,i)=>wall(p,corners[(i+1)%4])))
+  box.z.wander=0
+  run(box.g,15)
+  assert.deepEqual(box.z.p,box.z.home)
+  assert.equal(box.z.speed,0)
+})
+
+test('a quiet walker eases into an individual pace and leaves its route on a fresh cue',()=>{
+  for(const hz of [24,60,120]){
+    const {g,z}=street()
+    z.pace=2.2;z.wander=8;z.memory=[0,-6]
+    const other=infected('second',[6,0],77)
+    Object.assign(other,{pace:4.6,yaw:0,wander:8,memory:[6,-6]})
+    g.enemies.push(other)
+    const tick=()=>{g.time+=1/hz;g.horde.update(1/hz)}
+    tick()
+    assert.ok(z.p[1]<0&&-z.p[1]*hz<.3)
+    for(let i=1;i<hz*2;i++)tick()
+    assert.ok(-z.p[1]>.7&&-z.p[1]<.9&&other.p[1]<z.p[1]-.18)
+    const report=[0,8]
+    g.horde.hear(report,30,1)
+    for(let i=0;i<hz;i++)tick()
+    assert.deepEqual(z.memory,report)
+    assert.ok(z.alert>0&&!z.see&&Math.abs(turn(z.yaw,Math.PI))<.08)
+  }
 })
 
 test('a sound behind the listener turns the body before the first step, at every update rate',()=>{
@@ -86,14 +133,15 @@ test('an off-axis sighting gives a late first frame the correct glance and survi
   }
 })
 
-test('a pack call draws glances to its source, then staggered steps to the reported position',()=>{
+test('a pack call draws glances and staggered steps to its source without sharing a target',()=>{
   const {g,z}=street()
   g.p=[0,-13]
   const neighbours=[-4,4].map(x=>Object.assign(infected('caller/'+x,[x,0],7),{sight:2,yaw:Math.PI}))
   g.enemies.push(...neighbours)
   run(g,1/60)
   assert.ok(z.see)
-  const report=g.p
+  const report=z.p.slice()
+  assert.notDeepEqual(report,g.p)
   g.p=[32,0]
   const starts=[]
   for(const a of neighbours){
@@ -106,7 +154,7 @@ test('a pack call draws glances to its source, then staggered steps to the repor
   run(g,1.3)
   for(const a of neighbours){
     assert.deepEqual(a.memory,report)
-    assert.ok(!a.notice&&a.p[1]<-.25)
+    assert.ok(!a.notice&&dist(a.p,report)<dist(a.home,report)-.25)
   }
 })
 

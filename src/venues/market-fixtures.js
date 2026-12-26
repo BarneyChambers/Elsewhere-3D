@@ -1,4 +1,5 @@
 import {T} from '../mesh.js'
+import {deckOven} from '../bakery/oven.js'
 import {TAU} from '../geo.js'
 
 const brass=0xd8a951,iron=0x34403f,red=0xb44738,white=0xf4ebd5,wood=0x9a6843
@@ -7,26 +8,6 @@ const metal=0x8f9e9f,blue=0x315e8f,leaf=0x589249,glass=0x68a6ac,black=0x202526
 export const marketSizes={
   bakery:[1.974,1.128,2.164],butcher:[2.015,.986,2.041],florist:[1.74,1.021,1.756],
   greengrocer:[2.224,1.318,1.492],supermarket:[2.538,1.117,1.984],gelato:[1.981,1.221,1.633]
-}
-
-function oven({box,bar,post,m,pt}){
-  box(0,0,.017,1.893,1.046,.189,iron,T.treadPlate)
-  box(0,-.028,.177,1.901,1.031,1.909,0x98462e,T.brick)
-  box(0,0,2.039,1.964,1.119,.107,iron,T.ashlar)
-  for(let i=0;i<3;i++){
-    const y=.301+i*.568
-    box(-.126,.493,y,1.542,.056,.437,black,T.dark)
-    box(-.126,.504,y-.027,1.579,.107,.087,metal,T.metal)
-    for(let j=0;j<5;j++){
-      const x=-.698+j*.287
-      m.beam(pt(x,.445,y+.192),pt(x,.534,y+.192),.122,brass,T.slab,9,.108,true)
-      bar(x-.069,.541,y+.179,x+.017,.541,y+.227,.013,white,T.mark)
-      bar(x+.032,.541,y+.159,x+.079,.541,y+.179,.011,white,T.mark)
-    }
-    box(.793,.485,y,.218,.092,.425,iron,T.enamel)
-    post(.786,.526,y+.22,.044,.031,red,T.light)
-    for(const h of [.114,.337])m.beam(pt(.791,.522,y+h),pt(.791,.565,y+h),.051,metal,T.metal,8,.05,true)
-  }
 }
 
 function choppingBlock({box,bar,post,m,pt}){
@@ -139,5 +120,5 @@ function freezer({box,post,bar}){
   box(0,.357,1.471,1.962,.116,.091,white,T.light)
 }
 
-const draw={bakery:oven,butcher:choppingBlock,florist:bouquet,greengrocer:stalls,supermarket:checkout,gelato:freezer}
+const draw={bakery:deckOven,butcher:choppingBlock,florist:bouquet,greengrocer:stalls,supermarket:checkout,gelato:freezer}
 export function marketEquipment(g,id){draw[id](g)}

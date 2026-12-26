@@ -60,12 +60,16 @@ Choose **New game → Start in the U12 tunnel** to take your own survivor straig
 
 A clouded eye or a dragging foot can give away a fresh infection. Where you find a zombie also matters. The game draws from [200 occupations](docs/Wiki.md#infected-outfits-and-loot) based on the neighbourhood. Look for medical staff near a clinic. A rare flight doctor carries a medical roll that adds six pockets and leaves your back free for a pack.
 
-- **Break sight.** Turn a corner, crouch and change direction. Infected search around their last sighting or the last sound they heard. Walls muffle footsteps. Gunfire and engines carry further.
+- **Break sight.** A [glance, a call and a committed swipe](docs/Play.md#pursuit-and-injuries) give you different chances to escape. Crouch behind cover and quietly change direction. A pursuer can check the first blind corner or follow the last few footsteps. Gunfire and engines carry further.
 - **Draw them away.** Press **Q** to call out or **Shift+G** to throw a lure. A crash can bring a group to the wreck while you slip away.
 - **Watch the flanks.** Runners weave past slower bodies in open ground. A doorway can funnel the pack, but infected can smash a window and climb through a clear ground-floor opening. An injured pursuer can limp, crawl or get back up.
 - **Clear a route.** In Survival, a defeated infected stays dead. New visitors arrive each evening. Underground, once the body disappears, a [48-metre area around the fight](docs/Underworld.md) stays clear of new spawns on that floor until everyone moves more than 160 metres away, even if you reload. Living infected can still walk in.
 
 **Watch the countdown under the compass.** When the one-minute bell sounds, find shelter and press **Shift+F** on foot to place your [watch lantern](docs/Play.md#lanterns-and-night-runners). Its green circle on the map shows where new infected cannot appear. Close the doors and cover broken windows. The streets can fill with ten times as many infected after dark, and the fastest can outrun you.
+
+Choose **New game → Military base** for [the Glenfield raid](docs/Play.md#military-bases). **Command** puts you at the gates of bunker 00. Gear up, then ride the lift to B-40 and search the secure wing for rare weapons, trauma capsules and thermal rations. **Airlift** starts beside a [Kestrel helicopter](docs/Play.md#fly-the-kestrel). **Motor pool** starts beside an [MX-6 troop truck](docs/Driving.md#military-vehicles).
+
+To face [250 infected at Glenfield](docs/Play.md#glenfield-in-horde-mode), choose **New game → Horde → MX-4 Sentinel** or **Kestrel gunship**. For a smaller group in Survival, choose **Military base → Sentinel horde** or **Gunship horde**. Press **Y** to [track an infected](docs/Play.md#mounted-weapons), hold the left mouse button to fire and right-click in the sight for a grenade or rocket.
 
 For a short first night, choose **New game → Nightfall**. You have **75 seconds** to reach [16 Crowood Place](docs/Play.md#nightfall-at-16-crowood-place) before the bell draws a crowd to the street.
 
@@ -85,6 +89,8 @@ In **Cross country**, you have five days of mains power and eight of running wat
 
 A train ticket can lead to an unclaimed rucksack across town. Look in **[J → Finds](docs/Play.md#shopping-and-making-a-home)** for a map pin. If you sell the ticket, the journal keeps a copy.
 
+Separated on different floors? In **[J → Crew](docs/Play.md#travelling-together)**, compare both walks to the same landing before calling your companion over. On steep country roads, **J → Posts** can find a place for a pennant. The **Camp workbench** can scout a level spot for a bedroll.
+
 Adopt a shelter, board a window and set out rain collectors. Learn glasswork from a TV programme or manual and make a replacement pane. Plant crops before the frost, fish a local stretch of water or raise a herd whose young inherit their parents’ traits. [Households](docs/Wiki.md#keeping-a-household) · [Trades](docs/Wiki.md#workshop-lessons) · [Farming](docs/Wiki.md#living-off-the-land)
 
 ## Multiplayer
@@ -100,6 +106,10 @@ Invite friends into **Survival** or **Exploration**. One player can drive while 
 Keep the host terminal open during a two-player game. On platforms other than Windows x64, `pnpm host` requires `cloudflared` on your `PATH`. [Hosting instructions](docs/Multiplayer.md)
 
 ## Driving, riding and flight
+
+Press **E** to take a clear path to a door. Press it again while approaching to turn back. When stopped, check the exit prompts. **Shift+E** requests the left door if there’s space to open it. [Getting in and out](docs/Driving.md#car-controls)
+
+Cars can [knock over parked bikes](docs/Driving.md#riding-motorbikes-and-bicycles). A motorbike takes more momentum to move than a pedal bicycle. Leave room for a loaded cruiser to slide, especially on wet roads. After the bike settles, lift it where it came to rest.
 
 | Superbike | City bicycle |
 | --- | --- |
@@ -169,10 +179,16 @@ Choose the Hiker, Mechanic or Fisherman in **New game** and start in a generated
 | Mode | A good first run |
 | --- | --- |
 | **Survival** | Choose [First broadcast](http://127.0.0.1:4173/?postcard=broadcast&survival) for the radio mission, or start [outside bunker B-07](http://127.0.0.1:4173/?visit=metro-bunker) for a fight underground. |
-| **Horde** | Face up to 250 infected in a round. Try [holding the shop window](http://127.0.0.1:4173/?siege#seed=Hollow-18PWFT0&x=-3721058.57574&y=8773134.6031&z=17). |
+| **Horde** | Face up to 250 infected in a round. [Start in an armed vehicle](docs/Play.md#glenfield-in-horde-mode) or try [holding the shop window](http://127.0.0.1:4173/?siege#seed=Hollow-18PWFT0&x=-3721058.57574&y=8773134.6031&z=17). |
 | **Exploration** | Scout [Northwick U12](http://127.0.0.1:4173/?visit=metro-street) or take [the hanging train](http://127.0.0.1:4173/?postcard=wickhaven) without infected or lethal needs. |
 
 A solo save lives in your browser and ends when your survivor dies. Use the same browser and address to continue a run. **Esc → Export save** makes a portable backup. Keep the matching game build and use **New game → Load file** to restore it. [Save compatibility](docs/Wiki.md#save-compatibility)
+
+For a longer game, try [ten Horde rounds](docs/Play.md#playing-a-horde-set), [the companion journey](docs/Play.md#first-light) or [the gold corners on pictures](docs/Play.md#gold-corners). In Survival, use **J → Posts** to [open a relief post](docs/Play.md#relief-posts) and see how the district changes over three weeks. On foot, [save a route home](docs/Journeys.md#returning-to-a-place), [follow animal tracks](docs/Play.md#reading-the-ground) or [plan a work order](docs/Play.md#planning-a-work-order). If a save is interrupted, check [which checkpoint you can open](docs/Play.md#recovery-and-replay).
+
+Use **J → Condition** to [compare twelve hours indoors and outdoors](docs/Play.md#planning-the-next-twelve-hours). At camp, [move a loaded crate or repair a barricade](docs/Play.md#the-camp-workbench). If a vehicle fails, [save the return trip and find parts on foot](docs/Play.md#roadside-recovery).
+
+In water, stop moving and tap **Space** to [find a bank](docs/Play.md#finding-a-bank). Hold **W** to swim there. In Survival, three signatures unlock **J → Posts → Yard**. Work a shift with local materials or bring a finished piece. A full backpack can still [harvest into a nearby crate](docs/Play.md#the-camp-workbench).
 
 ## Controls
 
@@ -187,7 +203,7 @@ These are the default US keys. Open **Settings → Keyboard controls** to [chang
 | **Right mouse** or **Y** | With a gun, tap to switch between third and first person. Hold to aim over the shoulder. |
 | **End** · **Page Down** | Toggle first person or shoulder aim directly with a gun. |
 | **Backquote** · **Backslash** | Dodge, shove with hands or a blade. |
-| **Tab** or **I** · **B** · **J** | Open inventory, crafting and building, or journal. In a menu, use **Tab** and **Shift + Tab** to move between controls, **Enter** to choose and **Esc** to go back. **I** switches from loot to inventory or closes the inventory. |
+| **Tab** or **I** · **B** · **J** | Open inventory, crafting and building, or journal. With mouse look active, tap **Tab** again to return to play. For keyboard navigation, open with **I** or start with **Shift + Tab**. Use **Tab** and **Shift + Tab** to move between controls, **Enter** to choose and **Esc** to go back. **I** also switches from loot to inventory or closes it. |
 | **M** · **N** · **L** | Local map, world atlas, location details. |
 
 [All controls](docs/Play.md#controls) · [Bike controls](docs/Driving.md#riding-motorbikes-and-bicycles) · [Multiplayer setup](docs/Multiplayer.md) · [Troubleshooting saves](docs/Play.md#worlds-and-saves)

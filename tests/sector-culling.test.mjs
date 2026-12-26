@@ -306,6 +306,32 @@ function denseStreet(wide=false){
   return {base,source,scene,group,d,cuts}
 }
 
+test('interrupted passes release borrowed indices before recovery or another camera',()=>{
+  const {base,source,scene,cuts}=denseStreet()
+  const view=new PerspectiveCamera(46,1,.05,140)
+  const start=x=>{
+    view.position.set(x,1,16)
+    view.updateMatrixWorld()
+    scene.updateMatrixWorld()
+    scene.onBeforeRender(null,scene,view)
+  }
+  start(0)
+  assert.notEqual(base.geometry,source)
+  new GraphicsRecovery().suspend({scene,sectorCuts:cuts})
+  assert.equal(base.geometry,source)
+  assert.equal(cuts.restore.length,0)
+  start(500)
+  assert.equal(base.visible,false)
+  start(0)
+  assert.equal(base.visible,true)
+  assert.notEqual(base.geometry,source)
+  start(500)
+  assert.equal(base.geometry,source)
+  scene.onAfterRender()
+  assert.equal(base.visible,true)
+  source.dispose()
+})
+
 test('packed street cuts retain order and use separate, reusable camera, reflection and sun indices',()=>{
   for(const wide of [false,true]){
     const {base,source,scene,group,d,cuts}=denseStreet(wide)
@@ -609,4 +635,30 @@ test('cached survey cuts never reject a box meeting the side planes during fligh
   }
   assert(reduced>=12)
   view.clearPanorama()
+})
+
+test('mirror scans beyond the source index allowance when the retained cuts are small',()=>{
+  const scene=new Scene(),tiles=new Map(),camera=new PerspectiveCamera(46,1,.05,140)
+  camera.layers.set(2);camera.position.set(0,1,16)
+  // Ten source buffers total 207,360 indices. Each visible third fits
+  // comfortably within the separate upload allowance.
+  for(let i=0;i<10;i++){
+    const {group,base,d}=denseStreet(i%2)
+    scene.add(group);tiles.set(i,{group,base,d})
+  }
+  const cuts=installSectorCulling(scene,tiles)
+  const sources=Array.from(tiles.values(),t=>t.base.geometry)
+  pass(scene,camera,()=>{
+    assert(cuts.budget>0&&cuts.budget<196608)
+    for(const [i,{base}] of tiles){
+      assert.notEqual(base.geometry,sources[i])
+      assert(base.geometry.drawRange.count<sources[i].index.count*.55)
+    }
+  })
+  pass(scene,camera,()=>assert.equal(cuts.budget,196608))
+  for(const [i,{base}] of tiles){
+    assert.equal(base.geometry,sources[i])
+    base.geometry.dispose()
+  }
+  assert.equal(cuts.bytes,0)
 })

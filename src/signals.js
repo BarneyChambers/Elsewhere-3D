@@ -1,4 +1,4 @@
-import {add,at,blocksWalk,centerBox,dist2,hits,inShape,normal,segments,segDist2,street,width} from './geo.js'
+import {add,at,blocksWalk,centerBox,dist2,dot,hits,inShape,normal,segments,segDist2,street,sub,width} from './geo.js'
 import {approaches,lights} from '../Elsewhere/src/traffic-rules.js'
 import {T} from './mesh.js'
 import {planJunctions,touchesJunction} from './junctions.js'
@@ -6,8 +6,9 @@ import {planJunctions,touchesJunction} from './junctions.js'
 // The Elsewhere node marks an intersection of centre lines. Roads can be
 // continuous through it, end on it, or be split into two independent ways.
 export function signalPlan(node,fs,junctions){
-  const box=centerBox(node.p[0],node.controls?34:26)
-  junctions??=planJunctions(fs,box)
+  junctions??=planJunctions(fs,centerBox(node.p[0],node.controls?34:26))
+  const fan=junctions.find(j=>j.arms&&dist2(j.centre,node.p[0])<.25&&j.arms.some(a=>a.fan))
+  const box=centerBox(node.p[0],fan?35:node.controls?34:26)
   const roads=[],ways=[],areas=[],keepOut=[],walks=[]
   for(const f of fs){
     if(!hits(f.box,box)||f.tags.tunnel)continue
@@ -21,16 +22,29 @@ export function signalPlan(node,fs,junctions){
     if(t.highway)ways.push(f)
   }
   const posts=[],margins=walks.some(f=>f.pavement)?[.74,1.14,1.56,2.35]:[.74,1.14,1.56]
-  for(const {origin,u,w,span,group,timing} of approaches(node,ways)){
+  const served=fan&&new Set()
+  for(const approach of approaches(node,ways)){
+    const {span,group,timing}=approach
+    const arm=fan?.arms.find(a=>dot(a.u,approach.u)>.998)
+    // The atlas orders wider approaches first. Both heads on a single
+    // stop line must display that same through phase, never opposite cues.
+    const shared=arm?.branch
+    if(shared&&served.has(shared))continue
+    if(shared)served.add(shared)
+    const {origin,u,w}=shared||approach
     const axis=normal(u)
+    // A splitter can push the first usable kerb beyond the usual 16 m.
+    const stop=shared?shared.line:arm?dot(sub(add(arm.origin,arm.u,arm.line),origin),u):0
+    const start=Math.max(3.7,Math.min(26,stop-2)),end=Math.min(29,Math.max(16,start+6),span-.6)
     // Walk back from the junction on the kerb of the inbound lane. Test
     // every road at skew junctions. A blocked corner may have no safe site.
-    let found=false
     for(const side of [-1,1]){
-      for(let s=3.7;s<=Math.min(16,span-.6)&&!found;s+=.4){
+      let found=false
+      for(let s=start;s<=end&&!found;s+=.4){
         const line=add(origin,u,s)
         for(const margin of margins){
           const p=add(line,axis,side*(w+margin))
+          if(shared&&dist2(p,node.p[0])>34**2)continue
           if(roads.some(r=>segDist2(p,r.a,r.b)<(r.w+.56)**2))continue
           if(walks.some(f=>blocksWalk(f,p,.56,.24)))continue
           if(touchesJunction(junctions,p,.56))continue
@@ -41,7 +55,7 @@ export function signalPlan(node,fs,junctions){
           break
         }
       }
-      if(found)break
+      if(found&&!shared)break
     }
   }
   return posts

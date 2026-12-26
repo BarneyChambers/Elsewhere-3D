@@ -3,11 +3,17 @@ import {storyCount,originalText} from './papers.js'
 import {phrase} from './message-format.js'
 import {keyText} from './control-labels.js'
 import {species} from './habitats.js'
+import {knownOccupation} from './infected-notes.js'
+import {outfits} from './professions.js'
 import {icon,button,esc} from './icons.js'
 import {stamp} from './inventory-art.js'
 import {items} from './items.js'
 import {dist,readableDistance} from './geo.js'
 import {validPrint,printLimit,journalPoint,clockText,nextRing} from './finds.js'
+import {photoSubjects,reframeBlock} from './photo-fit.js'
+import {validPhotoFrame} from './photo-stamp.js'
+import {cornerBook,bindCornerBook} from './neighbourhood/archive.js'
+import {trailBook,bindTrailBook} from './letterbox/book.js'
 
 function pin(g,key){
   const p=journalPoint(g,key)
@@ -83,10 +89,12 @@ function results(g,view,focus){
 
 export function findsPanel(g,data,view={}){
   const home=g.homePin?`<div class="split homeMark"><div><b>Home</b> · ${esc(g.homePin.where)}</div>${pin(g,'home')}</div>`:''
-  if(!g.finds.length)return home+'<p class="note">Take a letter, photograph or printed slip to copy it here. Try a mailbox, a cinema box office or a railway ticket hall.</p>'
+  const trail=trailBook(g,data,view),corner=cornerBook(g,data,view)
+  const archive=(data?.corner?corner+trail:trail+corner)+home
+  if(!g.finds.length)return archive+'<p class="note">Take a letter, photograph or printed slip to copy it here. Try a mailbox, a cinema box office or a railway ticket hall.</p>'
   const {counts}=matchingLetters(g)
   const tabs=Object.entries(filters).map(([key,label])=>`<button type="button" data-letter-filter="${key}" aria-pressed="${key===(view.filter||'all')}">${label} <b>${counts[key]}</b></button>`).join('')
-  return home+`<section class="letterBook">
+  return archive+`<section class="letterBook">
     <div class="letterTools">
       <input type="search" id="letterSearch" maxlength="64" spellcheck="false" aria-label="Search journal entries" placeholder="Item, place or story" value="${esc(view.query||'')}">
       <nav aria-label="Filter journal entries">${tabs}</nav>
@@ -96,6 +104,8 @@ export function findsPanel(g,data,view={}){
 }
 
 export function bindFinds(app,panel){
+  bindTrailBook(app,panel)
+  bindCornerBook(app,panel)
   const book=panel.querySelector('.letterBook')
   if(!book)return
   const view=app.letterView??={},search=book.querySelector('#letterSearch'),list=book.querySelector('.letterResults')
@@ -132,14 +142,29 @@ export function bindFinds(app,panel){
 }
 export function album(g,selected,online=false){
   const top=g.bag.camera?button('photo','Frame photo','camera','primary'):'<small>Look for a camera in a traveller’s home.</small>'
+  const subjects=g.prints.some(e=>e?.frame)&&photoSubjects(g)
+  const card=(e,i)=>{
+    if(!validPrint(e?.jpeg))return ''
+    const f=validPhotoFrame(e.frame)?e.frame:null
+    const reason=f&&reframeBlock(g,e,subjects)
+    const name=f?.title
+    const kind=f&&({pair:'Pair',portrait:'Portrait',companion:'Companion',ride:'Vehicle'}[f.subject]||
+      {wheel:'At the wheel',foot:'On foot',flight:'Free flight',deck:'At the helm',glass:'Field glasses'}[f.rig])
+    const match=f&&!reason?button('reframe:'+i,'Reframe','camera'):''
+    const label=knownOccupation(e.subject)?outfits[e.subject].role:Object.hasOwn(species,e.subject)?species[e.subject].label:''
+    return `<article class="fieldPrint">
+      <img src="${e.jpeg}" alt="${esc(name||e.where)}" loading="lazy" />
+      ${name?'<strong class="printTitle">'+esc(name)+'</strong>':''}
+      <div>${byline(e)}<b>${label?esc(label)+' · ':''}${esc(e.weather)}</b></div>
+      ${f?'<small class="printAngle">'+kind+' · '+f.fov+'° · '+esc(reason||'Ready to compare')+'</small>':''}
+      <footer>${String(i)===selected?button('discardPrint:'+i,'Remove print','x','primary')+button('select:none','Cancel'):
+        match+pin(g,'p'+i)+button('select:'+i,'Remove')}</footer>
+    </article>`
+  }
   return `<div class="split homeMark"><b>${esc(phrase('journal.prints','{count} of {limit} prints',{count:g.prints.length,limit:printLimit}))}</b> ${top}</div>`+
     (online?'<p>Prints last for this visit only. Choose Save photo in Photo mode to keep a file on this device.</p>':'')+
     (!g.prints.length?'<p>A camera lets you keep the places you visit. Use it from your backpack or open Photo mode with '+keyText('photo')+'.</p>':
-      '<div class="albumGrid">'+g.prints.map((e,i)=>!validPrint(e?.jpeg)?'':`<article class="fieldPrint">
-        <img src="${e.jpeg}" alt="${esc(e.where)}" loading="lazy" />
-        <div>${byline(e)}<b>${Object.hasOwn(species,e.subject)?species[e.subject].label+' · ':''}${esc(e.weather)}</b></div>
-        <footer>${String(i)===selected?button('discardPrint:'+i,'Remove print','x','primary')+button('select:none','Cancel'):pin(g,'p'+i)+button('select:'+i,'Remove')}</footer>
-      </article>`).reverse().join('')+'</div>')
+      '<div class="albumGrid">'+g.prints.map(card).reverse().join('')+'</div>')
 }
 export function alarmPanel(g){
   const ring=nextRing(g)

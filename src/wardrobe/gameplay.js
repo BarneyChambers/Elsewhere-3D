@@ -144,14 +144,14 @@ export function wearOutfit(g,state){
 
 // Use the same in-world minutes as ordinary garment care. Quantise only
 // presentation of equipped inventory. Saved base garments retain fractions.
-export function weatherOutfit(g,minutes,rain,drying,effort){
+export function weatherOutfit(g,minutes,rain,drying,effort,submerged=g.swimming){
   if(!g.wardrobe||!minutes)return
   let changed=false
   const items=g.wardrobe.items.map(i=>{
     if(garments[i.id].stagewear)return i
     const c=i.condition,m=materials[i.material],slot=garments[i.id].slot
     const boots=slot==='footwear'
-    const wet=clamp(g.swimming?1:(c.wet||0)+minutes*(rain>.08?rain*.012*(1-.88*m.waterproofing):-drying*.01))
+    const wet=clamp(submerged?1:(c.wet||0)+minutes*(rain>.08?rain*.012*(1-.88*m.waterproofing):-drying*.01))
     const dirt=effort*minutes*(boots?.0028:.00065)*(1+rain)
     if(!dirt&&Math.abs(wet-(c.wet||0))<.0001)return i
     changed=true

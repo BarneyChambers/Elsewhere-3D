@@ -22,6 +22,11 @@ function setup(saved){
 }
 
 const crack=g=>breakCrossed(g,{p:g.p,y:1.24},{p:[0,-2],y:1.34})
+// A broken pane on load has no ongoing shatter. A fresh break can turn
+// the listener to a second intact pane and start a separate attack.
+function alreadyBroken(g,id){
+  g.brokenPanes[id]=true;g.glassVersion=1
+}
 
 test('hitting a reachable pane shatters it once and aiming E patches exactly that opening',()=>{
   const {g,id}=setup()
@@ -118,19 +123,111 @@ test('one climber at a time and no boarding over a body on the sill',()=>{
   assert.equal(g.space.patches.size,1)
 })
 
-test('intact, pre-boarded, obstructed and upper panes never give a ground enemy a shortcut',()=>{
-  for(const kind of ['intact','boarded','blocked','upper']){
+test('a hole upstairs gives no shortcut. Entry still needs the full sequence at the intact ground pane',()=>{
+  const runs=[]
+  for(const upper of [false,true]){
+    const {g,z,cut,id,wall}=setup()
+    g.p=[0,1.38]
+    if(upper)alreadyBroken(g,paneKey(wall,cut,1))
+    const sounds=[],steps=[]
+    g.sound=name=>{if(['windowKnock','shatter','climb'].includes(name))sounds.push(name)}
+    for(let tick=0;tick<300&&!z.ingress;tick++){
+      advance(g,1/60)
+      assert.equal(g.health,100)
+      if(!g.brokenPanes[id])assert.ok(!z.ingress&&z.p[1]<-1)
+      steps.push([z.p.slice(),!!z.ingress,!!g.brokenPanes[id]])
+    }
+    assert.ok(g.brokenPanes[id]&&z.ingress?.id===id)
+    assert.deepEqual(sounds,['windowKnock','windowKnock','shatter','climb'])
+    runs.push(steps)
+  }
+  assert.deepEqual(...runs)
+})
+
+test('pre-boarded and obstructed panes never give a ground enemy a shortcut',()=>{
+  for(const kind of ['boarded','blocked']){
     const {g,z,cut,id}=setup()
     g.p=[0,1.38]
     if(kind==='boarded')cut.boards=[[.22,.08]]
     if(kind==='blocked')g.space.setDynamic([{id:'cabinet',p:[0,-.44],u:[1,0],y:0,w:2,h:2.1,d:.57}])
-    if(kind==='upper')breakCrossed(g,{p:g.p,y:4.41},{p:z.p,y:4.48})
-    if(kind==='boarded'||kind==='blocked'){
-      g.brokenPanes[id]=true;g.glassVersion=1
-    }
-    advance(g,kind==='intact'?.86:5)
+    alreadyBroken(g,id)
+    advance(g,5)
     assert.ok(!z.ingress,kind)
     assert.ok(z.p[1]<-1,kind)
     assert.equal(g.health,100)
   }
+})
+
+test('a fresh upper shatter can draw a listener but a climb still requires a second break downstairs',()=>{
+  const {g,z,wall,cut,id}=setup(),upper=paneKey(wall,cut,1),glass=[]
+  g.p=[0,1.38]
+  g.sound=(key,p,amp,y)=>{if(key==='shatter')glass.push(y)}
+  assert.ok(breakCrossed(g,{p:g.p,y:4.41},{p:z.p,y:4.48}))
+  assert.ok(g.brokenPanes[upper]&&!g.brokenPanes[id])
+  assert.equal(g.horde.sounds.events[0].y,wall.rise)
+  for(let i=0;i<300&&!z.ingress;i++){
+    if(!g.brokenPanes[id])assert.ok(z.p[1]<-1)
+    advance(g,1/60)
+  }
+  assert.ok(g.brokenPanes[id])
+  assert.equal(glass.length,2)
+  assert.ok(glass[0]>wall.rise&&glass[1]<wall.rise)
+  assert.equal(z.ingress.id,id)
+})
+
+test('an open pane behind a listener cannot expose a crouching occupant or redirect an outdoor sound',()=>{
+  const {g,z,id}=setup()
+  g.clock=720;g.crouch=true;g.p=[0,2.42]
+  alreadyBroken(g,id)
+  Object.assign(z,{force:false,alert:0,dormant:true,sight:0,yaw:0})
+  advance(g,.4)
+  assert.ok(!z.see&&!z.alert&&!z.memory&&!z.ingress)
+  g.horde.hear([0,-9],27,1)
+  advance(g,1.5)
+  assert.deepEqual(z.memory,[0,-9])
+  assert.ok(z.p[1]<-2.5&&!z.ingress&&!z.press)
+})
+
+test('a continuous look through glass follows the occupant only while the pane is clear',()=>{
+  const {g,z,id}=setup()
+  Object.assign(g,{clock:720,p:[0,3.64],torch:false,rain:0})
+  Object.assign(z,{force:false,alert:0,dormant:true,sight:0,yaw:Math.PI})
+  const sample=()=>{
+    g.time+=.11
+    g.horde.sense(z,5.35,g)
+    assert.ok(!z.see&&!z.attack&&!z.ingress)
+  }
+  sample()
+  assert.ok(z.focus&&!z.memory)
+  for(let i=0;i<14&&!z.memory;i++)sample()
+  assert.deepEqual(z.memory,g.p)
+  assert.equal(z.paneSight,g.time)
+  g.p[0]+=.24
+  sample()
+  assert.deepEqual(z.memory,g.p)
+  assert.ok(!z.focus)
+  const seen=z.memory.slice()
+  g.space.patches.set(id,true)
+  g.p[0]+=.24
+  sample()
+  assert.equal(z.paneSight,undefined)
+  assert.deepEqual(z.memory,seen)
+  g.space.patches.delete(id)
+  sample()
+  assert.ok(z.focus&&!z.paneSight)
+  assert.deepEqual(z.memory,seen)
+})
+
+test('a sound in an empty shop still leads through its broken window after the occupant has left',()=>{
+  const {g,z,id}=setup()
+  assert.ok(crack(g))
+  g.clock=720;g.p=[38,35];g.room=null
+  Object.assign(z,{force:false,alert:0,dormant:true,sight:0,yaw:0})
+  g.horde.hear([0,2.6],39,1)
+  advance(g,1.5)
+  assert.equal(z.ingress?.id,id)
+  assert.deepEqual(z.memory,[0,2.6])
+  assert.ok(!z.see)
+  advance(g,4)
+  assert.ok(!z.ingress&&z.p[1]>-.65&&!g.space.solid(z.p,0,.29))
 })

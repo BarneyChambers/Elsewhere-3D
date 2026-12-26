@@ -65,10 +65,30 @@ export function mirrorCamera(c,cam,level,sailing){
 
 // The previous image still projects onto the current world. A cut to a
 // cockpit, a sudden turn or a change of pool can reveal uncovered areas.
-export function reusableMirror(c,cam,level){
+export function reusableMirror(c,cam,level,extended=false){
   const dx=c.position.x-cam.position.x,dz=c.position.z-cam.position.z
   const dy=c.position.y+cam.position.y-2*(level+.004)
+  // Reproject a second time only for a nearly stationary view. Use
+  // displacement since the original capture, never frame-to-frame drift.
+  if(extended)return dx*dx+dy*dy+dz*dz<.01&&c.fov===cam.fov&&
+    Math.cos(c.rotation.y-cam.rotation.y)>.99989&&Math.abs(c.rotation.x+cam.rotation.x)<.015&&
+    Math.abs(c.rotation.z+cam.rotation.z)<.015
   return dx*dx+dy*dy+dz*dz<.7225&&Math.abs(c.fov-cam.fov)<3&&
     Math.cos(c.rotation.y-cam.rotation.y)>.988&&Math.abs(c.rotation.x+cam.rotation.x)<.14&&
     Math.abs(c.rotation.z+cam.rotation.z)<.14
+}
+
+// Forward travel keeps the next view inside the previous projection. On
+// a straight run a car at 185 km/h covers .857 m at 60 Hz, just outside
+// the ordinary cutoff. Allow that step only along the viewing axis, with
+// much tighter limits on sideways motion, heave, banking and steering.
+export function forwardMirror(c,cam,level){
+  const dx=c.position.x-cam.position.x,dz=c.position.z-cam.position.z
+  const length=dx*dx+dz*dz
+  if(length>1.08**2||c.aspect!==cam.aspect||Math.abs(c.fov-cam.fov)>.35||
+    Math.abs(c.position.y+cam.position.y-2*(level+.004))>.135||
+    Math.abs(c.rotation.x+cam.rotation.x)>.012||Math.abs(c.rotation.z+cam.rotation.z)>.012||
+    Math.cos(c.rotation.y-cam.rotation.y)<.99987)return false
+  const along=dx*Math.sin(c.rotation.y)+dz*Math.cos(c.rotation.y)
+  return along>=0&&length-along*along<.15**2
 }

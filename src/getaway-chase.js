@@ -1,6 +1,7 @@
 import {add,dist2,dot,hash,heading,normal,random,sub,unit} from './geo.js'
-import {MAX_INFECTED,infected} from './horde.js'
-import {remember} from './infected-perception.js'
+import {MAX_INFECTED,infected,sightSubject} from './horde.js'
+import {listen,remember} from './infected-perception.js'
+import {nightWatch,NIGHT_AGGRESSION} from './night-watch.js'
 import {coveringLight} from './camp-light.js'
 import {spawnExposed} from './population.js'
 import {spawnAttire} from './wardrobe/encounters.js'
@@ -96,6 +97,7 @@ function seedPursuit(g,v,id,preview){
 export function getawayPursuit(g,v,first){
   if(g.mode!=='survival'||g.benchmark||g.serverReplica||g.trafficReplica||g.rules?.population===0||!v.getaway)return
   const id='chase/'+v.id
+  const cue=g.horde.hear(v.p,82,1.72,true,v.y,null,v.id)
   if(first){
     seedPursuit(g,v,id)
     g.sound('getawayHorn',v.p,1,v.y,v)
@@ -109,8 +111,13 @@ export function getawayPursuit(g,v,first){
     else warn(g)
     if(g.coopWorld?.visitor)warn(g.coopWorld.visitor)
   }else{
-    for(const z of g.enemies)if((z.group===id||z.chasing===id)&&!z.metro&&z.hp>0&&!z.attack&&dist2(z.p,v.p)<130**2&&
-      (!z.see||dist2(z.p,g.p)>3.6**2))remember(z,v.p,v.y,6.8,true)
+    const hearing=nightWatch(g)?.night?NIGHT_AGGRESSION:1
+    for(const z of g.enemies){
+      if((z.group!==id&&z.chasing!==id)||z.metro||z.hp<=0||z.attack||
+        dist2(z.p,cue.p)>=(cue.radius*hearing)**2)continue
+      if(!z.decoy&&(z.see||sightSubject(g,z))&&z.memory&&dist2(z.p,z.memory)<=3.6**2)continue
+      const floor=z.floorY??g.space.height(z.p)
+      if(listen(g,z,floor,g.horde.sounds.events,null,hearing)===cue)remember(z,cue.p,cue.y,6.8,true)
+    }
   }
-  g.horde.hear(v.p,82,1.72,true,v.y)
 }

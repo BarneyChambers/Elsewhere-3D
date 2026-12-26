@@ -58,8 +58,22 @@ function quay(tile,f,site){
     if(i%4===2&&!site.bridges.some(g=>segDist2(p,g.p[0],g.p[3])<64))lamp(tile,q(3.26),y)
     if(i%5===1){
       const foot=add(q(-.21),u,2.1)
-      for(const sign of [-1,1])n.pole(add(foot,u,sign*.31),-.24,y+.67,.044,ochre,T.metal)
-      for(let j=0;j<9;j++)n.box(foot,y-j*.31,.66,.043,.071,ochre,T.metal,u)
+      // The fixture and the rescue route share one owner across tile seams.
+      // The wall remains solid. Only the rung directly above the swimmer
+      // grants access to the lip.
+      const ladder={p:foot,u:inland,top:y,sector:tile.key}
+      const rungs=tile.quayLadders??=[]
+      rungs.push(ladder)
+      for(const sign of [-1,1]){
+        const rail=add(foot,u,sign*.31)
+        m.pole(rail,-.24,y+.67,.044,ochre,T.metal)
+        const end=add(rail,inland,.51)
+        m.beam(at(rail,y+.43),at(end,y+.43),.044,ochre,T.metal)
+        m.pole(end,y,.43,.044,ochre,T.metal)
+        n.box(end,y,.19,.055,.19,steel,T.metal,u)
+        n.pole(rail,y+.22,.106,.046,ink,T.metal)
+      }
+      for(let j=0;j<9;j++)m.box(foot,y-j*.31-.0215,.66,.043,.071,ochre,T.metal,u)
     }
   })
 }

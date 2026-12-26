@@ -1,10 +1,23 @@
 import {clamp} from './geo.js'
+import {runningGear} from './coach/plan.js'
 
 // Same ordering as the springs, wheel shaders and contact patches. A
 // missing array is four sound tyres, including in saves from older builds.
-export const wheels=['Rear left','Rear right','Front left','Front right']
-export const codes=['RL','RR','FL','FR']
-export const flatCount=v=>v.flats?.reduce((n,x)=>n+(x>0?1:0),0)||0
+const corners=[
+  {name:'Rear left',code:'RL',pan:-.57},
+  {name:'Rear right',code:'RR',pan:.57},
+  {name:'Front left',code:'FL',pan:-.57},
+  {name:'Front right',code:'FR',pan:.57}
+]
+const centre={name:'Front',code:'F',pan:0}
+export const wheelAt=(v,i,fit=runningGear(v))=>i>=2&&fit.single?centre:corners[i]
+export const tyreWarning=(v,i,fit)=>wheelAt(v,i,fit).code+(v.flats[i]>=.975?' flat':' low')
+export function flatCount(v){
+  const f=v.flats
+  if(!f)return 0
+  const duplicate=f[2]&&f[3]&&runningGear(v).single
+  return f.reduce((n,x)=>n+(x>0?1:0),0)-(duplicate?1:0)
+}
 export function worstTyre(v){
   if(!v.flats)return -1
   let worst=-1
@@ -12,26 +25,43 @@ export function worstTyre(v){
   return worst
 }
 
+// A centre hub uses the last slot in the existing four-corner format.
+// Read either old front slot until the tyre next takes damage or rolls.
+export function pressureLoss(v,fit,i){
+  const f=v.flats
+  return !f?0:fit.single&&i>=2?Math.max(f[2],f[3]):f[i]
+}
+function centreTyre(flat){
+  flat[3]=Math.max(flat[2],flat[3])
+  flat[2]=0
+}
+
 // Normal contact energy at the nearest wheel. The centre of the bonnet
-// and the doors protect the tyres. A hard clip on a corner can tear one.
+// protects a pair of tyres but sits directly over a three-wheeler's hub.
 // No periodic breakdown rolls, passive wear or damage from pedestrians.
 export function clipWheel(v,fit,x,z,loss){
-  if(v.wreck||loss<9||Math.abs(z)<.34)return -1
-  const axle=x>0?1:0
+  if(v.wreck||loss<9)return -1
+  const axle=x>0?1:0,single=fit.single&&axle
   const distance=Math.abs(fit.axle[axle]-x)
-  const side=clamp((Math.abs(z)-.34)/.39)
+  const side=single?clamp((fit.frontWidth*.5+.12-Math.abs(z))/.12):clamp((Math.abs(z)-.34)/.39)
   const vicinity=clamp(1.35-distance*1.13)
   const corner=clamp((Math.abs(x)-.64)/.91)*.715
   const stress=loss*side*Math.max(vicinity,corner)*(v.trail?.82:1)
   if(stress<9)return -1
-  const i=axle*2+(z>0?1:0),flat=v.flats??=[0,0,0,0]
+  const i=single?3:axle*2+(z>0?1:0),flat=v.flats??=[0,0,0,0]
+  if(single)centreTyre(flat)
   const first=!flat[i]
   flat[i]=clamp(flat[i]+.22+(stress-9)*.047)
   v.modified=true
   return first?i:-1
 }
 export function restoreTyre(v,i){
-  if(!v.flats?.[i])return false
+  if(!v.flats)return false
+  if((i===2||i===3)&&runningGear(v).single){
+    centreTyre(v.flats)
+    i=3
+  }
+  if(!v.flats[i])return false
   v.flats[i]=0
   if(!v.flats.some(Boolean))delete v.flats
   v.modified=true
@@ -52,6 +82,7 @@ export function restoreTyres(v){
 export function rollFlat(g,v,metres,dt,fit){
   const flat=v.flats
   if(!flat)return
+  if(fit.single&&flat[2])centreTyre(flat)
   let worst=0
   for(let i=0;i<4;i++)if(flat[i]>0){
     flat[i]=Math.min(1,flat[i]+dt*.148)
@@ -82,7 +113,7 @@ export function tread(patch,chains,flat){
   return {...patch,grip:patch.grip*(1-.74*flat),drag:patch.drag+flat*4.3,bump:patch.bump+.014*flat}
 }
 export function lowered(v,fit,i){
-  return v.flats?.[i]?v.flats[i]*fit.hub*.211:0
+  return pressureLoss(v,fit,i)*fit.hub*.211
 }
 export function springDrop(v,fit,i){
   const drop=lowered(v,fit,i)

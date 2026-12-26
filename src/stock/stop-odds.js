@@ -8,6 +8,7 @@ import {implementsByUse,implementUse,issue,issueChances,ammunition,toolChance} f
 import {bonusChances,extraLuggage,extrasFor,uniformCase} from './extras.js'
 import {fixtureStock} from './fixtures.js'
 import {homeSafe,safePistols,safeRounds} from './home-safe.js'
+import {militaryLine} from './military.js'
 import {gatheringFor} from './gathering.js'
 import {importChance,regionalGoods} from './regional-food.js'
 import {combineChances,quantities,uniformChances} from './search-chances.js'
@@ -123,6 +124,12 @@ export function stopOdds(skill=0){
     if(f.pickup)return id=>exact(Number(id===f.pickup))
     if(f.stall)return id=>f.stall==='records'&&recording(id)?single(1/recordings.length):
       loose(stalls[f.stall].stock,id,id==='coins')
+    if(f.military){
+      const source=militaryLine(f)
+      if(!source)return ()=>absent
+      return id=>Object.hasOwn(source.fixed,id)?exact(source.fixed[id]):
+        single(oneOf(source.draws.find(group=>group.includes(id)),id))
+    }
     const harvest=gatheringFor(f)
     if(harvest)return id=>draw(harvest,id)
     const line=f.workwear&&acceptsClothes(f)?ranges[f.workwear]:null

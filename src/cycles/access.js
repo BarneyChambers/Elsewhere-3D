@@ -4,6 +4,8 @@ import {inGarage} from '../garage-space.js'
 import {fuelPercent} from '../petrol.js'
 import {carName} from '../motor-record.js'
 import {isPedal} from './catalogue.js'
+import {saddleRoute} from './mount.js'
+import {freeLanding} from '../vehicle-access.js'
 
 export function luggageName(p){
   return p.has('crate')?'Cargo box':p.kit.cargo==='Front basket'?'Bicycle basket':p.kit.panniers?'Panniers':
@@ -48,16 +50,36 @@ export function bicycleParking(g,v){
 
 // Try both sides, then the ends. Never let a wall turn getting off a
 // bicycle into a shortcut into a locked building or onto another floor.
-export function dismount(g,v,passenger=false,stand){
+export function dismount(g,v,passenger=false,stand,apart){
   const a=g.space,p=coachPlan(v),side=normal(v.u),room=a.room(v.p,v.y)
   const garage=inGarage(room,v.p)?room:null
   const sites=passenger?[[p.seatX,p.w+.57],[p.F+.62,p.sideZ],[p.R-.62,p.sideZ]]:
     [[p.seatX,-p.left-.57],[p.seatX,p.w+.57],[p.R-.62,0],[p.F+.62,0]]
+  if(!passenger&&p.sidecar)sites.push(sites.splice(1,1)[0])
   if(!passenger&&stand&&dot(side,stand.out)>0)sites.unshift(sites.splice(1,1)[0])
   for(const [x,z] of sites){
     const target=add(add(v.p,v.u,x),side,z)
     const spot=a.safeSpot(target,.37,true,1.2,garage,v.y)
     if(!spot||dist2(spot,v.p)>(p.L+.53)**2)continue
-    if(a.cast(v.p,v.y+.731,spot,a.ground(spot,v.y)+.731,.236,v.id)>.977)return spot
+    if(apart&&dist2(apart,spot)<.81**2)continue
+    const y=a.ground(spot,v.y)
+    if(Math.abs(y-v.y)>.69||!freeLanding(g,v,spot))continue
+    if(!p.sidecar&&!saddleRoute({p:spot,y,yaw:v.yaw,camYaw:v.yaw,space:a},v,true))continue
+    if(a.cast(v.p,v.y+.36,spot,y+.36,.256,v.id)>.995&&
+       a.cast(v.p,v.y+.731,spot,y+.731,.256,v.id)>.995&&
+       a.cast(v.p,v.y+1.18,spot,y+1.18,.256,v.id)>.995)return spot
   }
+}
+
+export function dismountParty(g,v,stand,pair){
+  const p=dismount(g,v,false,stand)
+  if(!p)return null
+  if(!pair)return {p}
+  const guest=dismount(g,v,true,null,p)
+  if(guest)return {p,rider:{p:guest}}
+  // The only clear place beside the tub may have been taken by the
+  // driver. Reserve it and see if the driver can use a wheel end.
+  const seat=dismount(g,v,true)
+  const spare=seat&&dismount(g,v,false,stand,seat)
+  return spare?{p:spare,rider:{p:seat}}:null
 }

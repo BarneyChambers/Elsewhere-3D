@@ -3,7 +3,7 @@
 .invBar .findGoods{color:var(--warm)}
 .needSource{display:flex;align-items:center;gap:8px;border-bottom:1px solid #ece9d81a}
 .needSource .needItem{min-width:0;border-bottom:0}
-.needSource>button:last-child{border:1px solid var(--hair,#b59663);color:var(--warm);padding:4px 9px;font:17px/1.1 var(--credit);text-transform:uppercase;letter-spacing:.06em}
+.needSource>button:last-child{flex:none;white-space:nowrap;border:1px solid var(--hair,#b59663);color:var(--warm);padding:4px 9px;font:17px/1.1 var(--credit);text-transform:uppercase;letter-spacing:.06em}
 .needSource>button:last-child:hover{background:#ffc87224}
 .locker.supplyBook{height:min(95dvh,1190px);min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 .supplyBody{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(355px,1fr);gap:var(--gap);min-height:0}
@@ -126,7 +126,15 @@
 .listCount:hover,.listGoal>button:hover,.listLine:hover{background:#ffffff12}
 .supplySet section>.invButton,.supplySet>section>small{display:flex;margin-top:10px}
 .supplySet section>div{flex-wrap:wrap}
-.supplyBody.shoppingBody{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Size the work list after menu zoom. Keep the controls in reach even
+   with a long build plan or a full twelve-item shopping list. */
+#panel>.locker.supplyBook:has(.shoppingBody){
+ container:pack / inline-size;height:clamp(280px,calc(95dvh / var(--menu-scale)),1190px);
+ min-height:0;grid-template-rows:auto minmax(0,1fr) auto
+}
+.supplyBody.shoppingBody{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+.shoppingViews{display:none}
+.shoppingBody>.invPane.invScroll{max-height:none;min-height:0;scroll-padding:8px}
 .shoppingBody .invPane.invScroll{display:block;overflow:auto;min-width:0;color:var(--paper);padding:clamp(14px,1.9vw,28px)}
 .shoppingBody h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
 .shoppingBody p{font:400 16px/1.35 Barlow,Arial,sans-serif;color:#c7d6d6;margin:10px 0 16px}
@@ -163,8 +171,13 @@
 .listSteps button:last-child{margin-left:3px;color:#ffbc94}
 .listGoal .listSteps{margin-left:auto}
 .searchItem .trackedFind,.vicTake .trackedFind{display:block;color:#ffce77;line-height:1.15;overflow-wrap:anywhere}
-@media(max-width:780px){
- .supplyBody.shoppingBody{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
+@container pack (max-width:700px){
+ .supplyBody.shoppingBody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:6px}
+ .shoppingViews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .shoppingViews button{font:18px/1.15 var(--credit);letter-spacing:.04em;text-transform:uppercase;min-height:38px;padding:6px 4px;color:var(--paper);border:1px solid var(--hair)}
+ .shoppingViews button[aria-pressed=true]{background:var(--warm);color:#13232b;border-color:var(--warm)}
+ .shoppingBody[data-side=targets] .listMaterials,.shoppingBody[data-side=materials] .listTargets{display:none}
+ .supplyBook>footer{display:none}
  .listGoal,.listLine{gap:5px}
  .shoppingBody .invPane:has(.craftOffer)>p:first-of-type,.craftOffer>div{display:none}
  .craftOffer{padding:7px 9px;margin-top:5px;display:grid;align-items:center;gap:5px;grid-template-columns:auto minmax(0,1fr)}
@@ -173,6 +186,17 @@
  .shoppingBody p{font-size:15px;margin:6px 0 10px}
  .shoppingBody h2{font-size:24px}
  .supplyBook>header>div>span:not(.invInlay){display:none}
+}
+@container pack (max-width:340px){
+ .shoppingBody .craftOffer{display:flex;flex-direction:column;align-items:stretch}
+ .shoppingBody .craftOffer button.invButton{width:100%;padding:7px 5px}
+ .shoppingBody .listGoal .listSteps{display:grid;grid-template-columns:auto 1fr auto auto;gap:4px;width:100%}
+ .shoppingBody .listSteps strong{min-width:0;font-size:11px;letter-spacing:0}
+ .shoppingBody .listSteps button:last-child{margin:0}
+ .shoppingBody .listLine{flex-wrap:wrap}
+ .shoppingBody .listLine span{flex-basis:84px}
+ .shoppingBody .listLine strong{margin-inline-start:auto}
+ .supplyBook>header>nav{gap:6px;flex-wrap:wrap}
 }
 @media(max-width:550px){
  .supplyBook>header>div{display:none}
@@ -190,6 +214,9 @@
 .shoppingBody header h2{font-size:clamp(23px,2.1vw,36px);gap:10px}
 .shoppingBody header .invButton,.stopOptions .invButton{padding:6px 10px;font-size:17px;line-height:1.2}
 .shoppingBody [role=status]{font-weight:600;color:var(--warm)}
+.shoppingBody .orderResult{padding:8px 10px;background:#163c35;border-inline-start:3px solid #8ae0c9;overflow-wrap:anywhere}
+.shoppingBody .orderResult p{margin:0;color:#c3f8e3}
+.orderResult p svg{vertical-align:middle;margin-inline-end:4px}
 .shoppingBody ol{margin:0;padding:0;list-style:none}
 .stopOptions{margin-top:12px}
 .stopOptions button{flex:1 1 auto}

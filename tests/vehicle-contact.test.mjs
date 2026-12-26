@@ -5,12 +5,15 @@ import {DataTexture,FloatType,Matrix4,RGBAFormat,Vector3 as V} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {streetPatch} from '../Elsewhere/src/traffic-network.js'
 import {world,input,flat} from './fixture.mjs'
-import {dist,add,facing,normal,centerBox,line,GRID,SIZE} from '../src/geo.js'
-import {infected,MAX_INFECTED} from '../src/horde.js'
+import {dist,add,facing,normal,centerBox,line,rect,GRID,SIZE} from '../src/geo.js'
+import {infected,infectedSnapshot,infectedState,MAX_INFECTED} from '../src/horde.js'
 import {hitGetaway} from '../src/getaway.js'
-import {bake,library,rows} from '../src/crowd.js'
+import {bake,library,rows,slotStart} from '../src/crowd.js'
 import {RagdollAtlas} from '../src/ragdoll-pose.js'
 import {VehicleHull} from '../src/vehicle-contact.js'
+import {attireCode} from '../src/wardrobe/encounters.js'
+import {actorOutfit} from '../src/wardrobe/population.js'
+import {outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 
 function scenario({speed=13,model=0,side=0,offset=4,yaw=0,tile=flat()}={}){
   const g=world({mode:'horde',benchmark:true},tile)
@@ -312,15 +315,16 @@ async function liveAtlas(){
   const texture=new DataTexture(data,joints*4,height,RGBAFormat,FloatType)
   const atlas=new RagdollAtlas(texture,rigs,rows,new WeakMap())
   texture.onUpdate()
-  return atlas
+  return {atlas,rigs}
 }
 test('each real rig follows its simulated joints with a single partial texture upload',async()=>{
-  const atlas=await liveAtlas(),texture=atlas.texture
+  const {atlas}=await liveAtlas(),texture=atlas.texture
   for(const model of [0,1,2,3]){
     const {g,z}=scenario({model,speed:12,yaw:model*.92})
     g.horde.contacts.palette=atlas
     atlas.blends.set(z,{last:model*rows+3*37+12,from:model*rows,fraction:.378,blend:.18})
     let updates=0
+    const saved=[]
     for(let i=0;i<226;i++){
       tick(g)
       const body=z.ragdoll
@@ -328,6 +332,10 @@ test('each real rig follows its simulated joints with a single partial texture u
       validJoints(body,g.horde.contacts.car)
       const row=atlas.write(z)
       atlas.flush()
+      if(!saved.length&&body.age>.23||saved.length===1&&body.sleeping){
+        const actor=JSON.parse(JSON.stringify(infectedSnapshot(z)))
+        saved.push({actor,palette:texture.image.data.slice(row*atlas.stride,(row+1)*atlas.stride)})
+      }
       assert.ok(row>=atlas.start&&row<texture.image.height)
       if(!body.sleeping){
         assert.deepEqual(texture.updateRanges,[{start:row*atlas.stride,count:atlas.stride}])
@@ -347,5 +355,181 @@ test('each real rig follows its simulated joints with a single partial texture u
     assert.ok(updates>60&&z.ragdoll.sleeping)
     atlas.write(z);atlas.flush()
     assert.equal(texture.updateRanges.length,0)
+    // An airborne and a resting actor must retain the original subframe,
+    // cross-fade and twist all the way through to the skin matrices.
+    assert.equal(saved.length,2)
+    for(const {actor,palette} of saved){
+      const copy=infectedState(actor)
+      const row=atlas.write(copy);atlas.flush()
+      assert.deepEqual(texture.image.data.subarray(row*atlas.stride,(row+1)*atlas.stride),palette)
+      texture.clearUpdateRanges()
+    }
+  }
+})
+
+function stride(g,z,atlas,model,slot){
+  z.model=model+1
+  g.horde.contacts.palette=atlas
+  atlas.blends.set(z,{last:model*rows+slotStart(slot)+12,from:model*rows,fraction:.378,blend:slot?.18:0})
+}
+
+test('hard stops keep articulated joints out of the panel without launching a second time',async()=>{
+  const {atlas}=await liveAtlas()
+  // The four rigs head-on, plus a long stride at the two steeper screens.
+  const cases=[[0,0,0],[1,0,0],[2,0,0],[3,0,0],[1,2,3],[0,3,3],[2,3,3]]
+  for(const hz of [24,60,120])for(const speed of [16,32,46])for(const [model,car,slot] of cases){
+    const wall=speed===32?{a:[-24,-5.44],b:[24,-5.44],r:.048,y:0,h:7}:null
+    const {g,z}=scenario({speed,model:car,side:wall?0:.19,tile:flat(0,0,wall?[wall]:[])})
+    g.time=1
+    stride(g,z,atlas,model,slot)
+    let previous,peak=0,late=0
+    for(let i=0;i<5*hz&&!z.ragdoll?.sleeping;i++){
+      tick(g,hz,i/hz<.32?{w:true}:{jump:true})
+      const b=z.ragdoll
+      if(!b)continue
+      validJoints(b,g.horde.contacts.car)
+      peak=Math.max(peak,b.joints[0].y-b.origin.y)
+      // A capped stored velocity alone cannot catch abrupt constraint
+      // corrections. Measure the actual displacement between poses.
+      previous??=b.joints.map(p=>p.clone())
+      for(const [j,p] of b.joints.entries()){
+        if(wall)assert.ok(p.z-b.radii[j]>=wall.a[1]+wall.r-.0001)
+        if(b.age>.7)late=Math.max(late,p.distanceTo(previous[j])*hz)
+        previous[j].copy(p)
+      }
+    }
+    assert.ok(peak>1&&peak<4.35&&late<23,'hip height '+peak+' m, late joint speed '+late+' m/s')
+    assert.ok(z.ragdoll.sleeping)
+    assert.equal(g.stats.kills,1)
+    assert.equal(g.drops.filter(d=>d.id==='drop/target').length,1)
+  }
+})
+
+test('a living armored infected pushes off the bonnet before standing after a glancing wall impact',async()=>{
+  const {atlas}=await liveAtlas()
+  for(const hz of [24,60,120]){
+    const wall={a:[-18,-13.6],b:[18,-1.6],r:.048,y:0,h:7}
+    const {g,z}=scenario({speed:32,side:.19,tile:flat(0,0,[wall])})
+    g.time=1
+    stride(g,z,atlas,1,1)
+    z.attire=attireCode(g.seedInt,z.id,{preset:49})
+    let onCar=false,braced=false
+    for(let i=0;i<6*hz;i++){
+      tick(g,hz,i/hz<.32?{w:true}:{jump:true})
+      const b=z.ragdoll
+      if(!b&&braced)break
+      if(!b)continue
+      const hull=g.horde.contacts.car
+      validJoints(b,hull)
+      const hips=b.joints[0]
+      if(hull.speed<.13&&b.age>.65&&hips.y-b.origin.y>1)onCar=true
+      if(b.gettingUp)braced=true
+    }
+    assert.ok(onCar&&braced&&z.hp>0&&!z.ragdoll)
+    assert.equal(g.stats.kills,0)
+    assert.equal(g.drops.length,0)
+  }
+})
+
+test('a wounded actor can get up while braced against a chest-high planter',async()=>{
+  const {atlas}=await liveAtlas()
+  const shape=rect([0,-5.85],[1,0],4,2.2)
+  for(const hz of [24,60,120])for(const [model,slot] of [[0,1],[3,3]]){
+    const d=flat(0,0,shape.map((a,i)=>({a,b:shape[(i+1)%4],r:.055,y:0,h:1.14,shape})))
+    const g=world({mode:'explore'},d)
+    const z=Object.assign(infected('target',[.19,-4],3),{hp:45,scale:1,yaw:Math.PI})
+    stride(g,z,atlas,model,slot)
+    z.attire=attireCode(g.seedInt,z.id,{preset:36})
+    g.horde.contacts.scatter(g,z,[0,-1],3.3,1)
+    const b=z.ragdoll
+    for(let i=0;i<hz*5&&!b.recovered;i++){
+      b.step(g,z,null,1/hz,false)
+      validJoints(b)
+    }
+    assert.ok(b.recovered&&!b.raised)
+    assert.ok(!g.space.solid(z.p,b.origin.y,.291,1.58))
+  }
+})
+
+// Apply the live atlas row, including both influences on the rigid
+// mount. A ribcage touching the road can hide most of a courier case.
+function minimumClearance(geo,atlas,z,clearance){
+  const b=z.ragdoll,offset=atlas.write(z)*atlas.stride
+  const {position,rigJoints:j}=geo.attributes
+  const matrices=b.source.layout.joints.map((_,i)=>new Matrix4().fromArray(atlas.texture.image.data,offset+i*16))
+  const a=new V(),d=new V()
+  let lowest=Infinity
+  for(let k=0;k<position.count;k++){
+    const w=j.getZ(k)
+    if(w<0)continue
+    a.fromBufferAttribute(position,k)
+    d.copy(a).applyMatrix4(matrices[j.getX(k)])
+    if(w>.003)d.lerp(a.applyMatrix4(matrices[j.getY(k)]),w)
+    d.multiplyScalar(b.scale).applyQuaternion(b.rotation).add(b.origin)
+    lowest=Math.min(lowest,clearance(d))
+  }
+  atlas.flush()
+  atlas.texture.clearUpdateRanges()
+  return lowest
+}
+
+test('a side-loaded courier rolls off the case corner instead of lodging in the windscreen',async()=>{
+  const {atlas,rigs}=await liveAtlas()
+  const wall={a:[-18,-13.6],b:[18,-1.6],r:.048,y:0,h:7}
+  const {g,z}=scenario({speed:32,side:.19,tile:flat(0,0,[wall])})
+  g.time=1
+  stride(g,z,atlas,1,0)
+  z.attire=attireCode(g.seedInt,z.id,{preset:22})
+  const geo=outfitMesh(rigs[1].mesh.skeleton,1,actorOutfit(g,z,true),
+    {lod:0,crowd:true,blood:true,female:true})
+  const probe=new V(),hz=120
+  let inspected=0
+  for(let i=0;i<3.2*hz;i++){
+    tick(g,hz,i/hz<.32?{w:true}:{jump:true})
+    const b=z.ragdoll,hull=g.horde.contacts.car
+    if(!b)continue
+    validJoints(b,hull)
+    if(b.sleeping||b.age>1.16&&i%24===0){
+      const gap=minimumClearance(geo,atlas,z,p=>hull.project(probe.copy(p),0,1)?-probe.distanceTo(p):0)
+      assert.ok(gap>-.04,'fitted vertex inside vehicle by '+(-gap)+' m')
+      inspected++
+    }
+    if(b.sleeping)break
+  }
+  geo.dispose()
+  const b=z.ragdoll
+  assert.ok(b?.sleeping&&inspected>=3)
+  assert.ok(b.joints[0].y-b.origin.y>.9,'the body settled on the vehicle')
+  const axis=new V().subVectors(b.joints[1],b.joints[0]).normalize()
+  for(const foot of [5,9])assert.ok(probe.subVectors(b.joints[foot],b.joints[0]).dot(axis)<.1,
+    'a folded shin stayed across the case')
+})
+
+test('a loaded case rests on the visible side of a bank, including after resuming mid-roll',async()=>{
+  const {atlas,rigs}=await liveAtlas()
+  for(const model of [0,1,2,3])for(const slope of [0,1]){
+    const height=({x,z})=>slope*(.435*x+.361*z)
+    const d=flat()
+    for(let j=0;j<=GRID;j++)for(let i=0;i<=GRID;i++)
+      d.heights[j*(GRID+1)+i]=height({x:SIZE*(i/GRID-.5),z:SIZE*(j/GRID-.5)})
+    const g=world({mode:'explore'},d)
+    const z=Object.assign(infected('target',[.19,-4],3),{hp:0,scale:1,yaw:Math.PI})
+    stride(g,z,atlas,model,3)
+    z.attire=attireCode(g.seedInt,z.id,{preset:22})
+    const geo=outfitMesh(rigs[model].mesh.skeleton,model,actorOutfit(g,z,true),
+      {lod:0,crowd:true,blood:true,female:model===1||model===3})
+    g.horde.contacts.scatter(g,z,[0,-1],slope?3.3:10,1)
+    const b=z.ragdoll
+    let restored
+    for(let i=0;i<300&&!b.sleeping;i++){
+      if(i===32)restored=infectedState(JSON.parse(JSON.stringify(infectedSnapshot(z))))
+      b.step(g,z,null,1/60,false)
+      if(restored)restored.ragdoll.step(g,restored,null,1/60,false)
+    }
+    assert.ok(b.sleeping&&restored.ragdoll.sleeping)
+    assert.deepEqual(b.joints,restored.ragdoll.joints)
+    const gap=minimumClearance(geo,atlas,z,p=>p.y-height(p))
+    assert.ok(gap>=-.085&&gap<.052,'lowest fitted vertex '+gap+' m above the bank')
+    geo.dispose()
   }
 })

@@ -1,14 +1,18 @@
 import {firstExpiry} from './food/freshness.js'
+import {validPhotoFrame,printLimit,validPrint} from './photo-stamp.js'
 import {salvageWheel,studyHandbook} from './motor-service.js'
 import {recording,deckCommand} from './recordings.js'
 import {addressNote,parcelContents,reserveParcel,deliveriesAt} from './stock/parcels.js'
 import {paperStories} from './papers.js'
 import {souvenirIds} from './souvenirs.js'
+import {storyPin} from './neighbourhood/records.js'
+import {boxPin} from './letterbox/records.js'
 import {hash,dist,lerp,pad2} from './geo.js'
 import {factory,fitSetup,setupName,validSetup} from './tuning.js'
 import {celestial} from './climate.js'
 import {nearbyBed,harvestTime} from './fieldwork.js'
 import {noteAnimal} from './observations.js'
+import {noteOccupation} from './infected-notes.js'
 import {lookThrough} from './optics.js'
 import {roomFor} from './packing.js'
 import {items,change} from './items.js'
@@ -231,7 +235,7 @@ export function useFind(g,id){
     }
     case 'dynamo':{
       if(g.charge>=99){g.message('Torch already charged');return false}
-      if(g.energy<6){g.message('Rest before winding the handle');return false}
+      if(g.energy<6){g.message('Need 6 energy to wind the handle · Walk to recover');return false}
       if(g.wound>g.time-1.5){g.message('Handle still turning');return false}
       g.wound=g.time;g.energy-=5;g.charge=Math.min(100,g.charge+35)
       g.horde.hear(g.p.slice(),14,2)
@@ -273,15 +277,15 @@ export function useFind(g,id){
 
 // A small roll travels with the survivor. Only store camera thumbnails,
 // independently of the full quality download in photo mode.
-export const printLimit=12
-export function validPrint(jpeg){
-  return typeof jpeg==='string'&&jpeg.length>60&&jpeg.length<=28000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/u.test(jpeg)
-}
-export function keepPrint(g,jpeg,scene=g,seen=null,onSaved){
-  if(!g.bag.camera||g.prints.length>=printLimit||!validPrint(jpeg))return false
+export {printLimit,validPrint}
+export function keepPrint(g,jpeg,scene=g,seen=null,onSaved,frame){
+  if(!g.bag.camera||g.prints.length>=printLimit||!validPrint(jpeg)||frame!==undefined&&!validPhotoFrame(frame))return false
   const p=g.flight?.p||g.p
-  if(seen)noteAnimal(g,seen,true)
-  g.prints.push({...stamp(g,p),jpeg,time:scene.date,weather:scene.weather,day:scene.day,...(seen&&{subject:seen.a.kind})})
+  if(seen?.job){
+    if(!noteOccupation(g,seen,true))return false
+  }else if(seen)noteAnimal(g,seen,true)
+  g.prints.push({...stamp(g,p),jpeg,time:scene.date,weather:scene.weather,day:scene.day,
+    ...(frame&&{frame:{...frame}}),...(seen&&{subject:seen.job??seen.a.kind})})
   g.sound('shutter')
   // A print belongs to this album immediately. A checkpoint can fail or be
   // superseded independently. Never roll the album back or add a duplicate.
@@ -292,6 +296,8 @@ export function keepPrint(g,jpeg,scene=g,seen=null,onSaved){
 }
 
 export function journalPoint(g,key){
+  if(key.startsWith('c.'))return storyPin(g,key)
+  if(key.startsWith('box.'))return boxPin(g,key)
   const i=Number(key.slice(1))
   const souvenir=key.startsWith('k')&&souvenirIds.has(key.slice(1))?g.keepsakes?.[key.slice(1)]:null
   const note=key[0]==='n'?g.finds[i]:null

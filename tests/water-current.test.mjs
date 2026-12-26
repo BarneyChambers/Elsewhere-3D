@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Vector2} from 'three'
 import {World,surveyCurrent} from '../Elsewhere/src/index.js'
 import {tidelands} from '../Elsewhere/src/tidelands.js'
 import {primaryFloodplain} from '../Elsewhere/src/floodplain.js'
@@ -7,7 +8,8 @@ import {currentSpeed,currentGauge} from '../Elsewhere/src/water-current.js'
 import {add,dist,dot,GRID,HALF,SIZE,tile} from '../src/geo.js'
 import {Land,transferList} from '../src/tiles.js'
 import {Space} from '../src/space.js'
-import {currentAt} from '../src/water-current.js'
+import {bankRates,currentAt} from '../src/water-current.js'
+import {ground} from '../src/renderer.js'
 import {boatWater} from '../src/boat-water.js'
 import {depthAt} from '../src/swim.js'
 import {helmHud} from '../src/boats/controls.js'
@@ -73,6 +75,31 @@ test('a channel stays continuous on either side of a surveyed sector seam',()=>{
   assert.equal(space.sectors.size,2)
   assert.ok(velocities.every(v=>v&&dot(v,site.u)<-.2))
   assert.ok(dist(...velocities)<.01)
+})
+
+test('the rendered river and tidal ripples carry the measured current through slack, reversal and flood',()=>{
+  const rates=new Vector2()
+  for(const site of [primaryFloodplain(w),tidelands(w)]){
+    const {p,kind}=currentGauge(site),pitch=SIZE/GRID
+    const q=p.map(v=>Math.round(v/pitch)*pitch)
+    const space=new Space(),d=land.generate(...q.map(tile),0)
+    space.add(d)
+    const floor=ground(d),attr=floor.attributes.surfaceData
+    const i=(q[0]-d.origin[0]+HALF)/pitch,j=(q[1]-d.origin[1]+HALF)/pitch
+    const word=attr.getY(i+j*(GRID+1))
+    const east=((word>>8)&255)-128,south=(word&255)-128
+    // The signed factor changes with the clock. No vertex upload is
+    // needed even if the player loads a save on the opposite tide.
+    for(const time of [0,186,372,558,4320,8640,-186]){
+      space.setWaterClock(time)
+      bankRates(time,rates)
+      const rate=kind==='river'?rates.x:rates.y
+      const motion=[east*rate,south*rate]
+      const physical=currentAt(space,q)??[0,0]
+      assert.ok(dist(motion,physical)<.008,kind+' '+time+' '+motion+' vs '+physical)
+    }
+    floor.dispose()
+  }
 })
 
 test('wet river triangles interpolate directions through a wrapped bearing and discard dry vertices',()=>{

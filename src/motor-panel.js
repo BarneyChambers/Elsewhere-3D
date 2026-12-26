@@ -5,6 +5,11 @@ import {bikeType,cycleKey,isBike} from './cycles/catalogue.js'
 import {guides,sections,groups,sectionControls,bikeNote,drivetrain,nearBike} from './cycles/book.js'
 import {luggageName} from './cycles/access.js'
 import {roadRatings} from './road-ratings.js'
+import {rescueTools} from './road-rescue-panel.js'
+import {replayCuts,replayLink,replayPanel} from './crash/panel.js'
+import {openRematch} from './crash/rematch.js'
+import {readChange} from './crash/rematch-panel.js'
+import {readSetup,testStrip,trialLink} from './crash/workshop.js'
 import {roadTests,runValue} from './road-tests.js'
 import {setupName} from './tuning.js'
 import {averageMpg,fuelPercent,petrolSpec,rangeKm,tankText} from './petrol.js'
@@ -186,7 +191,7 @@ function personal(g,v){
     bag?bike?'Empty':'Empty boot':bike?'Open your luggage to record its contents.':'Open the boot in person to record its contents.'
   const data=metrics(['Your trip',readableDistance(v.metres||0)],['Fastest',Math.round((v.peakSpeed||0)*3.6)+' km/h'],
     bike.pedal?['Gears',drivetrain(bike)]:[bike.electric?'Charge':'Fuel',fuelPercent(v)+'%'],['Condition',Math.ceil(v.hp)+'%'])
-  const action=here?button('close',bike?'Ride':'Drive',bike?bike.type.kind:'car','primary'):button('motors:pin','Locate','pin','primary')
+  const action=here?button('close',bike?'Ride':'Drive',bike?bike.type.kind:'car','primary'):button('motors:pin',g.roadReturn?.id===v.id?'Return':'Locate','pin','primary')
   return `${data}
     <div class="motorNote">${icon('pin',16)} ${esc(addr.filter(Boolean).join(', ')||'Parked')} · ${esc(details)}</div>
     <div class="motorPacking"><b>${bike?luggageName(bike):'Boot'} &nbsp; ${bag?weight(bag).toFixed(1)+' / ':''}${luggageLimit(v)} kg</b><div>${contents}</div></div>
@@ -273,6 +278,7 @@ export function studioOrder(v){
 function recordStatus(g,v){
   const type=bikeType(v)
   if(v.id===g.driving)return type?'Riding':'Driving'
+  if(g.roadReturn?.id===v.id)return v.hp<=0?'Return · Disabled':'Roadside return'
   if(v.hp<=0)return 'Disabled'
   if(type?.pedal||v.fuel>0)return 'Parked'
   return type?.unit==='battery'?'Flat battery':'Empty tank'
@@ -293,6 +299,11 @@ export function motorPanel(app,g){
       registration(a)+' · '+recordStatus(g,a),a===v))
   app.motorCount=[...seen].filter(Number.isInteger).length
   app.riddenCount=seen.size-app.motorCount
+  if(book.replay!=null&&!app.online){
+    const room=replayPanel(g,book)
+    if(room)return room
+    delete book.replay;delete book.rematch;delete book.trials;delete book.together
+  }
   const style=coachPlan(v).type.name
   const code=catalog?book.code:orderCode(studioOrder(v))
   const seed=seedLabel(readOrder(code),v.motorSeed||app.motorSeed)
@@ -300,7 +311,8 @@ export function motorPanel(app,g){
   if(seed)link.set('seed',seed)
   const capture=new URLSearchParams(globalThis.location?.search).get('capture')==='off'?'?capture=off':''
   const info=bike?bike.group+' / '+coachPlan(v).era:catalog?'No. '+number(model+1)+' / '+style:style+' / '+odometer(v).toLocaleString('en-GB')+' km'
-  return `<div class="motorBook"><div class="motorIndex">
+  const trials=app.online?'':'<div class="cutLinks">'+replayLink(g)+trialLink(v)+'</div>'
+  return `${rescueTools(app)}${trials}<div class="motorBook"><div class="motorIndex">
     <div class="bookKeys">
       <button data-do="motors:mine" aria-pressed="${!catalog}" ${records.length?'':'disabled'}>My ${app.riddenCount?'rides':'cars'} · ${records.length}</button>
       <button data-do="motors:guide" aria-pressed="${catalog}">Model guide</button>
@@ -329,6 +341,50 @@ function centreSelection(){
 export function motorAction(app,key,render){
   const {game:g,motors:b}=app
   if(!b||app.panelId!=='journal'||app.group!=='Cars')return
+  const comparison=key==='matchHit'||key==='changeHit'
+  if(!app.online&&(key==='done'||/^replay[0-2]$/.test(key)||comparison||['sourceHit','strip','test','three'].includes(key))){
+    const trials=!!b.trials
+    if(key==='done'){
+      delete b.replay;delete b.trials;delete b.rematch
+    }else if(key.startsWith('replay')){
+      const n=Number(key.at(-1))
+      if(!replayCuts(g,b)[n])return
+      b.replay=n
+    }else if(key==='sourceHit'){
+      if(!b.rematch)return
+      b.replay=b.rematch.index
+      delete b.rematch
+    }else if(comparison){
+      const old=b.rematch
+      if(trials||!!old!==(key==='changeHit'))return
+      const setup=old&&globalThis.document?.querySelector('.cutMatch')
+      const choice=setup&&readChange(setup)
+      const i=old?old.index:b.replay
+      if(old&&!choice||i==null)return
+      const study=openRematch(old?.source||replayCuts(g,b)[i],i,old,choice)
+      if(!study){
+        const msg=setup?.querySelector('.cutFail')
+        if(msg){msg.hidden=false;msg.textContent='That speed produced no recorded hit. Try a faster approach.'}
+        return
+      }
+      if(old?.view)study.resume={...old.view}
+      b.rematch=study;b.replay=2
+    }else{
+      if(b.rematch)return
+      const setup=globalThis.document?.querySelector('.cutSetup')
+      if(!testStrip(b,key,setup&&readSetup(setup))){
+        const msg=setup?.querySelector('.cutFail')
+        if(msg){msg.hidden=false;msg.textContent='No impact recorded. Try the centre position or a faster approach.'}
+        return
+      }
+    }
+    if(key==='three'||comparison)b.together=true
+    else delete b.together
+    render(app)
+    const selector=key==='done'?trials?'.cutTest':'.cutLink':'[data-cut="play"]'
+    globalThis.document?.querySelector(selector)?.focus({preventScroll:true})
+    return
+  }
   const records=drivenCars(g),v=records.find(a=>a.id===b.chosen)||records[0]
   const select=a=>{b.chosen=a.id;b.model=series(a).number;b.catalog=false;delete b.offset}
   let reset=false

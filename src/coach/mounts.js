@@ -10,6 +10,20 @@ export const vehicleFit=[
   ...classics.map(v=>v.fit)
 ]
 
+// A body can be shorter, longer or wider than its donor platform.
+// Use the same steering and contact geometry for the live car, tyre
+// tracks and studio. The rear bogie shares a pair of suspension loads.
+export function fittedGear(p){
+  if(p.gearFit)return p.gearFit
+  const fit=vehicleFit[p.model],front=p.axles.at(-1)
+  const rear=p.tandem?(p.axles[0]+p.axles[1])*.5:p.axles[0]
+  const ratio=(front-rear)/(fit.axle[1]-fit.axle[0])
+  const rearRadius=p.rearRadius??(p.key==='hotrod'?p.radius*1.115:p.radius)
+  return p.gearFit={...fit,axle:[rear,front],z:p.track+.11,hub:p.hub,
+    rolling:[rearRadius,p.frontRadius??p.radius],single:p.key==='trike',frontWidth:p.frontWidth??p.tyreWidth,
+    yawScale:Math.max(1,ratio*ratio)}
+}
+
 // The open racers have a small fly screen, not a topped windscreen. The
 // driver's sight line goes above it and above the intake on the rail.
 export function sightHeight({form,key,top,sill,hip,legacy,high}){

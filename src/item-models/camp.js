@@ -61,6 +61,19 @@ export function campBundle({disc,rod,box,oval},id){
       box(0,147,0,114,39,76,0xbe392d)
       box(0,186,0,74,2,49,brass)
       break
+    case 'coldFire':
+      disc(0,0,0,180,39,iron,192,14)
+      disc(0,39,0,192,9,steel,192,14)
+      disc(0,48,0,177,3,iron,177,14)
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3
+        oval(Math.cos(a)*99,46,Math.sin(a)*99,32,23,i%2?0x57514c:0x776e64,7)
+      }
+      for(const x of [-1,1]){
+        rod([x*166,27,0],[x*222,56,0],12,steel)
+        rod([x*222,56,-56],[x*222,56,56],13,brown)
+      }
+      break
     case 'bedroll':
       rod([-272,122,0],[272,122,0],122,pine,122,12)
       for(const s of [-1,1]){

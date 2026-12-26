@@ -2,6 +2,7 @@ import {mix} from '../../Elsewhere/src/math.js'
 import {M,rubber,black,white,ivory,steel,iron,chrome,signs,sweep,clipped} from './mesh.js'
 import {mark} from './equipment.js'
 import {municipal} from './municipal.js'
+import {generatorStamp} from '../military-vehicles.js'
 
 const yellow=0xebb236,red=0xb52b1d
 function ladder(m,a,b,y,z,w,side=false){
@@ -197,10 +198,45 @@ function semi(m,p,a,b,h,w){
   m.block(b-.263,h+.514,0,.464,1.097,w*.991,.088,steel,M.steel)
   if(p.face.visor)m.block(p.hip[0],p.roof+.124,0,.989,.306,w*1.642,.174,white,M.paint,.122)
 }
+// Mobile generator on the same six-wheel frame as the troop truck.
+// The service doors, fan grilles, cable drum and exhaust stay within the
+// original cargo volume so the entire roof remains a usable surface.
+function generator(m,p,a,b,h,w){
+  const top=p.cargoTop,x=(a+b)/2,y=(h+top)/2,l=b-a,H=top-h
+  m.block(x,y,0,l,H,w*1.855,.087,white,M.paint,.048)
+  m.box(x,top-.044,0,l+.026,.084,w*1.919,iron,M.steel)
+  for(const s of signs){
+    const z=s*w*.93
+    m.box(x-l*.164,y,z,l*.543,H*.735,.043,black,M.grille)
+    m.box(x+l*.289,y,z,l*.289,H*.712,.052,steel,M.steel)
+    m.box(x+l*.289,y,z*1.012,l*.271,H*.668,.059,white,M.paint)
+    m.box(x,y-H*.421,z,l-.163,.059,.038,yellow,M.reflector)
+    if(m.near){
+      for(let j=-3;j<=3;j++)m.box(x-l*.164,y+j*H*.098,z+s*.034,l*.529,.043,.071,iron,M.steel)
+      for(const dx of [.114,.466])m.box(x+dx*l,y,z+s*.019,.064,H*.926,.063,iron,M.steel)
+      m.box(x+l*.349,y,z+s*.067,.046,.224,.054,rubber,M.steel)
+      m.sideText(x+l*.246,y+H*.167,z+s*.058,l*.129,.124,40+p.motto,ivory)
+      m.beam([b-.126,h,z*.769],[b-.126,top,z*.769],.079,iron,M.steel,8)
+      m.beam([b-.126,y-.416,z*.769],[b-.126,y+.334,z*.769],.101,chrome,M.chrome,8)
+    }
+  }
+  // Recessed spool at the tail, with a lead running to the control box.
+  m.box(a,y,.537,.079,H*.608,.445,iron,M.steel)
+  m.beam([a+.016,y,-.241],[a-.064,y,-.241],.438,steel,M.steel,12)
+  m.beam([a-.063,y,-.241],[a-.104,y,-.241],.351,rubber,M.rubber,12)
+  if(m.near){
+    m.beam([a-.104,y,-.241],[a-.138,y,-.241],.128,steel,M.steel,10)
+    for(const s of signs)m.beam([a-.074,y,.541+.099*s],[a-.092,y,.541+.099*s],.065,s<0?yellow:red,M.matte,8)
+    m.bar([a-.087,y-.281,-.214],[a-.087,y-.41,.123],.035,.035,rubber,M.rubber)
+    m.bar([a-.087,y-.41,.123],[a-.087,y-.189,.536],.035,.035,rubber,M.rubber)
+    for(let j=-2;j<=2;j++)m.box(x+j*l*.171,top,0,.054,.046,w*1.673,steel,M.steel)
+  }
+}
 export function workingBody(m,p,shutter){
   const {key,w,payload:{a,b,h}}=p
   const l=b-a,x=(a+b)/2
   m.block(x,h-.071,0,l,.134,w*1.92,.044,iron,M.steel)
+  if(key==='convoy'&&p.order.stamp===generatorStamp)return generator(m,p,a,b,h,w)
   if(municipal[key])return municipal[key](m,p,a,b,h,w,shutter)
   if(key==='tanker')return liquid(m,p,a,b,h,w)
   if(key==='tipper')return tipper(m,p,a,b,h,w)

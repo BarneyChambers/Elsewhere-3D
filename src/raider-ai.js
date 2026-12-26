@@ -2,6 +2,7 @@ import {alive,focus,front,height,muzzle,shotPath,listenOut,lostGlimpse,sight} fr
 import {attackOrder,orders,patrolSignal} from './raid-lines.js'
 import {add,clamp,dist,dist2,facing,heading,pick,roll,sub,turn,unit} from './geo.js'
 import {guns} from './field-kit.js'
+import {handling} from './fire-control.js'
 import {protection,torsoGuard} from './wardrobe/loadout.js'
 import {biteOutfit} from './wardrobe/gameplay.js'
 import {useDoor} from './interaction.js'
@@ -12,6 +13,7 @@ import {arms,crawling} from './injury.js'
 import {changeCrouch,raiderReloadTime} from './raider-injury.js'
 import {canOpen} from './raider-route-grid.js'
 import {armed,decide,dispatch,secure,stride} from './raider-tactics.js'
+import {hurtSurvivor} from './after-action.js'
 
 const grace=5.5
 const awake=a=>a.hp>0&&!a.stun
@@ -21,18 +23,17 @@ export function receiveShot(g,a,power){
     !(power>0&&power<=22)||!shotPath(g.space,a,g))return false
   if(g.evading&&g.evading.progress>.13&&g.evading.progress<.8)return false
   if(g.driving){
-    g.damageCar(power*.68)
+    g.damageCar(power*.68,'carShot',a.p)
     g.sound('hit',g.p,.84,g.y)
     return true
   }
   const mitigated=power*(1-protection(g.equip))
-  g.health=Math.max(0,g.health-mitigated)
+  hurtSurvivor(g,mitigated,'Raider gunfire',a.p,a.gun)
   g.damage=1
   g.pain=Math.min(100,g.pain+4)
   g.mood=Math.max(0,g.mood-2)
   biteOutfit(g)
   if(roll(a.seed,++g.serial)<(torsoGuard(g.equip)>0?.035:.105))g.bleed=Math.min(4,g.bleed+1)
-  if(!g.health)g.deathCause='Raider gunfire'
   g.sound('hurt')
   return true
 }
@@ -177,8 +178,9 @@ function fire(g,group,a,t){
     a.reloadAt=g.time
   }
   g.sound(a.gun,a.p,1,a.y,a)
-  g.horde.hear(a.p,74,2.7,true,a.y,group.id)
-  breakCrossed(g,muzzle(a),{p:t.p,y:height(t)})
+  const from=muzzle(a)
+  g.horde.report(a.p,handling[a.gun].noise,1.18,{source:a,y:a.y,height:from.y,squad:group.id})
+  breakCrossed(g,from,{p:t.p,y:height(t)},.031,null,{squad:group.id})
   if(roll(a.seed,500+a.shots)>chance)return
   if(t.infected)return repel(g,a,t,power)
   if(t===g.coopWorld?.visitor)g.coopWorld.raidShot?.(a,power)

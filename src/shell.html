@@ -14,7 +14,7 @@
 <div id="hud" hidden>
   <div class="hud-top">
     <div><div id="objective"></div><div id="crewHud"></div><div id="directions"></div><div id="intro"></div></div>
-    <canvas id="compass" width="960" height="84"></canvas>
+    <canvas id="compass" width="960" height="84" role="img" aria-label="Compass"></canvas>
     <div id="time"></div>
     <div id="nightWatch" hidden dir="ltr">
       <div class="watchFace">
@@ -64,7 +64,10 @@
       <span id="watchSignal" role="status" aria-atomic="true"></span>
     </div>
   </div>
+  <div id="impacts" aria-hidden="true"></div>
+  <div class="srOnly" id="impactNotice" role="status" aria-atomic="true"></div>
   <div id="markers"></div>
+  <div id="mountHud" hidden aria-hidden="true"></div>
   <span id="reticle" aria-hidden="true">
     <svg class="sightArcs" viewBox="-10 -10 20 20" preserveAspectRatio="none" fill="none" stroke="currentColor">
       <defs><path id="sightSides" vector-effect="non-scaling-stroke" d="M-7.07-7.07a10 10 0 0 0 0 14.14 M7.07-7.07a10 10 0 0 1 0 14.14"/></defs>
@@ -123,12 +126,12 @@
   <div class="readouts">
     <div id="loadNotice" role="status"></div><div id="prompts"></div>
     <div id="context">
+      <div id="wheelLoad"></div>
       <canvas id="minimap" width="320" height="320" hidden aria-label="Minimap, north up."></canvas>
       <div id="condition"></div>
     </div>
     <div id="bottom"><div id="needs"></div><div id="hotbar"></div><div id="gearCorner"><div id="hints"></div><div id="ammoHud"></div></div></div>
   </div>
-  <div id="wheelLoad"></div>
   <div class="hudReports">
     <div id="telemetry"></div>
     <div id="playMessages" role="status"></div>
@@ -149,6 +152,7 @@
 </main>
 <section id="photo" hidden aria-label="Photo mode"></section>
 <section id="panel" hidden aria-label="Game menu"></section>
+<div id="shortcutList" hidden role="dialog" aria-modal="true" aria-labelledby="shortcutTitle" aria-describedby="shortcutContext shortcutHint"></div>
 <section id="atlas" hidden></section>
 <section id="loading" hidden aria-labelledby="loadName">
   <div class="eyebrow">Generating world</div>

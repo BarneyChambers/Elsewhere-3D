@@ -35,10 +35,12 @@ export function packMass(bag,testKit,loan,loanCount=1){
   if(testKit&&loan&&bag[loan])mass-=items[loan].weight*Math.min(loanCount,bag[loan])
   return Math.max(0,mass)
 }
-export function storedCount(id,bag,equip,testKit=false,loan,loanCount=1){
+function reservedSlot(id,equip){
   const slot=items[id]?.slot
-  const worn=id==='lantern'||shoulder.includes(id)||clothing.includes(slot)&&equip[slot]===id
-  return Math.max(0,(bag[id]||0)-(worn?1:0)-onRack(id,bag,testKit,loan,loanCount))
+  return id==='lantern'||shoulder.includes(id)||clothing.includes(slot)&&equip[slot]===id
+}
+export function storedCount(id,bag,equip,testKit=false,loan,loanCount=1){
+  return Math.max(0,(bag[id]||0)-(reservedSlot(id,equip)?1:0)-onRack(id,bag,testKit,loan,loanCount))
 }
 export function usedSlots(bag,equip,testKit=false,loan,loanCount=1){
   let count=0
@@ -99,12 +101,14 @@ export function placeStack(g,id,destination,source){
   g.order=order
   return true
 }
-// Evaluate a complete transaction, including the item being removed.
-// Returning an empty string means both slot and weight constraints passed.
-export function roomFor(g,delta,equip=g.equip){
+const pocketWarning=n=>'Pockets full · free '+n+' slot'+(n===1?'':'s')
+// Evaluate a complete transaction, including any equipment being removed.
+// A planning view can price the next step using this detached pack. Nothing
+// here changes the survivor, their stack layout or the dates on their food.
+export function packingAfter(g,delta,equip=g.equip){
   const bag={...g.bag}
   for(const [id,d] of Object.entries(delta)){
-    if(!Object.hasOwn(items,id)||!Number.isSafeInteger(d)||(bag[id]||0)+d<0)return 'Item unavailable'
+    if(!Object.hasOwn(items,id)||!Number.isSafeInteger(d)||(bag[id]||0)+d<0)return {reason:'Item unavailable'}
     change(bag,id,d)
   }
   const after={...equip}
@@ -112,14 +116,20 @@ export function roomFor(g,delta,equip=g.equip){
   if(equip!==g.equip)for(const slot of clothing){
     if(after[slot]&&after[slot]!==g.equip[slot]){
       const held=obstructingGear(after,after[slot],slot)
-      if(held)return 'Remove '+items[held].name+' first'
+      if(held)return {reason:'Remove '+items[held].name+' first'}
     }
   }
-  const mass=packMass(bag,g.testKit,g.loan,g.loanCount)-kgLimit(g,after)
-  if(mass>.00001&&mass>g.load-g.capacity+.00001)return 'Weight limit reached'
-  const excess=usedSlots(bag,after,g.testKit,g.loan,g.loanCount)-slotLimit(after)
-  if(excess>0&&excess>usedSlots(g.bag,g.equip,g.testKit,g.loan,g.loanCount)-slotLimit(g.equip))return 'Pockets full · free '+excess+' slot'+(excess===1?'':'s')
-  return ''
+  const load=packMass(bag,g.testKit,g.loan,g.loanCount),capacity=kgLimit(g,after)
+  const slots=usedSlots(bag,after,g.testKit,g.loan,g.loanCount),limit=slotLimit(after)
+  const mass=load-capacity,excess=slots-limit
+  const reason=mass>.00001&&mass>g.load-g.capacity+.00001?'Weight limit reached':
+    excess>0&&excess>usedSlots(g.bag,g.equip,g.testKit,g.loan,g.loanCount)-slotLimit(g.equip)?
+      pocketWarning(excess):''
+  return {bag,equip:after,load,capacity,slots,limit,reason}
+}
+// Returning an empty string means both slot and weight constraints passed.
+export function roomFor(g,delta,equip=g.equip){
+  return packingAfter(g,delta,equip).reason
 }
 export function fits(g,id,n){
   if(!Number.isSafeInteger(n)||n<=0)return 0
@@ -130,4 +140,27 @@ export function fits(g,id,n){
     else lo=mid
   }
   return lo
+}
+
+// For one render, every ordinary stack competes for the same space.
+// Count that space once. Hook positions, partial stacks and overflow
+// still work when there are no empty grid cells. Actual transfers always
+// run the complete transaction again, as do test racks and old loadouts.
+export function incomingSpace(g){
+  if(g.testKit||clothing.some(key=>g.equip[key]&&!g.bag[g.equip[key]]))return (id,n)=>{
+    const max=fits(g,id,n)
+    return {max,reason:max<n?roomFor(g,{[id]:max+1}):''}
+  }
+  const free=slotLimit(g.equip)-usedSlots(g.bag,g.equip)
+  const kg=Math.max(0,g.capacity-g.load)+.00001
+  return (id,n)=>{
+    const size=stackSize(id),mass=items[id].weight
+    const count=(g.bag[id]||0)-(reservedSlot(id,g.equip)?1:0)
+    const spare=Math.ceil(Math.max(0,count)/size)*size-count
+    const bySlots=spare+Math.max(0,free)*size
+    const byMass=mass>0?Math.floor(kg/mass):n
+    const max=Math.min(n,bySlots,byMass)
+    const reason=max===n?'':byMass<=bySlots?'Weight limit reached':pocketWarning(1-Math.min(0,free))
+    return {max,reason}
+  }
 }

@@ -796,6 +796,89 @@ test('a companion looks back, pauses between phrases and returns to travel witho
   assert.equal(g.camYaw,0)
 })
 
+test('the resting wrist follows the fitted hand when a coat stays on and gloves change',async()=>{
+  for(const name of Object.keys(outfits)){
+    const a=await rig(name),g=world({mode:'explore',outfit:name})
+    Object.defineProperty(g,'degrees',{value:18})
+    a.view.player=a
+    const coat=equip(identity(starterDNA(name)).state,'parka')
+    for(const quality of [0,2]){
+      a.view.settings={quality}
+      a.reset()
+      g.wardrobe=coat
+      for(let i=0;i<183;i++)tick(a,g)
+      assert(a.balance.repose>.98)
+      const seam=()=>a.restingArm.seam.clone().applyMatrix4(a.restingArm.hip.clone().invert()).x
+      const bare=seam()
+      g.wardrobe=equip(coat,'mittens')
+      tick(a,g)
+      const delta=seam()-bare
+      assert(delta>.005&&delta<.09,name+' mitten allowance '+delta)
+      fittedClearance(a)
+      g.wardrobe=coat
+      tick(a,g)
+      assert(Math.abs(seam()-bare)<.0001)
+    }
+  }
+})
+
+test('resting hands settle beside the belt and leave room for a padded glove over a parka',async()=>{
+  const name='hiker',a=await rig(name),g=world({mode:'explore',outfit:name},flat())
+  Object.defineProperty(g,'degrees',{value:18})
+  a.view.player=a
+  const reach=()=>position(a.hips).sub(position(a.swing.arms[1].hand)).applyQuaternion(a.root.quaternion.clone().invert()).x
+  for(const quality of [0,2]){
+    a.view.settings={quality}
+    a.reset()
+    g.dna=starterDNA(name)
+    g.wardrobe=equip(identity(g.dna).state,'toolRig')
+    for(let i=0;i<76;i++)tick(a,g)
+    assert(reach()>.24&&reach()<.349,'wrist offset '+reach())
+    fittedClearance(a)
+    g.dna=changeBuild(g.dna,'Heavy')
+    g.wardrobe=equip(equip(identity(g.dna).state,'parka'),'boxingGloves')
+    for(let i=0;i<192;i++){
+      tick(a,g)
+      if(i%24===0)fittedClearance(a)
+    }
+  }
+})
+
+test('a raised guard carries the previous lean and a tap releases folded arms without snapping',async()=>{
+  const step=1/120
+  for(const name of Object.keys(outfits)){
+    const a=await rig(name),g=world({mode:'explore',outfit:name},flat())
+    Object.defineProperty(g,'degrees',{value:18})
+    a.view.player=a
+    a.view.settings={quality:2}
+    g.dna=starterDNA(name)
+    g.wardrobe=equip(identity(g.dna).state,'toolRig')
+    const hands=()=>a.swing.arms.map(arm=>position(arm.hand).sub(a.root.position))
+    for(const [wait,frames] of [[6.24,43],[11.6,3]]){
+      a.reset()
+      g.focus=false
+      for(let i=0;i<Math.round(wait*30);i++)tick(a,g,{},1/30)
+      if(wait>10)assert(a.fold>.7)
+      for(const pressed of [true,false]){
+        g.focus=pressed
+        const last=hands()
+        tick(a,g,{},step)
+        const jump=Math.max(...hands().map((v,j)=>v.distanceTo(last[j])))
+        assert(jump<.041,name+' guard transition '+jump)
+        if(!pressed)break
+        for(let i=1;i<frames;i++)tick(a,g,{},step)
+        if(frames>40){
+          const jaw=position(a.head)
+          for(const {hand,axis,length} of a.fight.arms){
+            const fist=position(hand).addScaledVector(axis.clone().transformDirection(hand.matrixWorld),length)
+            assert(Math.abs(fist.y-jaw.y)<.055,'both fists rise to the jaw')
+          }
+        }
+      }
+    }
+  }
+})
+
 test('the fitted hands clear the tool pouches while speaking, listening, folding and lowering the arms',async()=>{
   for(const [name,coat,turn] of [
     ['female-mechanic',null,'a'],['female-mechanic','parka','d'],['hiker','parka','a'],['fisherman','parka','d']

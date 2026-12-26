@@ -163,7 +163,31 @@ export function series(v){
   const k=v?.model||0,n=v?.variant
   return Number.isInteger(n)&&range[n]?.model===k?range[n]:range[k]||range[0]
 }
-export const carSpec=v=>series(v).tune
+// Military vehicle profiles share the civilian order and save formats.
+// Never infer armour from a similar body, dealer paint or a custom build.
+// kg is kerb mass, damageScale affects condition and hold is usable cargo.
+export const militarySpecs={
+  troop:{name:'MX-6 Troop truck',model:3,max:29.5,kg:6150,drive:.41,launch:6.72,power:3.79,
+    inertia:5.81,cg:1.07,front:.461,grip:.961,roof:3.01,halfWidth:1.15,halfLength:3.55,
+    spring:9.77,rack:.968,roughGrip:1.26,damageScale:.73,hold:228},
+  power:{name:'MX-6 Generator truck',model:3,max:26,kg:7860,drive:.4,launch:5.48,power:3.49,
+    inertia:6.18,cg:1.19,front:.412,grip:.944,roof:2.68,halfWidth:1.1,halfLength:3.57,
+    spring:9.24,rack:.935,roughGrip:1.22,damageScale:.69,hold:124},
+  carrier:{name:'MX-4 Armoured carrier',model:6,max:36.5,kg:4320,drive:.49,launch:8.37,power:4.71,
+    inertia:3.07,cg:.846,front:.539,grip:1.028,roof:3.08,halfWidth:1.14,halfLength:2.45,
+    spring:11.55,rack:1.067,roughGrip:1.32,damageScale:.43,hold:164},
+  forklift:{name:'MX-2 Yard forklift',model:7,max:7.51,reverse:6.82,kg:3180,drive:.96,launch:4.51,power:2.55,
+    inertia:1.54,cg:.64,front:.388,grip:.955,roof:2.23,halfWidth:.725,halfLength:1.9,
+    spring:15.47,rack:1.24,roughGrip:.76,damageScale:.94,hold:96}
+}
+export function militarySpec(v){
+  const type=v?.military
+  if(type&&Object.hasOwn(militarySpecs,type)&&v.model===militarySpecs[type].model&&
+    typeof v.id==='string'&&v.id.startsWith('mx/'+type+'/'))return militarySpecs[type]
+}
+export function carSpec(v){
+  return militarySpec(v)??series(v).tune
+}
 
 // The lane solver and the physical deck need the same bumpers and mirrors.
 export function carBounds(v){

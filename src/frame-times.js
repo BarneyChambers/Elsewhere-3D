@@ -101,7 +101,10 @@ export class FrameTimes{
     }
     const step=view.adaptiveStep||0
     if(!step&&this.fast>=4){
-      scale=Math.min(1,scale+.04)
+      // Mirror the floor tolerance. Avoid reallocating every target
+      // twice for the final .95 to .99 to 1 recovery.
+      scale+=.04
+      if(scale>1-.015)scale=1
       this.fast=0
     }
     if(scale!==view.scale){

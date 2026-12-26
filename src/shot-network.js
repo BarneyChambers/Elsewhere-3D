@@ -1,8 +1,10 @@
 import {guns} from './field-kit.js'
-import {fieldReady,reconcileLoads} from './field-state.js'
+import {fieldInterruptible,reconcileLoads} from './field-state.js'
+import {reachBusy} from './interaction.js'
 import {dist2,facing,mix,turn} from './geo.js'
 import {captureCover,sampledCover} from './shot-cover.js'
 import {driverLean} from './driver-exit.js'
+import {firstSwipe} from './swipe-contact.js'
 
 // The observer names a frame that this seat actually received, rather than
 // setting the room clock, requesting damage or nominating a victim.
@@ -66,7 +68,10 @@ export function recordShots(g,frame,context,batch){
     let pose=latestPose.get(actor)
     if(!pose||pose.time!==g.time){
       const {p,yaw,phase,floorY,scale,model,missing}=actor
-      pose={time:g.time,p:p.slice(),yaw,phase,floorY,scale,model,missing}
+      const attack=Math.round((actor.attack||0)*100)/100
+      let swipe=pose?.swipe||0
+      if(attack&&(!pose?.attack||attack>pose.attack))swipe=swipe?-swipe:firstSwipe(actor)
+      pose={time:g.time,p:p.slice(),yaw,phase,floorY,scale,model,missing,attack,swipe}
       latestPose.set(actor,pose)
     }
     poses.set(actor,pose)
@@ -123,7 +128,9 @@ function rewind(g,s,view){
             ride:mix(from.ride,end.ride,t),bank:mix(from.bank,end.bank,t),pitch:mix(from.pitch,end.pitch,t)}}
       }
       if(!to||!t||dist2(from.p,to.p)>3**2)return from
-      return {...from,p:[mix(from.p[0],to.p[0],t),mix(from.p[1],to.p[1],t)],
+      // decodeHorde applies the latest attack on receipt. Only the
+      // transform interpolates while that new pose is already visible.
+      return {...from,attack:to.attack,swipe:to.swipe,p:[mix(from.p[0],to.p[0],t),mix(from.p[1],to.p[1],t)],
         yaw:from.yaw+turn(from.yaw,to.yaw)*t,
         floorY:from.floorY==null||to.floorY==null?from.floorY:mix(from.floorY,to.floorY,t)}
     }
@@ -184,8 +191,8 @@ export function processShots(g){
   s.queue.shift()
   if(expired)return reject(s,m,'cadence')
   if(g.equip.gun!==m.id)return reject(s,m,'weapon')
-  if(g.handBusy>g.time)return reject(s,m,'gesture')
-  if(!fieldReady(g)||g.pilot||g.passenger||g.helm)return reject(s,m,'unavailable')
+  if(reachBusy(g)>g.time)return reject(s,m,'gesture')
+  if(!fieldInterruptible(g)||g.pilot||g.passenger||g.helm)return reject(s,m,'unavailable')
   if(!g.loaded[m.id]||!g.bag.ammo)return reject(s,m,g.reload?'reload':'empty')
   // A click may interrupt a reload only while a round is still chambered.
   if(g.reload)g.reload=null

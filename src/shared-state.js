@@ -1,24 +1,30 @@
-import {cancelLift} from './cycles/mount.js'
+import {cancelLift,parkPickup} from './cycles/mount.js'
+import {alignPosts} from './relief/book.js'
 import {isBike,hasSidecar} from './cycles/catalogue.js'
 import {dismount} from './cycles/access.js'
-import {applyShared,restoreCheckpoint,validateCheckpoint} from './coop-save.js'
+import {adoptRoomClock,applyShared,restoreCheckpoint} from './coop-save.js'
 import {validateSurvivor,validateSurvivors} from './survivor-save.js'
 import {gameFormat} from './game.js'
 import {infectedSnapshot} from './horde.js'
 import {reserveParcel} from './stock/parcels.js'
 import {withInjury} from './population.js'
 import {clearScar,rememberScar,mergeMask,scarRows} from './raid-state.js'
-import {resetCar,parkLoose} from './car-impact.js'
-import {restoreAircraft,parkBeforeTravel} from './aircraft.js'
+import {parkLoose} from './car-impact.js'
+import {restoreAircraft,parkPlane} from './aircraft.js'
+import {restoreMount} from './mount-core.js'
 import {BoatParty,shorePoint,shoreCompanion} from './boats/crew.js'
 import {moor,restoreBoats} from './boats/records.js'
-import {exitPoint} from './boarding.js'
+import {reenter,turnBack} from './boarding.js'
+import {compareSeats} from './targeting.js'
+import {vehicleContact} from './vehicle-noise.js'
+import {inGarage} from './garage-space.js'
+import {entryRoute,exitRoute,hasRider} from './vehicle-access.js'
+import {parkCar,releasePosition} from './vehicle-release.js'
 import {passengerBoard} from './passenger.js'
 import {coachPlan} from './coach/plan.js'
-import {tileAt,add,dot,normal,sub} from './geo.js'
+import {dist2,tileAt} from './geo.js'
 import {Space} from './space.js'
 import {inPassage} from './pocket-doors.js'
-import {inGarage} from './garage-space.js'
 import {roadSpeed} from './chassis.js'
 import {cancelField} from './field-state.js'
 import {careHistory} from './livestock.js'
@@ -76,20 +82,14 @@ function verifyShared(game,s){
     bag:{},equip:{},records:[],enemies:[]},game.seed)
 }
 
-function releasePosition(g,v,passenger=false,forced=true){
-  if(isBike(v)){
-    const spot=dismount(g,v,passenger)
-    if(spot||!forced)return spot
-  }
-  const room=g.space.room(v.p),garage=inGarage(room,v.p)?room:null
-  const floor=g.space.publicFloor(v.p,v.y)?.y
-  const door=exitPoint(v),side=normal(v.u)
-  // Reflect the native door across the centreline so both players can
-  // leave in the same tick without landing on top of each other.
-  const target=passenger?add(door,side,-2*dot(sub(door,v.p),side)):door
-  const spot=g.space.safeSpot(target,.41,true,5,garage,floor)
-  if(spot||!forced)return spot
-  return g.space.safeSpot(target,.41,false,12,garage,floor)||g.passengerOrigin?.slice()||v.p.slice()
+function parkSurvivors(g,copy,v,crew){
+  copy.p=releasePosition(g,v,false,null,crew||hasRider(g,v))
+  const a=copy.partner
+  if(!crew||!a)return
+  a.p=releasePosition(g,v,true,copy.p)
+  a.y=g.space.ground(a.p,v.y)
+  a.ride=a.board=a.approach=null
+  a.velocity=[0,0];a.trail=[];a.speed=0
 }
 const stopped=v=>!v.airborne&&!v.rolling&&roadSpeed(v)<=.35&&Math.abs(v.spin||0)<.25
 function followDriver(g,v){
@@ -100,30 +100,36 @@ function followDriver(g,v){
   g.velocity=[v.u[0]*v.v-v.u[1]*lateral,v.u[1]*v.v+v.u[0]*lateral]
   g.room=g.prompt=null
 }
-function disembark(g,forced=false){
+function disembark(g,forced=false,assigned,apart){
   const v=g.vehicles[g.passenger]
   if(v&&!forced&&(!stopped(v)||v.tumble&&!v.tumble.rest)){
     g.message('Wait for the car to stop')
     return
   }
-  const spot=v?releasePosition(g,v,true,forced):g.passengerOrigin
-  if(!spot&&!forced){g.message('No room beside the car');return}
+  const manual=v&&!forced&&!assigned
+  const undo=manual&&turnBack(g,v,g.rideBoard)
+  const door=assigned??(manual&&!undo&&!isBike(v)?exitRoute(g,v,{rider:true}):null)
+  const room=!v&&g.space.room(g.p,g.y)
+  const spot=!v?g.space.safeSpot(g.p,.41,true,12,inGarage(room,g.p)?room:null,g.y):forced?releasePosition(g,v,true,apart):
+    undo?undo.p:door?.p??(isBike(v)?dismount(g,v,true,null,apart):null)
+  if(!spot&&!forced){g.message('No clear exit · Ask the driver to move');return}
   g.passenger=null
-  delete g.passengerOrigin
-  g.speed=g.vertical=0;g.velocity=[0,0]
+  g.speed=g.volume=g.vertical=0;g.velocity=[0,0]
   if(spot){g.p=spot;g.y=g.space.ground(spot,v?.y)}
-  g.rideBoard=forced?null:passengerBoard(g,v,true)
-  g.sound(hasSidecar(v)?'mountBike':'carClose')
+  g.rideBoard=forced?null:undo||passengerBoard(g,v,true,null,door)
+  if(undo){g.yaw=undo.yaw;g.camYaw=undo.camYaw}
+  if(v&&!forced){
+    if(hasSidecar(v))vehicleContact(g,v,'mountBike',6)
+    else if(!g.rideBoard)vehicleContact(g,v,'carClose',17)
+  }
   if(!g.dead)g.updateContext()
 }
-function park(v){
-  resetCar(v)
-  v.headlights=v.highBeam=false
-  v.parked=v.modified=true
-}
-function parkPlane(v){
-  parkBeforeTravel({pilot:v,planes:new Map()})
-  v.crew=false
+function returnPilot(saved,v,crew){
+  saved.p=v.p.slice()
+  if(crew&&saved.partner){
+    saved.partner.p=v.p.slice()
+    saved.partner.y=v.y
+  }
 }
 // Once a street traveller becomes a recoverable car, its persistent record
 // wins over either survivor's older ambient snapshot. Reserve the ID even
@@ -140,10 +146,14 @@ function streets(vehicles,roadLife){
 function normalize(s){
   const snapshot=streets(s.vehicles,s.roadLife)
   if(snapshot)s.roadLife=snapshot
-  if(s.driving&&s.vehicles[s.driving])park(s.vehicles[s.driving])
+  if(s.driving&&s.vehicles[s.driving])parkCar(s.vehicles[s.driving])
   if(s.pilot){
     const plane=s.planes?.find(v=>v.id===s.pilot)
-    if(plane){parkPlane(plane);s.p=plane.p.slice()}
+    if(plane){
+      const crew=plane.crew
+      parkPlane(plane)
+      returnPilot(s,plane,crew)
+    }
   }
   delete s.pilot
   if(s.helm){
@@ -156,6 +166,7 @@ function normalize(s){
   s.enemies=s.enemies.filter(z=>z.hp<=0||!Object.hasOwn(s.killed,z.id))
   if(s.injuredInfected)s.enemies=s.enemies.map(z=>withInjury(s,z))
   if(s.stats.broadcast!==undefined)s.stats.broadcast=Math.min(s.stats.broadcast,Math.floor(s.clock/360))
+  if(s.postRun)alignPosts(s)
   return s
 }
 
@@ -198,14 +209,34 @@ function migrateRaids(world,old,visitor){
   if(!live)world.raids=groups.size||scars.size?{groups:[...groups.values()],scars:scarRows(injuries)}:undefined
 }
 
-// Older rooms could have two independently numbered camp/1 structures or
-// drop/1 piles. Allocate new IDs and move their cargo as one unit. Never
-// repopulate a generated container already collected in the live world.
-function migrate(world,old,visitor){
-  world.serial=Math.max(world.serial,old.serial||0)
-  world.storedFabrics??={}
-  world.exchangePapers??={}
-  old.storedFabrics??={}
+function moveCargo(old,from,to){
+  for(const key of stores)if(old[key]?.[from]){
+    old[key][to]=old[key][from]
+    delete old[key][from]
+  }
+}
+
+function migrateTransport(world,old,resident){
+  // Trailers were optional on both sides before the towing update.
+  world.caravans??={}
+  old.caravans??={}
+  // A default car in a streamed street is absent from the same room's
+  // checkpoint. A returning parked car must win in both cases. Never
+  // dislodge a resident mid-board, during repairs or with a custom tow.
+  if(resident)for(const key in old.vehicles){
+    const v=world.vehicles[key]
+    if(!v?.generated||v.modified||resident.driverOf(key)||resident.passengerOf(key)||
+      resident.roadOccupied(key)||resident.roadWork?.plan.v.id===key)continue
+    const t=v.tow&&world.caravans[v.tow]
+    if(t){
+      if(!t.generated||t.modified)continue
+      if(!old.caravans[t.id]&&world.cache[t.id]){
+        delete t.puller
+        t.modified=true
+      }else delete world.caravans[t.id]
+    }
+    delete world.vehicles[key]
+  }
   // Exploration also allocated vehicle IDs from personal serial numbers.
   // Preserve each custom build, along with its boot and any hitched trailer.
   for(const [key,v] of Object.entries(old.vehicles)){
@@ -217,55 +248,84 @@ function migrate(world,old,visitor){
     old.vehicles[id]=v
     v.id=id
     if(v.tow&&old.caravans[v.tow])old.caravans[v.tow].puller=id
-    for(const name of stores){
-      const source=old[name]['boot/'+key]
-      if(!source)continue
-      old[name]['boot/'+id]=source
-      delete old[name]['boot/'+key]
-    }
+    moveCargo(old,'boot/'+key,'boot/'+id)
   }
   for(const [key,t] of Object.entries(old.caravans)){
-    if(!world.caravans[key]||!t.puller||old.vehicles[t.puller]?.tow!==key||world.vehicles[t.puller])continue
+    if(!t.puller)continue
+    // The established room owns this puller. An independently acquired
+    // trailer can stay at its recorded position without a dangling hitch.
+    if(world.vehicles[t.puller]){
+      delete t.puller
+      t.modified=true
+      continue
+    }
+    if(!world.caravans[key])continue
     let id
     do{id='tour/legacy/'+ ++world.serial}while(world.caravans[id]||old.caravans[id])
     delete old.caravans[key]
     old.caravans[id]=t
     t.id=old.vehicles[t.puller].tow=id
-    for(const name of stores)if(old[name][key]){
-      old[name][id]=old[name][key]
-      delete old[name][key]
-    }
+    moveCargo(old,key,id)
   }
+}
+
+// Older rooms could have two independently numbered camp/1 structures or
+// drop/1 piles. Allocate new IDs and move their cargo as one unit. Never
+// repopulate a generated container already collected in the live world.
+function migrate(world,old,visitor,resident){
+  world.serial=Math.max(world.serial,old.serial||0)
+  migrateTransport(world,old,resident)
+  const boards=new Map(world.structures.filter(b=>b.door).map(b=>[b.door,b.id]))
+  const built=new Map()
   for(const [field,prefix] of [['structures','camp/'],['drops','drop/']]){
     const used=new Set(world[field].map(v=>v.id))
+    if(field==='structures')for(const s of world.shelter||[]){
+      if(s.camp)used.add(s.id)
+      for(const id of s.walls)used.add(id)
+    }
     for(const item of old[field]){
       const key=item.id
+      if(item.door&&boards.has(item.door)){
+        built.set(key,boards.get(item.door))
+        continue
+      }
       if(used.has(key)){
         if(!/^(camp|drop)\/\d+$/.test(key))continue
-        do{item.id=prefix+ ++world.serial}while(used.has(item.id))
-        for(const site of old.shelter||[]){
-          if(site.camp&&site.id===key)site.id=item.id
-          site.walls=site.walls.map(id=>id===key?item.id:id)
-        }
+        do{item.id=prefix+ ++world.serial}while(used.has(item.id)||world.cache[item.id]||old.cache[item.id])
+        moveCargo(old,key,item.id)
       }
       world[field].push(item)
       used.add(item.id)
-      for(const name of stores)if(old[name][key])world[name][item.id]=old[name][key]
+      if(field==='structures')built.set(key,item.id)
     }
   }
   for(const site of old.shelter||[]){
+    if(site.camp)site.id=built.get(site.id)??site.id
+    // A destroyed wall can share its old ID with an unrelated room stash.
+    site.walls=site.walls.map(id=>built.get(id)).filter(Boolean)
     world.shelter??=[]
     if(!world.shelter.some(s=>s.id===site.id)&&world.shelter.length<4)world.shelter.push(site)
   }
+  // Dates, dyes and cooling belong to the accepted bag. Copying them in
+  // separate passes can attach one player's mixed stack to another's food.
+  const contents=['storedExpiry','storedFabrics','exchangePapers','fridges','finishedShelves']
+  // Older rooms predate some maps. Explicit empty maps keep the later
+  // personal/world overlay from inheriting a rejected bag's metadata.
+  for(const field of contents)world[field]??={}
+  for(const [key,bag] of Object.entries(old.cache)){
+    if(crew(key)||Object.hasOwn(world.cache,key)||world.parcelOrders?.[key])continue
+    world.cache[key]=bag
+    for(const field of contents)if(old[field]?.[key]!==undefined)world[field][key]=old[field][key]
+    if(old.harvest.regrowth[key]!==undefined){
+      world.harvest??={shoals:{},regrowth:{}}
+      world.harvest.regrowth[key]=old.harvest.regrowth[key]
+    }
+  }
   for(const field of ['vehicles','caravans','wreckage','garages','killed','brokenPanes','doorDamage','crashed',
-    'salvaged',...stores,'exchangePapers','taps','fridges','finishedShelves']){
+    'salvaged','taps','floorSupply']){
+    world[field]??={}
     for(const [key,value] of Object.entries(old[field]||{})){
-      if(crew(key)||Object.hasOwn(world[field],key))continue
-      // A returning version-one seat can have opened this shelf in a
-      // separate world. Keep an outstanding room delivery authoritative.
-      if(world.parcelOrders?.[key]&&stores.includes(field))continue
-      if((field==='storedFabrics'||field==='exchangePapers')&&world.cache[key]!==old.cache[key])continue
-      world[field][key]=value
+      if(!crew(key)&&!Object.hasOwn(world[field],key))world[field][key]=value
     }
   }
   if(old.injuredInfected){
@@ -278,7 +338,17 @@ function migrate(world,old,visitor){
   migrateRaids(world,old,visitor)
   for(const key of old.open)world.open.add(key)
   for(const key of old.closed||[])world.open.delete(key)
-  for(const plane of old.planes||[])if(!world.planes.has(plane.id))world.planes.set(plane.id,plane)
+  if(old.planes?.length){
+    // An unpiloted, untouched stand in a resident's ring is absent from
+    // that room's checkpoint. Do not let it erase a returning aircraft.
+    const incoming={}
+    if(resident)restoreAircraft(incoming,old)
+    for(const plane of old.planes){
+      const current=world.planes.get(plane.id)
+      if(!current||resident&&!current.modified&&!resident.driverOf(plane.id))
+        world.planes.set(plane.id,incoming.planes?.get(plane.id)??plane)
+    }
+  }
   if(old.boats?.length){
     if(world.boats instanceof Map){
       const restored={}
@@ -292,6 +362,13 @@ function migrate(world,old,visitor){
   }
 }
 
+// Older files put a driver and passenger at the centre of the moving
+// chassis. The terrain for a checked release is available only on spawn.
+function rememberLegacy(saved,personal,old=personal){
+  const car=personal.driving&&personal.vehicles[personal.driving]
+  legacy.set(saved.structures,{old,car,crew:car&&personal.partner?.ride===car.id})
+}
+
 // Version 1 is read-only in dedicated mode. The first committed tick upgrades
 // it. An absent second player keeps their original save until they next join.
 export function restoreState(game,personal,shared){
@@ -299,7 +376,7 @@ export function restoreState(game,personal,shared){
   if(!shared||shared.version===1){
     const saved=restoreCheckpoint(game,personal,shared)
     if(saved){
-      legacy.set(saved.structures,personal)
+      rememberLegacy(saved,personal)
       normalize(saved)
     }
     return saved
@@ -307,8 +384,8 @@ export function restoreState(game,personal,shared){
   verifyShared(game,shared)
   if(personal===null)return null
   if(personal.worldFormat!==2){
-    validateCheckpoint(game,personal)
     const old=normalize(restoreCheckpoint(game,personal))
+    adoptRoomClock(old,shared.clock)
     const prior={...old,closed:personal.closed}
     const merged=structuredClone(shared)
     merged.open=new Set(merged.open)
@@ -322,7 +399,7 @@ export function restoreState(game,personal,shared){
     if(shared.roomLures!==undefined)delete saved.lures
     loaded.set(saved.structures,merged.roomLures)
     delete saved.roomLures
-    legacy.set(saved.structures,prior)
+    rememberLegacy(saved,personal,prior)
     return validateSurvivor(saved,game.seed)
   }
   const saved=structuredClone(combine(game,personal,shared))
@@ -354,7 +431,7 @@ export function validateGroup(game,personal,shared){
   for(const [role,p] of Object.entries(personal)){
     check(validSeat(role))
     if(p===null)continue
-    check(p.worldFormat===2)
+    check(p.worldFormat===2&&validStores(p,id=>crew(id)&&id.endsWith('/'+role)))
     if(p.driving||p.pilot||p.vehicles){
       restoreState(game,p,shared)
       continue
@@ -379,6 +456,7 @@ export function applyState(g,shared){
   g.serial=s.serial
   g.issuedCamp=s.issuedCamp
   g.clock=s.clock
+  if(g.postRun)alignPosts(g)
   if(s.shelter)g.shelter=s.shelter
   g.livestock=careHistory(g,s.livestock||g.livestock)
   g.climateControl=s.climateControl
@@ -390,6 +468,10 @@ export function applyState(g,shared){
   g.space.blocked.clear();g.space.patches.clear()
   g.indexBarricades()
   restoreAircraft(g,s)
+  // A fresh guest can load shared transport without a personal Game save.
+  // Retain the belts and timers, but never resume a previous pilot's flash.
+  for(const v of Object.values(g.vehicles))if(v.mount)restoreMount(v)
+  for(const v of g.planes.values())if(v.mount)restoreMount(v)
   restoreBoats(g,s)
   if(s.raids)g.raids.restore(s.raids)
   reserveStreets(g)
@@ -418,6 +500,20 @@ function unpackMail(g){
   }
 }
 
+// Resolve old unsuffixed packs before any room state is touched. A solo
+// copy can also carry the active companion under a previous seat's name.
+// A second, unrelated seat's inventory can never be part of this arrival.
+function assignPacks(g,role){
+  for(const key of stores){
+    const rows=g[key]
+    for(const id in rows)if(crew(id)&&!id.endsWith('/'+role)){
+      const next=seatKey(id,role)
+      check((id===g.partner?.id||next===id+'/'+role)&&!Object.hasOwn(rows,next))
+      rows[next]=rows[id]
+      delete rows[id]
+    }
+  }
+}
 function companion(g,role){
   const id=g.partner?.id
   if(!id||!crew(id))return
@@ -446,8 +542,10 @@ export class SharedState{
   }
   bind(role,g){
     check(validSeat(role)&&!this.games.has(role))
-    const old=legacy.get(g.structures)
+    let arrival=legacy.get(g.structures)
+    const old=arrival?.old
     let alarms
+    assignPacks(g,role)
     companion(g,role)
     if(!this.body){
       if(this.initial&&!old&&!loaded.has(g.structures)){
@@ -466,11 +564,15 @@ export class SharedState{
       for(const key of refs)this.body[key]=g[key]||{}
     }else{
       const b=this.body
-      if(old)migrate(b,structuredClone(old),g.raids)
-      for(const key of stores)Object.assign(b[key],select(g[key],crew))
       const other=this.games.values().next().value
+      if(old){
+        const arriving=normalize(structuredClone(old))
+        adoptRoomClock(arriving,other?.clock??g.clock)
+        migrate(b,arriving,g.raids,other)
+      }
+      for(const key of stores)Object.assign(b[key],select(g[key],crew))
       if(other){
-        g.clock=other.clock
+        adoptRoomClock(g,other.clock)
         g.climateControl=other.climateControl
         g.weatherFlow=other.weatherFlow.slice()
         g.localWeather=null
@@ -540,11 +642,21 @@ export class SharedState{
       }
     }
     g.driverOf=id=>this.driverOf(id)
+    g.roadSeat=role
+    g.roadOccupied=id=>{
+      for(const player of this.games.values())if(player.board?.id===id||player.rideBoard?.id===id||
+        player.partner?.ride===id||player.partner?.board?.id===id||player!==g&&player.roadWork?.plan.v.id===id)return true
+      return false
+    }
     g.passengerOf=id=>{
       for(const [r,player] of this.games)if(player.passenger===id)return r
     }
+    g.releaseRider=(v,door,apart)=>{
+      const rider=this.games.get(g.passengerOf(v.id))
+      if(rider)disembark(rider,!door,door,apart)
+    }
     g.passenger=null
-    const reach=g.canReachCar.bind(g),context=g.updateContext.bind(g)
+    const reach=g.canReachCar.bind(g)
     g.canReachCar=v=>{
       // Most cars in the room are out of reach. Only check every seat
       // for the few the player can actually touch, once per candidate.
@@ -559,7 +671,8 @@ export class SharedState{
         disembark(g)
         return true
       }
-      if(g.dead||g.driving||g.flight||g.pilot||g.helm||g.board||g.air||g.interaction||g.descent||g.trainTrip)return false
+      if(g.dead||g.health<=0||g.driving||g.flight||g.pilot||g.helm||g.board||g.air||g.interaction||g.descent||g.trainTrip)return false
+      const nearby=[]
       for(const peer of this.games.values()){
         if(peer===g||peer.dead||!peer.driving||requested!==undefined&&peer.driving!==requested)continue
         const v=b.vehicles[peer.driving]
@@ -567,26 +680,29 @@ export class SharedState{
         // the occupied-driver restriction differs for a passenger.
         if(!v||v.parked||v.tumble||!stopped(v)||!reach(v)||g.passengerOf(v.id))continue
         if(coachPlan(v).single||peer.partner?.ride===v.id)continue
-        g.rideBoard=passengerBoard(g,v,false,peer.board)
+        nearby.push({peer,v})
+      }
+      if(nearby.length>1)nearby.sort((a,b)=>compareSeats(g,a.v,b.v))
+      for(const {peer,v} of nearby){
+        const resume=(!peer.board||peer.board.side!==g.rideBoard?.side)&&reenter(g,v,g.rideBoard)
+        const route=resume||entryRoute(g,v,g,true,peer.board)
+        if(!route)continue
+        g.rideBoard=resume||passengerBoard(g,v,false,peer.board,route)
         g.passenger=v.id
-        g.passengerOrigin=g.p.slice()
         cancelField(g);g.melee.reset(g)
         g.crouch=g.sprint=g.torch=false
-        g.vertical=0;g.camYaw=v.yaw
+        g.vertical=g.volume=0;g.camYaw=resume?(resume.returnYaw??resume.camYaw):v.yaw
         followDriver(g,v)
-        g.sound(hasSidecar(v)?'mountBike':'carOpen')
+        if(hasSidecar(v))vehicleContact(g,v,'mountBike',6)
+        else if(!g.rideBoard)vehicleContact(g,v,'carOpen',10)
         g.message('Riding as passenger · Wait for a stop before getting out')
         return true
       }
+      if(nearby.length)g.message('No clear route to the passenger seat')
       return false
     }
-    g.updateContext=()=>{
-      context()
-      const f=g.prompt
-      if(f?.action==='pilot'&&g.driverOf(f.item.id))g.prompt=null
-    }
     const remove=g.removeBuild.bind(g)
-    g.removeBuild=(obj,reclaim)=>b.structures.includes(obj)&&remove(obj,reclaim)
+    g.removeBuild=(obj,reclaim,instigator)=>b.structures.includes(obj)&&remove(obj,reclaim,instigator)
     const add=g.addDrop.bind(g)
     g.addDrop=(p,kind,ref,...rest)=>{
       if(ref&&b.drops.some(d=>d.id==='drop/'+ref))return
@@ -594,9 +710,16 @@ export class SharedState{
     }
     const spawn=g.readyAtSpawn.bind(g)
     g.readyAtSpawn=(...args)=>{
+      const car=arrival?.car
+      if(car&&dist2(g.p,car.p)<1&&g.space.get(car.p)){
+        // Another seat may have moved the same generated car far away.
+        // Always release by the saved location, never at that remote car.
+        const current=g.vehicles[car.id]
+        parkSurvivors(g,g,current&&dist2(g.p,current.p)<1?current:car,arrival.crew)
+      }
       spawn(...args)
       companion(g,role)
-      if(old)unpackMail(g)
+      if(arrival){unpackMail(g);arrival=null}
       // The fallback relay crate has a fixed ID even in an empty atlas tile.
       const signal=b.drops.find(d=>d.id==='signal/box')
       if(signal)b.drops=b.drops.filter(d=>d.id!=='signal/box'||d===signal)
@@ -673,11 +796,16 @@ export class SharedState{
         moving.set(car,g)
         if(car.tow&&g.caravans[car.tow])moving.set(g.caravans[car.tow],g)
       }
+      if(g.pilot?.type==='kestrel')moving.set(g.pilot,g)
       for(const v of g.rolling.values())moving.set(v,g)
       for(const bike of g.fallingBikes)moving.set(bike,g)
     }
     if(moving.size)for(const g of this.games.values())for(const [object,owner] of moving){
       if(g===owner)continue
+      if(object.type==='kestrel'){
+        if(!g.space.repositionRotor(object)){this.indexes.get(g)();break}
+        continue
+      }
       const index=object.caravan?g.space.coaches:g.space.decks
       if(index.has(object.id)!==!!g.space.get(object.p)){this.indexes.get(g)();break}
       if(index.has(object.id))g.space.reposition(object)
@@ -691,12 +819,12 @@ export class SharedState{
     if(g.passenger)disembark(g,true)
     if(g.driving&&g.vehicles[g.driving]){
       const v=g.vehicles[g.driving]
-      park(v)
+      parkCar(v)
       g.driving=g.board=null
       g.p=releasePosition(g,v)
-      for(const rider of this.games.values())if(rider.passenger===v.id)disembark(rider,true)
+      for(const rider of this.games.values())if(rider.passenger===v.id)disembark(rider,true,null,g.p)
     }
-    if(g.pilot){parkPlane(g.pilot);g.pilot=null}
+    if(g.pilot){parkPlane(g.pilot);g.pilot=null;g.reindex()}
   }
   unbind(role){
     const g=this.games.get(role)
@@ -745,13 +873,10 @@ export class SharedState{
       parkLoose({rolling:new Map(),navVersion:0},v)
     for(const actor of this.games.values()){
       const b=actor.board
-      if(b?.pickup&&copy.vehicles[b.id]){
-        const bike=copy.vehicles[b.id]
-        bike.tip=b.pickup.tip;delete bike.ride;delete bike.bank
-      }
+      if(b?.pickup&&copy.vehicles[b.id])parkPickup(b,copy.vehicles[b.id])
       if(actor.driving&&g.vehicles[actor.driving]){
         copy.vehicles[actor.driving]??=structuredClone(g.vehicles[actor.driving])
-        park(copy.vehicles[actor.driving])
+        parkCar(copy.vehicles[actor.driving])
       }
       const v=copy.planes?.find(p=>p.id===actor.pilot?.id)
       if(v)parkPlane(v)
@@ -814,9 +939,12 @@ export class SharedState{
       const sim=g.traffic.sim
       if(personal.roadLife||sim.serial)personal.roadLife=streets(copy.vehicles,personal.roadLife??
         {serial:sim.serial,attempt:sim.attempt,agents:[]})
-      if(g.driving)personal.p=releasePosition(g,g.vehicles[g.driving])
+      if(g.driving){
+        const v=g.vehicles[g.driving]
+        parkSurvivors(g,personal,v,personal.partner?.ride===v.id)
+      }
       if(g.passenger)personal.p=releasePosition(g,g.vehicles[g.passenger],true)
-      if(g.pilot)personal.p=copy.planes.find(p=>p.id===g.pilot.id).p.slice()
+      if(g.pilot)returnPilot(personal,copy.planes.find(p=>p.id===g.pilot.id),g.pilot.crew)
       if(g.helm){
         const exit=shorePoint(g)
         personal.p=exit.p.slice()

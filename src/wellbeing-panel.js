@@ -1,5 +1,6 @@
 import {carePreview,dressingOptions} from './recovery-panel.js'
-import {conditionAdvice} from './condition-guide.js'
+import {conditionAdvice,normalEnergy} from './condition-guide.js'
+import {weatherGuide} from './weather-guide.js'
 import {skillProgress} from './skills.js'
 import {button,esc,icon} from './icons.js'
 import {items,skills,recipeFor} from './items.js'
@@ -45,9 +46,9 @@ export function practicePanel(g,selected,result){
     'Spend one manual to study a skill. Your new focus replaces the previous one and earns 50% more XP.':
     'Look for a field manual at a bookshop. Bring it here to choose a skill.'
   return rule+'<h3 id="training" tabindex="-1">Training</h3>'+line('Field manuals · '+(g.bag.book||0),'<b>Study</b>')+focus+note(hint)+studyList+
-    line('Circuit · 15 min · 8 energy · 25 stamina',warning?'<b>'+esc(warning)+'</b>':action('exercise','Exercise','energy'))+
+    line('Circuit · 15 min · 8 energy · 25 stamina',warning?'<b>'+esc(warning)+'</b>':action('exercise','Exercise','bolt'))+
     (result?'<p class="trainingResult" role="status">Last circuit · '+esc(result)+'</p>':
-      note('Build fitness between journeys. Strain is '+Math.ceil(w.strain)+'%. Rest to recover.'))+
+      note('Build fitness between journeys. Strain is '+Math.ceil(w.strain)+'% and falls over time.'))+
     rule+'<h3>Background</h3>'+note('Your background and trait are optional. Each choice is permanent for this survivor.')+
     choices(g,selected,'background',backgrounds)+rule+'<h3>Trait</h3>'+choices(g,selected,'trait',traits)
 }
@@ -98,10 +99,11 @@ export function conditionPanel(g,meters='',treated){
   const guide='<details class="conditionGuide"><summary>Health, infection and exposure</summary>'+
     note('In Survival, bleeding and empty food, water or warmth drain health. Dress wounds and replenish empty reserves.')+
     note('Bites can spread infection. At 55 it stops natural healing and at 99.9 fever damages health. Unsafe food or water can cause illness. Above 45 it drains health.')+
-    note('Cold, rain, wind and swimming can reduce warmth. Wear dry insulating clothes. A room, fire or vehicle warms you.')+
+    note('Cold, rain, wind and swimming can reduce warmth. Wear dry insulating clothes. An awning stops rain. A room, fire or closed cabin warms you.')+
     note('Mood records your spirits. Bites and nights outdoors lower it. Shelter and good meals lift it. Mood has no effect on movement, damage or skill progress.')+'</details>'
-  return injuries(g,treated)+meters+conditionAdvice(g).map(note).join('')+guide+line('Stress · '+Math.ceil(w.stress)+'%   /   Strain · '+Math.ceil(w.strain)+'%',
+  return injuries(g,treated)+meters+conditionAdvice(g).map(note).join('')+weatherGuide(g)+guide+line('Stress · '+Math.ceil(w.stress)+'%   /   Strain · '+Math.ceil(w.strain)+'%',
     '<b>Stamina recovery '+Math.round(staminaRecovery(g)*100)+'%</b>')+
+    note('Sleep is optional. Walking and travel restore energy up to '+normalEnergy+'%. Food or sleep can take you to 100%.')+
     note('Nearby infected raise stress. Shelter settles nerves. Sleep relieves strain and speeds recovery.')+
     rule+'<h3>'+(balanced(g)?'Balanced diet':'Meals in the last 12 hours')+'</h3>'+meals+
     note('Eat from all three groups within 12 hours for faster stamina recovery and more fitness from exercise.')+

@@ -229,6 +229,10 @@ for(const [cut,{id}] of recoverable){
   if(slot==='backpack')gear.carry=cut==='eodPack'?8:Math.round(gear.storage/2)
   if(['roundShield','heaterShield','riotShield'].includes(cut))gear.mitigation=.1
 }
+// The heavy shell trades mobility and pocket space for greater protection.
+// Only worn pieces count. The helmet covers a fraction of the remaining damage.
+issued.found_heavyPlate.mitigation=.68
+issued.found_heavyHelmet.mitigation=.12
 issued.vest.insulation=4
 issued.coat.insulation=15
 issued.jacket.insulation=4

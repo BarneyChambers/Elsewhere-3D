@@ -43,9 +43,7 @@ export function strikeWindow(g,reach){
   const f=windowTarget(g,reach,true)
   if(!f)return false
   const {id,q,hitY,u,out}=f.item
-  if(!breakWindow(g,{id,p:q,y:hitY,u,out}))return false
-  g.horde.hear(q,21,.92)
-  return true
+  return breakWindow(g,{id,p:q,y:hitY,floor:g.y,u,out})
 }
 
 export function patchWindow(g,window){
@@ -55,7 +53,8 @@ export function patchWindow(g,window){
     if(!g.give(patch.material)){g.message('Make room in your backpack');return}
     g.space.patches.delete(id)
     g.structures=g.structures.filter(s=>s!==patch)
-    g.message('Window unboarded');g.sound('stow',p)
+    g.message('Window unboarded');g.sound('stow',p,1,g.y)
+    g.horde.hear(p,6,.44)
   }else if(g.bag.pane){
     if(g.enemies.some(z=>z.ingress?.id===id)){g.message('Wait until the window is clear');return}
     if(!g.give('pane',-1))return
@@ -63,7 +62,8 @@ export function patchWindow(g,window){
     g.glassVersion++
     g.glassChanges?.set(id.slice(0,id.lastIndexOf('@')),g.glassVersion)
     g.stats.built++;g.train('craft',4)
-    g.message('New glass fitted');g.sound('build',p)
+    g.message('New glass fitted');g.sound('build',p,.83,g.y)
+    g.horde.hear(p,8,.44)
   }else{
     const material=g.bag.wood?'wood':g.bag.board?'board':null
     if(!material){g.message('Find timber or door boards to patch this window');return}
@@ -76,7 +76,7 @@ export function patchWindow(g,window){
     g.structures.push(obj)
     g.space.patches.set(id,obj)
     g.stats.built++;g.train('craft',3)
-    g.message('Window secured');g.sound('build',p)
+    g.message('Window secured');g.sound('build',p,1,g.y)
     g.horde.hear(p,9,.44)
   }
   g.navVersion++

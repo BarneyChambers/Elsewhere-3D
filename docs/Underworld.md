@@ -39,11 +39,19 @@ Walk off either platform end and follow the tracks. Look for a break in the cabl
 
 At the siding, pass through either service aisle to the large machinery hall. The red sign leads to the second stair. Follow the lower gallery to the intake, then try either route through the security wing. Open the steel door and search both cases. Return via the other side of the installation. All descents are on foot. Depth signs measure metres below the first rail entrance.
 
-The sites include civil defence bunkers, power plants, research facilities, freight depots, pumping stations and military communications centres. They share a circulation plan, with different side bays, internal links, machinery, guards and numbers of flights. The rescue and armoury cases in station annexes remain valuable. Only 32 and 40 metre branch reserves carry thermal field rations, and trauma capsules are exclusive to 40 metre reserves. Normal Survival cache and door state applies to solo games and shared sessions.
+The sites include civil defence bunkers, power plants, research facilities, freight depots, pumping stations and military communications centres. They share a circulation plan, with different side bays, internal links, machinery, guards and numbers of flights. The rescue and armoury cases in station annexes remain valuable. Military signals branches have bunk rooms, an operations desk and armoured guards. Look under the gantry for two [MX-4 carriers](Driving.md#military-vehicles). Press **E** by a cab to drive along the service aisle. Leave the vehicle in the hall and use the stairs on foot. Thermal field rations come from 32 and 40 metre branch reserves and [military command](Play.md#military-bases). Trauma capsules remain exclusive to 40 metre reserves. Normal Survival cache and door state applies to solo games and shared sessions.
 
 Inside a civil defence bunker, press **M** or tap the minimap to see the current floor. The arrow marks you and points in the direction you face. Select a numbered room or its name to zoom in, **You** to centre on your position, or **Fit floor** to see the whole level. The shelter and secure store appear only through an open door or from inside. **Surface map** switches to street waypoints and routes. Switching back preserves the route.
 
 Use `node tools/underworld-expedition.mjs` to replay a static round trip in the laboratory and bunker with live sector geometry, doors, occupancies and inventory. Add `--city` to visit the entire Halcyon network. Combat time is frozen for this geometry check.
+
+## Command reserve
+
+The [B-40 command reserve](Play.md#the-b-40-command-reserve) has its own entrance inside the surface military base. Reach it from the lift in **00 Command**. It sits 40 m below the bunker. The railway planner covers the sites reached from the tracks.
+
+The [wing planner](../src/military-wings.js) lays out departments and straight halls from the service lift. Lengths, offsets, connections and room frontages vary within eight floor shapes. The [survey](../src/military-maze-plan.js) uses the world seed, site, sector and saved run nonce to orient the plan on a five-metre grid. An empty bay is solid rock, including the core between the two passages of a loop. Trace exposed edges to form the outer wall and any inner ring. The [walls, slabs, guards and arrows](../src/military-maze.js), [staff and service rooms](../src/military-interior.js), [reserves](../src/military-maze-rooms.js) and [floor plan](../src/bunker-plan.js) share that survey.
+
+Keep the nonce identical when loading the start area, streaming a sector again or serving it to another player. The branch and case IDs follow the site, room and supply type. When an earlier save places someone in a new wall or outside the excavation, [restore them](../src/military-lift.js) to a clear bay on the same level before resolving ground height.
 
 ## World to worker to player
 

@@ -259,6 +259,9 @@ kbd{background:#071c2ad6;color:#ffda90;border:1px solid #e7a45f99;border-radius:
 .dash.riding .cadence{text-align:right;min-width:76px;line-height:1.26;color:#f9d899}
 @media(max-width:610px){.dash.riding{padding-inline:13px;gap:4px}.dash.riding .cadence{display:none}}
 #hud:has(.dash.inCab) #objective{visibility:hidden}
+#hud:not(.scoped):has(.dash.inCab) #objective:has(.breakoutCue){visibility:visible;width:fit-content;padding:5px 8px;background:#061722;overflow-wrap:anywhere}
+#hud:has(.dash.inCab) #objective:has(.breakoutCue)>b{display:none}
+#hud:has(.dash.inCab) #objective .breakoutCue{margin-top:0;letter-spacing:.02em;color:#fff0ca;font-variant-numeric:tabular-nums}
 @media(min-width:781px){#hotbar:has(.dash.inCab){bottom:-2vh}}
 #hud:has(.dash.inCab) #directions{transform:translateY(13vh)}
 .dash.inCab{gap:6px;padding-block:2px}

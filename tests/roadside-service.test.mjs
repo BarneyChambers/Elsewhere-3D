@@ -6,6 +6,9 @@ import {clipWheel,restoreTyre,worstTyre,flatCount} from '../src/tyre-condition.j
 import {roadSamples} from '../src/road-grip.js'
 import {salvageWheel,nearbyWreck,toggleTelemetry} from '../src/motor-service.js'
 import {swingMirror} from '../src/pendant.js'
+import {gearStrip,tyreIndicator,wheelDisplay} from '../src/motor-dash.js'
+import {paceWindow} from '../src/pace-window.js'
+import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
 
 const fit=vehicleFit[0]
 function car(speed=0,pole){
@@ -95,6 +98,40 @@ test('stopped service spends exactly one part on the worst flat and rejects wron
   assert.equal(g.serviceVehicle('spare',f),false);assert.equal(boot.spare,1)
 })
 
+test('one displayed contact and one spare cover both old slots on a centre hub',()=>{
+  for(const [left,right] of [[.93,0],[0,.93],[.27,.93],[1,.71]]){
+    const {g,v}=car()
+    delete g.vehicles.my
+    Object.assign(v,orderVehicle(buildOrder('Ridge','trike',2)),{flats:[0,0,left,right],flex:[0,0,.02,.02],
+      supported:[.23,.23,.27,.27],corner:0,accel:0})
+    g.vehicles[v.id]=v;g.driving=v.id;g.reindex()
+    const boot=g.cache['boot/'+v.id]={spare:2}
+    const label=left===1?'F flat':'F low'
+    assert.equal(flatCount(v),1)
+    const html=wheelDisplay(v),service=gearStrip(g,v,boot)
+    assert.equal(html.match(/patchReadout/g).length,3)
+    assert(html.includes('soft"><strong>F</strong><span>54%</span>')&&html.includes('+20 mm'))
+    assert(tyreIndicator(v).includes(label))
+    assert(service.includes('Front · '+(left===1?0:7)+'%')&&!/Front (left|right)/.test(service))
+    assert.equal(paceWindow(g,v,{kph:110}).limits[0].reason,label)
+    assert.deepEqual(v.flats,[0,0,left,right])
+    const messages=[]
+    g.message=s=>messages.push(s)
+    assert.ok(g.serviceVehicle('spare',g.bootSource()))
+    assert.equal(boot.spare,1)
+    assert.equal(v.flats,undefined)
+    assert.equal(messages.at(-1),'Front tyre replaced')
+    assert.equal(tyreIndicator(v),'')
+    assert(!wheelDisplay(v).includes('soft'))
+  }
+  const {v}=car()
+  v.flats=[0,0,.74,1]
+  assert.equal(flatCount(v),2)
+  assert(tyreIndicator(v).includes('FR flat'))
+  assert(restoreTyre(v,3))
+  assert(tyreIndicator(v).includes('FL low'))
+})
+
 test('mirror swaps return the old charm once and a full car cannot swallow the removed part',()=>{
   const {v,g,boot}=car()
   const f=g.bootSource()
@@ -140,7 +177,7 @@ test('studying and toggling wheel loads replaces stale instrument notices only',
 
 test('vehicle fittings, wax, pressures and readouts persist across a rolling save',()=>{
   const {v,g,boot,step,sounds}=car()
-  const f=g.bootSource(),heard=[]
+  const f=g.bootSource()
   g.mode='survival'
   assert.equal(toggleTelemetry(g),false)
   v.dirt=[.7,0,0,0];v.flats=[0,.4,0,0]
@@ -149,9 +186,13 @@ test('vehicle fittings, wax, pressures and readouts persist across a rolling sav
   }
   assert.equal(boot.handbook,1)
   assert.equal(v.dirt,undefined);assert.equal(v.wax,8000)
-  g.horde.hear=(p,reach)=>heard.push(reach)
   g.signal();g.signal()
-  assert.deepEqual(heard,[186]);assert.ok(sounds.includes('airhorn'))
+  const heard=g.horde.sounds.events.filter(e=>e.radius===186)
+  assert.equal(heard.length,1)
+  assert.equal(heard[0].vehicle,g.driving)
+  assert.equal(heard[0].propagates,true)
+  assert.equal(heard[0].until,g.time+5)
+  assert.deepEqual(sounds.filter(id=>id==='airhorn'),['airhorn'])
   for(let i=0;i<60;i++)step(60,{w:true})
   assert.ok(v.wax<8000&&v.wax>7980)
   const saved=structuredClone(g.snapshot()),back=world({saved})

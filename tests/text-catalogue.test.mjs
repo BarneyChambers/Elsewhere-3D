@@ -148,6 +148,8 @@ test('production catalogue, art coverage, controls, data links and every pseudo 
   assert(catalogue.art.length>=42)
   for(const key of ['map.keyboard','home.team','journal.byline','saves.number','guide.found','mode.horde','occupation.MED-01.role'])assert(byId.has(key),key)
   assert.deepEqual(byId.get('journal.byline').values,['day','time','place'])
+  assert.deepEqual(byId.get('box.title').values,['n'])
+  assert.deepEqual(byId.get('box.condition').values,['temp','warmth','energy','water'])
   assert(!catalogue.entries.some(e=>e.source.includes('Salt-1XQQGTC')||e.source==='春到幸福家'))
   for(const [file,text] of files){
     assert(!text.includes('\ue501'),file)

@@ -1,5 +1,6 @@
 import {Matrix4,Quaternion as Q,Vector3 as V} from 'three'
 import {parts} from './ragdoll.js'
+import {stepMatrix} from './infected-footwork.js'
 
 // Offset to the centre of the head and the contact patch of the hand,
 // measured from the four rest meshes (including hair and the hard hat).
@@ -7,7 +8,7 @@ const head=[[.119,.077],[.119,-.016],[.137,.119],[.108,.025]]
 const palm=[[.044,-.159,.012],[.047,-.146,.023],[.046,-.18,.067],[.045,-.167,.019]]
 const offsets={Spine02:[0,.33],Spine01:[1,.66],LeftShoulder:[1],RightShoulder:[1],
   neck:[1,.79],head_end:[2],headfront:[2]}
-const frame=new Matrix4(),axis=new V(),up=new V(),depth=new V(),v=new V()
+const frame=new Matrix4(),pivot=new Matrix4(),lean=new Matrix4(),axis=new V(),up=new V(),depth=new V(),v=new V()
 function basis(p,left,right,q){
   axis.subVectors(p[left],p[right]).normalize()
   up.subVectors(p[1],p[0]).normalize()
@@ -44,11 +45,21 @@ export class RagdollAtlas{
     texture.onUpdate=()=>{this.uploaded=true}
   }
   // Only sampled at impact, from this instance's actual last rendered frame.
-  capture(z,idle=false,fixedRow){
+  capture(z,idle=false,fixedRow,resume){
     const model=(z.model-1)%this.rigs.length,layout=this.rigs[model]
-    const track=!idle&&this.blends.get(z)
+    let track=!idle&&this.blends.get(z)
+    if(resume&&resume[0]===this.rows&&resume[1]===this.start){
+      // Re-sample the exact baked rows that supplied limb twist at impact.
+      // An older pose bank falls back to idle, never to a live texture row.
+      const [,,last,fraction,from,fromFraction,blend]=resume
+      const extra=this.start/this.rigs.length-this.rows
+      const valid=row=>Math.floor(row/this.rows)===model||
+        extra>0&&Math.floor((row-this.rows*this.rigs.length)/extra)===model
+      if(valid(last)&&valid(from))track={last,fraction,from,fromFraction,blend}
+    }
     const row=fixedRow??track?.last??model*this.rows
     const data=this.texture.image.data
+    const root=stepMatrix(track,z,pivot,lean)
     const bones=layout.joints.map(({bind},i)=>{
       const matrix=frame.fromArray(data,row*this.stride+16*i)
       if(track?.fraction||track?.blend){
@@ -74,7 +85,22 @@ export class RagdollAtlas{
       }
       return p
     })
-    return {points,bones,layout,hips:basis(points,3,7,new Q()).invert(),chest:basis(points,11,15,new Q()).invert()}
+    const sample=track?[this.rows,this.start,row,track.fraction||0,track.blend?track.from:row,
+      track.blend?track.fromFraction||0:0,track.blend||0]:null
+    // Contacts follow the displayed root. Keep skin twist in baked space
+    // so a resumed body can reproduce the reference from the same rows.
+    const stairs=track?.steps
+    let contacts=points
+    if(root||stairs){
+      contacts=points.map(p=>p.clone())
+      if(stairs)for(let i=3;i<=10;i++){
+        const j=layout.lookup[i]
+        contacts[i].copy(layout.joints[j].bind).applyMatrix4(frame.fromArray(stairs.frame,j*16))
+      }
+      if(root)for(const point of contacts)point.applyMatrix4(root)
+    }
+    return {points:contacts,reference:points,bones,layout,sample,
+      hips:basis(points,3,7,new Q()).invert(),chest:basis(points,11,15,new Q()).invert()}
   }
   // Keep a detached part in its exact last pose, including the subframe
   // and cross-fade. Copy the palette once before a live row can be reused.
@@ -95,13 +121,17 @@ export class RagdollAtlas{
         }
       }
     }
+    // Seam rendering supplies the instance matrix. A detached piece
+    // carries only the actor transform, so include the planted pivot.
+    const root=!dest&&(!(track?.live>=0)||track.steps)&&stepMatrix(track,z,pivot,lean)
+    if(root)for(let i=0;i<stride;i+=16)frame.fromArray(sample,i).premultiply(root).toArray(sample,i)
     return sample
   }
-  writeFrozen(frame){
+  writeFrozen(frame,revision){
     if(this.count>=this.slots.length){this.omitted=(this.omitted||0)+1;return -1}
     const slot=this.slots[this.count],row=this.start+this.count++
-    if(slot.body!==frame){
-      slot.body=frame
+    if(slot.body!==frame||slot.revision!==revision){
+      slot.body=frame;slot.revision=revision
       this.texture.image.data.set(frame,row*this.stride)
       if(this.uploaded)this.texture.addUpdateRange(row*this.stride,this.stride)
     }
@@ -113,7 +143,7 @@ export class RagdollAtlas{
     if(this.count>=this.slots.length){this.omitted=(this.omitted||0)+1;return -1}
     const body=z.ragdoll,slot=this.slots[this.count],row=this.start+this.count++
     if(slot.body===body&&slot.revision===body.rev)return row
-    const source=body.source??=this.capture(z,true)
+    const source=body.source??=this.capture(z,true,undefined,body.recordedPose)
     const {local,texture,stride}=this
     for(let i=0;i<local.length;i++){
       local[i].subVectors(body.joints[i],body.origin).applyQuaternion(body.inverse).multiplyScalar(1/body.scale)
@@ -124,7 +154,7 @@ export class RagdollAtlas{
     return row
   }
   storePose(source,local,row){
-    const {points:p,bones,layout}=source
+    const {reference:p,bones,layout}=source
     const {turns,rot,mix,texture,stride}=this
     basis(local,3,7,turns[0]).multiply(source.hips)
     basis(local,11,15,turns[1]).multiply(source.chest)

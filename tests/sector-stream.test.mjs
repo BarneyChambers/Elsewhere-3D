@@ -64,6 +64,91 @@ test('movement blocked by an unloaded tile beats prediction and does not enqueue
   g.waitingTerrain=[5000,0]
   assert.deepEqual(nextSector(g,0,0,2),[1,0])
 })
+test('boost covers the next gap before a closer flank without skipping a waiting bumper',async()=>{
+  const {g,queue,view,calls}=moving()
+  g.driving=null;g.flight={};g.p=[0,0];g.speed=192;g.velocity=[192,0]
+  g.integrate(flat(1,0))
+  queue.lead=.9
+  assert.deepEqual(nextSector(g,0,0,2),[1,-1])
+  queue.advance(view,1024)
+  assert.deepEqual(calls,[[2,0]])
+  g.waitingTerrain=[-65,0]
+  await turn()
+  assert.deepEqual(calls,[[2,0],[-1,0]])
+  assert.equal(queue.readyDistance(),0)
+  g.waitingTerrain=null
+  assert.equal(queue.readyDistance(),192)
+  queue.advance(view,1024)
+  assert.equal(queue.readyDistance(),320)
+  queue.close()
+})
+test('a sharp camera turn protects nearby flanks until travel stabilises',()=>{
+  for(const mode of ['snap','arc','resumed','landing','aircraft']){
+    const {g,queue,view,calls}=moving()
+    g.driving=null;g.p=[0,0];g.speed=192;g.time=0
+    if(mode==='aircraft')g.pilot={airborne:true}
+    else g.flight={pending:mode==='landing'}
+    g.integrate(flat(1,0))
+    queue.now=()=>360
+    queue.measure(0)
+    g.velocity=mode==='arc'?[191,13]:[0,192]
+    queue.observeTurn()
+    g.time=.01;g.velocity=[192,0]
+    queue.observeTurn()
+    if(mode==='resumed')g.time+=3
+    // The cell 192 m away is beyond two and a half replies, inside
+    // the usual prediction window.
+    queue.advance(view,512)
+    assert.deepEqual(calls,[mode==='snap'?[1,-1]:[2,0]],mode)
+    queue.close()
+  }
+})
+test('a free camera can catch a moving gap without delaying a landing or a real aircraft',()=>{
+  for(const mode of ['camera','landing','aircraft']){
+    const {g,queue,view,worker}=moving()
+    g.driving=null;g.p=[189,0]
+    if(mode==='aircraft')g.pilot={airborne:true}
+    else g.flight={pending:mode==='landing'}
+    g.speed=192;g.velocity=[192,0]
+    queue.now=()=>320
+    queue.measure(0)
+    const jobs=[]
+    worker.ask=(op,{i,j})=>new Promise(()=>jobs.push([op,i,j]))
+    queue.advance(view,512)
+    // The camera leaves 1:0 in 16 ms. Repeatedly asking for the cell
+    // below it with a 320 ms delivery time never catches up.
+    assert.deepEqual(jobs,[['tile',mode==='camera'?2:1,0]])
+    assert.equal(queue.readyDistance(),0)
+    queue.close()
+  }
+})
+test('a stationary corner landing requests its own cell ahead of scenery and detail',async()=>{
+  const {g,queue,view,worker}=moving()
+  g.driving=null;g.flight={pending:true};g.p=[64,64];g.speed=0;g.velocity=[0,0]
+  g.space.sectors.get('0:0').detailLayout=[1,1]
+  const jobs=[]
+  worker.ask=(op,{i,j})=>new Promise(done=>jobs.push({op,i,j,done}))
+  queue.advance(view,1024)
+  assert.deepEqual(jobs.map(({op,i,j})=>[op,i,j]),[['tile',1,1]])
+  assert.equal(queue.readyDistance(),0)
+  jobs[0].done(flat(1,1))
+  await turn()
+  queue.advance(view,1024)
+  assert.equal(queue.readyDistance(),null)
+  assert(jobs.some(job=>job.op==='near'))
+  queue.close()
+})
+test('high-speed vertical movement still promotes the detail immediately underneath',()=>{
+  const {g,queue,view,worker}=moving()
+  g.driving=null;g.flight={};g.speed=192;g.velocity=[0,0]
+  g.space.sectors.get('0:0').detailLayout=[1,1]
+  const jobs=[]
+  worker.ask=op=>new Promise(()=>jobs.push(op))
+  queue.advance(view,1024)
+  assert.equal(queue.readyDistance(),null)
+  assert.equal(jobs[0],'near')
+  queue.close()
+})
 test('normal streaming errors surface on the next tick',async()=>{
   const {queue,view,worker}=moving()
   worker.ask=async()=>{throw Error('terrain unavailable')}

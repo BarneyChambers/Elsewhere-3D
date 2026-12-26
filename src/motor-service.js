@@ -3,7 +3,7 @@ import {items,weight,change} from './items.js'
 import {charms} from './motor-goods.js'
 import {roomFor} from './packing.js'
 import {luggageLimit} from './garage.js'
-import {wheels,worstTyre,restoreTyre} from './tyre-condition.js'
+import {wheelAt,worstTyre,restoreTyre} from './tyre-condition.js'
 import {dist2} from './geo.js'
 
 export function nearbyWreck(g,which){
@@ -99,7 +99,7 @@ export function installPart(g,v,id,access){
     delete v.swing
   }else if(id==='spare'){
     restoreTyre(v,tyre)
-    text=wheels[tyre]+' tyre replaced'
+    text=wheelAt(v,tyre).name+' tyre replaced'
     g.train('drive',2)
   }else if(id==='wax'){
     delete v.dirt

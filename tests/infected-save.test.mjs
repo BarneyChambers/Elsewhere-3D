@@ -112,6 +112,8 @@ test('malformed movement, impossible combinations and incomplete reactions fail 
   for(const state of states)assert.doesNotThrow(()=>check(state))
   for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)assert.throws(()=>check({...states[i],...states[j]}),/infected/)
   for(const invalid of [
+    {peek:[1,0]},{peek:[4,1],observedAt:4,memory:[2,2],search:[-4,1]},
+    {doorClue:{p:[0,0],id:'gate'}},{strideClue:[7,7],memory:[0,1]},
     {flight:{...states[0].flight,i:-1}},{flight:{...states[0].flight,side:0}},
     {flight:{...states[0].flight,renderer:{}}},{vault:{...states[1].vault,land:[1]}},
     {vault:{...states[1].vault,length:0}},{vault:{...states[1].vault,back:undefined}},

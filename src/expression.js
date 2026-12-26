@@ -1,6 +1,7 @@
 import {Vector4} from 'three'
 import {clamp,decay} from './geo.js'
 import {landmarks} from './portraits.js'
+import {ConversationPose} from './conversation-pose.js'
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const times=[.21,3.81,8.61,11.42,11.74,16.34,20.06]
@@ -28,18 +29,35 @@ export class Expression{
     const {lips,eyes,phase}=landmarks[name]
     this.offset=phase
     this.state=new Vector4()
+    this.intent=new Vector4()
     this.uniforms={eyes:uniform(new Vector4(...eyes)),lips:uniform(new Vector4(...lips)),
       expression:uniform(this.state),facePatch:uniform(patch)}
     this.reset()
   }
   reset(){
     this.state.set(0,0,0,0)
+    this.intent.set(0,0,0,0)
+    this.conversation=null
     this.chat=this.listening=0
   }
   // Lids, horizontal and vertical saccades in millimetres and jaw opening.
   animate(t,dt,frame={},actor={}){
     const s=this.state
     const p=t+this.offset,stress=frame.driving||frame.board?0:actor.exertion||0
+    const crew=frame.post&&frame.home?frame:frame.partner
+    if(actor.mesh&&crew?.id&&(this.conversation||frame.talking||frame.prompt?.action==='partner'||frame.post&&frame.gesture)){
+      const listener=crew!==frame
+      if(this.conversation?.id!==crew.id||this.conversation.listener!==listener){
+        this.conversation=new ConversationPose(actor,crew,listener)
+      }
+      const c=this.conversation
+      c.observe(frame,crew,actor)
+      if(!dt)return
+      if(c.sample(this,t,dt,frame,actor,crew,blink(p)))return
+    }else this.conversation=null
+    if(!dt)return
+    if(this.intent.lengthSq()>.00001)this.intent.multiplyScalar(Math.exp(-18*dt))
+    else this.intent.set(0,0,0,0)
     const pain=frame.stagger?clamp(frame.stagger/.46):0
     const dead=frame.dead?smooth((frame.time-frame.deathTime)*1.25):0
     if(frame.talking)this.chat+=dt

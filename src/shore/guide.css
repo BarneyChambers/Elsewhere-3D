@@ -1,0 +1,55 @@
+.shoreCard{
+  container:shore / inline-size;min-width:0;margin:12px 0 16px;padding:14px;
+  border:1px solid #8bc4ca56;background:linear-gradient(145deg,#162d33,#101f23);
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+.shoreCard.shoreSteps{padding:10px 13px;background:#80afbd0c}
+.shoreCard h3,.shoreSteps summary{color:#a9e6ea}
+.shoreSteps summary{cursor:pointer;font-weight:600;line-height:1.25}
+.shoreSteps summary:focus-visible{outline:2px solid var(--warm);outline-offset:4px}
+.shoreCard p{font:500 16px/1.35 Barlow,Arial,sans-serif;margin-top:8px;letter-spacing:normal}
+.shoreCard dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,134px),1fr));gap:8px;margin:12px 0}
+.shoreCard dt,.shoreProfile span{color:#bee0dc;font:var(--mono);font-size:13px;letter-spacing:normal}
+.shoreCard dd{margin:1px 0 0;font-size:17px;line-height:1.15}
+.shoreCard .shoreWarning{color:#ffcb93}
+.shoreCard .shoreLook{background:#80d4ee12;border-left:2px solid #a9e6ea;padding:6px 10px}
+.shoreProfile{margin:12px 0 8px;background:#071d26;padding:7px 10px}
+.shoreProfile svg{display:block;width:100%;height:clamp(65px,17cqi,110px)}
+.shoreProfile div{display:flex;gap:6px 12px;justify-content:space-between;flex-wrap:wrap;padding-top:5px}
+.shoreProfile span:last-child{color:#ffdfac}
+.shoreCard ol{list-style:none;padding:0;margin:12px 0;border-top:1px solid #9bcaca42}
+.shoreCard li{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding-block:9px;border-bottom:1px solid #9bcaca42}
+.shoreCard li div{flex:2 1 140px}
+.shoreCard li strong,.shoreCard li span{display:block;line-height:1.25}
+.shoreCard li strong{color:#a9e6ea}
+.shoreCard li p{margin-top:2px}
+.shoreCard li .button{
+  flex:1 1 150px;min-width:0;height:auto;min-height:44px;max-width:100%;gap:8px;letter-spacing:.015em;
+  white-space:normal;padding:9px 12px;font-size:16px
+}
+.shoreCard li:first-child .button{border-color:#f4bc72;color:#ffdbac}
+.shoreCard li:first-child .button:hover{color:var(--ink);background:#ffdbac}
+@container shore (max-width:330px){
+ .shoreCard li .button{flex-basis:100%}
+ .shoreCard dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .shoreCard li .button,.shoreCard dd{font-size:15px}
+}
+#prompts:has(.shoreLine){width:max-content}
+#prompts .action.shoreLine{
+  white-space:normal;max-width:min(94vw,700px);font-variant-numeric:tabular-nums;line-height:1.24;
+  color:#dafffd;border-bottom-color:#9de3e8ae
+}
+.shoreLine b{color:#a8f1ff}
+.shoreLine button{color:inherit;font:inherit;text-shadow:inherit;line-height:1.15}
+.shoreLine [data-bank-hold]{display:none}
+#prompts .action.shoreEdge{color:#ffd698}
+@media(pointer:coarse){
+ .shoreLine .shoreKey,.shoreLine kbd{display:none}
+ .shoreLine button{pointer-events:auto;border:1px solid #a9e6ea80;background:#11282ef5;min-height:44px;padding:5px 9px;touch-action:manipulation}
+ .shoreLine [data-bank-hold]{display:block;touch-action:none}
+}
+@media(pointer:fine) and (max-width:670px),(pointer:fine) and (max-height:500px){
+ .shoreLine .shoreOpen{display:none}
+}
+:root[data-contrast=high] .shoreCard{border-color:currentColor;background:#020e16}
+:root[data-contrast=high] :is(.shoreCard .shoreWarning,.shoreLine b,#prompts .shoreEdge){color:#ffeb80}

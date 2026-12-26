@@ -79,9 +79,10 @@ export function restoreTree(g,d,s){
 
 export function landTree(g,s,b){
   const p=add(add(s.a,[b.dx,b.dz]),b.u,Math.min(b.limit,s.tree.h*.73*Math.sin(b.angle)))
-  g.sound('landing',p,.62+s.r*1.5)
-  g.sound('brush',p,.88)
-  g.horde.hear(p,23+s.r*55,1.04)
+  const y=g.space.height(p)
+  g.sound('landing',p,.62+s.r*1.5,y)
+  g.sound('brush',p,.88,y)
+  g.horde.hear(p,23+s.r*55,1.04,false,y)
 }
 
 function swing(geometry,start,count,source,s,px,pz,phase){

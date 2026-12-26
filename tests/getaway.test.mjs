@@ -84,6 +84,28 @@ test('the first chance is seeded, only runs outdoors, and is followed by a long 
   assert.equal(street({saved}).traffic.snapshot().getawayDue,saved.roadLife.getawayDue)
 })
 
+test('a scheduled getaway waits for a community instead of conjuring a pack on a forest road',()=>{
+  const g=street({},[],undefined,d=>{
+    d.streets.residents=0
+    d.env={biome:'forest'}
+  })
+  g.clock=1300
+  g.horde.seedArea()
+  const visitors=g.enemies.slice()
+  assert(0<visitors.length&&visitors.length<=3)
+  g.traffic.due=.01
+  tick(g,120)
+  assert(!g.traffic.escape)
+  assert.deepEqual(g.enemies,visitors)
+  assert.equal(g.traffic.sim.attempt,0)
+  assert.equal(g.traffic.snapshot().getawayDue,0)
+  g.space.get(g.p).streets.residents=72
+  tick(g,48)
+  assert(g.traffic.escape)
+  assert(g.enemies.length>=18)
+  assert(visitors.every(z=>g.enemies.includes(z)))
+})
+
 test('early sightings are exceptional across runs and even a requested chase waits out an active defence',()=>{
   const g=street(),first=[]
   for(let nonce=0;nonce<1000;nonce++){

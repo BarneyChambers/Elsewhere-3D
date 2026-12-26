@@ -54,7 +54,7 @@ test('first draw records submission separately from later completion observation
 test('disjoint clocks discard pending timers but retain completion evidence',()=>{
   const {probe,gl,events,draw}=rig()
   const first=probe.draw(draw)
-  for(let i=0;i<3;i++)probe.draw(draw)
+  for(let i=0;i<probe.stride-1;i++)probe.draw(draw)
   const second=probe.draw(draw)
   gl.ready=gl.disjoint=true
   probe.poll()
@@ -119,4 +119,12 @@ test('comparisons reject duplicates, partial traces, changed scenes and silent h
   assert.equal(byMode.fpsChangePercent,0)
   assert.equal(byMode.gpu.trials[0].gpuSamples,250)
   assert.equal(byMode.ordinary.trials[0].gpuSamples,0)
+})
+
+test('GPU profiling covers both phases of alternating reflection work',()=>{
+  const {probe,gl,draw}=rig()
+  gl.ready=true
+  const counts=[0,0]
+  for(let i=0;i<1200;i++)if(probe.draw(draw))counts[i%2]++
+  assert.deepEqual(counts,[120,120])
 })

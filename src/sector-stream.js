@@ -42,7 +42,7 @@ export function nextSector(g,i,j,r,skip){
   let best=Infinity,nearest=Infinity,x0,z0
   for(let x=i-r;x<=i+r;x++)for(let z=j-r;z<=j+r;z++){
     if(sectors.has(tileKey(x,z))||skip&&x===skip[0]&&z===skip[1])continue
-    if(ahead&&x===i&&z===j)return [i,j]
+    if((ahead||g.flight?.pending)&&x===i&&z===j)return [i,j]
     const dx=x*SIZE-p[0],dz=z*SIZE-p[1],d=dx*dx+dz*dz
     let score=d
     if(ahead){
@@ -54,6 +54,47 @@ export function nextSector(g,i,j,r,skip){
   if(x0!==undefined)return [x0,z0]
 }
 
+// Walk the grid until the first absent cell. A corner touches the two side
+// cells only at a point. At most one completed packet can be waiting to be
+// applied when we ask for another one, so skip it only during prediction.
+function firstGap(g,dx,dz,seconds=Infinity,skip,from=-1){
+  const {sectors}=g.space,[x,z]=g.p
+  let i=tile(x),j=tile(z),t=0
+  const sx=Math.sign(dx),sz=Math.sign(dz)
+  const stepX=dx?SIZE/Math.abs(dx):Infinity,stepZ=dz?SIZE/Math.abs(dz):Infinity
+  let tx=dx?((i*SIZE-x)*sx+HALF)/Math.abs(dx):Infinity
+  let tz=dz?((j*SIZE-z)*sz+HALF)/Math.abs(dz):Infinity
+  for(let n=0;n<=sectors.size+1&&t<seconds;n++){
+    const exit=Math.min(tx,tz)
+    if(exit>from&&(!skip||skip[0]!==i||skip[1]!==j)&&!sectors.has(tileKey(i,j)))return {i,j,t}
+    t=exit
+    if(t===tx){i+=sx;tx+=stepX}
+    if(t===tz){j+=sz;tz+=stepZ}
+  }
+}
+
+// At boost speeds a nearby flank may already be behind the aircraft when
+// it arrives. Cover the next three deliveries along the projected path
+// first, without making the resident ring or the worker queue any larger.
+function flightPath(g,i,j,r,skip,lead,bend,arrival,turnUntil){
+  if(!(g.flight||g.pilot)||g.waitingTerrain||!(g.speed*lead>HALF))return
+  const [u,v]=g.velocity
+  // Approximate a gentle arc by its chord. Limit the turn forecast to a
+  // third of a second or half a sector, whichever comes first.
+  const theta=bend*Math.min(1/3,lead*.5,HALF/g.speed)
+  // A free camera can already be over missing ground. Repeatedly
+  // requesting the tile it is about to leave strands us one delivery
+  // behind it. Only skip short crossings that will end before a typical
+  // reply. Piloted aircraft and pending landings still require support.
+  const from=g.flight&&!g.flight.pending?Math.min(SIZE/g.speed,arrival):-1
+  // After an abrupt free-camera turn, a distant prediction often expires
+  // before it can be used. Protect the next two deliveries and a half
+  // interval for arrival jitter, then let nearby flanks fill in.
+  const limit=from>0&&g.time<turnUntil?Math.min(lead*1.5,arrival*2.5):lead*1.5
+  const gap=firstGap(g,u-theta*v,v+theta*u,limit,skip,from)
+  if(gap&&Math.abs(gap.i-i)<=r&&Math.abs(gap.j-j)<=r)return [gap.i,gap.j]
+}
+
 // Limit the queue to two sectors including the job being generated. A full
 // ring may prepare one leading sector. Only the simulation thread, after
 // submitting a frame, can activate a sector and seed its population.
@@ -62,6 +103,7 @@ export class SectorStream{
     this.now=now
     this.world=world;this.game=g;this.space=g.space
     this.ready=[];this.pending=false;this.radius=2
+    this.bend=0;this.trackTime=null;this.arrival=0;this.turnUntil=0
     this.latencies=[];this.lead=.45;this.detailReady=null;this.pendingDetail=false
     this.detailRange=nearRange[2]+24
     this.requested=0;this.deferred=0;this.promoted=0;this.discarded=0
@@ -78,23 +120,12 @@ export class SectorStream{
   readyDistance(){
     const g=this.game
     if(!this.space||this.space!==g.space)return null
-    const {sectors}=this.space,[x,z]=g.p
-    let i=tile(x),j=tile(z)
-    if(g.waitingTerrain||!sectors.has(tileKey(i,j)))return 0
+    if(g.waitingTerrain)return 0
     const [dx,dz]=g.velocity,speed=Math.hypot(dx,dz)
-    if(!speed||!Number.isFinite(speed))return null
-    const sx=Math.sign(dx),sz=Math.sign(dz)
-    const stepX=dx?SIZE*speed/Math.abs(dx):Infinity,stepZ=dz?SIZE*speed/Math.abs(dz):Infinity
-    let tx=dx?((i*SIZE-x)*sx+HALF)*speed/Math.abs(dx):Infinity
-    let tz=dz?((j*SIZE-z)*sz+HALF)*speed/Math.abs(dz):Infinity
-    // A corner touches its two side cells only at a point.
-    for(let n=0;n<sectors.size;n++){
-      const distance=Math.min(tx,tz)
-      if(tx===distance){i+=sx;tx+=stepX}
-      if(tz===distance){j+=sz;tz+=stepZ}
-      if(!sectors.has(tileKey(i,j)))return distance
-    }
-    return null
+    if(!Number.isFinite(speed))return this.space.sectors.has(tileKey(tile(g.p[0]),tile(g.p[1])))?null:0
+    const gap=firstGap(g,dx,dz)
+    if(!gap)return null
+    return gap.t*speed
   }
   measure(start){
     // Include worker queueing and delivery. Size the prefetch window
@@ -103,12 +134,13 @@ export class SectorStream{
     if(samples.length===32)samples.shift()
     samples.push((this.now()-start)*.001)
     const sorted=samples.slice().sort((a,b)=>a-b)
+    this.arrival=sorted[Math.floor((samples.length-1)*.5)]
     this.lead=Math.min(1.65,Math.max(.35,sorted[Math.floor(samples.length*.95)]*2+.15))
   }
   requestDetail(d){
     const start=this.now()
     this.pendingDetail=true
-    this.world.ask('near',{i:d.origin[0]/SIZE,j:d.origin[1]/SIZE,mode:this.game.mode}).then(data=>{
+    this.world.ask('near',{i:d.origin[0]/SIZE,j:d.origin[1]/SIZE,mode:this.game.mode,mazeNonce:this.game.nonce}).then(data=>{
       this.pendingDetail=false
       if(this.space!==this.game.space||this.space.sectors.get(d.key)!==d)return
       this.measure(start)
@@ -144,16 +176,42 @@ export class SectorStream{
       }
     }
     if(choice&&!this.pendingDetail&&!this.detailReady&&!g.waitingTerrain){
+      // A near-detail packet must not delay the very ground needed for
+      // touchdown. Resuming normal speed restores the normal promotion order.
+      if(g.flight?.pending&&!this.space.sectors.has(tileKey(this.i,this.j)))return
+      if((g.flight||g.pilot)&&g.speed>68&&(this.readyDistance()??Infinity)<Math.min(2*SIZE,g.speed*this.lead))return
       // A single pending detail job may trail an existing terrain job.
       // Prefer support in an incomplete ring except at the visible edge.
       if(!this.pending||best<(nearRange[2]+12)**2)this.requestDetail(choice)
     }
   }
+  observeTurn(){
+    const {game:g}=this
+    if(!(g.pilot||g.flight)||g.speed<32){this.bend=0;this.trackTime=null;this.turnUntil=0;return}
+    const now=g.time??this.now()*.001,dt=now-this.trackTime,[dx,dz]=g.velocity
+    if(this.trackTime===now)return
+    const alignment=this.lastX*dx+this.lastZ*dz
+    // A heading change larger than 45° in one step invalidates the far
+    // forecast for one maximum prediction window. Ignore vertical motion.
+    if(g.flight&&this.trackTime!==null&&dt>0&&dt<.15){
+      const a=this.lastX*this.lastX+this.lastZ*this.lastZ,b=dx*dx+dz*dz
+      if(a&&b&&(alignment<0||alignment*alignment<.5*a*b))this.turnUntil=now+2.5
+    }
+    // Smooth small turns. A snap turn, stop or pause invalidates the
+    // previous heading immediately.
+    if(this.trackTime!==null&&dt>0&&dt<.15&&alignment>1000){
+      const spin=(this.lastX*dz-this.lastZ*dx)/alignment/dt
+      this.bend=Math.abs(spin)<1.4?this.bend+(spin-this.bend)*Math.min(dt*17,1):0
+    }else this.bend=0
+    this.lastX=dx;this.lastZ=dz;this.trackTime=now
+  }
   fill(){
     const g=this.game,r=this.radius
     if(this.pending||this.ready.length>=2||this.space!==g.space||this.error)return
     const i=tile(g.p[0]),j=tile(g.p[1])
-    let pair=nextSector(g,i,j,r,this.ready[0]?.pair)
+    const skip=this.ready[0]?.pair
+    const full=this.space.sectors.size===(2*r+1)**2
+    let pair=full?null:flightPath(g,i,j,r,skip,this.lead,this.bend,this.arrival,this.turnUntil)||nextSector(g,i,j,r,skip)
     const predict=!pair
     if(predict){
       if(this.ready.length||!(g.driving||g.flight||g.pilot||g.helm||g.trainTrip)||g.speed<8)return
@@ -169,7 +227,7 @@ export class SectorStream{
     const coarse=distance2(g.p,x*SIZE,z*SIZE)>this.detailRange**2&&!damaged(g,x,z)
     this.requested++
     if(coarse)this.deferred++
-    this.world.ask('tile',{i:x,j:z,detail,coarse,mode:g.mode}).then(data=>{
+    this.world.ask('tile',{i:x,j:z,detail,coarse,mode:g.mode,mazeNonce:g.nonce}).then(data=>{
       this.pending=false
       if(this.space!==g.space){data?.sheet?.close();return}
       this.measure(start)
@@ -186,6 +244,7 @@ export class SectorStream{
     const g=this.game,r=this.radius,i=tile(g.p[0]),j=tile(g.p[1])
     if(this.space!==g.space){this.close();return false}
     if(this.error)throw this.error
+    this.observeTurn()
     this.detail=detail
     if(i!==this.i||j!==this.j){
       this.i=i;this.j=j
@@ -229,7 +288,7 @@ export function sectorWorkers({hardwareConcurrency:cores=1,deviceMemory:memory=4
   return cores<6||memory<6?1:cores<12?2:3
 }
 
-export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>new Generator(),mode,signal){
+export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>new Generator(),mode,signal,mazeNonce){
   signal?.throwIfAborted()
   let stop
   const interrupted=signal&&new Promise(resolve=>{
@@ -243,6 +302,7 @@ export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>ne
   async function generate(index){
     const [i,j]=tiles[index],request={i,j,detail}
     if(mode)request.mode=mode
+    if(mazeNonce!==undefined)request.mazeNonce=mazeNonce
     const lane=index%lanes
     if(lane){
       let helper=helpers[lane]

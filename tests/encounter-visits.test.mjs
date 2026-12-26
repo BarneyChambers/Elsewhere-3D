@@ -5,7 +5,11 @@ import {streetPatch} from '../Elsewhere/src/traffic-network.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
 import {chooseSpawn} from '../src/spawn.js'
-import {add,centerBox,dist,dot,facing,hits,pad,sub,unit} from '../src/geo.js'
+import {add,centerBox,dist,dot,facing,hits,pad,sub,tile,unit} from '../src/geo.js'
+import {aircraftKey} from '../src/aircraft.js'
+import {armedVehicle,mountPoint} from '../src/mount-core.js'
+import {heavyInfected} from '../src/infected-identity.js'
+import {militaryPreset} from '../src/wardrobe/distributions.js'
 import {panel} from '../src/panels.js'
 import {icon} from '../src/icons.js'
 import {bindings} from '../src/key-bindings.js'
@@ -30,7 +34,7 @@ function setup(){
 }
 
 test('direct encounters and the optional survivor picker use closed destinations and separate save identities',()=>{
-  for(const key of ['raiders','getaway','nightfall']){
+  for(const key of ['raiders','getaway','nightfall','military','airlift','motorpool','sentinel','gunship']){
     const direct=visitRun(key),params=new URLSearchParams('capture=off&visit='+key)
     assert.equal(direct.visit,key)
     assert.equal(direct.seed,'Halcyon')
@@ -100,7 +104,7 @@ test('the Explore bookmark can switch to either start and back, retaining the ed
   Object.assign(app,{panelId:'new',link,seed:link.seed,point:link.point,mode:'explore'})
   const look=starterSelection(app)
   panel(app)
-  for(const command of ['encounter:nightfall','encounter:raiders','encounter:getaway','metroStart','startSkiff','mode:explore'])
+  for(const command of ['encounter:nightfall','encounter:raiders','encounter:getaway','encounter:military','metroStart','startSkiff','mode:explore'])
     assert.ok(host.innerHTML.includes('data-do="'+command+'"'),command)
   assert.match(host.innerHTML,/Survival starts · Halcyon/)
   for(const block of [{panelId:'pause'},{loading:true},{mode:'horde'},{game:{}},{online:{}},{fitting:{draft:{}}}]){
@@ -173,6 +177,154 @@ function arrive(g,run){
   assert.equal(snapshot.firstVisit,undefined)
   assert.throws(()=>positionVisit(g,run.visit),/new offline/)
 }
+
+test('the two optional vehicle rounds keep Horde separate from Siege and Survival settings',t=>{
+  const host=setupPanel(t),app={...setup(),panelId:'new',mode:'horde',siege:true}
+  app.rules.population=0
+  t.after(()=>bindings.load())
+  assert(bindings.assign('mountFire',0,'Numpad7').ok)
+  panel(app)
+  assert.match(host.innerHTML,/Glenfield · 250 infected/)
+  assert.match(host.innerHTML,/id="siege"/)
+  assert(!chooseEncounter(app,'military'))
+  for(const key of ['sentinel-horde','gunship-horde']){
+    const run=visitRun(key),direct=setup()
+    assert.equal(run.mode,'horde')
+    assert(encounters.open(direct,new URLSearchParams('visit='+key+'&survivor=choose')))
+    assert.equal(encounters.selected(direct).mode,'horde')
+    assert(!needsPursuit(key,app.rules))
+    assert(chooseEncounter(app,key))
+    assert.equal(app.siege,false)
+    assert.deepEqual(encounters.selected(app).point,run.point)
+    panel(app)
+    assert(host.innerHTML.includes('data-do="encounter:'+key+'" aria-pressed="true"'))
+    assert.match(host.innerHTML,/Clear every infected to win/)
+    assert.match(host.innerHTML,/<kbd>Num 7<\/kbd> to fire/)
+    assert.match(host.innerHTML,/data-do="begin"/)
+    assert.doesNotMatch(host.innerHTML,/id="siege"|adjustPopulation|Explore without infected/)
+  }
+  assert.equal(unpinEncounter(app),'gunship-horde')
+  assert.equal(app.seed,'Old seed')
+  assert.equal(app.siege,true)
+  assert.equal(app.rules.population,0)
+})
+
+test('vehicle rounds in Glenfield use the full connected wave and resume its actual soldiers',()=>{
+  const w=new World('Halcyon'),land=new Land(w)
+  for(const key of ['sentinel-horde','gunship-horde']){
+    const run=visitRun(key),g=start(w,run,31,0)
+    const d=land.generate(...run.point.map(tile),0,run.mode,'full',31)
+    g.integrate(structuredClone(d))
+    g.readyAtSpawn(false,true,true)
+    positionVisit(g,key)
+    const v=armedVehicle(g),pivot=mountPoint(v)
+    assert.equal(!!g.pilot,key==='gunship-horde')
+    assert.equal(g.round.size,250)
+    assert.equal(g.horde.count,250)
+    assert.equal(g.enemies.filter(z=>heavyInfected(z.attire)).length,62)
+    assert.equal(g.firstVisit,null)
+    assert(!g.militaryStart)
+    for(const [i,z] of g.enemies.entries()){
+      assert.equal(z.id,'wave/1/'+i)
+      assert(z.force&&militaryPreset(z.attire&1023))
+      assert(dist(z.p,g.p)>20&&dot(unit(sub(z.p,g.p)),v.u)>.85)
+      assert.equal(g.space.cast(pivot.p,pivot.y,z.p,g.space.height(z.p)+1.19,.1,v.id),1)
+    }
+    advance(g,.68,{mountSight:true,mountAuto:true,mountFire:true,mountHeavy:true,looking:true},36)
+    assert(v.mount.kills>0)
+    assert.equal(g.horde.count,250-v.mount.kills)
+    const saved=JSON.parse(JSON.stringify(g.snapshot()))
+    validateSurvivor(saved)
+    const copy=new Game({seed:run.seed,...chooseSpawn(w,31,saved.p)},{saved})
+    copy.integrate(structuredClone(d))
+    copy.readyAtSpawn(true)
+    assert.equal(copy.horde.count,g.horde.count)
+    assert.equal(armedVehicle(copy).mount.ordnance,v.mount.ordnance)
+    const guards=game=>game.enemies.map(z=>[z.id,z.hp,z.attire])
+    assert.deepEqual(guards(copy),guards(g))
+    assert.throws(()=>positionVisit(copy,key),/new offline/)
+  }
+})
+
+test('military starts preserve ordinary visits, presence choices and remapped gun controls',t=>{
+  const host=setupPanel(t),app={...setup(),panelId:'new'}
+  t.after(()=>bindings.load())
+  assert(bindings.assign('mountSight',0,'Numpad8').ok)
+  app.rules.population=0
+  for(const key of ['military','airlift','motorpool','sentinel','gunship']){
+    assert(chooseEncounter(app,key))
+    panel(app)
+    const assault=key==='sentinel'||key==='gunship'
+    for(const name of ['sentinel','gunship']){
+      assert(host.innerHTML.includes('data-do="encounter:'+name+'" aria-pressed="'+(key===name)+'"'))
+    }
+    assert.equal(host.innerHTML.includes('data-do="adjustPopulation"'),assault)
+    assert.equal(host.innerHTML.includes('data-do="begin"'),!assault)
+    if(assault){
+      app.rules.population=.25
+      panel(app)
+      assert(host.innerHTML.includes('data-do="begin"'))
+      assert(host.innerHTML.includes((key==='gunship'?9:8)+' infected'))
+      assert.match(host.innerHTML,/<kbd>Num 8<\/kbd> to track/)
+      app.rules.population=0
+    }
+  }
+  assert.equal(unpinEncounter(app),'military')
+  assert.equal(app.seed,'Old seed')
+})
+
+test('the motor-pool and airlift hordes charge into view, survive a checkpoint and allow a safe exit',()=>{
+  const w=new World('Halcyon'),land=new Land(w),pack=g=>g.enemies.filter(z=>z.id.startsWith('assault/'))
+  for(const [key,size] of [['sentinel',32],['gunship',36]]){
+    const run=visitRun(key),d=land.generate(...run.point.map(tile),0,'survival',31)
+    for(const population of [1,.25,0]){
+      const g=start(w,run,31,population)
+      g.integrate(structuredClone(d))
+      g.readyAtSpawn(false,true,true)
+      if(!population){
+        assert.throws(()=>positionVisit(g,key),/new offline/)
+        assert(!armedVehicle(g)&&!g.enemies.length)
+        continue
+      }
+      positionVisit(g,key)
+      const v=armedVehicle(g),pivot=mountPoint(v),attack=pack(g)
+      assert.equal(g.board,null)
+      assert.equal(v.type==='kestrel',key==='gunship')
+      assert(v.modified&&(!g.pilot||g.pilot.airborne&&g.pilot.agl>10))
+      assert.equal(attack.length,size*population)
+      assert.equal(attack.filter(z=>heavyInfected(z.attire)).length,Math.floor(attack.length/4))
+      for(const z of attack){
+        const floor=g.space.height(z.p)
+        assert(z.force&&militaryPreset(z.attire&1023))
+        assert(dist(z.p,g.p)>26&&dot(unit(sub(z.p,g.p)),facing(g.camYaw))>.96)
+        assert(!g.space.solid(z.p,floor,.36,1.9))
+        assert.equal(g.space.cast(pivot.p,pivot.y,z.p,floor+1.19,.1,v.id),1)
+        assert(attack.every(other=>other===z||dist(other.p,z.p)>1.3))
+      }
+      if(population<1)continue
+      advance(g,1,{},30)
+      assert(attack.every(z=>dist(z.p,g.p)<dist(z.home,g.p)))
+      advance(g,.6,{mountSight:true,mountFire:true},30)
+      assert(v.mount.kills>0&&attack.some(z=>z.hp<=0))
+      const saved=JSON.parse(JSON.stringify(g.snapshot()))
+      validateSurvivor(saved)
+      const copy=new Game({seed:run.seed,...chooseSpawn(w,31,saved.p)},{saved})
+      copy.integrate(structuredClone(d))
+      copy.readyAtSpawn(true)
+      assert.equal(armedVehicle(copy).id,v.id)
+      assert.equal(armedVehicle(copy).mount.ammo,v.mount.ammo)
+      assert.deepEqual(pack(copy).map(z=>[z.id,z.hp]),attack.map(z=>[z.id,z.hp]))
+      assert.throws(()=>positionVisit(copy,key),/new offline/)
+      if(copy.pilot){
+        aircraftKey(copy,'KeyT')
+        advance(copy,4,{},30)
+        assert(!copy.pilot.airborne)
+      }
+      copy.interact()
+      assert(!copy.pilot&&!copy.driving&&!copy.space.solid(copy.p,copy.y,.32))
+    }
+  }
+})
 
 test('Nightfall offers a new survivor, keeps the current preset and needs infected enabled',t=>{
   const host=setupPanel(t),app={...setup(),panelId:'new'}

@@ -6,7 +6,8 @@ import {Box3,BufferGeometry,BufferAttribute} from 'three'
 // including PCF taps, normal bias, the feather at the walls and storm sway.
 function envelope(region,light,extent){
   const p=light.position
-  region.min.set(Math.min(extent.x,p.x)-1.1,p.y-2.6,Math.min(extent.y,p.z)-1.1)
+  const floor=light.userData.roomFloor??p.y-2.33
+  region.min.set(Math.min(extent.x,p.x)-1.1,floor-.27,Math.min(extent.y,p.z)-1.1)
   region.max.set(Math.max(extent.z,p.x)+1.1,p.y+.1,Math.max(extent.w,p.z)+1.1)
 }
 

@@ -2,10 +2,12 @@ import {Form,ring,signed,v} from '../infected-form.js'
 import {onChest} from './panels.js'
 import {sew,panelPoint} from './stitch.js'
 import {scale} from '../geo.js'
+import {toolBelt,pouchTrim,tool} from './tool-leather.js'
+import {fittedHarness,trailPack,trailPacks} from './pack-fit.js'
 
 const chest='Spine02',hip='Hips',arm='LeftForeArm',both=[-1,1]
 const ink=0x24292c,rubber=0x3c4143,steel=0x969fa2,brass=0xcb9c52,bone=0xebe7d7,
-  leather=0x634530,orange=0xed6b2a,lemon=0xeaee89,red=0xb93431,cyan=0x62ceef
+  leather=0x634530,orange=0xed6b2a,lemon=0xeaee89,red=0xb93431
 
 // Parts spanning the elbow, or a whole torso, can be too rigid to
 // interpolate between joints like cloth. Give every vertex the very
@@ -32,6 +34,17 @@ function strap(b,c,w,path){
   }
 }
 function harness(b,c,depth=154,w=44){
+  if(b.hero){
+    const weight=b.bone('Spine02','Spine01',.78)
+    fittedHarness(b,c,w,(x,y,z,col,light)=>{
+      const i=b.pin(b.fit(chest,x,y,z),weight,0,1,b.flex,b.offset)
+      b.paint(col,light)
+      return i
+    })
+    // Only the frame and cases after the straps use a rigid mount.
+    b.frameStart=b.rig.length
+    return
+  }
   for(const s of both){
     strap(b,c,w,[[s*141,1094,-155],[s*127,1346,-176],[s*117,1441,-84],
       [s*111,1456,12],[s*115,1418,94],[s*119,1336,depth-19],[s*129,1198,depth-27],
@@ -222,10 +235,10 @@ const packs={
   powerPack(b,c){
     casework(b,c,189,491,115,944)
     for(const s of both){
-      tank(b,ink,124*s,-372,947,62,522,cyan)
-      b.box(chest,cyan,s*124,1197,-434,21,281,11)
+      tank(b,ink,124*s,-372,947,62,522,steel)
+      b.box(chest,brass,s*124,1197,-434,21,91,11)
     }
-    b.ball(chest,cyan,0,1271,-393,59,59,29)
+    b.box(chest,rubber,0,1271,-393,115,62,34)
   },
   sashimono(b,c){
     harness(b,leather)
@@ -383,16 +396,61 @@ function shieldGrip(b){
   b.tube(arm,ink,[[376,915,21],[426,918,94],[426,1036,79],[368,1057,4]],15)
 }
 
+// On top of a coat, use the actual waist triangles for the belt,
+// tongue and keepers. A fixed ellipse sinks into a heavier midlayer.
+function outerBelt(b,c,grid){
+  const dark=scale(c,.57),edge=scale(c,1.16)
+  for(const side of [0,1])sew(b,grid,c,b.hasPack?[
+    [964,0,1,4,dark],[970,0,1,8,c],[1015,0,1,8,c],[1021,0,1,5,dark]
+  ]:[
+    [964,0,1,4,dark],[970,0,1,8,edge],[975,0,1,8,c],
+    [1010,0,1,8,c],[1015,0,1,8,edge],[1021,0,1,5,dark]
+  ],side)
+  sew(b,grid,scale(c,.8),[
+    [973,.46,.624,10,dark],[977,.46,.639,13,edge],[1010,.46,.638,13],[1014,.46,.62,10,dark]
+  ])
+  for(const [rear,u] of [[0,.396],[0,.596],[1,.287],[1,.5],[1,.713]]){
+    let last
+    for(const [y,h,col] of [[964,4,dark],[974,13,edge],[997,14,scale(c,.74)],[1014,13,edge],[1022,4,dark]]){
+      const row=[-1,0,1].map(s=>panelPoint(b,grid,rear,u+.018*s,y,col,h+(s?0:3)+(u===.596?5:0)))
+      if(last)b.join(last,row,true)
+      last=row
+    }
+  }
+  // One rigid buckle, seated on the two joints beneath its centre.
+  const i=panelPoint(b,grid,0,.5,993,brass,20),p=b.points[i]
+  const n=b.normals[i],weight=b.rig.slice(4*i,4*i+4)
+  const x=v(0,1,0).cross(n).normalize(),up=v().crossVectors(n,x)
+  const point=(u,y,z,rise)=>{
+    const pos=p.clone().addScaledVector(x,u).addScaledVector(up,y).addScaledVector(n,z)
+    const j=b.pin(pos,weight,0,1,b.flex,b.offset)
+    b.normals[j].copy(n).addScaledVector(x,u*rise).addScaledVector(up,y*rise).normalize()
+    b.paint(brass,.85+.013*y+.05*z)
+    b.metal(j,.45)
+    return j
+  }
+  let last
+  for(const [w,h,z,rise] of [[33,24,-6,.058],[31,23,2,.02],[26,17,2,-.02],[25,15,-5,-.05]]){
+    const row=[[-w,5-h],[6-w,-h],[w-6,-h],[w,5-h],[w,h-5],[w-6,h],[6-w,h],[-w,h-5]]
+      .map(([u,y])=>point(u,y,z,rise))
+    if(last)b.join(last,row)
+    last=row
+  }
+  const hook=point(-30,-3,3,0)
+  b.fan([i,hook,point(5,-3,4,0),point(15,1,1,0),point(6,3,4,0),point(-30,3,3,0),hook])
+}
+
 // Turn the pocket round the hip, out of the path of a high knee. The
 // mouth stays on the belt while the lower leather rides on the thigh.
 function toolPouch(b,c,s){
+  if(b.hero)c=scale(c,.8)
   const dark=scale(c,.66),tab=scale(c,1.21)
   const start=b.points.length
   const at=(u,y,d)=>{
     const top=Math.max(0,(y-850)/150)**2
     return [s*(212-60*top+.53*u+.848*d),y,104-32*top-.848*u+.53*d]
   }
-  const row=(y,w,d,z,color=c)=>ring(b.count(12,8,4),(u,v)=>
+  const row=(y,w,d,z,color=c)=>ring(b.hasPack?10:b.count(12,8,4),(u,v)=>
     b.add(hip,color,...at(s*w*signed(u,.64),y,z+d*signed(v,.64))))
   Form.prototype.loft.call(b,[
     row(832,35,21,0,dark),row(845,50,31,0),row(882,58,36,0),
@@ -402,9 +460,14 @@ function toolPouch(b,c,s){
     row(882,38,10,34,dark),row(892,47,14,32,tab),row(934,49,15,31,tab),row(945,47,11,30,dark)
   ])
   if(!b.far){
-    for(const u of [-28,28])b.ball(hip,brass,...at(u,919,43),5,5,5,6)
+    for(const u of [-28,28]){
+      // A low rivet needs one shallow cap, even on close inspection.
+      if(b.hero&&(!b.tucked||b.hasPack))b.tube(hip,brass,[at(u,919,39),at(u,919,48)],5)
+      else b.ball(hip,brass,...at(u,919,43),5,5,5,6)
+    }
     b.tube(hip,dark,[at(-21,938,36),at(-20,979,29),at(-19,1003,21)],10)
   }
+  if(b.hero)pouchTrim(b,c,at)
   // Below the spine blend each point is already pinned to the hips.
   // Give the flap, rivets and bag the same falloff, up to 26% at the base.
   const thigh=b.joints[s>0?'LeftUpLeg':'RightUpLeg']
@@ -428,6 +491,7 @@ function toolPouch(b,c,s){
     out.applyAxisAngle(up,-.57)
   }
   const mount={origin,right,up,out,weights:b.skin(hip,...seat)}
+  if(b.hero)return tool(b,s,mount)
   const tube=(color,points,radius,n=6)=>b.tube(hip,color,points,radius,n,mount)
   tube(s>0?steel:leather,[[0,0,0],[0,154,0]],11)
   if(s>0){
@@ -447,15 +511,18 @@ const gear={
     b.box(chest,leather,-121,1335,186,182,49,61,.12,0,-.11)
   },
   toolRig(b,c){
+    if(b.hero)c=scale(c,.86)
     // A tucked shirt ends inside the waistband. Fit the belt over its
     // loops instead of sewing the lower two rows to that buried hem.
     if(b.tucked)b.loft(hip,c,[
       [969,171,119,0,0,scale(c,.6)],[974,178,130],[1012,173,131],
       [1025,168,125],[1029,161,115,0,0,scale(c,.7)]
     ],26,.95,0)
+    else if(b.hero&&b.outer?.grid&&b.outer.ys?.[0]<962&&!b.underVest)outerBelt(b,c,b.outer.grid)
     else if(b.outer?.grid)for(const q of [0,1])sew(b,b.outer.grid,c,
       [[964,0,1,4,scale(c,.6)],[971,0,1,8],[1013,0,1,8],[1021,0,1,5,scale(c,.7)]],q)
     else b.loft(hip,c,[[961,192,156],[1021,189,153]],16,.8,0)
+    if(b.hero&&b.tucked)toolBelt(b,c)
     for(const s of both)toolPouch(b,c,s)
   },
   badgePass(b,c){
@@ -554,8 +621,11 @@ const gear={
 }
 export const luggage=Object.fromEntries(Object.entries({...packs,...bags,...gear})
   .map(([id,draw])=>[id,(b,g)=>{
+    // These loads already share one mount, with flexible shoulder
+    // straps. A depth cutoff would also pin part of each strap.
+    if(b.hero&&trailPacks.has(id))return trailPack(b,id,g.color)
     const start=b.rig.length
     draw(b,g.color)
     if(id.endsWith('Shield'))attach(b,start,arm)
-    else if(Object.hasOwn(packs,id))attach(b,start,'Spine02','Spine01',.78,true)
+    else if(Object.hasOwn(packs,id))attach(b,b.frameStart??start,'Spine02','Spine01',.78,true)
   }]))

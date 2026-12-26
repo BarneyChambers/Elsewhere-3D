@@ -1,6 +1,7 @@
 import {Form,mix,ring,signed} from '../infected-form.js'
 import {printPanel} from './fabric.js'
 import {tint,limit} from './tailor.js'
+import {ankleTrim,tread,vampTrim,crossedLaces} from './work-boot.js'
 
 const flex=(x,a,b)=>limit((x-a)/(b-a))
 const steel=0x96928c
@@ -63,12 +64,14 @@ export function lastMesh(b,g,s,shape,skin,sole){
     return
   }
   const n=12
-  const knots=last.filter((_,i)=>![3,5,12].includes(i))
+  const fitted=b.hero&&g.id==='workBoots'&&!skin
+  const knots=fitted?last:last.filter((_,i)=>![3,5,12].includes(i))
   const loft=(bands,caps=3)=>Form.prototype.loft.call(b,bands,caps)
   const spring=f=>Math.max(0,(f-.764)*58)+Math.max(0,(.071-f)*61)
   const base=f=>soleHeight+spring(f)
   const centre=(f,k)=>x-s*width*(k+(long?.045*flex(f,.73,1):0))
-  if(!skin){
+  if(fitted)tread(b,j,c,last,width,centre,at,spring,soleHeight)
+  else if(!skin){
     const rows=knots.map(([f,breadth,,shift])=>ring(n,(sin,cos)=>{
       const heel=1-flex(f,.23,.38),toe=flex(f,.4,.62)
       const bevel=1-.055*Math.abs(cos)
@@ -86,7 +89,7 @@ export function lastMesh(b,g,s,shape,skin,sole){
     const crown=ankle*high
     const y=base(f)+(cos>=0?crown*cos**.78:Math.max(-soleHeight*.39,cos*12))
     const dark=cos<.24?.68:1
-    return b.add(j,c,a,y,at(f),dark)
+    return b.add(j,c,a,y,at(f),fitted?dark*(.83-.19*flex(f,.76,.9)):dark)
   }))
   loft(vamp)
   if(skin)return
@@ -109,7 +112,8 @@ export function lastMesh(b,g,s,shape,skin,sole){
       [top-(b.cuff?4:0),neck+(tall?8:3),tall?81:69,x,tall?9:3,b.cuff?shade:c])
   }
   const rows=b.cuff?fittedShaft(b,calf,c,path,.92):b.loft(calf,c,path,16,.92)
-  if(tall&&['steel','lace'].includes(kind)){
+  if(fitted)ankleTrim(b,calf,c,x,top,path)
+  else if(tall&&['steel','lace'].includes(kind)){
     rows.forEach((row,r)=>row.forEach((i,k)=>{
       // Keep the back of the boot free of eyelets.
       const angle=2*Math.PI*k/row.length
@@ -121,6 +125,11 @@ export function lastMesh(b,g,s,shape,skin,sole){
   if(b.far)return
   const [rim,radius,deep,,z=0]=path.at(-1)
   if(!b.cuff)b.loft(calf,shade,[[rim-8,radius+1,deep+2,x,z],[rim-2,radius+2,deep+2,x,z],[rim+1,radius,deep,x,z]],14,.91,0)
+  if(fitted){
+    vampTrim(b,j,c,ankle,last,width,centre,base,at)
+    crossedLaces(b,j,base,at,width,ankle,centre)
+    return
+  }
   if(kind==='steel'){
     const cap=knots.filter(([t])=>t>.72).map(([f,w,h,d])=>ring(n,(a,y)=>
       b.add(j,tint(c,.74),centre(f,d)+signed(a,.88)*width*w*.985,base(f)+Math.max(0,y)**.78*(ankle*h+1.4),at(f)+1)))

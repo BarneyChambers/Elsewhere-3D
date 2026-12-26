@@ -1,6 +1,8 @@
 import {tint} from './tailor.js'
 import {bone,onSide,sides} from './patterns.js'
 import {attach} from './luggage.js'
+import {featherWings} from './plumage.js'
+import {bell,bells,jesterHat} from './costume-bells.js'
 
 const skull='Head',hips='Hips',chest='Spine02'
 const ink=0x211f26,ivory=0xffefd2,pink=0xe7a3ab,gold=0xe6b048,pearl=0xfaf5e9,
@@ -18,12 +20,6 @@ function loop(b,j,c,x,y,z,w,h,r,n=14){
     const t=2*Math.PI*i/count
     return [x+w*Math.sin(t),y+h*Math.cos(t),z]
   }),r)
-}
-function bell(b,j,x,y,z,r){
-  b.ball(j,gold,x,y,z,r,r,r,8)
-  if(!b.close)return
-  b.loft(j,0xffda70,[[y-4,r+1,r+1,x,z],[y+3,r+1,r+1,x,z]],10,1,0)
-  b.ball(j,leather,x,y-r*.47,z+r*.86,r*.21,r*.27,r*.12,6)
 }
 function bunnyEars(b,c){
   band(b,c)
@@ -151,25 +147,6 @@ function laurel(b,c){
     }
   }
 }
-function jesterHat(b,c){
-  const alt=0x63387e
-  b.loft(skull,c,[[1655,105,131,0,-12],[1747,113,132,0,-11],[1794,77,87]],16)
-  b.loft(skull,gold,[[1654,111,126],[1675,108,132]],16,.84,0)
-  for(const s of sides){
-    const col=s===1?alt:c
-    b.loft(skull,col,[[1721,68,88,58*s],[1807,65,76,105*s],[1855,44,48,132*s],
-      [1872,23,27,181*s]],11)
-    b.flex=.38
-    b.loft(skull,col,[[1763,6,7,236*s],[1811,21,21,227*s],[1864,37,38,193*s],[1881,21,24,151*s]],10)
-    b.ball(skull,col,s*163,1852,0,43,38,42,8)
-    bell(b,skull,s*237,1741,0,26)
-    b.flex=0
-  }
-  b.loft(skull,alt,[[1747,73,71,0,-44],[1843,57,62,0,-41],[1901,40,41,3,12],
-    [1911,11,17,27,86]],10)
-  bell(b,skull,27,1892,97,23)
-  if(b.close)for(let i=-2;i<=2;i++)b.box(skull,ivory,42*i,1697,122-i*i*8,28,28,9,0,i*.31,.79)
-}
 function dinosaurHead(b,c){
   const dark=tint(c,.54)
   b.loft(skull,c,[[1498,129,137,0,-15],[1582,168,173,0,6],
@@ -255,17 +232,6 @@ function dinoClaws(b,c){
     }
   }
 }
-function bells(b,c){
-  b.loft(chest,c,[[1402,163,129],[1454,90,97],[1476,74,84]],16,.85)
-  const n=b.far?6:12
-  for(let i=0;i<n;i++){
-    const a=i*Math.PI*2/n
-    const at=(u,y,r,d)=>[r*Math.sin(u),y,d*Math.cos(u)]
-    const tip=at(a,1330,202,164)
-    b.patch(chest,i%2?0x673e83:c,[at(a-.32,1415,157,127),at(a+.32,1415,157,127),tip])
-    if(!b.far)bell(b,chest,...tip,15)
-  }
-}
 
 // Looped tails are anchored at the sacrum. Sway increases towards the
 // tip so the attachment follows the hips in a roll or fall.
@@ -317,31 +283,6 @@ function rescueFloat(b,c){
   b.box(chest,pearl,-5,1180,-264,98,29,8,0,0,.55)
   b.box(chest,pearl,-5,1180,-264,29,98,8,0,0,.55)
   attach(b,mark,'Spine01')
-}
-function featherWings(b,c){
-  const mark=b.rig.length
-  b.box(chest,gold,0,1324,-123,153,124,66)
-  for(const s of sides){
-    const spine=[[0,1255,-141],[154*s,1430,-193],[293*s,1663,-224],[451*s,1762,-267]]
-    b.tube(chest,tint(c,.83),spine,51,10)
-    b.loft(chest,c,[[992,41,37,s*131,-183],[1156,134,74,s*174,-188],
-      [1420,177,97,s*234,-222],[1628,122,83,s*326,-252],[1778,37,31,s*434,-269]],14)
-    // Long flight feathers, then shorter overlapping coverts. Each
-    // pointed vane has a raised central ridge and a contrasting root.
-    for(let layer=0;layer<(b.far?1:2);layer++){
-      const n=b.count(11,8,5)-2*layer
-      for(let i=0;i<n;i++){
-        const f=i/(n-1),root=(92+290*f)*s,tip=(266+356*f-121*layer)*s
-        const y=1237+527*f,end=y-(389-138*f-131*layer),z=-235+layer*92-61*f
-        const mid=(tip+root)*.5,shade=tint(c,.84+f*.13+.046*(i%2))
-        b.flex=.12+f*.26
-        b.loft(chest,shade,[[end,5,5,tip,z-52],[end+83,42,23,tip-20*s,z-41],
-          [(y+end)*.5,56,33,mid+37*s,z-28],[y-19,61,37,root,z],[y+28,41,25,root-7*s,z]],8)
-        if(b.close)b.tube(chest,tint(c,1.12),[[root,y,z+32],[mid+36*s,(y+end)*.5,z+7],[tip,end+34,z-36]],4)
-      }
-    }
-  }
-  attach(b,mark,'Spine01','Spine',.69)
 }
 
 const props={bunnyEars,bunnyTail,moustache,handcuffs,nunVeil,devilHorns,devilTail,

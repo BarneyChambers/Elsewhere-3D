@@ -80,6 +80,36 @@ test('the trace uses the actor’s station deck without spending any navigation 
   assert.equal(trace.sample(g).path.cost,null)
 })
 
+test('an uncertain look, confirmed pursuit and committed swipe are distinct readings',()=>{
+  const g=world({mode:'survival'},flat())
+  const z=Object.assign(infected('trace',[0,0],g.seedInt),{yaw:0,dormant:true,sight:0})
+  const trace=new PursuitTrace(z.id)
+  Object.assign(g,{p:[0,-27],y:0,ready:true,volume:0,rain:0,clock:720,torch:false,enemies:[z]})
+  g.horde.cooldown=99
+  let hit
+  g.bite=()=>{hit=g.time}
+  const tick=()=>{
+    g.time+=1/60;g.horde.update(1/60)
+    return trace.sample(g)
+  }
+  const first=tick()
+  assert.equal(first.target.kind,'idle')
+  assert.equal(first.focus.age,0)
+  assert.ok(first.focus.amount>0&&first.glance.remaining>0)
+  assert.notEqual(first.focus.p,z.focus.p)
+  assert.equal(first.seenAgo,undefined)
+  for(let i=0;i<90&&!z.see;i++)tick()
+  assert.equal(trace.rows.at(-1).seenAgo,0)
+  g.p=[0,z.p[1]-.96];z.sight=0
+  for(let i=0;i<60;i++)tick()
+  const attack=trace.rows.filter(s=>s.swing?.number===1)
+  assert.deepEqual([...new Set(attack.map(s=>s.swing.phase))],['track','plant','rake','recover'])
+  assert.equal(attack.find(s=>s.swing.untilContact<=0).at,hit)
+  assert.ok(Math.abs(attack[0].at+attack[0].swing.untilContact-hit)<1/60)
+  assert.deepEqual(first.focus.p,[0,-27])
+  assert.equal(first.yaw,0)
+})
+
 test('a selector keeps a bounded detached history over removal and guards world changes',()=>{
   const g=world(),z=infected('track',[0,-10],1,true),trace=new PursuitTrace(z.id,3)
   g.enemies=[infected('other',[11,-1],1,true),z]

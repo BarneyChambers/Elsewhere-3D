@@ -1,6 +1,8 @@
 import {strikeBonus} from './skills.js'
 import {strikeWindow} from './window-repair.js'
 import {crawling,arms,legs,leftArm,leftLeg,trunk} from './injury.js'
+import {contactBuild} from './swipe-contact.js'
+import {contact} from './infected-motion.js'
 import {cuttingEdge,exposedLimb,raiderChest} from './raider-injury.js'
 import {raiderRay} from './raider-hit.js'
 import {blades,weaponMove} from './melee-kit.js'
@@ -56,12 +58,29 @@ function guardMark(g,a,kind){
 }
 function mark(g,z,kind){
   if(g.raids?.actors.get(z.id)===z)return guardMark(g,z,kind)
-  if(crawling(z))return {p:add(z.p,facing(z.yaw),.24),y:floor(g,z)+.38*z.scale}
-  const y=floor(g,z)+(z.model%4===2?1.13:1.23)*z.scale
-  // From a low stance the same weapon meets the waist rather than
-  // reaching up above the survivor's head to strike the chest.
-  const low=g.crouch&&g.equip.blade?.315:0
-  return {p:add(z.p,unit(sub(g.p,z.p)),.079*z.scale),y:clamp(y,g.y+.96,g.y+1.474)-low}
+  if(z.ragdoll){
+    // A live knockdown can roll or fall away from its hip origin.
+    // Take the nearer end of the spine, including on a raised deck.
+    const [hip,chest]=z.ragdoll.joints
+    const near=p=>(p.x-g.p[0])**2+(p.z-g.p[1])**2+(p.y-g.y-1)**2
+    const joint=near(hip)<near(chest)?hip:chest
+    return {p:[joint.x,joint.z],y:joint.y+.114*z.scale}
+  }
+  const base=floor(g,z),toward=unit(sub(g.p,z.p))
+  if(crawling(z)){
+    const forward=facing(z.yaw),front=clamp(dot(forward,toward))
+    return {p:add(z.p,forward,(.05+.25*front)*z.scale),y:base+(.37+.11*front)*z.scale}
+  }
+  const dip=z.attack?smooth(1-Math.abs(1-z.attack-contact)/.25):0
+  const low=g.crouch?(g.equip.blade&&kind!=='shove'?.29:.158):0
+  const {chest,face}=contactBuild(z)
+  const y=base+(chest-dip*.09-low)*z.scale
+  // Below the survivor on a flight, a stooped head can be nearer
+  // than the breastbone. Only follow it if it faces the approach.
+  const down=smooth((g.y-base-.32)/.25)
+  const brow=down?down*Math.max(0,face.z-.079)*clamp(dot(facing(z.yaw),toward))*.47:0
+  const point=add(z.p,toward,(.079+.057*dip+brow)*z.scale)
+  return {p:point,y:clamp(y,g.y+(g.crouch?.68:.79),g.y+(g.crouch?1.447:1.474))}
 }
 function candidates(g,yaw,r,cone,preferred,kind){
   const u=facing(yaw),out=[]
@@ -72,8 +91,16 @@ function candidates(g,yaw,r,cone,preferred,kind){
     const delta=sub(z.p,g.p),d=Math.hypot(...delta),front=dot(delta,u)/(d||1)
     if(front<cone)return
     const point=mark(g,z,kind),origin=g.y+(g.crouch?.94:1.26)
+    const prone=crawling(z)||z.ragdoll
+    if(prone){
+      // A low step can put a crawler below the palms. Count the usable
+      // tool length, never the stowed blade during a two-handed shove.
+      const length=blades[g.equip.blade]?.length??(g.equip.blade?907:0)
+      const bottom=kind==='shove'?.35:length?.38-length*.0006:.238
+      if(point.y-g.y<bottom||point.y-g.y>1.61||dist2(point.p,g.p)>r*r)return
+    }
     if(g.space.cast(g.p,origin,z.p,point.y,.069)<.997)return
-    if(point.part&&point.p!==z.p&&g.space.cast(g.p,origin,point.p,point.y,.069)<.997)return
+    if((point.part||prone)&&point.p!==z.p&&g.space.cast(g.p,origin,point.p,point.y,.069)<.997)return
     const score=d+.91*(1-front)+Math.abs(dy)*.57-(z.attack>.46?.19:0)-(z===preferred?.17:0)
     out.push({z,d,score,point})
   }
@@ -82,10 +109,10 @@ function candidates(g,yaw,r,cone,preferred,kind){
   return out.sort((a,b)=>a.score-b.score)
 }
 
-function recoil(g,z,move,side,power){
+function recoil(g,z,move,side,power,point=z.p){
   const at=g.time,pause=move.hold,length=move.stun
   z.reaction={at,pause,length,side,push:move.push*power}
-  z.push=unit(sub(z.p,g.p))
+  z.push=unit(sub(point,g.p))
   z.stagger=pause+length;z.wait=z.stagger+.14;z.attack=0;z.stuck=0
 }
 // The integral of an ease-out curve, fed into the normal collision sweep.
@@ -97,6 +124,7 @@ export function recoilDistance(reaction,t,dt){
   return reaction.push*(left(age-dt)-left(age))
 }
 
+export const guardCost=Object.freeze({parry:4,guard:14})
 export class Melee{
   constructor(){this.reset()}
   reset(g){
@@ -141,6 +169,30 @@ export class Melee{
     // Steer the body only. Moving the mouse stays one-to-one and the next
     // swing can address a different target without dragging the camera.
     if(!a.checked){
+      // A staggered target can be out of reach when the shove begins
+      // and close the gap while the survivor raises their palms. Use
+      // only the remaining part of the step and never pull a retreat
+      // forward. The impact still needs a clear, in-range target.
+      if(a.kind==='shove'&&!a.foe&&!input.s&&a.previous>0&&a.previous<a.move.hit){
+        const target=candidates(g,a.yaw,a.reach+.825,.84,null,a.kind)[0]
+        // Use two visible samples of the same body. A stationary foe
+        // beyond the usual step budget must never pull us forward.
+        const closing=target&&a.approach?.z===target.z&&dt>0?(a.approach.d-target.d)/dt:0
+        const lead=clamp(closing*Math.min(.065,a.move.hit-a.previous),0,.27)
+        a.approach=target
+        if(target&&target.d<=a.reach+.555+lead){
+          a.foe=target.z
+          a.late=a.previous
+          a.budget=clamp(target.d-a.reach,0,.23)
+          a.approach=undefined
+        }
+      }
+      if(a.late){
+        const plant=t=>smooth((Math.min(t,a.move.hit+a.move.hold)-a.late)/.11)
+        const elapsed=g.time-a.start
+        // Never catch up a step that retreat, a wall or water denied.
+        a.plant=plant(elapsed)-plant(elapsed-dt)
+      }
       if(a.foe&&a.foe.hp>0){
         const yaw=heading(sub(a.foe.p,g.p))
         a.yaw+=clamp(turn(a.yaw,yaw),-dt*4,dt*4)
@@ -191,7 +243,8 @@ export class Melee{
     const front=dot(delta,u)
     if(!a.checked&&!input.s&&a.budget>0){
       const reach=t=>smooth(t/a.move.hit)
-      const step=Math.min(a.budget*(reach(a.age)-reach(a.previous)),d-a.reach-front)
+      const travel=a.budget*(a.plant??(reach(a.age)-reach(a.previous)))
+      const step=Math.min(travel,d-a.reach-front)
       if(step>0){
         const q=add(g.p,u,step)
         if(!g.space.water(q)&&Math.abs(g.space.ground(q,g.y)-g.y)<.318){
@@ -205,14 +258,20 @@ export class Melee{
   }
   impact(g){
     const a=this.active
-    if(!a||a.checked||a.age<a.move.hit)return
+    if(!a||a.checked||!a.pause&&a.age<a.move.hit)return
     a.checked=true
     const {kind,move}=a,shove=kind==='shove',blade=!!move.clip,sweep=kind==='hook'||blade
     // Test again at the contact frame. A doorway can close, another infected
     // can step in front, or the original target can already be down.
     const targets=candidates(g,g.yaw,a.reach+(shove?.238:a.style?.052:.126),move.cone??(shove?.273:sweep?.459:.726),a.foe,kind)
     if(!targets.length){
-      if(strikeWindow(g,a.reach+.159))a.pause=move.hold
+      if(!a.pause&&strikeWindow(g,a.reach+.159))a.pause=move.hold
+      // A late shove meets a moving body. The hands stay extended for
+      // the clip's existing hold, including a tick that just began with
+      // the target outside reach. Never repeat damage or a pane strike.
+      else if(shove&&a.late&&a.foe.hp>0&&(!a.pause||a.age<=move.hit+1e-9)){
+        a.pause=move.hold;a.age=move.hit;a.checked=false
+      }
       return
     }
     const z=targets[0].z
@@ -228,33 +287,41 @@ export class Melee{
           part:targets[i].point.part,weapon:blade?g.equip.blade:undefined})
         continue
       }
-      g.horde.hurt(target,power,1,null,true)
+      g.horde.hurt(target,power,1,null,targets[i])
       if(!g.serverReplica)recoil(g,target,move,move.hand,i===0?1:shove?.81:.48)
     }
     this.event={...a.point,at:g.time,kind,side:move.hand,hits,down:z.hp<=0,weapon:a.style?g.equip.blade:null}
-    if(a.style)g.sound('meleeHit',z.p,.81+.16*a.style.mass)
-    else g.sound(shove?'shove':blade?'clang':sweep||kind==='counter'?'heavy':'strike',z.p,kind==='jab'?.87:1)
-    g.horde.hear(g.p,shove||sweep?16:11)
+    const y=floor(g,z)
+    if(a.style)g.sound('meleeHit',a.point.p,.81+.16*a.style.mass,y)
+    else g.sound(shove?'shove':blade?'clang':sweep||kind==='counter'?'heavy':'strike',a.point.p,kind==='jab'?.87:1,y)
+    g.horde.hear(a.point.p,shove||sweep?16:11,1,false,y)
   }
-  block(g,z){
-    if(!g.focus||this.guardSince===null||g.stagger||g.equip.gun||g.attack>.18||
-       dot(unit(sub(z.p,g.p)),facing(g.camYaw))<.352)return false
+  // Classify the actual attempt before the attack adds stagger or a
+  // wound. The HUD gets this outcome even on an authoritative server.
+  guardContact(g,z,point=z.p){
+    if(!g.focus||this.guardSince===null||g.equip.gun)return 'bite'
+    if(g.stagger)return 'biteStun'
+    if(g.attack>.18)return 'biteStrike'
+    if(dot(unit(sub(point,g.p)),facing(g.camYaw))<.352)return 'biteFlank'
     const age=g.time-this.guardSince
-    if(age<.044)return false
-    const timed=age<.255&&g.time>=this.nextParry
-    const cost=timed?4:14
-    if(g.stamina<cost)return false
-    g.stamina-=cost
-    const side=turn(g.camYaw,heading(sub(z.p,g.p)))<0?1:-1
+    if(age<.044)return 'biteLate'
+    const kind=age<.255&&g.time>=this.nextParry?'parry':'guard'
+    return g.stamina<guardCost[kind]?'biteSpent':kind
+  }
+  block(g,z,kind=this.guardContact(g,z),point=z.p){
+    if(kind!=='parry'&&kind!=='guard')return false
+    const timed=kind==='parry'
+    g.stamina-=guardCost[kind]
+    const side=turn(g.camYaw,heading(sub(point,g.p)))<0?1:-1
     if(timed){
       this.nextParry=g.time+.618
       this.counter={foe:z,until:g.time+.617}
       g.train('fight',.33)
     }
-    const kind=timed?'parry':'guard'
-    recoil(g,z,{hold:.027,stun:timed?.49:.271,push:timed?.19:.117},side,1)
-    this.event={kind,side,p:add(g.p,unit(sub(z.p,g.p)),.363),y:g.y+(g.crouch?1.02:1.39),at:g.time}
-    g.sound(g.equip.blade?'clang':kind,z.p)
+    recoil(g,z,{hold:.027,stun:timed?.49:.271,push:timed?.19:.117},side,1,point)
+    this.event={kind,side,p:add(g.p,z.push,.363),y:g.y+(g.crouch?1.02:1.39),at:g.time}
+    g.sound(g.equip.blade?'clang':kind,this.event.p,1,g.y)
+    g.horde.hear(this.event.p,g.equip.blade?14:timed?10:7,.68)
     return true
   }
 }

@@ -1,7 +1,5 @@
 import {Quaternion as Q,Vector3 as V,Euler} from 'three'
 import {clamp,turn,mix,decay} from './geo.js'
-import {palmSocket,reach} from './grip.js'
-import {Contact} from './field-pose.js'
 import {blades} from './melee-kit.js'
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
@@ -48,6 +46,7 @@ function source(actor,name){
   let hip,root
   for(const track of clip.tracks){
     const bone=actor.root.getObjectByName(track.name.split('.')[0])
+    if(/Arm|Hand/.test(bone.name))continue
     const curve=track.createInterpolant()
     if(track.name==='Hips.position')root=curve
     else if(bone===actor.hips)hip=curve
@@ -56,26 +55,23 @@ function source(actor,name){
   return {duration:clip.duration,root,hip,legs,body}
 }
 function arm(actor,side){
-  const bone=n=>actor.root.getObjectByName((side>0?'Left':'Right')+n)
-  const sk=actor.mesh.skeleton,hand=bone('Hand')
-  const bind=sk.boneInverses[sk.bones.indexOf(hand)]
-  const {a,c}=palmSocket(actor.name,-side)
-  return {side,upper:bone('Arm'),elbow:bone('ForeArm'),hand,
-    axis:a.transformDirection(bind),palm:c.multiplyScalar(side).transformDirection(bind),
-    length:actor.name==='female-mechanic'?.096:.111}
+  const solver=side>0?actor.weaponHands.left:actor.weaponHands.right
+  const {upper,wrist,hand}=solver.arm
+  return {side,solver,upper,elbow:wrist,hand,axis:solver.axis,palm:solver.inward,
+    length:solver.span+.027,goal:new V()}
 }
 function phase(a){
   const move=a.move
   const wind=clamp(a.age/move.hit)
   const recover=clamp((a.age-move.hit)/(move.end-move.hit))
   const hook=a.kind==='hook',shove=a.kind==='shove'
-  const coil=Math.sin(Math.PI*clamp(wind/.769))
-  const drive=smooth((wind-.286)/.714)*(1-smooth((recover-.063)/.642))
+  const coil=Math.sin(Math.PI*smooth(wind/.733))
+  const drive=smooth((wind-.091)/.909)*(1-smooth((recover-.063)/.642))
   const follow=Math.sin(Math.PI*clamp(recover/.639))
   // Each source holds its extended arm for a different length of time.
   // Map both peaks to the exact same instant the simulation tests contact.
   const peak=move.hand<0?.292:.258
-  const retime=wind<1?.141*smooth(wind/.357)+(peak-.141)*smooth((wind-.357)/.643):
+  const retime=wind<1?peak*mix(wind,smooth(wind),.26):
     peak+(.985-peak)*smooth(recover/.885)
   return {hook,shove,wind,recover,coil,drive,follow,at:shove?0:retime}
 }
@@ -91,7 +87,7 @@ export class FightPose{
     this.center=actor.name==='hiker'?-.047:actor.name==='fisherman'?-.063:-.043
     this.reset()
   }
-  reset(){this.beat=this.plant=null;this.strength=0}
+  reset(){this.beat=this.plant=null;this.guard=this.raised=this.strength=0}
   // Match the line of pelvis, chest and eyes in the survivor's frame.
   // Retargeted clips otherwise cant the hips backwards by nearly 30 degrees.
   balance(actor,g,natural,weight,lean){
@@ -111,6 +107,31 @@ export class FightPose{
       for(const [i,leg] of actor.feet.legs.entries())this.heel[i].sub(at(leg.boot)).y=0
       this.plant={step:g.melee?.active?.step||0,weight:natural,wind,recover}
     }
+    if(this.beat&&(actor.crouch>.001||actor.treads)){
+      // The crouch sample puts the pelvis well behind the feet. Move
+      // over the planted foot to meet a distant target, then sit back.
+      const point=g.melee.active.point
+      const distance=point?Math.hypot(point.p[0]-g.p[0],point.p[1]-g.p[1]):.82
+      // Both hands reach down together on a low push. Shift the weight
+      // earlier, without lifting the pelvis away from the lower target.
+      const low=shove?this.beat.low:0
+      const reach=smooth((distance-.42+.132*low)/.377)*drive*weight*(1-actor.move)
+      const lunge=reach*actor.crouch
+      const rise=point?smooth((point.y-g.y-1.06)/.313):0
+      const short=actor.name==='female-mechanic'
+      const slide=((shove?.224:.177)+(short?.103:.028)*rise)*lunge
+      // The authored forward plant is suppressed on steps. Reach over
+      // the stair stance without shifting a boot off its chosen tread.
+      const stair=actor.treads?.amount||0
+      hips.position.z+=slide+stair*reach*(1-actor.crouch)*(shove?.184:.081)
+      hips.position.y+=(.081*(1-low)+(short?.28:.139)*rise)*lunge
+      if(!this.plant){
+        this.plant={step:0,weight:0,wind,recover}
+        for(const foot of this.heel)foot.set(0,0,0)
+      }
+      const hold=local(0,0,-slide)
+      for(const foot of this.heel)foot.add(hold)
+    }
     const upper=at(chest).sub(at(lowerBack))
     const sway=upper.dot(local(1,0,0))/.276
     turnJoint(lowerBack,unitRotation(upper,local(clamp(sway,-.193,.193),1,.208+lean+actor.crouch*.231),weight))
@@ -121,22 +142,28 @@ export class FightPose{
       turnJoint(lowerBack,new Q().setFromAxisAngle(local(0,1,0),yaw*drive*weight))
     }
     const face=at(this.look).sub(at(head))
-    const yaw=clamp(turn(g.yaw,g.camYaw),-.57,.57)*(this.beat?.17:.76)
+    const yaw=clamp(this.beat?turn(g.yaw,g.camYaw):actor.look,-.57,.57)*(this.beat?.17:.76)
     const tilt=clamp((g.pitch-.13)*.47,-.19,.35)
-    const aim=local(-Math.sin(yaw),-.12-tilt,Math.cos(yaw))
+    const aim=local(-Math.sin(yaw),-.12-tilt-(this.beat?.low||0)*drive*.55,Math.cos(yaw))
     const align=unitRotation(face,aim,weight*.97)
     const half=new Q().slerp(align,.5)
     turnJoint(this.neck,half)
     this.neck.updateWorldMatrix(true,false)
     turnJoint(head,half)
   }
-  fit(actor,g){
-    this.reset()
+  fit(actor,g,dt){
     const a=g.melee?.active
-    let weight=actor.brace
-    if(!g.melee&&g.attack||weight<.001||g.interaction||g.seat||g.vault||g.evading||g.air||g.swimming)return
+    if(!g.melee&&g.attack||actor.brace<.001||g.interaction||g.seat||g.vault||g.evading||g.air||g.swimming){
+      this.reset()
+      return
+    }
+    this.plant=null
+    // Let the elbows gather before the fists arrive at the cheekbones.
+    // Only filter the displayed guard. A live strike owns its timing.
+    const high=g.focus&&!g.equip.gun?1:0
+    this.raised=decay(this.raised,high,18,dt)
+    const weight=this.guard=a?Math.max(this.guard,smooth(a.age/(a.move.hit*.754))):decay(this.guard,actor.brace,16,dt)
     const beat=this.beat=a?phase(a):null
-    if(a)weight=Math.max(weight,smooth(a.age/(a.move.hit*.814)))
     const src=a?.move.hand<0?this.right:this.left
     const at=(beat?.at||0)*src.duration
     const natural=clamp(1-actor.move*.913)*(1-actor.crouch)*(actor.treads?0:1)
@@ -165,14 +192,18 @@ export class FightPose{
     let swivel=0,lean=.057+.012*breath-recoil*.171
     if(beat){
       const {drive,coil,follow,hook,shove}=beat
+      // Drop over the planted feet to reach a crawler or fallen body.
+      // The same descent rolls a pushing hand palm-down at contact.
+      beat.low=a.point?smooth((g.y+1.02-a.point.y)/.451):0
+      const drop=beat.low*drive*(1-actor.crouch*.68)
       swivel=side*(coil*(hook?.375:.146)-drive*(hook?.361:.107)-follow*(hook?.417:.09))
-      lean+=drive*(shove?.213:.117)-coil*(hook?.04:.091)+follow*.052
-      hips.position.y-=weight*(coil*(hook?.073:.037)+drive*.012+follow*.024)
+      lean+=drive*(shove?.213:.117)-coil*(hook?.04:.091)+follow*.052+.68*drop
+      hips.position.y-=weight*(coil*(hook?.073:.037)+drive*.012+follow*.024+.186*drop)
     }
     this.strength=weight
     lowerBack.rotateY(swivel*.615*weight)
     chest.rotateY(swivel*.385*weight)
-    head.rotateY((-swivel*.811-clamp(turn(g.yaw,g.camYaw),-.55,.55)*.28)*weight)
+    head.rotateY((-swivel*.811-clamp(beat?turn(g.yaw,g.camYaw):actor.look,-.55,.55)*.28)*weight)
     chest.rotateZ((recoil*(block?.side||0)*.103+.015*Math.sin(actor.breath*.57))*weight)
     hips.position.y+=weight*(.006*breath-.018*recoil)
     this.balance(actor,g,natural,weight,lean)
@@ -180,8 +211,16 @@ export class FightPose{
   // Advance the lead boot on the approach, then let the trailing boot
   // recover. The existing foot solver still owns ground and stair contact.
   sole(leg,actor,target){
-    if(!this.plant)return
+    if(!this.plant||actor.treads)return
     const {step,weight,wind,recover}=this.plant
+    // A deep strike drops the pelvis farther than a normal walking
+    // step. Keep the planted shoe on the measured floor as knees flex.
+    if(this.beat?.low||this.plant.low)target.y=Math.max(target.y,leg.shadow.y+leg.soleHeight+.004)
+    if(this.beat&&actor.crouch){
+      const flat=(1-actor.move)*actor.crouch*this.beat.drive
+      target.y=mix(target.y,leg.shadow.y+leg.soleHeight+.004,flat)
+      leg.shadow.opacity=Math.max(leg.shadow.opacity,flat)
+    }
     const left=!leg.offset
     const travel=Math.min(.165,step*.54)
     const lift=left?Math.sin(Math.PI*wind):Math.sin(Math.PI*clamp((recover-.09)/.756))
@@ -200,45 +239,47 @@ export class FightPose{
     if(w<.001)return
     const root=actor.root,head=pos(actor.head)
     const a=g.melee?.active,b=this.beat
-    const rotator=root.quaternion
-    const local=(x,y,z)=>new V(x,y,z).applyQuaternion(rotator)
+    const local=(x,y,z)=>new V(x,y,z).applyQuaternion(root.quaternion)
     const aimed=a?.point?new V(a.point.p[0]-g.p[0],a.point.y-g.y,a.point.p[1]-g.p[1]).add(root.position):null
-    for(const {side,upper,elbow,hand,axis,length,palm} of this.arms){
+    const entry=b&&b.wind<1?actor.weaponHands.entry||0:0
+    for(const {side,solver,goal,length} of this.arms){
       const swing=b&&(b.shove||side===a.move.hand)
       const front=side>0
       const intensity=swing?b.drive:0
-      const raised=g.focus&&!g.equip.gun
-      const rest=local(side*(raised?.136:.169),raised?-.021:front?-.071:-.103,front?.271:.173).add(head)
-      const current=pos(hand),goal=current.clone()
+      const raised=Math.max(this.raised,b?.drive||0)
+      // Set the wrists below the cheekbones. The knuckles extend above
+      // them. Keep the lead glove forward and the other by the jaw so
+      // both eyes can look down the line of travel while guarding.
+      const ready=front?mix(-.108,-.006,raised):mix(-.142,-.027,raised)
+      goal.set(side*mix(.163,.137,raised),ready+.012*actor.move*side*Math.sin(actor.phase),
+        front?.337:.224).applyQuaternion(root.quaternion).add(head)
+      let blend=w
       if(swing){
         const home=aimed?.clone()||local(0,(g.crouch?1.01:1.327)-g.pitch*.096,a.reach+.041).add(root.position)
-        const path=local(b.shove?side*.128:b.hook?b.coil*.179-b.follow*.211:side*.019,
-          b.hook?.052:b.shove?-.089:0,0)
+        const path=local(b.shove?side*(.128-.026*b.low):b.hook?-b.follow*.211:side*.012,b.hook?.016:b.shove?-.029:0,0)
         home.add(path)
-        // Give a hook a rounded path and keep the free hand high.
-        goal.lerp(rest,.487)
-        if(b.hook)goal.add(local(.229*b.coil,-.143*b.coil,-.065*b.coil))
+        if(b.shove){
+          const forward=local(0,0,1)
+          const reach=home.clone().sub(pos(solver.arm.upper)).dot(forward)
+          const limit=.227-.18*b.low
+          if(reach<limit)home.addScaledVector(forward,limit-reach)
+        }
+        goal.add(local(side*(b.hook?.167:.056)*b.coil,-.079*b.coil,-.055*b.coil))
         goal.lerp(home,intensity)
-      }else goal.lerp(rest,raised?.88:.686)
-      goal.lerp(current,1-w)
-      const away=b?.hook&&swing?.395:.106
-      const hint=local(side*away,b?.hook&&swing?-.106:-.386,-.116)
-      reach(upper,elbow,hand,goal,hint,w,(b?.shove?.047:length)*intensity*w)
-      const original=rot(hand)
-      const from=axis.clone().applyQuaternion(original)
-      const aligned=pos(hand).sub(pos(elbow)).normalize()
-      if(b?.shove)aligned.lerp(local(side*.128,.964,.228),smooth(intensity*1.33)).normalize()
-      // Keep the authored forearm roll, aligning only the wrist direction.
-      const correction=new Q().setFromUnitVectors(from,aligned)
-      const amount=w*(.412+.588*intensity)
-      const desired=new Q().slerp(correction,amount).multiply(original)
-      if(b?.shove){
-        const face=palm.clone().applyQuaternion(desired),front=local(0,0,1)
-        const twist=Math.atan2(aligned.dot(front.clone().crossVectors(face,front)),face.dot(front))
-        desired.premultiply(new Q().setFromAxisAngle(aligned,twist*intensity*w))
+        if(entry){
+          // The first strike from a lowered arm goes directly to the
+          // target. Later strikes begin at the already lifted guard.
+          const t=mix(b.wind,smooth(b.wind),.438),arc=4*t*(1-t)
+          const start=solver.start.clone().applyQuaternion(root.quaternion).add(root.position)
+          start.lerp(home,t).add(local(side*arc*(b.hook?.207:.044),.078*arc,.039*arc))
+          goal.lerp(start,entry)
+          blend=mix(w,smooth(b.wind/.456),entry)
+        }
       }
-      hand.quaternion.copy(rot(elbow).invert().multiply(desired)).normalize()
-      hand.updateMatrixWorld(true)
+      solver.fist(root,goal,length,intensity,b?.shove,swing&&b.hook,blend,b?.low)
+      const key=front?'x':'y'
+      const close=b?.shove?.11:.981+.176*intensity
+      actor.bend[key]=mix(actor.bend[key],close,w)
     }
   }
 }
@@ -265,8 +306,6 @@ const bump=(x,peak,end)=>smooth(x/peak)*(1-smooth((x-peak)/(end-peak)))
 class MeleePose{
   position=new V()
   rotation=new Q()
-  left=new Contact()
-  right=new Contact()
   angle=new Euler()
   inverse=new Q()
   mid=new V()
@@ -286,6 +325,7 @@ class MeleePose{
     const heavy=clamp(style.mass/2.6),saw=f==='saw',point=f==='thrust'||f==='stab'||f==='fist'
     const wind=a?clamp(a.age/a.move.hit):0
     const recover=a?clamp((a.age-a.move.hit)/(a.move.end-a.move.hit)):0
+    this.contact=a?.point?smooth((wind-.56)/.44)*(1-smooth(recover/.22)):0
     const reverse=kind==='return',final=kind==='turn',counter=kind==='riposte'
     const dir=this.dir=reverse?-1:1
     const size=(counter?.29:final?1.13:reverse?.91:1)*(.93+.13*heavy)
@@ -306,7 +346,9 @@ class MeleePose{
     const lift=clamp((g.y+1.06-(a?.point?.y??g.y+1.06))*1.38)*(1-actor.crouch)
     const shift=(.075+.032*heavy+(point?.027:0))*drive-.035*coil-.041*block
     const sway=.029*dir*(follow-coil)
-    const drop=coil*(.018+.036*heavy)+drive*(.014+.071*lift)+follow*(.019+.024*heavy)
+    const short=clamp((.58-style.length*.001)/.37)
+    const deep=this.deep=a?.point?smooth((g.y+.81-a.point.y)/.4)*short:0
+    const drop=coil*(.018+.036*heavy)+drive*(.014+(.071+.181*short)*lift)+follow*(.019+.024*heavy)
     hips.position.z+=shift*planted
     hips.position.x+=sway*planted
     hips.position.y-=drop*(1-.71*actor.crouch)
@@ -315,15 +357,15 @@ class MeleePose{
     if(a&&planted>.02){
       fight.heel[0].set(-sway*planted,0,-shift*planted).applyQuaternion(root.quaternion)
       fight.heel[1].copy(fight.heel[0])
-      fight.plant={step:a.step||0,weight:planted,wind,recover}
+      fight.plant={step:a.step||0,weight:planted,wind,recover,low:deep}
     }
     const twist=strokes[f][5]
     const windTorso=bump(wind,anticipate*.85,.93)*size
     const press=smooth((wind-.19)/.74)*(1-smooth(recover/.85))
-    const turnIn=(style.grip?.51:point?.927:.794)*press+dir*(follow*.72-windTorso)*twist
+    const turnIn=(style.grip?.107:point?.927:.794)*press+dir*(follow*.72-windTorso)*twist
     const twistAngle=turnIn+.116*guard
-    const bend=drive*(.226+.073*heavy+.46*lift)+.089*follow-.063*coil-.12*block
-      -actor.crouch*(.24+.12*drive)
+    const bend=drive*(.226+.073*heavy+.46*lift+.39*deep*actor.crouch)+.089*follow-.063*coil-.12*block
+      -actor.crouch*(.24+(style.grip?.268:.12)*drive)
     const up=this.up.set(0,1,0).applyQuaternion(root.quaternion)
     const side=this.side.set(1,0,0).applyQuaternion(root.quaternion)
     const lean=this.lean,swivel=this.swivel
@@ -338,7 +380,8 @@ class MeleePose{
   }
   fit(actor,g){
     const {root,driver}=actor,[off,main]=driver.arms
-    const {left,right,goal,angle,rotation,mid,anchor,style,guard,dir,drive,coil,follow,block}=this
+    const {left,right}=actor.weaponHands
+    const {goal,angle,rotation,mid,anchor,style,guard,dir,drive,coil,follow,block}=this
     const a=g.melee?.active,f=style.family,two=style.grip>0
     const saw=f==='saw',fist=f==='fist',point=fist||f==='stab'||f==='thrust'
     const overhead=f==='chop',sweep=f==='sweep',chain=f==='chain'
@@ -360,8 +403,12 @@ class MeleePose{
     // rear of the cue beside the ribs and the motor housing below the jaw.
     const waist=low*(style.n===144?.139:two?.059:.023)
     const contactX=clamp(goal.x*.61-(two?.074:.033)-waist,-.29,.235)
-    const contactY=clamp(goal.y*(point?.66:.49)-low*(two?.092:.024),-.389,.143)
-    const contactZ=clamp(goal.z-length*.91,two?.263:.301,two?.519:.656)
+    const ordinary=clamp(goal.y*(point?.66:.49)-low*(two?.213:.024),-.389,.143)
+    const contactY=mix(ordinary,clamp(goal.y+.87*length,-.589,-.23),this.deep)
+    // A thrust lands at the ferrule. Leave room for the broader head
+    // of a swinging tool to pass through the same contact plane.
+    const strike=f==='thrust'||style.n===150?.982:.91
+    const contactZ=clamp(goal.z-length*strike,two?.263:.301-.14*this.deep,two?.519:.656)
     const forward=Math.max(.198,goal.z-contactZ)
     const tilt=clamp(Math.atan2(contactY-goal.y,forward),-.49,1.07)
     const aim=clamp(Math.atan2(goal.x-contactX,forward),-.84,.84)
@@ -373,9 +420,9 @@ class MeleePose{
     // hockey stick, both offset from the shaft after the wrist rolls.
     const offset=style.n===143?.167:style.n===142?.082:0
     const pitch=mix(idle-(saw?.29:two?.89:1.4)*guard,tilt-.22*offset,drive)
-      -lift*coil+lift*(overhead?.51:.62)*follow*(1-low*.52)+.034*step-.12*block+buzz
-    const yaw=mix(two?.516:-.191,aim-dir*offset,drive)+arc*cross+.19*guard+.041*step
-    const bank=.081+dir*roll*(drive+coil*.44+follow*.34)+.177*block
+      -lift*coil+lift*(overhead?.51:.62)*follow*(1-low*.52)+.034*step-.12*block+buzz+actor.balance.carryPitch
+    const yaw=mix(two?.516:-.191,aim-dir*offset,drive)+arc*cross+.19*guard+.041*step+actor.balance.carryYaw
+    const bank=.081+dir*roll*(drive+coil*.44+follow*.34)+.177*block+actor.balance.carryRoll
     rotation.setFromEuler(angle.set(pitch,yaw,bank,'YXZ')).premultiply(root.quaternion)
     const windX=back?(two?.195:.317):point?.052:two?.069:.143
     const fan=dir*follow*(sweep||chain?.246:point?.038:.143)
@@ -390,31 +437,39 @@ class MeleePose{
       mix(homeZ,contactZ,drive)-pull*coil-.061*block+.066*guard-.078*follow)
     anchor.set(mix(homeX,contactX,drive)-dir*windX*coil+fan,
       mix(homeY+high+low*(two?-.023:.051),contactY,drive)+rise*coil*(1-.51*low)
-        -(overhead?.183:.069)*follow*(1-low*.59)+.021*step+breath+.031*block+buzz,
+        -(overhead?.183:.069)*follow*(1-low*.59)+.021*step+breath+.031*block+buzz+actor.balance.carryLift,
       radial).applyQuaternion(root.quaternion).add(mid)
-    // Keep the palm planted on the prop while the forearm pronates.
-    // A grip should not inherit the full backswing angle of a long lever.
-    const reachTurn=two?.29:point?.19:.39
-    right.prepare(main,rotation,angle.set(-pitch*.68+.096,reachTurn-yaw*.66,-bank*.57,'YXZ'),1)
-    right.constrain(anchor)
-    if(two){
+    // A short arm can move the whole tool when we constrain the wrists.
+    // Aim once more from that reachable grip as the contact beat arrives.
+    // The flexible chain and the offset sports heads have their own arcs.
+    const settle=this.contact&&!chain&&style.n!==143&&style.n!==142
+    for(let pass=0;pass<=(settle?1:0);pass++){
+      if(pass){
+        const line=this.side.copy(goal).applyQuaternion(root.quaternion).add(mid).sub(anchor)
+        const span=line.length(),offset=style.n===111?-.081:style.n===103?-.031:0
+        const face=this.up.set(0,offset,Math.max(.1,span)).normalize().applyQuaternion(rotation)
+        const aim=this.lean.setFromUnitVectors(face,line.normalize())
+        const weight=this.contact*smooth((span-.142)/.204)
+        rotation.premultiply(this.swivel.identity().slerp(aim,weight))
+      }
       left.socket.set(0,saw?.126:style.n===150?.082:0,style.grip*.001)
-      left.prepare(off,rotation,angle.set(-pitch*.67+.13,-.381-yaw*.61,.41-bank*.69,'YXZ'),1)
-      left.constrain(anchor);right.constrain(anchor)
+      actor.weaponHands.melee(actor,this,two)
+      right.constrain(anchor)
+      if(two){left.constrain(anchor);right.constrain(anchor)}
     }
-    right.solve(main,anchor,root,1)
+    right.solve(main,anchor,root)
     this.position.copy(main.palm).applyMatrix4(main.hand.matrixWorld)
-    if(two)left.solve(off,this.position,root,1)
+    if(two)left.solve(off,this.position,root)
     else{
       // A counterweight for a long arc, a compact guard for short tools.
       const brace=fist?1:guard+(1-guard)*(.43*coil+.82*drive+.53*follow)
       const palm=this.shoulder.set(.251+.082*drive+.038*heavy,-.387+.362*brace,
         .191+.142*brace-(sweep||chain?.136:.066)*drive).applyQuaternion(root.quaternion).add(mid)
-      left.socket.set(0,0,0)
-      left.prepare(off,root.quaternion,angle.set(.42-1.34*brace,-.29,.31,'YXZ'),1)
+      left.grip(-1.49-.79*brace,0,-.25,.48+.32*guard+.15*drive)
+      left.prepare(root,root.quaternion,palm)
       left.constrain(palm)
-      left.solve(off,palm,root,1)
+      left.solve(off,palm,root)
+      actor.bend.x=fist?1:left.bend
     }
-    actor.bend.set(two?.908:fist?1:.48+.32*guard+.15*drive,fist?1:.929)
   }
 }

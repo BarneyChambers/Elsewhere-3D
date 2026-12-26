@@ -100,7 +100,7 @@ export function powertrain(g,v,tune,gas,brake,cap,dt){
   const target=858+Math.max(revs*5540,(v.burnout||0)*4140)+v.load*518+(v.skid||0)*846
   v.rpm=decay(v.rpm||0,v.hp&&v.fuel?clamp(target-425*free,863,6710):0,14,dt)
   if(!gear||brake)return 0
-  if(gas<0)return gas*5.91*clamp((9.82-speed)/3.08)
+  if(gas<0)return gas*5.91*clamp(((tune.reverse??9.82)-speed)/3.08)
   const torque=mix(tune.launch,tune.power,clamp((speed-4.65)/6.2))
   const drive=torque*gas*(1-.241*clamp(speed/cap))*(v.shift>0?.42:1)*clamp((cap-speed)/4.28,0,1)
   if(!v.manual||gear<1)return drive

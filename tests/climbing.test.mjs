@@ -185,6 +185,21 @@ test('infected can follow a survivor onto any vehicle and chase again after a dr
     assert(!g.space.solid(z.p,0,.279))
   }
 })
+test('a blocked listener takes the roof named by the clue, independent of the current rider',()=>{
+  const p=[1.62,0],g=parking(0,{p,u:[0,1]}),z=infected('listener',[0,0],g.seedInt)
+  const deck=g.space.decks.get('vehicle'),y=roofAt(g.space,deck,p).y
+  const climbs=g.horde.climbs
+  climbs.begin()
+  g.support='vehicle';g.p=p;g.y=y
+  assert.ok(!climbs.try(g,z,[0,-1],[0,-6],0))
+  g.support=null;g.p=[-12,11];g.y=0
+  g.time+=.5
+  assert.ok(!climbs.try(g,z,[0,-1],p,0))
+  g.time+=.5
+  assert.ok(climbs.try(g,z,[0,-1],p,y))
+  assert.equal(z.vault.support,'vehicle')
+  assert.ok(onRoof(roofAt(g.space,deck,z.vault.land)))
+})
 test('the camera follows the suspended vehicle shell on a sloped and banked road',()=>{
   const g=parking(2)
   const deck=g.space.decks.get('vehicle')

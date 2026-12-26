@@ -70,11 +70,14 @@ export function portrait(b,relaxed=false,covered=false){
   const pin=(x,y,z,part,shade=1,tag)=>{
     const mobile=tag==='jaw'||(!tag&&y<-63&&z>22)
     const open=mobile?Math.min(1,Math.max(0,z-14)/53)*Math.min(1,Math.max(.33,(-y-61)/9)):0
-    const jawArc=tag==='jaw'?Math.max(.034,1-(Math.abs(x)/32)**2.64):open
-    const fall=relaxed?0:jawArc*[22,17,18,25][b.model]
+    const jawArc=tag==='jaw'?Math.max(.034,1-(Math.abs(x)/29)**2.64):open
+    const fall=relaxed?0:jawArc*[10,9,9,11][b.model]
     const p=point(x-fall*.107,y-fall,z-fall*.398)
     const uvY=(y-fall)*.01-(tag==='eye'?8:mobile?4:0)
-    return b.pin(p,bone,part,shade,x*.01+(tag==='lock'?8:y>24&&(part===M.skin||part===M.hair)?12:0),uvY,z*.01)
+    // Separate the skull from its crown in the same UV range. A bare
+    // cropped head can shed its loose locks without shrinking the skull.
+    const lane=tag==='lock'?8:part===M.hair?13.35:y>24&&part===M.skin?11.4:0
+    return b.pin(p,bone,part,shade,x*.01+lane,uvY,z*.01)
   }
   const draw=(part,shade,xyz,n=v(0,0,1),tag)=>{
     const ids=xyz.map(([x,y,z,q=1])=>pin(x,y,z,part,shade*q,tag))
@@ -97,8 +100,12 @@ export function portrait(b,relaxed=false,covered=false){
       const value=k>5?.935:k===5?.5*(.918+depth[7]*hollow):depth[7]*hollow*(k===0?1.02:1)
       const dy=(k===3||k===4)&&Math.abs(y)<31?Math.sign(j)*(b.model%2?-2.1:1.7):0
       const skew=(1-Math.min(1,Math.abs(y+34)/41))*Math.max(0,1-k/5)
-      const shift=[-1.7,.84,2.4,-.7][b.model]
+      const shift=[-.88,.84,1.4,-.7][b.model]
       const cheek=k===4||k===5?waste*(Math.sign(j)===torn?1:.62):0
+      // Only two six-sided rings remain on the distant hair cap. Keep
+      // the skull inside their sloping temples without moving the brows.
+      if(b.far&&y>=17&&z< -25)return pin(x,y,z*.727,M.skin,value)
+      if(b.far&&y>=66)return pin(x*.803,y,z*.839,M.skin,value)
       return pin(x+skew*shift,y+dy,z+skew*1.1-6*cheek,M.skin,Math.max(.46,value*(1-.38*cheek)))
     })
   })
@@ -111,7 +118,7 @@ export function portrait(b,relaxed=false,covered=false){
   const hair=b.close?[
     [0,1,.804],[.081,1.023,1.033],[.334,1.038,1],[.56,1.042,1.048],
     [.787,.947,1],[.934,.724,.95],[1,.359,1.034]
-  ]:b.far?[[0,1,.9],[1,.469,1.06]]:[[0,1,.841],[.598,1.097,1.031],[1,.555,1.084]]
+  ]:b.far?[[0,1.037,.9],[1,.642,1.06]]:[[0,1,.841],[.598,1.097,1.031],[1,.555,1.084]]
   // The hairline steps back at the temples, with individual interruptions
   // at the crown and an uneven nape. Keep the top above the cranium.
   const fringe=[
@@ -123,12 +130,15 @@ export function portrait(b,relaxed=false,covered=false){
   b.loft(hair.map(([t,span,shade])=>ring(b.count(20,10,6),(s,c,k)=>{
     const front=Math.max(c,0),back=Math.max(-c,0)
     const breakUp=fringe[Math.round(k*(b.close?1:b.far?3.333:2))%10]
-    const line=front**.55*[69,57,77,56][b.model]-back**.47*(female?104:61)+
-      Math.sin(k*2.766+7*s+b.model*1.726)*6+front*s*11+breakUp
+    const line=front**.55*[63,57,66,58][b.model]-back**.47*(female?85:61)+
+      Math.sin(k*2.766+7*s+b.model*1.726)*4+front*s*7+.57*breakUp
     const lift=Math.max(0,t-.607)*2.4
     const y=line*(1-t)+(127+2.7*Math.sin(k*1.427))*t
-    const cover=span*(1-.224*front*front*Math.max(0,t-.321))
-    const z=-6+cover*c*(c>0?102:113)
+    const cover=span*(1-.216*front*front*Math.max(0,t-.321))
+    // The broader ten-sided cap needs the extra width at the temples,
+    // but its centre at the nape should follow the close silhouette.
+    const nape=b.close||b.far?117:117-5*back**4
+    const z=-6+cover*c*(c>0?108:nape)
     const side=s*cover*(85+Math.sin(1.781*k)*2.147+(female?10*(1-t)*(1-front):0))
     return pin(side+(b.model===1?-10:4)*lift,y,z,M.hair,shade*(k%2?.909:1))
   })),2)
@@ -195,8 +205,12 @@ export function portrait(b,relaxed=false,covered=false){
         const line=section.map(offset=>{
           const size=w*(index===0?.511:index===2?.698:1)*offset
           const ridge=ridged&&!offset&&index!==3?6.7:0
-          const x=p[0]+size*sx-ridge*sz,y=index===3?c[1]+lift*(p[1]-c[1]):p[1]
-          const z=p[2]+size*sz+ridge*sx
+          // Bury the root in the crown. Keep the ridge attached to
+          // its dome, so a temple lock cannot float free in profile.
+          const tuck=index===0?.65:index===1?.84:.94
+          const x=p[0]*tuck+size*sx-ridge*sz
+          const y=index===3?c[1]+lift*(p[1]-c[1]):index===0?Math.min(p[1],108):Math.min(p[1],124)
+          const z=p[2]*tuck+size*sz+ridge*sx
           const j=pin(x,y+size*.169,z,M.hair,.903+.1*offset+.072*Math.sin(i),'lock')
           b.normals[j].set(x+offset*31*sx,y+11,z+offset*31*sz).normalize()
           return j
@@ -214,7 +228,7 @@ export function portrait(b,relaxed=false,covered=false){
     const sag=side*[1.48,-1.17,-2.2,1.96][b.model]
     const eye=(zone,q,xyz)=>draw(zone,q,xyz.map(([x,y,z])=>[x*side,y+sag,z]),v(.346*side,0,1),
       [M.line,M.eye,M.iris].includes(zone)?'eye':'upper')
-    if(!relaxed){
+    if(!relaxed&&!b.close){
       const hollow=[[14,3],[29,9],[46,11],[50,-4],[41,-13],[25,-15]]
       draw(M.line,.62,hollow.map(([x,y])=>surface(side*x,y+sag,3.2)),v(side*.34,0,1),'upper')
       if(side===torn){
@@ -228,27 +242,22 @@ export function portrait(b,relaxed=false,covered=false){
         b.join(seam(1,M.skin,.46),seam(2,M.skin,.93),true)
       }
     }
-    eye(M.line,relaxed?1:.59,[[17,1,87],[26,6,89],[39,5,86],[52,-3,78],[41,-6,81],[28,-6,85]])
+    if(!b.close)eye(M.line,relaxed?1:.59,[[17,1,87],[26,6,89],[39,5,86],[52,-3,78],[41,-6,81],[28,-6,85]])
     eye(M.eye,relaxed?1:1.15,[[20,.3,89],[28,4.3,90],[38,3.5,88],[48,-2.1,81],[40,-4.5,84],[29,-4.7,88]])
     if(!b.close)continue
     // The cloudy cornea, iris and pupil are lit geometry under an actual
     // upper lid. Never add light, regardless of time of day or weather.
-    const eyeX=[33,35,31,32][b.model]+1.6*side
+    const eyeX=[32,32,31,32][b.model]+.53*side
     const iris=(r,q,shade)=>eye(M.iris,shade,ring(7,(s,c)=>[eyeX+r*s,c*r*.773-.216,91.4-r*s*.222+q]))
     iris(5.17,0,relaxed?1:1.12)
-    iris(2.053,.693,.68)
+    iris(2.28,.693,.49)
     const ridge=(panel,shade,slope)=>slope.map(([x,y,z])=>{
       const j=pin(x*side,y+sag,z,panel,shade,'upper')
       b.normals[j].set(x*side*.012,.197,1).normalize()
       return j
     })
-    const tilt=side*[1.62,-2.3,3.1,-2.74][b.model]
-    const lift=[.2,2.1,.9,-.6][b.model]
-    const brow=r=>ridge(M.brow,r?.949:.814,[
-      [11,14+5*r+lift+tilt,101],[20,14+7*r+lift+tilt,102],
-      [31,13+7*r+lift,101],[46,10+5*r+lift,95],[61,8+3*r-tilt,77]
-    ])
-    b.join(brow(0),brow(1),true)
+    // The close brow and cheek follow the same printed skin surface
+    // as the fitted face. Only the lids need a separate moving edge.
     b.join(ridge(M.skin,.822,[[18,1,89],[26,5.1,91],[38,4.4,89],[50,-2,81]]),
       ridge(M.skin,.712,[[14,11,96],[26,8.7,94],[38,8,89],[55,8,79]]),true)
     b.join(ridge(M.skin,.781,[[18,0,89],[29,-5,88],[41,-4.7,85],[50,-3,81]]),
@@ -288,7 +297,7 @@ export function portrait(b,relaxed=false,covered=false){
   // together even when viewed from below. Only the lower arc follows
   // the moving jaw. Teeth share the curve and root into the shadow.
   const curve=x=>101.5-x*x*.0149
-  const edge=(x,lower)=>(lower?-75+6.8*(x/31)**2:-57.5-7.2*(x/31)**2)+torn*x*.14
+  const edge=(x,lower)=>-66.35+(lower?-9.05:8.85)*Math.sqrt(Math.max(0,1-(x/29)**2))+torn*x*.072
   const row=(lower,pigment,shade,dy,dz)=>Array.from({length:b.close?9:5},(_,i)=>{
     const x=(i/(b.close?8:4)-.5)*58
     const k=pin(x,edge(x,lower)+dy,curve(x)+dz,pigment,shade,lower?'jaw':'upper')
@@ -303,7 +312,8 @@ export function portrait(b,relaxed=false,covered=false){
     for(let i=-3;i<4;i++){
       if(i===torn*(b.model<2?1:2))continue
       const x=i*6.823+(lower?-.5:.45)
-      const length=(lower?3.76:4.84)+.819*Math.sin(i*3.072+b.model+2)-(i===-2?.91:0)
+      const height=(lower?4.63:5.94)+.819*Math.sin(i*3.072+b.model+2)-(i===-2?.91:0)
+      const length=height*(1-.23*(i/3)**2)
       const tooth=[[-3.43,0],[3.43,0],[3.12,1],[-2.94,1]].map(([u,t])=>{
         const a=x+u,y=edge(a,lower)+(lower?1:-1)*(.65+length*t)
         const j=pin(a,y,curve(a)+.611+t*.845,M.tooth,(lower?.748:.767)-.069*Math.abs(i)+.104*t,lower?'jaw':'upper')

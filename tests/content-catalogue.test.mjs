@@ -117,6 +117,33 @@ test('rejects ambiguous speech, missing dialogue costs, broken save stages and i
     [/lastRound.notes/,d=>d.missions.lastRound.notes.home.pop()],
     [/lastRound.notes/,d=>d.missions.lastRound.notes.trail[0]='Missing the place'],
     [/lastRound.pulse/,d=>d.missions.lastRound.pulse=0],
+    [/firstLight.unlock/,d=>d.missions.firstLight.unlock='lostPack'],
+    [/firstLight.rules.seconds/,d=>d.missions.firstLight.rules.seconds=5],
+    [/firstLight.rules.angle/,d=>d.missions.firstLight.rules.angle=120],
+    [/firstLight.voices/,d=>d.missions.firstLight.voices.hiker.radio='Face {bearing}.'],
+    [/firstLight.voices/,d=>d.missions.firstLight.voices.fisherman.next.pop()],
+    [/firstLight.carts/,d=>d.missions.firstLight.carts[2].name='Nell'],
+    [/firstLight.endings/,d=>d.missions.firstLight.endings.mixed.supply='water'],
+    [/firstLight.endings/,d=>d.missions.firstLight.endings.lamps.skill='fight'],
+    [/returnTicket.unlock/,d=>d.missions.returnTicket.unlock='lastRound'],
+    [/returnTicket.requests/,d=>d.missions.returnTicket.requests.reverse()],
+    [/returnTicket.requests/,d=>d.missions.returnTicket.requests[0].lamp='Missing the place'],
+    [/returnTicket.requests/,d=>d.missions.returnTicket.requests[2].title=d.missions.returnTicket.requests[0].title],
+    [/returnTicket.voices/,d=>d.missions.returnTicket.voices.hiker.ride='The {service} arrived at {station}'],
+    [/returnTicket.voices/,d=>delete d.missions.returnTicket.voices.fisherman.back],
+    [/returnTicket.rules.angle/,d=>d.missions.returnTicket.rules.angle=d.missions.firstLight.rules.angle],
+    [/returnTicket.rules.seconds/,d=>d.missions.returnTicket.rules.seconds=0],
+    [/returnTicket.rules.saving/,d=>d.missions.returnTicket.rules.saving=400],
+    [/returnTicket.endings/,d=>d.missions.returnTicket.endings.ride.skill='ride'],
+    [/returnTicket.endings/,d=>d.missions.returnTicket.endings.ride.skill=d.missions.returnTicket.endings.local.skill],
+    [/crewMeeting.unlock/,d=>d.missions.crewMeeting.unlock='firstLight'],
+    [/crewMeeting.rules.reach/,d=>d.missions.crewMeeting.rules.reach=5],
+    [/crewMeeting.rules.range/,d=>d.missions.crewMeeting.rules.range=1000],
+    [/crewMeeting.rules.history/,d=>d.missions.crewMeeting.rules.history=15],
+    [/crewMeeting.campChoices/,d=>d.missions.crewMeeting.campChoices.hiker[0]='collector'],
+    [/crewMeeting.campChoices/,d=>d.missions.crewMeeting.campChoices.hiker=d.missions.crewMeeting.campChoices.fisherman],
+    [/crewMeeting.voices/,d=>d.missions.crewMeeting.voices.hiker.watch='I waited by {place}.'],
+    [/crewMeeting.voices/,d=>d.missions.crewMeeting.voices.hiker.stairs=d.missions.crewMeeting.voices.fisherman.stairs],
     [/journeys/,d=>d.encounters.journeys['Open roads'].population=-2],
     [/secondWaveAt/,d=>d.encounters.waves.defendRelay.secondWaveAt=60],
     [/population/,d=>d.encounters.waves.defendRelay.population='needs'],
@@ -183,4 +210,48 @@ test('night shift voices and notes translate without touching command and item I
   const preview=plan.render(Object.fromEntries(rows.map(r=>[r.id,pseudoMessage(r.source)])))
   assert.match(preview,/radio:'cell',relief:'bandage'/)
   assert.match(preview,/unlock:'lostPack'/)
+})
+
+test('First light driver receipts and profession dialogue keep names and compass fields in the text catalogue',()=>{
+  const file='src/first-light-story.js'
+  const plan=sourcePlan(file,readFileSync(new URL('../'+file,import.meta.url),'utf8'))
+  const {voices,carts}=contentCatalogue().missions.firstLight
+  const rows=plan.rows.filter(r=>r.role==='dialogue')
+  for(const row of [...carts,...Object.values(voices)])for(const line of Object.values(row).flat())
+    assert(rows.some(r=>r.source===line),line)
+  const preview=plan.render(Object.fromEntries(rows.map(r=>[r.id,pseudoMessage(r.source)])))
+  assert.match(preview,/supply:'markerLamp'/)
+  assert.match(preview,/unlock:'lastRound'/)
+})
+
+test('The return ticket keeps driver references, service tokens and every role and ending in the catalogue',()=>{
+  const file='src/crew/ticket-story.js'
+  const plan=sourcePlan(file,readFileSync(new URL('../'+file,import.meta.url),'utf8'))
+  const {requests,voices,endings}=contentCatalogue().missions.returnTicket
+  const rows=plan.rows.filter(r=>r.role==='dialogue')
+  for(const row of [...requests,...Object.values(voices)]){
+    for(const [key,line] of Object.entries(row)){
+      const role=key==='driver'?'review':'dialogue'
+      assert(plan.rows.some(r=>r.source===line&&r.role===role),line)
+    }
+  }
+  for(const {title} of Object.values(endings))assert(rows.some(r=>r.source===title),title)
+  const preview=plan.render(Object.fromEntries(rows.map(r=>[r.id,pseudoMessage(r.source)])))
+  assert.match(preview,/driver:'Nell'/)
+  assert.match(preview,/skill:'drive'/)
+  assert.match(preview,/unlock:'firstLight'/)
+  assert.match(preview,/\{stop\}.*?\{service\}/)
+})
+
+test('reunion dialogue retains the real place fields and leaves camp priority IDs alone',()=>{
+  const file='src/crew/meet-story.js'
+  const plan=sourcePlan(file,readFileSync(new URL('../'+file,import.meta.url),'utf8'))
+  const {voices}=contentCatalogue().missions.crewMeeting
+  const rows=plan.rows.filter(r=>r.role==='dialogue')
+  for(const line of Object.values(voices).flatMap(v=>Object.values(v)))assert(rows.some(r=>r.source===line),line)
+  const translated=plan.render(Object.fromEntries(rows.map(r=>[r.id,pseudoMessage(r.source)])))
+  assert.match(translated,/hiker:\['bedroll','fire','stash','collector','light'\]/)
+  assert.match(translated,/unlock:'lostPack'/)
+  assert.match(translated,/\{origin\}/)
+  assert.match(translated,/\{place\}/)
 })

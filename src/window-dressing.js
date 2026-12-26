@@ -45,6 +45,44 @@ const linen=[0xd3bd9e,0xd3cec1,0x819785,0xb67b65]
 const spread=[0,.096,.179,.293,.414]
 const slats=[4,8,12]
 const missing=(rows,gap)=>gap?Math.floor((gap-.5)*rows/7):-1
+// A tall cabinet can lift the hem or leave one side completely bare.
+// Share the exact clearance test with the light cast by this opening.
+export function curtainPanel(cut,s,y,limit,kind,broken,draw){
+  const {x,w,b,h}=cut,lap=draw?.09:.075
+  const width=draw?draw(.13,.35)*w:(broken?.059:spread[kind])*w+.075
+  const lo=s>0?x+w*.5-width+lap:x-w*.5-lap
+  const top=limit(lo+width*.5,width+.024)
+  const base=y+Math.max(draw?draw(.18,.64):.24,top+.094)
+  if(y+b+h+.131-base<.32)return
+  return {lo,width,base,cover:Math.max(0,width-lap)}
+}
+
+function blindLength(kind,cut,limit,y){
+  const {w,h,b,x}=cut,pitch=h/14
+  const base=y+limit(x,w)+.097,rows=slats[kind-5]
+  let n=0
+  while(n<rows&&y+b+h-n*pitch-pitch>=base)n++
+  return n
+}
+
+// Horizontal and vertical clearances in metres. Raised hems can clear a
+// cabinet and the lower slats must stop short of its top.
+export function shadeOpening(code,cut,broken,limit,y=0,draw){
+  const kind=code&7,{w,h}=cut
+  if(!kind&&!draw)return {w,h}
+  if(kind<5){
+    const left=curtainPanel(cut,-1,y,limit,kind,broken,draw)
+    const right=curtainPanel(cut,1,y,limit,kind,broken,draw)
+    const l=left?.cover||0,r=right?.cover||0
+    const sill=y+cut.b
+    const hems=(l?l*Math.max(0,left.base-sill):0)+(r?r*Math.max(0,right.base-sill):0)
+    return {w:w-l-r,h,offset:(l-r)*.5,hems}
+  }
+  if(broken)return {w,h}
+  const pitch=h/14,n=blindLength(kind,cut,limit,y)
+  const gap=missing(slats[kind-5],code>>5)
+  return {w,h:h-n*pitch,gap:gap>=0&&gap<n?pitch:0,rows:n}
+}
 
 // Orthographic study views sample this same fabric without camera parallax.
 export function shadeSample(u,v){
@@ -72,10 +110,9 @@ export function hangShade(m,q,u,cut,y,code,broken,limit){
     if(broken)return
     const firstSlat=m.n
     const rows=slats[kind-5],pitch=h/14,lost=code>>5
-    const base=y+limit(x,w)+.097
-    for(let i=0;i<rows;i++){
+    const n=blindLength(kind,cut,limit,y)
+    for(let i=0;i<n;i++){
       const top=y+b+h-i*pitch
-      if(top-pitch<base)break
       if(i===missing(rows,lost))continue
       const tip=(x,z)=>at(q(x,.158+.046*z),top-pitch*.78*z)
       m.quad(tip(left,1),tip(right,1),tip(right,0),tip(left,0),scale(dye,i%2?.89:1),T.wood,w,.054)
@@ -87,9 +124,9 @@ export function hangShade(m,q,u,cut,y,code,broken,limit){
   m.beam(at(q(left-.166,.28),bar),at(q(right+.166,.28),bar),.021,0x534334,T.metal,6)
   m.observe?.(rod,'curtainRod')
   for(const s of [-1,1]){
-    const width=(broken?.059:spread[kind])*w+.075,lo=s>0?right-width+.075:left-.075
-    const base=y+Math.max(.24,limit(lo+width*.5,width+.024)+.094)
-    if(bar-base<.32)continue
+    const panel=curtainPanel(cut,s,y,limit,kind,broken)
+    if(!panel)continue
+    const {lo,width,base}=panel
     const first=m.n,folds=m.streetBlock?3:m.lightDetail?6:9
     const point=j=>q(lo+j*width/folds,.256+j%2*.049)
     for(let j=0;j<folds;j++)m.wall(point(j),point(j+1),base,bar-.01-base,
@@ -120,3 +157,29 @@ export const shadeFinish=`
        float slat=(fract(row)-.5)*(1.-smoothstep(.004,.027,aa));
        room=mix(room,cloth*(.72-slat*.53),cover);
      }`
+
+// Panes use normalised coordinates from bottom left to top right. Intersect
+// the transmitted ray with the nearest wall, ceiling or floor of a finite
+// room. This layer sits behind real curtain patterns and shop decoration.
+// The existing room fade keeps nearby playable rooms unobstructed.
+export const roomDepthFinish=`
+   if(quality>0&&aa<.03&&(!openRoom||d>12.)&&facing>.12){
+     vec2 side=step(vec2(0.),stepIn);
+     vec2 bounds=mix(vec2(-.39,-.48),vec2(1.39,1.22),side);
+     vec2 hit=abs(bounds-paneUV)/max(abs(stepIn),vec2(.0001));
+     float back=.94+.62*type;
+     float depth=min(min(hit.x,hit.y),back);
+     vec2 wall=paneUV+stepIn*depth;
+     float rear=smoothstep(back-.09,back,depth);
+     float ceiling=smoothstep(1.12,1.22,wall.y);
+     float base=1.-smoothstep(-.47,-.39,wall.y);
+     // Light from the window grazes the returns and catches the top of a
+     // recessed cabinet. The dark door on the far wall changes sides by unit.
+     float jamb=1.-smoothstep(.19-aa,.224+aa,abs(wall.x-mix(.016,.989,step(.5,type))));
+     float door=rear*jamb*(1.-smoothstep(.83-aa,.86+aa,wall.y));
+     float shelf=1.-smoothstep(.006,.024+aa,abs(wall.y-(shop?.26:.087)));
+     vec3 inside=mix(vec3(.112,.148,.174),vec3(.39,.318,.219),type);
+     inside*=.86-.326*depth/back+.26*ceiling-.33*base-.34*door;
+     inside+=vec3(.108,.083,.054)*shelf*(1.-door);
+     room=mix(room,inside,(1.-smoothstep(.013,.03,aa))*.81);
+   }`

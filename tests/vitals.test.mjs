@@ -17,6 +17,8 @@ test('the fill, text and accessible meter value stay in sync while stamina chang
     classList:{toggle(key,n){panel[key]=n}},
     set innerHTML(markup){
       assert.equal((markup.match(/role="meter"/g)||[]).length,6)
+      assert.match(markup,/aria-label="Energy"/)
+      assert.doesNotMatch(markup,/aria-label="Rest"/)
       const bar=()=>({firstElementChild:{style:{}},setAttribute(key,v){this[key]=v}})
       const health={children:[{},{},bar(),bar()],classList:{toggle(){}}}
       health.lastElementChild=health.children[3]
@@ -42,9 +44,11 @@ test('the fill, text and accessible meter value stay in sync while stamina chang
   assert.equal(energy.lastElementChild.textContent,'89%')
   assert.equal(warmth.style['--empty'],'0%')
   g.stamina=36
+  g.energy=0
   g.food=-1
   drawNeeds(panel,g,false)
   assert.equal(panel.pulse,false)
+  assert.equal(energy.className,'need warning')
   assert.equal(panel.children[2],water)
   assert.equal(hp.lastElementChild.firstElementChild.style.width,'40%')
   assert.equal(hp.lastElementChild['aria-valuenow'],40)

@@ -9,7 +9,7 @@ import {Land} from '../src/tiles.js'
 import {nightWatch,NIGHT_POPULATION} from '../src/night-watch.js'
 import {partition} from '../tools/population-grid.mjs'
 import {SharedState} from '../src/shared-state.js'
-import {nightVisitor,dayCapacity} from '../src/night-population.js'
+import {nightVisitor,dayCapacity,visitorSite} from '../src/night-population.js'
 import {MAX_INFECTED} from '../src/horde.js'
 import {spawnExposed} from '../src/population.js'
 import {coveringLight} from '../src/camp-light.js'
@@ -51,8 +51,8 @@ test('local sunset adds nine travellers per resident, once, without spending eit
   assert(g.enemies.length<MAX_INFECTED)
 })
 
-test('the same factor works in a sparse settlement and under each reduced presence setting',()=>{
-  for(const size of [1,3,15])for(const mode of ['survival','explore','horde']){
+test('a quiet address draws a couple of visitors, with larger crowds only in real settlements',()=>{
+  for(const [size,total] of [[1,3],[3,12],[15,120]])for(const mode of ['survival','explore','horde']){
     const g=neighbourhood(size,{mode})
     g.clock=720
     g.horde.seedArea()
@@ -60,8 +60,11 @@ test('the same factor works in a sparse settlement and under each reduced presen
     assert.equal(day,mode==='survival'?size:0)
     g.clock=1300
     g.horde.seedArea()
-    assert.equal(g.enemies.length,day*10)
+    assert.equal(g.enemies.length,mode==='survival'?total:0)
   }
+})
+
+test('a busy neighbourhood still scales both rosters with the chosen presence',()=>{
   for(const population of [0,.25,.5,.75,1]){
     const g=neighbourhood(160)
     g.rules.population=population
@@ -73,6 +76,81 @@ test('the same factor works in a sparse settlement and under each reduced presen
     g.horde.seedArea()
     assert.equal(g.enemies.length,day*10)
   }
+})
+
+function wood(population=1,reverse=false){
+  const g=world()
+  g.clock=1300;g.aim=aim(g);g.rules.population=population
+  const grid=[-2,-1,0,1,2]
+  if(reverse)grid.reverse()
+  for(const x of grid)for(const y of grid)if(x||y)g.integrate(flat(x,y))
+  for(const d of g.space.sectors.values())d.env={biome:'forest'}
+  return g
+}
+
+test('remote terrain has a small deterministic night roster, stable under camera, save and sector changes',()=>{
+  const g=wood()
+  g.horde.seedArea()
+  const before=ids(g)
+  assert(before.length>0&&before.length<=3)
+  for(const z of g.enemies){
+    assert(nightVisitor(z))
+    assert(visitorSite(g,z.id)?.trail)
+    assert(!visitorSite(g,z.id.replace('/1/trail/','/2/trail/')))
+    assert(!spawnExposed(g,z.p)&&dist2(z.p,g.p)>=59**2)
+  }
+  const reversed=wood(1,true)
+  reversed.horde.seedArea()
+  assert.deepEqual(ids(reversed),before)
+  const [dead,injured]=g.enemies
+  g.horde.hurt(dead,400)
+  g.horde.hurt(injured,17)
+  g.horde.prune(true)
+  const snapshot=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  assert.equal(snapshot.injuredInfected[injured.id].hp,injured.hp)
+  const again=wood()
+  again.killed=snapshot.killed
+  again.injuredInfected=snapshot.injuredInfected
+  again.aim.axis=[0,0,1]
+  for(const d of again.space.sectors.values())again.horde.seedArea(d)
+  assert.deepEqual(ids(again),before.filter(id=>id!==dead.id))
+  assert.equal(again.enemies.find(z=>z.id===injured.id).hp,injured.hp)
+  again.clock=1800;again.aim=null;again.horde.prune()
+  assert.equal(again.enemies.length,0)
+  for(const population of [0,.25,.5,.75,1]){
+    const quiet=wood(population)
+    quiet.horde.seedArea()
+    assert(quiet.enemies.length<=Math.ceil(2.4*population))
+  }
+})
+
+test('a remote station cannot turn a forest clearing into a city at dusk',()=>{
+  const g=wood(),d=g.space.get([135,0])
+  d.cluster={id:'station',spots:Array.from({length:68},(_,n)=>({
+    p:[123+n%9,Math.floor(n/9)*2],id:'station/'+n,angle:n
+  }))}
+  g.aim.axis=[-1,0,0]
+  for(const sector of g.space.sectors.values())g.horde.seedArea(sector)
+  assert.equal(night(g).length,2)
+  assert(g.enemies.every(z=>dist2(z.p,g.p)>64**2))
+  g.p=[124,30];g.aim=null
+  g.horde.seedArea()
+  assert.equal(g.enemies.length,200)
+})
+
+test('wanderers cannot enter a flood, a watched camp, or a different simulation layer',()=>{
+  const wet=wood()
+  wet.space.water=()=>true
+  wet.horde.seedArea()
+  assert.equal(wet.enemies.length,0)
+  wet.space.water=()=>false
+  wet.space.room=()=>({id:'camp'})
+  wet.horde.seedArea()
+  assert.equal(wet.enemies.length,0)
+  const cave=wood()
+  cave.space.metro=()=>({id:'shelter',y:-8})
+  cave.horde.seedArea()
+  assert.equal(cave.enemies.length,0)
 })
 
 test('a lamp, water, solid walls, buildings and another camera rule out actual night arrival points',()=>{
@@ -132,7 +210,7 @@ test('a killed visitor stays dead across midnight, eviction and save reload, the
   g.clock=1439
   g.horde.seedArea()
   const all=ids(g),[dead,injured]=night(g)
-  assert.equal(all.length,40)
+  assert.equal(all.length,16)
   g.horde.hurt(dead,400)
   g.horde.hurt(injured,12)
   g.horde.prune(true)
@@ -158,7 +236,7 @@ test('a killed visitor stays dead across midnight, eviction and save reload, the
   assert.equal(copy.stats.kills,1)
   copy.clock=1440+1250
   copy.horde.seedArea()
-  assert.equal(copy.enemies.length,40)
+  assert.equal(copy.enemies.length,all.length)
   assert(night(copy).every(z=>!all.includes(z.id)))
   assert(!ids(copy).includes(dead.id))
 })

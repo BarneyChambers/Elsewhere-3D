@@ -1,6 +1,10 @@
 import {contains,add,dist,sub,unit,dot,lerp,heading,turn,clamp,segDist2} from './geo.js'
 
 import {planCab,planRoof} from './mantle.js'
+import {ladderLanding} from './shore/ladders.js'
+import {immersion} from './swim.js'
+import {footImpact,splash} from './action-noise.js'
+import {phrase} from './message-format.js'
 
 const radius=.337
 export const mantleSpan=.617,clearance=.744
@@ -110,13 +114,31 @@ export function planVault(space,p,y,direction,support=null,avoid=null){
     duration:.609+length*.109+(tall?.246+(high-1.215)*.268:0)}
 }
 export function startVault(g,plan){
-  g.vault=plan;g.stamina-=18
+  g.vault=plan;g.stamina-=18;g.volume=0
+  if(plan.kind==='ladder'){
+    splash(g,g.y+g.immersion*.89,11)
+    g.swimming=g.crouch=g.sprint=false
+    g.immersion=0
+  }else{footImpact(g,12);g.footfall(g.p)}
   g.evading=null;g.attack=0;g.melee?.reset(g);g.focus=false
-  g.sound('step',g.p,.93);g.train('fitness',.35)
+  g.train('fitness',.35)
 }
 export function travelFrame(actor,dt){
   const v=actor.vault
-  const f=v.progress=Math.min(1,v.progress+dt/v.duration)
+  const f=v.progress=v.returning?Math.max(0,v.progress-dt/v.duration):Math.min(1,v.progress+dt/v.duration)
+  if(v.kind==='ladder'){
+    // Align with the rungs before rising. Clear the stone cap before
+    // transferring weight onto the towpath. Peer views use this curve too.
+    const hold=add(v.ledge,v.u,-.4)
+    const next=f<.18?lerp(v.start,hold,smooth(f/.18)):lerp(hold,v.land,smooth((f-.69)/.25))
+    const y=v.y+(v.high-.04)*smooth((f-.18)/.51)+.13*smooth((f-.69)/.08)-.09*smooth((f-.89)/.11)
+    const distance=dist(actor.p,next)
+    actor.p=next
+    actor.yaw+=turn(actor.yaw,v.heading)*Math.min(1,dt*22)
+    if(f>=1){actor.p=v.land;actor.vault=null}
+    if(v.returning&&f===0){actor.p=v.start;actor.vault=null}
+    return {distance,y:f===1?v.floor:y}
+  }
   const up=v.kind==='mantle'
   const cover=f<.236?v.step*smooth(f/.236):up?
     v.step+(v.length-v.step)*smooth((f-.291)/mantleSpan):
@@ -145,12 +167,25 @@ export function travelFrame(actor,dt){
 }
 export function vaultStep(g,dt){
   const v=g.vault,before=v.progress
+  // A vehicle can reach the pavement during a long climb. Back down
+  // the same rungs instead of stepping into it or snapping to safety.
+  if(v.kind==='ladder'&&!v.returning&&!ladderLanding(g.space,v.fixture,v.y)){
+    v.returning=true
+    g.message(phrase('shore.blocked','Landing blocked · Back down the ladder.'),3)
+  }
   const {distance,y}=travelFrame(g,dt)
   g.stats.distance+=distance;g.speed=distance/dt
-  g.y=y;g.volume=22;g.velocity=[0,0]
-  if(before<.217&&v.progress>=.217)g.sound?.('climb',g.p,.84,v.top)
+  g.y=y;g.volume=0;g.velocity=[0,0]
+  if(before<.217&&v.progress>=.217){
+    const y=Math.max(v.y,v.top-1.1)
+    g.sound?.('climb',v.ledge,.84,y)
+    g.horde?.sounds?.contact(g,v.ledge,y,v.support?15:10,.23)
+  }
   if(!g.vault){
-    g.velocity=add([0,0],v.u,g.support||v.prop?.14:1.75);g.footfall(v.land)
+    if(v.returning){g.y=immersion(g,0);splash(g,g.y+g.immersion*.89,12);return}
+    footImpact(g,v.kind==='fence'?21:v.kind==='vault'?16:12)
+    g.velocity=add([0,0],v.u,g.support||v.prop||v.kind==='ladder'?.14:1.75)
+    g.footfall(v.land,1,undefined,v.kind==='fence'?1.18:1)
   }
 }
 

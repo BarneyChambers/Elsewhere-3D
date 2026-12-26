@@ -22,6 +22,14 @@ Hosts and guests start Survival with a field pack and a watch lantern. Both find
 - Shelter maintenance and livestock care are shared. Garments, trade progress and trail packs are personal. The separate **Team** option in the solo journal starts a direct expedition.
 - In Survival, wounded infected keep their injuries when you leave a district, sleep and return. Another player may finish the encounter while you are away. Returning to the same world restores the shared outcome. A solo export uses the last injuries and deaths your client observed.
 
+### Raid a military base
+
+At [a military base](Play.md#military-bases), one player at a time can pilot each Kestrel. Land and press **E** to hand over the aircraft. Leaving the session in midair returns it to the last take-off point. A truck you drive out of a bay keeps its cargo and position for the rest of the party.
+
+On a dedicated server, the MX-4 driver or Kestrel pilot operates the [mounted weapons](Play.md#mounted-weapons). The server checks the seat and resolves hits. The next driver or pilot inherits the ammunition left in that vehicle.
+
+Each player uses the lift inside **00 Command**. The party shares one B-40 layout and six cases. Divide the supplies before leaving. Use **M → Show lift route** to regroup at the exit.
+
 ### Take friends out on the water
 
 Walk to a clear gap beside a stopped boat, or swim to its ladder. With the default bindings, press **E** to board. The first player takes the helm. Each further player gets a free passenger seat. The pilot’s companion can occupy the first passenger seat. A single-seat craft can carry only its pilot.

@@ -1,25 +1,29 @@
 import {mixExpiry,splitExpiry,spoil} from './food/freshness.js'
 import {missionRules,relayParts,relayShipment} from './mission-rules.js'
 import {dropPoint} from './stock/placing.js'
+import {phrase} from './message-format.js'
 import {visiblePickup} from './stock/displays.js'
 import {applyCare} from './care.js'
 import {campIntegrity} from './skills.js'
 import {campContact,packingReason} from './camp-contact.js'
+import {defence,salvagePart} from './camp/state.js'
+import {feedHearth} from './camp/rack-time.js'
+import {collectRain,surveyRain} from './camp/rain.js'
 import {campSource,campStock,rememberCaravan} from './caravan.js'
 import {fish,harvestTime,hasRegrown,newGrowth,pickedClean,sow,surveyPlot,tendPlot} from './fieldwork.js'
-import {freshCondition,nourish,recover,learning,study,areas} from './wellbeing.js'
+import {freshCondition,nourish,learning,study,areas} from './wellbeing.js'
 import {radioMessage} from './field-log.js'
 import {recording,noteTapes} from './recordings.js'
 import {sip} from './food-props.js'
 import {recordKeepsake} from './souvenirs.js'
+import {recoverBonus} from './infected-notes.js'
 import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing,clockText} from './finds.js'
 import {uniformStock} from './stock/workwear.js'
 import {privateParcel,privateContents} from './stock/parcels.js'
 import {stockFor} from './local-stock.js'
 import {announceOutages,fillBottle,settleFridge,connectFloor,connectFridge} from './household.js'
 import {canCook} from './room-power.js'
-import {advanceShelter,shelterWarning} from './shelter-care.js'
-import {advanceGarments} from './garment-care.js'
+import {advanceShelter,shelterWarning,shelterAlarm} from './shelter-care.js'
 import {costumeCare,releaseCostume} from './wardrobe/costume-loot.js'
 import {dress as costumeOutfit} from './wardrobe/wardrobe.js'
 import {transferFabric,takeFabric,stowFabric,removeDyes,addDefaultDye} from './wardrobe/recovery.js'
@@ -30,55 +34,43 @@ import {roomFor,kgLimit,fits,packMass} from './packing.js'
 import {cancelField,reconcileLoads,returnLoan} from './field-state.js'
 import {planCamp,matchesCamp} from './camp-plan.js'
 import {placeCargo} from './mantle.js'
+import {impactNoise} from './impact-noise.js'
+import {footSurface,stepReach} from './action-noise.js'
+import {handling} from './audio-cues.js'
 import {nightWatch,nightRestWarning} from './night-watch.js'
 import {lightRadius,isLamp} from './camp-light.js'
-import {celestial,climateAt,weatherNow,exposureRates,consumption,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
+import {celestial,climateAt,weatherNow} from './climate.js'
+import {closedRide} from './weather-cover.js'
 import {clamp,random,hash,roll,dist2,add,sub,dir,at,unit,lerp,facing,heading,pad2} from './geo.js'
 import {items,skills,recipeFor,level,weight,change} from './items.js'
-import {craftPlan} from './craft-plan.js'
+import {craftPlan,craftXP,spareFabrics} from './craft-plan.js'
 import {madeForList} from './shopping.js'
 import {reclaimPlans} from './reclaim.js'
 
-import {illnessRecovery,infectionGrowth,sickLimit,feverLimit,healingLimit,recoveryFood,recoveryWater} from './condition-guide.js'
-const untilEmpty=(amount,rate)=>amount<=0?0:rate>0?amount/rate:Infinity
+import {advanceVitals,campHeat} from './metabolism.js'
+import {normalEnergy,sickLimit} from './condition-guide.js'
 
-// Needs change at fixed rates within one weather slice. Only charge damage
-// while a condition is active, even when it starts or clears mid-slice.
-// Return the time lived so every other timer stops at the same instant.
-function advanceHealth(g,minutes,food,water,warmth){
-  if(g.mode==='explore'||g.benchmark)return minutes
-  const hunger=untilEmpty(g.food,food),thirst=untilEmpty(g.water,water)
-  const cold=warmth>0?Infinity:untilEmpty(g.warmth,-warmth)
-  const recovery=(g.illness-sickLimit)/illnessRecovery
-  const fever=g.infection?(feverLimit-g.infection)/infectionGrowth:Infinity
-  const healing=Math.min(untilEmpty(g.food-recoveryFood,food),untilEmpty(g.water-recoveryWater,water),
-    g.infection?(healingLimit-g.infection)/infectionGrowth:Infinity)
-  // The common case needs no list of damage transitions per frame.
-  if(!g.bleed&&recovery<=0&&Math.min(hunger,thirst,cold,fever)>=minutes){
-    if(healing>0)g.health=Math.min(100,g.health+.023*Math.min(minutes,healing))
-    return minutes
+const bankSamples=[2.7,1.2].flatMap(range=>
+  Array.from({length:8},(_,n)=>add([0,0],dir(n*Math.PI/4),range)))
+
+function settlePack(g){
+  for(const id in g.perishable){
+    const lost=spoil(g.bag,g.perishable,id,g.clock)
+    if(lost)g.message(items[id].name+' spoiled'+(g.bag[id]?' × '+lost:''))
   }
-  let from=0
-  for(const end of [hunger,thirst,cold,recovery,fever,healing,minutes].sort((a,b)=>a-b)){
-    if(end<=from)continue
-    const harm=Number(from>=hunger)+Number(from>=thirst)*1.8+Number(from>=cold)+Number(from<recovery)*.71+Number(from>=fever)*3
-    const rate=harm*.37+g.bleed*.48
-    if(rate>0){
-      if(g.health<=rate*(end-from)+1e-12){
-        const lived=Math.min(end,from+g.health/rate)
-        g.health=0
-        g.deathCause||=[
-          g.bleed&&'Blood loss',from>=thirst&&'Dehydration',from>=hunger&&'Starvation',
-          from>=cold&&'Exposure',from<recovery&&'Illness',from>=fever&&'Infection'
-        ].filter(Boolean).join(' · ')
-        return lived
-      }
-      g.health-=rate*(end-from)
-    }else if(from<healing)g.health=Math.min(100,g.health+.023*(end-from))
-    if(end===minutes)break
-    from=end
+}
+
+function worldStep(g,start){
+  announceOutages(g,start)
+  const smoke=advanceShelter(g,start)
+  if(g.bag.departure&&g.stats.chimed!==g.day&&Math.floor(start)!==Math.floor(g.clock)){
+    const {sunset}=celestial(g.seedInt,g.clock,g.p[1])
+    if(Math.floor(start)%1440<Math.floor(sunset)-30&&Math.floor(g.clock)%1440>=Math.floor(sunset)-30){
+      g.stats.chimed=g.day
+      g.sound('clock');g.message('Last departure  ·  sunset at '+clockText(sunset),6)
+    }
   }
-  return minutes
+  return smoke
 }
 
 export class Survival {
@@ -86,7 +78,7 @@ export class Survival {
     this.wellbeing=freshCondition()
     this.finishedShelves={}
     this.clock=475;this.time=0;this.health=100;this.stamina=100;this.food=83;this.water=81
-    this.energy=90;this.warmth=87;this.mood=78;this.bleed=0;this.pain=0;this.infection=0
+    this.energy=normalEnergy;this.warmth=87;this.mood=78;this.bleed=0;this.pain=0;this.infection=0
     this.illness=0;this.charge=86;this.torch=false;this.rain=0;this.snow=0;this.packSnow=0;this.wet=.84;this.damage=0
     this.equip={};this.skills={};this.order=[];this.perishable={};this.storedExpiry={};this.bag={water:2,beans:1,bandage:2,cloth:2,matches:1,radio:1,lure:1}
     this.stats={kills:0,distance:0,searched:0,crafted:0,built:0,driven:0}
@@ -135,6 +127,7 @@ export class Survival {
   // Judge capacity against the whole exchange. Rechecking each line after
   // spending the inputs can strand the output when a save has overflow.
   exchange(delta,start=this.clock,dates){
+    settlePack(this)
     if(roomFor(this,delta))return false
     for(const [id,n] of Object.entries(delta))if(n)this.#applySupply(id,n,start,dates?.[id])
     return true
@@ -175,13 +168,14 @@ export class Survival {
       this.space.cast(this.p,this.y+1.19,f.p,f.y,.028,f.id)>.96
   }
   get hob(){
-    if(this.driving||this.flight||!this.space?.nearby)return undefined
+    if(this.driving||this.passenger||this.flight||this.pilot||this.helm||this.trainTrip||this.board||!this.space?.nearby)return undefined
     if(this.room)return this.space.nearby(this.p,'fixtures',2.48,this.room).find(f=>f.type==='stove'&&canCook(this,f)&&this.canUseService(f))
     return this.space.nearby(this.p,'fixtures',2.48).find(f=>f.type==='boiler'&&this.canUseService(f))||campSource(this)
   }
-  get atFire(){return this.structures.some(b=>b.type==='fire'&&b.until>this.clock&&campContact(this,b,this,'heat'))||!!this.hob}
+  get atFire(){return !!campHeat(this,this.clock)||!!this.hob}
   use(id,source){
     if(this.dead||this.health<=0)return false
+    settlePack(this)
     if(!this.bag[id]){
       if(id==='empty')this.message('Bring an empty bottle')
       return false
@@ -202,6 +196,16 @@ export class Survival {
       if(it.ingredient){this.message('Use recipes to prepare '+it.name);return false}
       if(!['food','water','warmth','energy','mood'].some(k=>it[k]>0&&this[k]<100)){
         this.message('Already full');return false
+      }
+      // Spoilage can temporarily put a pack over its slot limit. The
+      // last drink still frees a pocket for the bottle in one exchange.
+      if(it.returns){
+        if(!this.exchange({[id]:-1,[it.returns]:1})){
+          if(!this.give(id,-1))return false
+          this.addDrop(this.p,'dropped',null,{[it.returns]:1})
+          this.message(items[it.returns].name+' left at your feet')
+        }
+        consume=false
       }
       this.food=clamp(this.food+(it.food||0),0,100)
       this.water=clamp(this.water+(it.water||0),0,100)
@@ -245,12 +249,15 @@ export class Survival {
       this.message(radioMessage(this),8);this.sound('radio');return true
     }else if(id==='lure'){
       const d=facing(this.camYaw),end=add(this.p,d,16)
-      const r=this.space.cast(this.p,this.y+1.12,end,this.y+.55,.08)
+      // Throw from the occupied cabin. The walk up to a car and every
+      // other vehicle on the street still have ordinary solid cover.
+      const ride=!this.board&&!this.rideBoard&&(this.driving||this.passenger)
+      const r=this.space.cast(this.p,this.y+1.12,end,this.y+.55,.08,ride)
       const p=add(this.p,d,Math.max(0,16*r-.51))
       const y=this.space.get(p)?this.space.ground(p,this.y):this.y
-      this.horde.lure(p,y);this.sound('lure',p)
+      this.horde.lure(p,y);this.sound('lure',p,1,y)
       this.gesture={name:'OverhandThrow',length:.76}
-    }else if(id==='fuel'||id==='service'){
+    }else if(id==='fuel'||id==='service'||id==='roadTin'){
       return this.serviceVehicle(id)
     }else if(id==='seed'||it.sows){
       return sow(this,id)
@@ -266,10 +273,6 @@ export class Survival {
       this.mood=clamp(this.mood+(it.mood||0),0,100)
     }
     if(consume)this.give(id,-1)
-    if(it.returns&&!this.give(it.returns)){
-      this.addDrop(this.p,'dropped',null,{[it.returns]:1})
-      this.message(items[it.returns].name+' left at your feet')
-    }
     if(it.injury&&source?.area)this.message(areas[source.area][0]+' · Used '+it.name+' · '+(this.bag[id]||0)+' left',3.35,'treatment')
     else if(!it.place&&id!=='token'&&id!=='book')this.message('Used '+it.name)
     this.checkMission()
@@ -277,23 +280,39 @@ export class Survival {
   }
   craft(key,count=1,token){
     if(this.dead||this.health<=0)return false
+    settlePack(this)
     const r=recipeFor(key,this)
     const plan=token===undefined?craftPlan(this,r,count):
       count===1&&reclaimPlans(this,r).find(p=>p.token===token)
     if(!plan){this.message('Supplies changed · check the recipe again');return false}
     const {reason,total,delta}=plan
     if(reason){this.message(reason);return false}
+    const saved=spareFabrics(this,delta)
     if(!this.exchange(delta))return false
+    if(saved)this.fabrics={...this.fabrics,...saved}
     const id=r.id
     this.prepared??={}
     this.prepared[id]=(this.prepared[id]||0)+total
     madeForList(this,r,count)
-    this.stats.crafted+=count;this.train(r.skill,4*count);this.sound('craft')
+    this.stats.crafted+=count;this.train(r.skill,craftXP(count));this.sound('craft')
     this.message('Made '+items[id].name+(total>1?' × '+total:''));this.checkMission();return true
   }
   nearWater(){
+    if(this.driving||this.passenger||this.flight||this.pilot||this.trainTrip||this.board||this.vault||
+      this.descent||this.air||this.seat||this.support||this.helm&&this.speed>.43)return false
     if(this.swimming)return true
-    for(let n=0;n<8;n++)if(this.space.water(add(this.p,dir(n*Math.PI/4),2.7)))return true
+    // A narrow brook can pass inside the outer ring. Test the water
+    // surface itself, including the vertical reach from a quay or bank.
+    const q=[0,0]
+    let outdoors=false
+    for(const step of bankSamples){
+      q[0]=this.p[0]+step[0];q[1]=this.p[1]+step[1]
+      if(!this.space.water(q,this.y))continue
+      if(!outdoors&&this.space.room(this.p,this.y))return false
+      outdoors=true
+      const y=this.space.height(q)
+      if(Math.abs(this.y-y)<=1.22&&this.space.cast(this.p,this.y+1.2,q,y+.12,.025,this.helm?.id)>.985)return true
+    }
     return false
   }
   addDrop(p,kind,ref,bag,refY=this.y,support=p===this.p?this.support:null,gear,outfit,costume,fabrics){
@@ -338,6 +357,7 @@ export class Survival {
     if(!Object.keys(times).length)delete this.storedExpiry[key]
   }
   drop(id,n=1){
+    if(items[id]?.perish)settlePack(this)
     if(!Object.hasOwn(items,id)||!Number.isSafeInteger(n)||n<=0||(this.bag[id]||0)<n)return false
     if(id===this.loan){
       if(!returnLoan(this))return false
@@ -349,7 +369,15 @@ export class Survival {
     const f=this.addDrop(dropPoint(this,id),'dropped',null,{[id]:n},this.y,this.support)
     if(fabric)this.storedFabrics[f.id]={[id]:fabric}
     if(expires!=null)this.storeUntil(f.id,id,expires)
-    this.sound('drop',null,1,undefined,{item:id})
+    // Only a confirmed drop lands in the world. Loot generation, a held
+    // preview and a transfer inside the pack do not create impacts.
+    const y=f.y-.12,meta={item:id,p:f.p,y},material=handling(meta)
+    const soft=['cloth','paper','grass','wrapper'].includes(material)
+    const kg=items[id].weight*n
+    const reach=(soft?1.6:3.2)+Math.min(soft?1.4:8,Math.sqrt(kg)*2.3)
+    const surface=footSurface(this,f.p,undefined,f)
+    this.sound('drop',f.p,this.crouch?.61:1,y,meta)
+    impactNoise(this,f.p,y,Math.max(1.4,stepReach(reach*(this.crouch?.61:1),surface)),{vehicle:f.support})
     this.message('Dropped '+items[id].name+(n>1?' × '+n:''))
     this.checkMission()
     return true
@@ -431,8 +459,15 @@ export class Survival {
     this.melee?.reset(this)
     delete this.equip[slot==='gun'?'blade':'gun']
   }
+  // A remote clock update can age both sides between the quote and
+  // confirmation. Settle them before checking availability or capacity.
+  prepareTransfer(key){
+    settlePack(this)
+    this.checkStorage(key)
+  }
   wearFrom(f,id,mode='wear'){
     if(f.type==='stash'&&(!this.structures.includes(f)||!campContact(this,f)))return 0
+    this.prepareTransfer(f.id)
     const slot=items[id]?.slot,container=this.cache[f.id]
     if(!slot||!container?.[id])return 0
     const next={...this.equip,[slot]:id}
@@ -444,6 +479,7 @@ export class Survival {
     takeFabric(this,f.id,id,1,true)
     offerAction(this,id)
     this.equip=next
+    if(items[id].exclusive)recoverBonus(this,f,id)
     if(slot==='gun'||slot==='blade')this.changeHand(id,slot)
     this.sound(slot==='gun'?'equip':'wear');this.message('Equipped '+items[id].name)
     this.cleanDrop(f)
@@ -460,11 +496,12 @@ export class Survival {
       }
     }
   }
-  transfer(f,id,n=1,deposit=false){
+  transfer(f,id,n=1,deposit=false,exact=false){
     if(f.type==='stash'&&(!this.structures.includes(f)||!campContact(this,f)))return 0
-    this.checkStorage(f.id)
+    this.prepareTransfer(f.id)
     const container=this.cache[f.id],bag=deposit?this.bag:container
     if(!container||!bag[id]||!items[id]||deposit&&!f.storage||!Number.isSafeInteger(n)||n<=0)return 0
+    const requested=n
     n=Math.min(n,bag[id])
     if(deposit&&id===this.loan){
       n=Math.min(n,bag[id]-this.loanCount)
@@ -476,7 +513,8 @@ export class Survival {
       this.message(deposit?(f.companion?'Their pack is full':'Storage full'):roomFor(this,{[id]:1})||'Backpack full')
       return 0
     }
-    if(!deposit&&this.coopWorld?.requestLoot(f,id,n))return 0
+    if(exact&&n!==requested){this.message('Quantity changed · check the available amount');return 0}
+    if(!deposit&&this.coopWorld?.requestLoot(f,id,n,exact?'exact':'take'))return 0
     const stored=this.storedExpiry[f.id]?.[id]
     const {taken,left}=splitExpiry(deposit?this.perishable[id]:stored,bag[id],n)
     const held=this.fabrics?.[id],fabric=deposit&&transferFabric(this,id,n)
@@ -485,6 +523,7 @@ export class Survival {
       return 0
     }
     change(container,id,deposit?n:-n)
+    if(!deposit&&items[id].exclusive)recoverBonus(this,f,id)
     if(deposit)stowFabric(this,f.id,id,n,fabric)
     else takeFabric(this,f.id,id,n,false,held)
     if(recording(id))noteTapes(this)
@@ -509,70 +548,109 @@ export class Survival {
       return false
     }
     const {p,u,y,w,d,h,door,story}=plan
-    const obj={id:'camp/'+ ++this.serial,type:id,p,u,y,name:items[id].name,created:this.clock,hp:campIntegrity(this.skill('craft'))}
+    // A packed ring is the same hearth in the world. Keep fuel in the
+    // inventory item so it survives transfer, dropping and a save/load.
+    const type=id==='coldFire'?'fire':id
+    const obj={id:'camp/'+ ++this.serial,type,p,u,y,name:items[type].name,created:this.clock,hp:campIntegrity(this.skill('craft'))}
+    if(defence(obj))obj.ratedHealth=obj.hp
     if(door){
       obj.door=door
       this.space.blocked.add(door)
     }else{
       if(story)obj.story=story
       Object.assign(obj,{w,d,h})
-      if(id==='fire')obj.until=this.clock+420
+      if(type==='fire')obj.until=this.clock+(id==='fire'?420:0)
       if(id==='plot')surveyPlot(this,obj)
-      if(id==='collector')obj.litres=0
+      if(id==='collector'){
+        obj.litres=0
+        const site=surveyRain(this,obj)
+        if(site)obj.catchment=site
+      }
       if(id==='stash'){obj.storage=true;this.cache[obj.id]={}}
     }
-    this.structures.push(obj);this.stats.built++;this.train('craft',3)
+    this.structures.push(obj);this.stats.built++
+    if(id!=='coldFire')this.train('craft',3)
     const radius=this.mode==='survival'&&lightRadius(id)
-    const text='Placed '+obj.name+(radius?' · No new infected within '+radius+' m':'')
+    const text=id==='coldFire'?'Placed cold fire ring · Add 1 timber to light':
+      'Placed '+obj.name+(radius?' · No new infected within '+radius+' m':'')
     this.log(text);this.message(text)
     this.gesture={name:id==='plot'?'Farm_PlantSeed':'Fixing_Kneeling',length:1.07}
-    this.sound('build');this.reindex()
+    const barrier=type==='board'||type==='wall'
+    const reach=barrier?18:type==='bedroll'||type==='plot'?3.6:9
+    // The carpenter works on the near side. A clue embedded in the
+    // closed panel would end the search outside instead of at the work.
+    const source=barrier?lerp(p,this.p,Math.min(1,.68/Math.sqrt(dist2(this.p,p)))):p
+    this.sound('build',source,Math.min(1,.27+reach*.065),y)
+    impactNoise(this,source,y,reach)
+    this.reindex()
     return true
   }
-  removeBuild(obj,reclaim=true){
+  removeBuild(obj,reclaim=true,instigator){
     if(!obj||!this.structures.includes(obj)||!Object.hasOwn(items,obj.type)||!items[obj.type].place)return false
     // Destruction during a fight or a shelter event can only affect objects
     // with hit points. Storage must never be removed by the damage path.
-    if(!reclaim&&!['snare','board','wall'].includes(obj.type))return false
+    const barrier=defence(obj),floor=reclaim==='ground',part=salvagePart(obj)
+    if((!reclaim||floor)&&!barrier||reclaim&&barrier&&this.serverReplica)return false
+    let packed=false
     if(reclaim){
       if(!campContact(this,obj)){this.message('Move closer on the same floor');return false}
       const reason=packingReason(this,obj)
       if(reason){this.message(reason);return false}
-      if(!this.give(obj.type)){this.message('Backpack full');return false}
+      if(!floor)packed=this.give(part||(obj.type==='fire'?'coldFire':obj.type))
+      if(!packed&&!part&&!floor){
+        this.message(barrier?'Backpack full · Use Camp workbench to set down the kit':'Backpack full')
+        return false
+      }
     }
     this.structures=this.structures.filter(s=>s!==obj)
     if(obj.type==='stash'){delete this.cache[obj.id];delete this.storedExpiry[obj.id];delete this.storedFabrics[obj.id]}
     if(obj.door)this.space.blocked.delete(obj.door)
-    this.sound(reclaim?'stow':'bash',obj.p);this.reindex();return true
+    if(reclaim&&barrier){
+      // An exit must still open with full pockets. Only the host commits
+      // the recovery and allocates a drop ID when the return will not fit.
+      const id=part||obj.type
+      if(!packed)this.addDrop(this.p,'dropped',null,{[id]:1})
+      this.message((part?'Dismantled · 1 ':packed?'Packed ':'Recovered ')+items[id].name+
+        (packed?'':' at your feet'))
+    }
+    if(reclaim)this.sound('stow',obj.p)
+    else{
+      const y=obj.y??this.space.height(obj.p)
+      this.sound('bash',obj.p,1,y+1.16)
+      impactNoise(this,obj.p,y,obj.type==='snare'?8:19,{world:true,instigator})
+    }
+    this.reindex();return true
   }
   useBuild(s,pack=false){
     if(!this.structures.includes(s)||!campContact(this,s))return false
-    if(pack||isLamp(s.type)||['board','wall','snare'].includes(s.type)){
+    if(!pack&&salvagePart(s)){
+      this.onPanel('journal',{group:this.mode==='survival'?'Shelter':'Camp',campView:'bench',campItem:s.id})
+      return true
+    }
+    if(defence(s))return this.removeBuild(s)
+    if(pack||isLamp(s.type)){
       if(!this.removeBuild(s))return false
-      this.message('Packed '+s.name)
+      this.message(s.type==='fire'?'Packed cold fire ring · Needs 1 timber':'Packed '+s.name)
       return true
     }
     switch(s.type){
       case 'stash':this.openLoot(s);break
       case 'bedroll':this.sleep(240);break
-      case 'plot':tendPlot(this,s);break
+      case 'plot':if(tendPlot(this,s)===false)return false;break
       case 'fire':
         if(s.until>this.clock)this.onPanel('craft',{group:'Cooking'})
-        else if(this.bag.wood){this.give('wood',-1);s.until=this.clock+420;this.message('Fire rekindled');this.sound('kindle')}
+        else if(this.bag.wood){this.give('wood',-1);feedHearth(this,s);this.message('Fire rekindled');this.sound('kindle')}
         else this.message('Add timber to rekindle the fire')
         break
-      case 'collector':
-        if(s.litres<1)this.message('Waiting for rain')
-        else if(!this.bag.empty)this.message('Bring an empty bottle')
-        else if(!this.exchange({empty:-1,water:1}))this.message('Backpack full')
-        else{s.litres--;this.message('Filled a water bottle');this.sound('pour')}
-        break
+      case 'collector':return fillBottle(this,s)
     }
   }
   get restWarning(){
     const warning=shelterWarning(this)
     if(warning)return warning
     if(this.bleed)return 'Stop the bleeding first'
+    if(this.swimming&&!this.driving&&!this.helm&&!this.pilot&&!this.support&&this.space.water(this.p,this.y))
+      return phrase('shore.rest','Reach dry ground before resting · Journal → Condition')
     if(this.mode==='explore'||this.benchmark)return ''
     // A small reserve leaves time to find supplies after waking. A full
     // slice at rest cannot cross from this reserve into damaging exposure.
@@ -580,7 +658,7 @@ export class Survival {
     if(this.infection>=99)return 'Severe infection · Use salve or an inhibitor'
     if(this.water<=12)return 'Thirsty · Drink water'
     if(this.food<=12)return 'Hungry · Eat something'
-    if(this.warmth<=12&&!this.room)return 'Too cold · Warm up first'
+    if(this.warmth<=12&&!this.room&&!this.atFire&&!closedRide(this))return 'Too cold · Warm up first'
     return ''
   }
   sleep(minutes){
@@ -588,11 +666,15 @@ export class Survival {
     if(this.raids?.danger()||this.enemies.some(z=>z.hp>0&&dist2(z.p,this.p)<15**2)){this.message('Too dangerous to rest here');return 0}
     let watch=nightWatch(this),wake=this.restWarning||nightRestWarning(this,watch)
     if(wake){this.message(wake,5);return 0}
-    const start=this.clock,ring=nextRing(this),end=Math.min(ring,start+minutes)
+    const start=this.clock,ring=nextRing(this),end=Math.min(ring,shelterAlarm(this),start+minutes)
     // Stop time itself on waking. Weather, food spoilage, fires and growing
     // crops must only advance by the time actually slept.
     do{
-      const until=watch?Math.min(end,watch.end):end
+      let until=watch?Math.min(end,watch.end):end
+      if(this.warmth<=12&&!this.room){
+        const fuel=campHeat(this,this.clock+3)
+        if(fuel>this.clock)until=Math.min(until,fuel)
+      }
       if(!this.advance(Math.min(3,until-this.clock),'sleep'))return this.clock-start
       if(watch&&this.clock>=watch.end){
         watch=nightWatch(this)
@@ -601,7 +683,8 @@ export class Survival {
       wake=this.restWarning||nightRestWarning(this,watch)
     }while(this.clock<end&&!wake)
     const slept=this.clock-start
-    this.energy=Math.min(100,this.energy+slept*.24)
+    // Preserve the original net benefit, even for a short nap or alarm.
+    this.energy=Math.min(100,this.energy+slept*.186)
     this.health=Math.min(100,this.health+slept*.039)
     this.stamina=Math.min(this.staminaLimit,this.stamina+slept*3.4)
     this.pain=Math.max(0,this.pain-slept*.114)
@@ -622,41 +705,11 @@ export class Survival {
       minutes=end-this.clock
     }
     const start=this.clock
-    this.clock+=minutes
-    const running=activity==='awake'&&(this.speed>3||this.crouch&&this.sprint&&this.speed>.36)
-    const {warmth,thirst}=exposureRates(this,running)
-    const rate=activity==='sleep'?0:this.rules?.needs??1
-    const food=rate*(consumption.food+(running?.0033:0))
-    const water=rate*(consumption.water+thirst+(running?.0065:0))
-    minutes=advanceHealth(this,minutes,food,water,warmth)
-    this.clock=start+minutes
-    recover(this,minutes,activity)
-    announceOutages(this,start)
-    advanceShelter(this,start)
-    advanceGarments(this,start,activity)
-    if(this.bag.departure&&this.stats.chimed!==this.day&&Math.floor(start)!==Math.floor(this.clock)){
-      const {sunset}=celestial(this.seedInt,this.clock,this.p[1])
-      if(Math.floor(start)%1440<Math.floor(sunset)-30&&Math.floor(this.clock)%1440>=Math.floor(sunset)-30){
-        this.stats.chimed=this.day
-        this.sound('clock');this.message('Last departure  ·  sunset at '+clockText(sunset),6)
-      }
-    }
-    evolveClimate(this,minutes/MINUTES_PER_SECOND)
-    this.food=Math.max(0,this.food-minutes*food)
-    this.water=Math.max(0,this.water-minutes*water)
-    this.energy=Math.max(0,this.energy-minutes*(.054+(running?.041:0)))
-    this.mood=clamp(this.mood+minutes*(this.room?.015:this.dark?-.038:-.006),0,100)
-    this.warmth=clamp(this.warmth+warmth*minutes,0,100)
-    this.pain=Math.max(0,this.pain-.076*minutes)
-    this.illness=Math.max(0,this.illness-illnessRecovery*minutes)
-    if(this.infection>0)this.infection=Math.min(100,this.infection+minutes*infectionGrowth)
-    for(const id of Object.keys(this.perishable)){
-      const lost=spoil(this.bag,this.perishable,id,this.clock)
-      if(lost)this.message(items[id].name+' spoiled'+(this.bag[id]?' × '+lost:''))
-    }
+    minutes=advanceVitals(this,minutes,activity,worldStep)
+    settlePack(this)
     for(const b of this.structures){
       if(this.otherSimulation?.has(b))continue
-      if(b.type==='collector')b.litres=Math.min(7,b.litres+minutes*this.rain*.031)
+      if(b.type==='collector')collectRain(this,b,start)
       if(b.type==='plot')b.ripe=this.clock>=harvestTime(b)
     }
     if(this.torch){

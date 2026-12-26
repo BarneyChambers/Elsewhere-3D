@@ -130,6 +130,24 @@ test('a shoulder guard protects the remaining exposed area, fitted storage adds 
   assert.equal(roomFor(g,{[back]:-1}),'')
 })
 
+test('heavy plate and helmet reduce real bite damage in successive layers',()=>{
+  const heavy='found_heavyPlate',helmet='found_heavyHelmet'
+  assert.match(items[heavy].note,/68%/)
+  assert.match(items[helmet].note,/12%/)
+  for(const id of ['found_combatHelmet','found_tacticalHelmet','found_nvgHelmet'])
+    assert.equal(issued[id].mitigation,.08)
+  assert.equal(issued.found_plateCarrier.mitigation,.99*.6)
+  const damage=(armour,head)=>{
+    const g=world({testKit:false})
+    for(const id of [armour,head])assert(g.give(id)&&g.use(id))
+    const before=g.health
+    g.bite({id:'guard',p:[1,1]})
+    return before-g.health
+  }
+  assert.equal(protection({armour:heavy,head:helmet}),.68+.12*(1-.68))
+  assert(damage(heavy,helmet)<damage('found_plateCarrier','found_combatHelmet'))
+})
+
 test('the old outerwear slot migrates on resume and validation leaves the source alone',()=>{
   for(const [id,slot] of [['found_polo','shirt'],['found_hoodie','mid'],['vest','armour'],['found_plateCarrier','armour']]){
     const g=world({testKit:false})

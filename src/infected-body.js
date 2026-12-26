@@ -1,6 +1,6 @@
 import {Form,mix,panel as M,ring,signed,v} from './infected-form.js'
 
-import {portrait} from './infected-head.js'
+import {heads,portrait} from './infected-head.js'
 import {infectedFemale} from './infected-identity.js'
 
 // Width of the chest, torso depth, forward shift, and limb girth.
@@ -296,12 +296,14 @@ function harnesses(b,yoke){
     [15,5.76],[15,6.88],[15,7.54],[14,8.217],[13,8.328],[12,8.332],[11,8.321]
   ]:[[1,4.77],[1,3.48],[1,2],[2,1.395],[3,1.114],[4,.977],
     [5,1.42],[5,2.17],[5,3],[5,3.855],[5,4.612],[3,5.034]]
+  // Close the strip on the back and dip over the waistband where the
+  // cross-body bag attaches. Both cuts use the same number of pins.
   const sling=b.close?[
-    [7,8.22],[6,7],[6,6],[6,5],[7,4],[8,2.75],[9,1.678],[10,.75],[11,.022],[12,-.621],
+    [7,8.22],[6,7],[5,6],[4,5],[3,4],[2,2.95],[2,1.8],[6,1.132],[9,.248],[12,-.621],
     [13,-1.125],[14,-1.705],[15,-2.466],[15,-3.089],[15,-4.447],[15,-5.727],[15,-6.907],
-    [15,-7.46],[14,-8.255],[13,-8.896],[12,-9.558],[11,9.81],[10,9.167],[9,8.646]
-  ]:[[2,4.831],[2,3.611],[2,2.38],[3,1.006],[4,-.31],[5,-1.49],[5,-2.163],
-    [5,-3.821],[5,-4.581],[4,-5.769],[3,5.169]]
+    [15,-7.46],[14,-8.255],[12,-9.222],[10,9.746],[9,8.924],[8,8.603],[7,8.22]
+  ]:[[2,4.831],[2,3.611],[1,2.38],[1,1.006],[4,-.31],[5,-1.49],[5,-2.163],
+    [5,-3.821],[5,-4.581],[4,-5.769],[2,4.831]]
   function wrap(route,side,part,width,offset){
     const path=route.map(([r,s])=>{
       const k=(arc+side*s)%arc,j=Math.floor(k),w=k-j
@@ -559,10 +561,15 @@ function torso(b){
   // through the throat when the head turns.
   const neck=b.bone('neck','Head',.678)
   const jaw=b.bone('neck','Head',.943)
-  const rows=b.far?[[1.14,61,54,.89,jaw]]:[[.804,54,53,.934,neck],[1.27,60,54,.79,jaw]]
+  const rows=b.far?[[1.14,42,39,.89,jaw]]:[[.804,48,48,.934,neck],[1.27,42,39,.79,jaw]]
+  const [headX,headY,headZ]=heads[model]
   const base=ring(arc,(s,c,k)=>b.pin(b.points[yoke.at(-1)[k]].clone(),spine,M.neck,.847,s*.394,.995,c))
   b.loft([base,...rows.map(([t,w,d,shade,binding])=>ring(arc,(s,c)=>{
-    const pt=v(w*scale*s,nape+t*108,z0-28+t*8+d*scale*c)
+    // Meet the actual skull, including the offset of the compact rig.
+    // Taper the opening into the jaw without changing the shirt seam.
+    const up=binding===jaw?1:.56,ridge=1+.066*Math.sin(4*Math.asin(s))**2
+    const pt=v(headX*up+w*scale*s,mix(nape,headY-56,up),
+      mix(z0-24,headZ-14,up)+d*scale*c*ridge)
     return b.pin(pt,binding,M.neck,shade,s*.394,.995+.42*(t-.456),c)
   }))],2)
   for(const [k,j] of base.entries()){

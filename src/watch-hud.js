@@ -1,7 +1,7 @@
 import {nightWatch,watchSeconds,NIGHT_POPULATION} from './night-watch.js'
 import {coveringLight,isLamp} from './camp-light.js'
 import {keyName} from './control-labels.js'
-import {pad2} from './geo.js'
+import {clamp,pad2} from './geo.js'
 
 // Clock readings are always authoritative. Only the brief reveal and the
 // last cue played belong to this screen. A load, clock correction or long
@@ -50,14 +50,63 @@ function trackLayout(el){
   const layout={}
   layouts.set(el,layout)
   if(Observer){
-    const captions=doc.getElementById('soundCaptions')
+    const captions=doc.getElementById('soundCaptions'),hud=doc.getElementById('hud')
+    const top=hud.querySelectorAll?.('.hud-top>div:first-child,#compass,#time,#telemetry,#playMessages')||[]
+    const bottom=hud.querySelectorAll?.('#hints,#prompts,#ammoHud,#hotbar,#minimap,#wheelLoad,#needs,#condition')||[]
+    const rectangles=nodes=>Array.from(nodes,node=>{
+      const r=node.getBoundingClientRect()
+      if(node.id==='prompts')layout.prompt=r
+      return r
+    }).filter(r=>r.width&&r.height)
     const observer=new Observer(()=>{
       layout.watch=el.getBoundingClientRect()
       layout.captions=captions.getBoundingClientRect()
+      layout.upper=rectangles(top)
+      layout.lower=rectangles(bottom)
+      if(layout.watch.height)layout.upper.push(layout.watch)
+      if(layout.captions.height)layout.upper.push(layout.captions)
     })
-    for(const node of [el,captions,el.parentElement,doc.getElementById('hud')])observer.observe(node)
+    for(const node of [el,captions,el.parentElement,hud,...top,...bottom])observer.observe(node)
   }
   return layout
+}
+
+// Bearing labels are anchored at their bottom centre. Keep the bearing
+// fixed and move only as far vertically as necessary. A crowded corner
+// may leave no space for a second label beside the compass and minimap.
+export function bearingRoom(el,x,y,scale,width,height,text,selected=false){
+  if(!width||!height)return
+  const layout=layouts.get(el)||trackLayout(el)
+  if(!layout.upper)return
+  const extent=(18+4.6*text.length)*scale,half=Math.min(width*.18,extent)
+  const centre=clamp(x*width,half,width-half)
+  const line=(extent*2>width*.34?56:text.length>9?34:28)*scale
+  const left=centre-half,right=centre+half
+  let min=height*.16,max=height*.77
+  for(const r of layout.upper)if(r.left<right&&r.right>left)min=Math.max(min,r.bottom+line)
+  let prompt
+  for(const r of layout.lower)if(r.left<right&&r.right>left){
+    if(selected&&r===layout.prompt)prompt=r
+    else max=Math.min(max,r.top-4*scale)
+  }
+  // A selected low object often sits just below its own action label.
+  // Keep it on that side when the strip and the hotbar leave enough room.
+  if(prompt){
+    const top=prompt.top-4*scale,bottom=prompt.bottom+line+4*scale
+    if(bottom<=max&&(top<min||y*height>(top+bottom)*.5))min=Math.max(min,bottom)
+    else max=Math.min(max,top)
+  }
+  if(min>max)return null
+  let bottom=clamp(y*height,min,max)
+  if(left<width*.5+14*scale&&right>width*.5-14*scale){
+    const above=height*.5-14*scale,below=height*.5+line+14*scale
+    if(bottom>above&&bottom<below){
+      if(min<=above&&(below>max||bottom-above<=below-bottom))bottom=above
+      else if(below<=max)bottom=below
+      else return null
+    }
+  }
+  return {x:centre/width,y:bottom/height}
 }
 
 export function watchClearance(el,x,scale,width,height){
@@ -91,7 +140,7 @@ export function drawWatch(g,get,visible){
   if(!visible)return
   const urgent=!night&&seconds<=60,final=urgent&&seconds<=10
   const lit=!reveal&&!!coveringLight(g)
-  const hint=reveal?(night?NIGHT_POPULATION+'× infected · Runners loose':'The streets are thinning'):
+  const hint=reveal?(night?'Towns · Up to '+NIGHT_POPULATION+'× infected':'The streets are thinning'):
     watchHint(g,night,urgent,lit)
   const label=night?'Dawn in':'Nightfall in'
   const title=reveal?(night?'Nightfall':'Daybreak'):''

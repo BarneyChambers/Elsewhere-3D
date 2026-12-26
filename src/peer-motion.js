@@ -38,12 +38,15 @@ export function trackPeer(g){
   h.horn=g.nextBoatHorn
   const gun=g.equip?.gun||g.equip?.blade,car=g.driving||g.passenger
   const door=g.board&&!g.board.bike?g.board:g.rideBoard
+  const open=door?.door>0
   if(h.initialised){
     if(gun!==h.gun)push('equip',gun)
     if(g.helm!==h.helm)push(g.helm||g.swimming?'splash':'carClose')
-    if(door&&door!==h.door)push('carOpen')
-    else if(!door&&h.door)push('carClose')
-    else if(!door&&car!==h.car)push(car?'carOpen':'carClose')
+    // Snapshot the leaf, not its mutable pose object. Reversing a walk
+    // before reaching the car must not play a door pair on observers.
+    if(open!==h.open)push(open?'carOpen':'carClose')
+    else if(!door&&!h.door&&car!==h.car&&!isBike(g.vehicles[car||h.car]))push('carClose')
+    else if(!door&&h.door&&!h.door.exit&&car===h.car&&!h.door.sidecar)push('carClose')
   }
   const blasts=g.effects?.blasts
   if(blasts?.length&&h.blast!==blasts.at(-1)){
@@ -53,7 +56,7 @@ export function trackPeer(g){
     }
     h.blast=blasts.at(-1)
   }
-  h.gun=gun;h.car=car;h.door=door;h.initialised=true;h.gesture=gesture;h.cut=cut;h.toss=g.effects?.toss
+  h.gun=gun;h.car=car;h.door=door;h.open=open;h.initialised=true;h.gesture=gesture;h.cut=cut;h.toss=g.effects?.toss
   h.helm=g.helm
   h.air=g.air;h.damage=g.damage;h.dead=g.dead;h.fx=fx;h.reload=g.reload
   while(h.events.length>24||h.events.length&&time-h.events[0][1]>500)h.events.shift()
@@ -251,6 +254,14 @@ function blend(l,r,f){
     if(car?.board){
       const a=car.board,b=r.car.board
       const same=b?.id===a.id&&a.exit===b.exit&&a.elapsed<=b.elapsed
+      if(same&&a.hand&&b.hand){
+        // A bike being wheeled has its own path, separate from the
+        // walking survivor. Blend both before solving the hand grips.
+        car.p=[mix(car.p[0],r.car.p[0],f),mix(car.p[1],r.car.p[1],f)]
+        car.y=mix(car.y,r.car.y,f)
+        car.yaw+=turn(car.yaw,r.car.yaw)*f
+        car.board={...a,hand:{...a.hand,walk:mix(a.hand.walk,b.hand.walk,f),speed:mix(a.hand.speed,b.hand.speed,f)}}
+      }
       sampleBoard(car,same?mix(a.elapsed,b.elapsed,f):a.elapsed+(r.stamp-l.stamp)*.001*f)
     }
     if(car?.trim&&r.car.trim)car.trim={...car.trim,

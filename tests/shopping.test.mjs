@@ -23,6 +23,22 @@ const snapshot=g=>validateSurvivor(wire(g.snapshot()))
 const add=(g,kind,id,n=1)=>editList(g,[kind,id,0,n].join('~'))
 const page=g=>shoppingPage(g,new Map(),new Map())
 
+test('the compact list retains the chosen pane when reviewing supplies',()=>{
+  const g=start()
+  assert(add(g,'recipe','thread'))
+  const before=wire(g.shopping)
+  for(const side of ['targets','materials']){
+    const html=shoppingPage(g,new Map(),new Map(),[],{listSide:side})
+    assert(html.includes('shoppingBody" data-side="'+side+'"'))
+    assert(html.includes('data-side="'+side+'" aria-pressed="true"'))
+    for(const view of ['listTargets','listMaterials']){
+      assert(html.includes('aria-controls="'+view+'"'))
+      assert(html.includes('id="'+view+'"'))
+    }
+  }
+  assert.deepEqual(g.shopping,before)
+})
+
 test('item targets and recipe batches combine demands without allocating the same wire twice',()=>{
   const g=start(),before={...g.bag}
   assert.ok(add(g,'recipe','lantern',2))

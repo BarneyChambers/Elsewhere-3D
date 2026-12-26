@@ -1,3 +1,5 @@
+import {militaryFoundations} from './military-ground.js'
+import {militaryPost} from './military-plan.js'
 import {surveySea} from './seafloor.js'
 import {attachBoatSites} from './boat-sites.js'
 import {buildStation} from './underworld-station.js'
@@ -128,6 +130,9 @@ export function mapRecords(fs,box,canyons=[]){
     if(f.localDrive||!hits(clip,f.box)||f.underworld?.kind==='station')continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
+    // Preserve the 18 survey points for the field chart. The cropped
+    // land-use polygon alone would put false gates on sector seams.
+    if(t.landuse==='military'&&f.kind==='area')entry.militaryRing=f.p
     if(f.surface==='field'&&t['elsewhere:village']==='english')entry.surface='field'
     if(f.viewing)Object.assign(entry,{arrival:f.arrival,viewing:f.viewing})
     if(f.lift)Object.assign(entry,{lift:f.lift,stratum:f.stratum})
@@ -242,8 +247,12 @@ export function mapRecords(fs,box,canyons=[]){
   }
   return items
 }
+function sectorFeatures(fs,box,sample=pad(box,48)){
+  return fs.filter(f=>!f.transit&&hits(f.box,f.delta?.kind==='branch'?pad(box,72):sample))
+}
 class Sector {
-  constructor(w,relief,i,j,region,pass){
+  constructor(w,relief,i,j,region,pass,mazeNonce){
+    this.mazeNonce=mazeNonce
     const {fs,profiles}=region
     this.boarding=region.boarding
     this.origin=[i*SIZE,j*SIZE];this.box=centerBox(this.origin,HALF)
@@ -256,6 +265,7 @@ class Sector {
     this.relief=relief
     this.base=pass==='near'?new BatchLayout(this.origin):new Batch(this.origin)
     this.near=pass==='coarse'?new BatchLayout(this.origin):new Batch(this.origin)
+    if(pass!=='near')this.kerbRuns=[]
     this.glass=pass==='near'?new BatchLayout(this.origin):new Batch(this.origin)
     const sample=pad(this.box,48)
     // Use the atlas features before refitting lots, adding service areas
@@ -267,7 +277,7 @@ class Sector {
     this.canyons=this.isles?[]:canyonIn(w,sample)
     this.waterscapes=this.isles?[]:w.waterscapesIn(sample)
     this.vertical=fs.filter(f=>f.transit&&hits(f.box,pad(this.box,64)))
-    this.fs=fs.filter(f=>!f.transit&&hits(f.box,f.delta?.kind==='branch'?pad(this.box,72):sample))
+    this.fs=sectorFeatures(fs,this.box,sample)
     this.quays=quaySurfaces(this.fs)
     this.riverRows=region.rows.filter(s=>hits(this.box,s.bounds))
     this.riverDecks=region.decks
@@ -282,6 +292,7 @@ class Sector {
     this.airfields=this.isles?[]:airfields(region.fs,pad(this.box,34))
     this.heights=relief.grid(this.origin,this.fs,this.ids,this.profiles,this.airfields,this)
     if(this.fs.some(f=>f.pass))shapePasses(this)
+    if(this.fs.some(f=>f.tags.landuse==='military'))militaryFoundations(this)
     this.entrances=this.fs.filter(f=>f.tags.entrance)
     this.pois=this.fs.filter(f=>f.kind==='point'&&(f.tags.shop||f.tags.amenity||f.tags.tourism))
     this.tracks=this.fs.filter(f=>f.kind==='line'&&f.tags.railway==='rail'&&!f.tags.tunnel)
@@ -537,6 +548,7 @@ class Sector {
     }
     if(languages)out.roomLanguages=languages
     out.paving=streetPaving(this)
+    if(this.kerbRuns?.length)out.kerbRuns=new Float32Array(this.kerbRuns)
     if(this.district){
       const {key,lang,metro}=this.district
       out.census={town:key,language:lang,metro}
@@ -563,6 +575,7 @@ class Sector {
       p,kind,stalls:nodes.filter(n=>n.type==='stall').length
     }))
     if(this.quays.length)out.quays=this.quays
+    if(this.quayLadders)out.quayLadders=this.quayLadders
     const bed=!this.isles&&surveySea(this.world,this.origin,this.fs)
     if(bed)out.seafloor=bed
     if(this.riverDepth)out.riverDepth=this.riverDepth
@@ -577,6 +590,10 @@ class Sector {
       out.stages=this.banks.stages
       out.shore??=new Uint8Array(SIZE*SIZE)
       updateShore(out,0)
+    }
+    if(this.garrison){
+      const {camp:{name,kind,code,lots},f}=this.garrison
+      out.garrison={id:f.id,name:(f.tags.name||'Military')+' · '+name,kind,code,lots}
     }
     out.cluster=gathering({...out,seed:this.seed})
     if(!out.census&&(out.cluster||out.spawns.length||out.streets?.residents)){
@@ -596,18 +613,21 @@ export class Land {
     this.w=w;this.relief=new Relief(w)
     this.regions=new Map()
   }
-  generate(i,j,detail=1024,mode,pass=mode==='near'||mode==='coarse'?mode:'full'){
+  region(i,j,survey=false){
     // Nearby tiles share a zoom-19 query with a halo for lake banks. Main-thread work is
     // limited to buffer upload and indexing, independent of settlement planning.
     const a=Math.floor((i+1)/3),b=Math.floor((j+1)/3),key=tileKey(a,b)
     if(!this.regions.has(key)){
-      if(this.regions.size>=9)this.regions.delete(this.regions.keys().next().value)
       const bounds=centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5+64+bankReach)
       // The airfield owns private boarding paths. A generic road profile
       // would flatten the elevated span and add a second set of barriers.
       const raw=this.w.query(bounds,19),boarding=raw.filter(f=>f.boardingPath)
       const source=boarding.length?raw.filter(f=>!f.boardingPath):raw
       const fs=streetFeatures(this.w,bounds,19,source)
+      // A distant chart lookup should neither evict a resident region nor
+      // build river meshes, junctions and private interiors for its streets.
+      if(survey)return {fs}
+      if(this.regions.size>=9)this.regions.delete(this.regions.keys().next().value)
       const islands=onIslandShelf(this.w,bounds)
       const rows=islands?[]:riverSections(this.relief,fs,bounds)
       const decks=islands?null:riverCrossings(this.relief,fs,rows,bounds)
@@ -616,7 +636,17 @@ export class Land {
       const junctions=islands?[]:planJunctions(fs,centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5))
       this.regions.set(key,{source,fs,boarding,services,venues,junctions,profiles:islands?[]:waterProfiles(this.relief,fs),rows,decks})
     }
-    return new Sector(this.w,this.relief,i,j,this.regions.get(key),pass).build(detail,pass,mode)
+    return this.regions.get(key)
+  }
+  // Use the same street lots and exclusions as the live sector without
+  // building meshes, drawing a texture or generating loot for a map pin.
+  post(i,j){
+    const origin=[i*SIZE,j*SIZE]
+    const fs=sectorFeatures(this.region(i,j,true).fs,centerBox(origin,HALF))
+    return militaryPost({fs,origin})
+  }
+  generate(i,j,detail=1024,mode,pass=mode==='near'||mode==='coarse'?mode:'full',mazeNonce=0){
+    return new Sector(this.w,this.relief,i,j,this.region(i,j),pass,mazeNonce).build(detail,pass,mode)
   }
 }
 export function transferList(d){
@@ -630,6 +660,7 @@ export function transferList(d){
   if(d.waterColumns)result.push(d.waterColumns.buffer)
   if(d.waterCurrent)result.push(d.waterCurrent.buffer)
   if(d.cover)result.push(d.cover.buffer)
+  if(d.kerbRuns)result.push(d.kerbRuns.buffer)
   if(d.mask)result.push(d.mask.buffer)
   return result
 }

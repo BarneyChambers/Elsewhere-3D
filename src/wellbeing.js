@@ -91,7 +91,7 @@ export function exerciseWarning(g){
     return 'Stand on solid ground'
   if(g.enemies.some(z=>z.hp>0&&dist2(z.p,g.p)<15**2))return 'Move away from the infected'
   if(g.restWarning)return g.restWarning
-  if(g.wellbeing.strain>60)return 'Rest until strain falls to 60'
+  if(g.wellbeing.strain>60)return 'Strain falls over time · Try again at 60'
   if(g.wellbeing.legs>20)return 'Let your legs recover'
   if(g.energy<20||g.stamina<25)return 'Recover energy and stamina first'
   if(g.skill('fitness')>=10)return 'Fitness mastered'

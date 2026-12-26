@@ -3,6 +3,8 @@ import {clamp} from './geo.js'
 import {items} from './items.js'
 import {weaponCues} from './audio-fire.js'
 import {blades} from './melee-kit.js'
+import {footSurface} from './action-noise.js'
+import {occupiedVehicle} from './audio-space.js'
 
 // Family, dry gain, admission priority, minimum spacing in seconds,
 // base speed and relative pitch variation. Levels refer to the edited banks.
@@ -26,6 +28,7 @@ const effects={
   boardKnock:['panel',.463,6,.109,1,.063],doorBreak:['breach',.698,9,.243,1,.064],
   flatBeat:['jolt',.517,5,.068,.698,.064],suspension:['jolt',.512,6,.176,1,.103],scrape:['scrape',.48,6,.293,1,.117],
   relayOn:['switch',.095,3,.19,1.135,.023],relayOff:['switch',.081,3,.19,.798,.025],
+  chargeSet:['switch',.132,5,.12,.94,.024],chargeTick:['switch',.122,5,.19,1.135,.023],
   squeegee:['cloth',.131,2,.306,.623,.041],
   shift:['shift',.299,5,.11,1,.036],
   tumbling:['parts',.455,5,.162,.654,.1],gush:['swim',.317,4,.617,1.08,.11],
@@ -128,12 +131,7 @@ export function material(g,actor){
   if(source?.support)return 'roof'
   const p=source?.p
   if(!p)return g?.packSnow>.54?'snow':g?.room?'floor':g?.wet>.61?'wet':'pave'
-  const room=actor?g?.space?.room?.(p):g.room
-  if(room)return flooring(room)
-  const road=g?.space?.road?.(p)
-  const paved=road&&road.d<6.2
-  if(g?.packSnow>(paved?.78:.32))return 'snow'
-  return paved?(g?.wet>.61?'wet':'pave'):'grass'
+  return footSurface(g,p,undefined,source).material
 }
 
 // See building() for the material assigned to a room by the tile worker.
@@ -150,7 +148,7 @@ const blows={
 }
 export function planCue(event,g,relative,amplitude,random=Math.random,actor){
   if(!Object.hasOwn(cues,event))return null
-  if(event==='splash'&&g?.swimming)event='swim'
+  if(event==='splash'&&(actor?actor.immersion>.28:g?.swimming||g?.helm))event='swim'
   const [base,level,priority,spacing,rate,variation]=cues[event]
   let family=base,speed=rate,levelScale=amplitude
   if(event==='meleeSwing'||event==='meleeHit'){
@@ -162,7 +160,7 @@ export function planCue(event,g,relative,amplitude,random=Math.random,actor){
     }
   }
   if(event==='engineStart'||event==='engineStop'){
-    const car=g?.vehicles?.[g.driving]
+    const car=actor||g&&occupiedVehicle(g)
     speed*=(starter[car?.model]||1)*(car?.hp<34?.887:1)
     levelScale*=.74
   }
@@ -170,6 +168,7 @@ export function planCue(event,g,relative,amplitude,random=Math.random,actor){
   if(event==='take'&&actor?.item)family=handling(actor)||family
   const contact=contactEvents.has(event),localFoot=contact&&!actor&&relative.distance<.94
   if(contact){
+    if(event==='floor'&&!localFoot&&actor)family=material(g,actor)
     if(localFoot){
       if(event==='floor')family=flooring(g?.room)
       speed*=g?.crouch?.944:g?.speed>4?1.067:1
@@ -181,7 +180,8 @@ export function planCue(event,g,relative,amplitude,random=Math.random,actor){
   if(event==='breath')speed*=g?.outfit==='female-mechanic'?1.199:g?.outfit==='fisherman'?.946:1.04
   if(event==='jump'||event==='pursuit')family=material(g,actor)
   const channel=channelOf(event)
-  const rank=contact&&!localFoot?2:priority
+  const pursuit=event==='pursuit'&&relative.distance<6&&!relative.obstructed
+  const rank=contact&&!localFoot?2:pursuit?5:priority
   const plan={event,channel,family,priority:rank,spacing,localFoot,
     key:contact?(localFoot?'foot':'follower'):event,
     gain:clamp(levelScale,0,1.75)*level,rate:speed*(1+variation*(random()*2-1))}
@@ -192,6 +192,9 @@ export function planCue(event,g,relative,amplitude,random=Math.random,actor){
   if(event==='raidSearch')plan.clip=.136
   if(event==='raidReturn'){plan.inset=.32;plan.clip=.481}
   if(event==='getawayHorn')plan.clip=.196
+  if(event==='skid'&&actor?.loose){
+    plan.family='gravel';plan.clip=.31;plan.rate*=1.14
+  }
   return plan
 }
 
@@ -207,11 +210,16 @@ export const loopLimit=11
 
 // The score for a source is stable within a mix tick. Reserve high priority
 // admission for warnings, damage, death, and direct player inputs.
-export function victim(active,rank){
-  let lowest=rank,oldest=Infinity,result=null
+export function victim(active,rank,level=Infinity,t=0){
+  let lowest=rank,faintest=Infinity,oldest=Infinity,result=null
   for(const v of active){
-    if(v.priority<lowest||v.priority===lowest&&v.start<oldest){
-      lowest=v.priority;oldest=v.start;result=v
+    if(v.priority>lowest)continue
+    // Protect a fresh, close attack against a much quieter voice of
+    // equal rank. Age out this protection as the attack turns into a tail.
+    const strength=(v.level??0)*clamp(1-1.9*(t-v.start-.2),.1,1)
+    if(v.priority===rank&&strength>level*1.25)continue
+    if(v.priority<lowest||strength<faintest||strength===faintest&&v.start<oldest){
+      lowest=v.priority;faintest=strength;oldest=v.start;result=v
     }
   }
   return result

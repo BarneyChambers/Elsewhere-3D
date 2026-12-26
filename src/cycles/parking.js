@@ -3,6 +3,7 @@ import {coachPlan} from '../coach/plan.js'
 import {bikeBounds,parkSide,restAngle} from './balance.js'
 import {isBike,hasSidecar} from './catalogue.js'
 import {settleBike} from './contact.js'
+import {frameLanding} from '../road-plume.js'
 
 // Sweep a lane from the tyre line out beyond the handles. A wall, water,
 // a drop or a rider standing in the way can hold the machine up.
@@ -46,10 +47,12 @@ export function parkBike(g,v,stance='mixed'){
 }
 
 export function letGo(g,v,delay=0,impulse=0){
-  if(g.serverReplica||!isBike(v)||hasSidecar(v)||g.driving===v.id||g.driverOf?.(v.id)||v.fall)return
+  if(g.serverReplica&&!g.driveLoads||!isBike(v)||hasSidecar(v)||g.driving===v.id||g.driverOf?.(v.id)||v.fall)return
   const p=coachPlan(v)
   const preferred=Math.sign(impulse)||-Math.sign(dot(sub(g.p,v.p),normal(v.u)))||1
-  const side=v.tip?Math.sign(v.tip):freeSide(g,v,p,preferred,true)
+  // A shunted frame is already moving. Its swept outline resolves
+  // contact as it tips, without requiring space to kneel at the bumper.
+  const side=v.tip?Math.sign(v.tip):v.rolling?preferred:freeSide(g,v,p,preferred,true)
   if(!side)return
   v.modified=true
   v.fall={side,delay,speed:clamp(.286+Math.abs(impulse)*.124,.286,2.86)}
@@ -73,7 +76,7 @@ export function fallStep(v,p,dt,impact){
     if(angle>=end){
       angle=end
       if(!f.hit){
-        impact?.(f.speed)
+        impact?.(f.speed,side*end)
         f.hit=true
       }
       if(f.speed<.89){delete v.fall;break}
@@ -82,21 +85,27 @@ export function fallStep(v,p,dt,impact){
   }
   v.tip=side*angle
 }
+export function advanceFall(g,v,p,dt){
+  fallStep(v,p,dt,(speed,angle)=>{
+    frameLanding(g,v,p,angle,speed)
+    if(dist2(g.p,v.p)<55**2)g.sound(p.pedal?'cycleDrop':'bikeDrop',v.p,clamp(speed/4,.2,1),v.y)
+    g.horde.hear(v.p,p.pedal?6:11,.58,false,v.y,null,v.id)
+  })
+}
 export function fallingBikes(g,dt){
   for(const v of g.fallingBikes){
-    const p=coachPlan(v)
     if(g.vehicles[v.id]!==v||!v.fall||g.driving===v.id){
       g.fallingBikes.delete(v)
       continue
     }
+    // Loose bodies advance the same pendulum on each collision substep.
+    if(v.rolling)continue
+    const p=coachPlan(v)
     if(!g.space.get(v.p)){
       v.tip=restAngle(p,v.fall.side,v.crank)
       delete v.fall;delete v.ride
     }else{
-      fallStep(v,p,dt,speed=>{
-        if(dist2(g.p,v.p)<55**2)g.sound(p.pedal?'cycleDrop':'bikeDrop',v.p,clamp(speed/4,.2,1))
-        g.horde.hear(v.p,p.pedal?6:11,.58)
-      })
+      advanceFall(g,v,p,dt)
       settleBike(g.space,v,p)
       g.space.reposition(v)
     }

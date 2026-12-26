@@ -32,7 +32,7 @@ export function assignFleet(tile){
   // Draw after assignment so existing companies, parcels, road geometry
   // and the map generator's random stream keep their original sequence.
   for(const v of tile.vehicles){
-    if(v.model>=4)continue
+    if(v.model>=4||v.military)continue
     assign(v,false)
     if(v.operator==null){
       const ticket=hash(v.id+'/owner',tile.seed)%1000
@@ -50,6 +50,7 @@ export function assignFleet(tile){
     }
   }
   for(const v of tile.vehicles){
+    if(v.military)continue
     assignSeries(v,tile.seed)
     // Preserve company lettering and the original ten factory liveries.
     if(v.variant>=10&&v.operator==null){

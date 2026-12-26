@@ -106,3 +106,28 @@ test('a passing car cannot overwrite the immediate order to leave or take cover'
     assert.ok(g.enemies.length)
   }
 })
+
+test('a listener loses a receding engine behind masonry, with no old horn left to pull it back',()=>{
+  const g=world({mode:'survival'},flat(0,0,[{a:[0,-30],b:[0,30],y:0,r:.1,h:3,door:'arch'}]))
+  const car={id:'street/16',p:[-14,0],y:0,u:[1,0],v:20,getaway:true}
+  const z=Object.assign(infected('pack',[-30,0],g.seedInt),{chasing:'chase/'+car.id,yaw:0,sight:0})
+  g.enemies=[z];g.clock=720;g.p=[38,-30];g.volume=0
+  g.getawayPursuit(car,false)
+  assert.deepEqual(z.memory,[-14,0])
+  const first=g.horde.noise
+  car.p[0]=30;g.time=.75
+  g.getawayPursuit(car,false)
+  assert.deepEqual(z.memory,[-14,0])
+  assert.equal(first.until,g.time)
+  assert.equal(g.horde.sounds.events.length,1)
+  g.space.open.add('arch');g.navVersion++
+  car.p[0]=38;g.time+=.75
+  g.getawayPursuit(car,false)
+  assert.deepEqual(z.memory,[38,0])
+  car.p[0]=60;g.time+=.75
+  g.getawayPursuit(car,false)
+  assert.deepEqual(z.memory,[38,0])
+  for(let i=0;i<45;i++){g.time+=1/60;g.horde.update(1/60)}
+  assert.ok(!z.decoy)
+  assert.deepEqual(z.memory,[38,0])
+})

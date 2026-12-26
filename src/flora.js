@@ -1,3 +1,4 @@
+import {militaryClearings} from './military-plan.js'
 import {shireCrown,shireFan} from './shire-trees.js'
 import {pollardHead,shireWillow} from './shire-willow.js'
 import {treeHarvest,bushHarvest} from './stock/gathering.js'
@@ -44,7 +45,7 @@ function leafFan(mesh,a,b,w,c,twist=0,floor=-Infinity,top=Infinity) {
   mesh.quad(plus(a,u,-1),plus(a,u),plus(b,u),plus(b,u,-1),c,T.leaf,1,1,n)
 }
 export function onApron(tile,p,radius=1.45,groundCover=false){
-  const aprons=stationAprons(tile)
+  const aprons=tile.plantingAprons??=stationAprons(tile).concat(militaryClearings(tile))
   for(let i=0;i<aprons.length;i++){
     // Rail pads clear grass and weeds without moving saved trees or forage.
     if(aprons[i].rail&&!groundCover)continue
@@ -539,6 +540,21 @@ export function vegetation(tile,treesOnly=null,clumps){
         if(cover==='water'||cover==='ice'||cover==='snow'||cover==='passage'||cover==='runout')continue
         if(cover)kind=cover
       }
+      // Keep a clear strip along the wire and irregular belts of cover
+      // between the paved compounds. The same lattice drives distant
+      // crowns, so a clump never moves as the player approaches it.
+      let rangeDensity
+      if(kind==='military'&&area){
+        let margin=Infinity
+        for(let i=0,j=area.p.length-1;i<area.p.length;j=i++)
+          margin=Math.min(margin,segDist2(p,area.p[i],area.p[j]))
+        if(margin>5.5**2){
+          const grove=noise(seed+7769,p[0]/57,p[1]/53)
+          const copse=!arid&&grove>.65,scrub=grove>(arid?.47:.39)
+          kind=copse?'wood':arid?'scrub':'meadow'
+          rangeDensity=copse?.11:scrub?.034:.004
+        }
+      }
       const dry=arid||kind==='steppe'
       const woods=['wood','forest','taiga','rainforest'].includes(kind)
       const park=['garden','park','recreation_ground','grass','meadow','orchard','vineyard','grassland','heath','scrub'].includes(kind)
@@ -551,7 +567,8 @@ export function vegetation(tile,treesOnly=null,clumps){
       const grazed=village&&area.tags.landuse==='meadow'
       const green=village&&area.tags.landuse==='grass'
       const tended=green||grazed||village&&kind==='residential'
-      const density=(grazed?.0022:green?.021:woods?.22:park?.071:kind==='residential'?.026:.013)*(dry?.35:1)
+      const local=rangeDensity??(grazed?.0022:green?.021:woods?.22:park?.071:kind==='residential'?.026:.013)
+      const density=local*(dry?.35:1)
       // A mapped wood can straddle a dry sector and a taiga sector.
       // Keep the survey species on both sides, including in the panorama.
       const conifers=woods&&area?.tags.leaf_type==='needleleaved'

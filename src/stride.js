@@ -67,11 +67,11 @@ export function sprintClip(sprint,run){
 // roll of the chest. Peaks are fractions of the native cycle, opposite the
 // reaching boot. Angles are measured from the vertical in radians.
 const strides={
-  Crouch_Fwd_Loop:{peak:.13,arm:.15,swing:.21,fore:1.53,reach:.09,gaze:.18,clearance:1.25,samples:18},
-  Crouch_Idle_Loop:{peak:.13,arm:.14,swing:.027,fore:1.57,reach:.042,gaze:.17,clearance:1.25,samples:14},
-  walk:{peak:.73,arm:-.106,swing:.32,fore:.274,reach:.475,gaze:.167,clearance:1.04},
-  run:{peak:.59,arm:-.23,swing:.57,fore:1.20,reach:.79,gaze:.224,clearance:1.5},
-  Sprint_Loop:{peak:.39,arm:-.164,swing:.676,fore:1.44,reach:.98,gaze:.18,clearance:1.62}
+  Crouch_Fwd_Loop:{peak:.616,gaze:.18,clearance:1.25,samples:18},
+  Crouch_Idle_Loop:{peak:.13,gaze:.17,clearance:1.25,samples:14},
+  walk:{peak:.73,arm:-.12,swing:.32,fore:.243,reach:.475,gaze:.167,clearance:1.04},
+  run:{peak:.574,arm:-.289,swing:.579,fore:1.146,reach:.831,gaze:.224,clearance:1.5},
+  Sprint_Loop:{peak:.344,arm:-.231,swing:.654,fore:1.396,reach:1.008,gaze:.18,clearance:1.62}
 }
 
 // Align each rig's arm and forearm bind axes with gravity. The shoulder,
@@ -91,11 +91,11 @@ function armBind(skeleton){
 }
 
 // Bake root-space targets back into local rotations once on load. Retain
-// the spine, hips, boots, duration and all contact markers from the source.
+// the hips, boots, duration and all contact markers from the source.
 function strideClip(clip,bind,arms){
   const gait=strides[clip.name],walking=clip.name==='walk'
   const sprint=clip.name==='Sprint_Loop'
-  const crouched=clip.name.startsWith('Crouch_')
+  const crouched=clip.name.startsWith('Crouch_'),idle=clip.name==='Crouch_Idle_Loop'
   const samples=gait.samples||32,times=new Float32Array(samples+1)
   const source={},keys={},axes={LeftArm:[],RightArm:[]}
   for(const track of clip.tracks)if(track.name.endsWith('.quaternion')){
@@ -112,31 +112,47 @@ function strideClip(clip,bind,arms){
       const out=keys[b]??=new Float32Array(times.length*4)
       parent.clone().invert().multiply(q).normalize().toArray(out,i*4)
     }
-    const chest=read('Hips').multiply(read('Spine02')).multiply(read('Spine01')).multiply(read('Spine'))
+    const pelvis=read('Hips'),spine=pelvis.clone().multiply(read('Spine02'))
+    const chest=spine.clone().multiply(read('Spine01')).multiply(read('Spine'))
     const neck=chest.clone().multiply(read('neck'))
-    write('Head',neck,neck.clone().multiply(read('Head')).slerp(ahead,.81))
+    const gaze=neck.clone().multiply(read('Head')).slerp(ahead,.81)
     const angle=(phase-gait.peak)*Math.PI*2
+    if(!crouched){
+      // Load the ribcage over the supporting hip. The native jog barely
+      // tilts at all, while the sprint rolls almost twenty degrees. Ease
+      // the difference across the pace change without rocking the gaze.
+      const side=(walking?.038:sprint?-.043:.071)*Math.cos(angle+.24)
+      const pitch=(walking?.018:sprint?-.062:.031)-(walking?.007:.015)*Math.cos(2*angle+.27)
+      const load=rotate(pitch,0,-side)
+      write('Spine02',pelvis,spine.premultiply(load))
+      chest.premultiply(load);neck.premultiply(load)
+    }
+    write('Head',neck,gaze)
     for(const sign of [1,-1]){
       const side=sign===1?'Left':'Right'
       const shoulder=side+'Shoulder',arm=side+'Arm',fore=side+'ForeArm',hand=side+'Hand'
       const socket=chest.clone().multiply(read(shoulder))
       // Ease the shrug without losing the native shoulder counter-rotation.
       const lift=new Vector3(0,1,0).applyQuaternion(socket).y
-      socket.premultiply(rotate(0,0,-sign*(.76*lift+.04)))
+      socket.premultiply(rotate(0,crouched?.116:0,-sign*(.76*lift+.04)))
       // Let the forearm trail the upper arm through the bottom of the
       // arc, then bring the hand inward as it rises past the belt.
-      const swing=sign*Math.cos(angle),follow=sign*Math.cos(angle-.21)
+      const swing=sign*Math.cos(angle),follow=sign*Math.cos(angle-(walking||crouched?.21:.27))
+      const pass=walking||crouched?0:1-swing*swing
       const cross=Math.max(0,(follow+.4)/1.4)**2
-      // Low hands counterbalance the bent trunk. Keep the elbows
-      // out and the wrists ahead of a rising knee on both half steps.
-      const width=crouched?.31+.07*swing:(walking?.228:.18)+(sprint?.085:.025)*Math.max(0,-swing)
-      const reach=crouched?.076:.137+(sprint?.066:0)*Math.max(0,-follow)-(walking?.29:.6)*cross
-      // The right knee stays tucked high in the resting crouch.
-      // Let the free arm settle below the one guarding that knee.
-      const relax=clip.name==='Crouch_Idle_Loop'&&sign===1
-      const upper=rotate(-gait.arm-gait.swing*swing+(relax?.10:0),0,sign*width).multiply(bind[arm])
-      const lower=rotate(-gait.fore-gait.reach*follow+(relax?.19:0),0,sign*reach)
-      const palm=lower.clone().multiply(rotate(-.04+.068*sign*Math.sin(angle),-sign*.205,-sign*.19)).multiply(bind[hand])
+      // In a low stance keep the trailing elbow beside the ribs, the
+      // other palm ahead of the knee. Counter-swing with the legs and
+      // let the wrist trail the elbow as it turns towards the ground.
+      const lead=idle?.5-.449*sign+.04*swing:.5-.327*sign+.166*swing
+      const followLead=idle?.5-.449*sign+.04*follow:.5-.327*sign+.166*follow
+      const width=crouched?.243-.064*lead:(walking?.228:.18)+(sprint?.085:.025)*Math.max(0,-swing)
+      const reach=crouched?.192-.573*followLead:.137+(sprint?.066:0)*Math.max(0,-follow)-(walking?.29:.6)*cross
+      const liftArm=crouched?.844-.955*lead:-gait.arm-gait.swing*swing+.104*pass
+      const liftFore=crouched?-1.02-.949*followLead:-gait.fore-gait.reach*follow+.074*pass
+      const upper=rotate(liftArm,0,sign*width).multiply(bind[arm])
+      const lower=rotate(liftFore,0,sign*reach)
+      const drop=crouched?.064+.346*followLead:-.04
+      const palm=lower.clone().multiply(rotate(drop+.068*sign*Math.sin(angle),-sign*(crouched?.64:.205),-sign*.19)).multiply(bind[hand])
       lower.multiply(bind[fore])
       axes[arm].push(new Vector3(0,0,sign).applyQuaternion(socket.clone().invert()))
       write(shoulder,chest,socket)
@@ -233,28 +249,37 @@ export function standingClip(idle,skeleton,name,talk){
     point[b].clone().sub(point[a]).normalize(),new Vector3(x,-1,z).normalize())
   const drop=(a,b)=>point[a].clone().sub(point[b]).applyQuaternion(offset[a]).y
   const offset={
-    Hips:rotate(0,-.055),Spine02:rotate(.015,-.04),Spine01:rotate(.047,-.03),
-    Spine:rotate(.111,-.02),neck:rotate(.142),Head:rotate(.086)
+    Hips:rotate(0,-.081,-.015),Spine02:rotate(.013,-.048,-.018),Spine01:rotate(.054,.003,-.034),
+    Spine:rotate(.135,.026,-.037),neck:rotate(.153,.014,-.02),Head:rotate(.086)
   }
-  const hips=point.Hips.clone()
-  hips.x-=.009
+  const hips=point.Hips.clone(),ankles=[]
+  hips.x-=.018
   hips.y=Infinity
   for(const sign of [1,-1]){
     const s=sign===1?'Left':'Right'
     const thigh=s+'UpLeg',shin=s+'Leg',foot=s+'Foot'
     // Left boot just ahead, right leg bearing more of the weight.
-    offset[thigh]=aim(thigh,shin,sign*.029,.064+sign*.05)
-    offset[shin]=aim(shin,foot,sign*.049,-.085+sign*.04)
-    offset[foot]=offset[s+'ToeBase']=rotate(0,sign*.162-.038)
+    offset[thigh]=aim(thigh,shin,sign*.048,.067+sign*.093)
+    offset[shin]=aim(shin,foot,sign*.06,-.103+sign*.036)
+    offset[foot]=offset[s+'ToeBase']=rotate(0,sign*.179-.066)
     // A yawed sole stays flat. Use the shorter reach for the pelvis,
     // leaving the live foot solver a little room to follow the ground.
     const sole=point[foot].y+.006
     hips.y=Math.min(hips.y,sole+drop('Hips',thigh)+drop(thigh,shin)+drop(shin,foot))
+    // A survivor may already be running on its first drawn frame.
+    // Retain the relaxed ankle targets even if no idle pose was sampled.
+    const ankle=hips.clone()
+    for(const [a,b] of [['Hips',thigh],[thigh,shin],[shin,foot]])
+      ankle.add(point[b].clone().sub(point[a]).applyQuaternion(offset[a]))
+    ankles.push({x:ankle.x,z:ankle.z})
     const arm=s+'Arm',fore=s+'ForeArm',hand=s+'Hand'
-    offset[s+'Shoulder']=rotate(.06,-.04,-sign*.064)
-    offset[arm]=aim(arm,fore,sign*.195,-.118+.026*sign)
-    offset[fore]=aim(fore,hand,sign*.128,.171+.047*sign)
-    offset[hand]=rotate(-.141,-sign*.205,-sign*.207)
+    // Let the upper arms hang from the clavicles. The elbows stay clear
+    // of the ribcage but the forearms fall back towards the pockets.
+    // The forward hand rests a little higher than the trailing one.
+    offset[s+'Shoulder']=rotate(.094,-.066-.037*sign,(name==='fisherman'?.022:.04)-sign*.204)
+    offset[arm]=aim(arm,fore,sign*(sign>0?.256:.199),sign>0?-.07:-.082)
+    offset[fore]=aim(fore,hand,sign>0?.033:-.12,sign>0?.187:.162)
+    offset[hand]=rotate(-.17-.115*sign,-sign*(.34+.127*sign),-sign*.053)
   }
   // The source packs two chest rises into 2.5 seconds. Spread them over
   // 7.5 seconds. Scale a copy so the rig's other actions keep their timing.
@@ -279,16 +304,45 @@ export function standingClip(idle,skeleton,name,talk){
     return new QuaternionKeyframeTrack(name,times.map(t=>pace*t),out)
   })
   const clip=closeLoop(new AnimationClip('Standing',pace*idle.duration,tracks))
+  clip.ankles=ankles
   const arms=['Left','Right'].map((s,i)=>{
     const shoulder=s+'Shoulder'
     const local=offset[shoulder].clone().multiply(bind[shoulder]).invert()
     const axis=new Vector3(0,0,i?-1:1).applyQuaternion(local)
     const back=new Vector3(1,0,0).applyQuaternion(local)
     const track=tracks.find(t=>t.name===s+'Arm.quaternion')
-    return {axis,back,track,base:track.values.slice()}
+    const gravity=offset[s+'Arm'].clone().multiply(bind[s+'Arm']).invert()
+    const elbow=offset[s+'ForeArm'].clone().multiply(bind[s+'ForeArm']).invert()
+    return {axis,back,track,base:track.values.slice(),
+      swing:new Vector3(1,0,0).applyQuaternion(gravity),bend:new Vector3(1,0,0).applyQuaternion(elbow)}
   })
   const female=name==='female-mechanic'
-  let last,tools
+  let tools
+  clip.trail=(limbs,weight,push,turn)=>{
+    for(let i=0;i<2;i++){
+      const {upper,hand}=limbs[i],{swing,bend}=arms[i]
+      const lag=(.147*push+(i?-1:1)*.407*turn)*weight*(tools?.57:1)
+      upper.rotateOnAxis(swing,lag)
+      hand.parent.rotateOnAxis(bend,-.347*lag)
+      hand.rotateZ((i?1:-1)*.53*lag)
+    }
+  }
+  // The weight-bearing side settles first. Allow the loose wrist to
+  // follow a fraction of a beat behind the elbow as the hips change side.
+  clip.settle=(limbs,weight,bias,t,breath)=>{
+    if(!weight)return
+    const room=tools?.47:1
+    for(let i=0;i<2;i++){
+      const {upper,hand}=limbs[i],{swing,bend,axis}=arms[i]
+      const side=i?-1:1,load=bias*side
+      const drift=Math.sin(.957*t+i*2.72)
+      const inhale=Math.sin(breath-.23*i)
+      upper.parent.rotateOnAxis(axis,weight*room*(.033*inhale-.041*load+.019*drift))
+      upper.rotateOnAxis(swing,weight*room*(.046*load+.069*drift+.026*inhale))
+      hand.parent.rotateOnAxis(bend,-weight*room*(.02-.024*load+.036*Math.sin(.957*t+i*2.72-.34)+.051*inhale))
+      hand.rotateY(weight*side*(.165*drift-.104*load))
+    }
+  }
   // The forearms fold around the pouches. Start wide, bending the
   // elbows first, then tuck them in as the hands cross the chest.
   const hinge=new Vector3()
@@ -321,13 +375,26 @@ export function standingClip(idle,skeleton,name,talk){
     const spread=pouches?Math.max(room,.018,hipRoom)+(layered?.04:0):room
     const stride=pouches&&!female?spread*1.5:spread
     talk?.fit(pouches,fat)
-    if(spread===last&&tools===pouches)return stride
-    last=spread;tools=pouches
+    tools=pouches
     // Allow for the weight transfer and chest turn when listening at rest.
-    const rest=spread+(pouches?(female?.146:.102):0)
-    for(const {axis,back,track,base} of arms){
-      first.setFromAxisAngle(axis,rest)
-      if(pouches)first.premultiply(q.setFromAxisAngle(back,.067))
+    const behind=female&&pouches&&!layered?1-fat:0
+    const rest=spread+(pouches?female?.15+.099*fat:.11+.023*fat:0)
+    // At rest the thumbs pass the sides of the coat. Open each arm
+    // independently when only one hand is padded. The tool belt and
+    // the coat occupy the same space, so take their outermost edge.
+    const coat=items.some(i=>i.id==='parka')?.052:0
+    const ammo=items.some(i=>i.id==='ammoBelt')?(female?.103:.031):0
+    for(const arm of arms){
+      const {axis,back,track,base}=arm
+      const left=track.name.startsWith('Left')
+      const glove=items.find(i=>garments[i.id]?.slot==='gloves'&&i.side!==(left?'right':'left'))
+      const pad=glove?.id==='boxingGloves'?.111:glove?.id==='mittens'?.063:0
+      const lift=pouches?.067+(left?.079:.046)*behind:0
+      const angle=Math.max(rest+(left?.012:-.045)*behind,room+coat+ammo+pad)
+      if(angle===arm.angle&&lift===arm.lift)continue
+      arm.angle=angle;arm.lift=lift
+      first.setFromAxisAngle(axis,angle)
+      if(lift)first.premultiply(q.setFromAxisAngle(back,lift))
       for(let i=0;i<base.length;i+=4)q.fromArray(base,i).premultiply(first).toArray(track.values,i)
     }
     return stride

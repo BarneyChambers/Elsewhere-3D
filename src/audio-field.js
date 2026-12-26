@@ -1,7 +1,7 @@
 import {add,clamp,dist2,hash,inShape,nearest,random,SIZE,tile,tileKey} from './geo.js'
 import {paneKey} from './windows.js'
 import {homeStory,placeKind} from './places.js'
-import {distant} from './audio-space.js'
+import {distant,insideCab} from './audio-space.js'
 import {dryWash} from './shore.js'
 
 // The worker already clips feature records to their 128 m sectors. Cache
@@ -163,7 +163,7 @@ export class Field{
       this.gap=opening(g);this.room=room;this.glass=g.glassVersion;this.nav=g.navVersion
     }
     const {land}=this,sound=this.sound
-    const cover=room||g.driving,trees=land.wooded||land.trees
+    const cover=room||insideCab(g),trees=land.wooded||land.trees
     const water=this.water=sound.shore?.p||land.coast||land.pool
     const life=wildlife(air)
     this.active=!cover&&!land.sparse&&life!=='quiet'&&!g.swimming

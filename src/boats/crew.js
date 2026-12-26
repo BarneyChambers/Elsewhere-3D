@@ -5,6 +5,7 @@ import {leavePoint,releaseHelm} from './berths.js'
 import {hullContacts,moveContacts,occupiedWater} from './contacts.js'
 import {syncHelm} from './gameplay.js'
 import {stopBoat} from './motion.js'
+import {vehicleContact} from '../vehicle-noise.js'
 
 const stopped=b=>Math.hypot(b.v,b.drift)<=.43&&Math.abs(b.spin)<=.09
 
@@ -30,7 +31,7 @@ function ashore(g,spot,voluntary){
   releaseHelm(g)
   g.helmOrigin=null
   g.p=spot.p.slice();g.y=spot.y
-  g.speed=g.vertical=0;g.velocity=[0,0]
+  g.speed=g.volume=g.vertical=0;g.velocity=[0,0]
   if(g.space.get(g.p))g.y=immersion(g,0)
   g.yaw=g.camYaw=Math.atan2(b.p[0]-g.p[0],g.p[1]-b.p[1])
   g.pitch=g.swimming?-.12:.145
@@ -38,7 +39,10 @@ function ashore(g,spot,voluntary){
   g.reindex()
   if(g.dead)return
   g.updateContext()
-  if(voluntary){g.sound(spot.swim?'splash':'carClose');g.onSave()}
+  if(voluntary){
+    vehicleContact(g,b,spot.swim?'splash':'carClose',spot.swim?13:10,spot.p,spot.swim?b.waterY:spot.y)
+    g.onSave()
+  }
   else g.message('The boat has stopped. Climb back aboard to take the helm.')
 }
 
@@ -97,7 +101,8 @@ export class BoatParty{
     g.helm=b;g.camYaw=b.yaw;g.pitch=g.helmView?.032:.196
     syncHelm(g,b)
     g.reindex()
-    g.introAt=g.time-5;g.sound('splash')
+    g.introAt=g.time-5;g.volume=0
+    vehicleContact(g,b,'splash',9,b.p,b.waterY)
     g.message('Passenger aboard  ·  '+b.plan.name)
     g.onSave()
     return true

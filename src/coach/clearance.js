@@ -1,5 +1,7 @@
 // Dimensions shared by the payload builders, camera, delivery clearance
 // and walkable surfaces. No mesh generation is necessary on the server.
+export const sentinelRing={forward:.54,height:.72,top:1}
+
 export function payload(p){
   const {R,rear,w,roof,arch,hub,cargoTop,bedY,sill,key,kit}=p
   const a=R+.042,b=rear-.089,h=hub+arch+.128
@@ -99,6 +101,7 @@ export function cargoHeight(p,x,z){
   const {rear,R,crown,cabEnd,kit,roof}=p
   const duty=p.payload.duty
   if(duty){
+    if(duty.turret&&Math.hypot(x-sentinelRing.forward,z)<.434)return roof+sentinelRing.top
     const along=Math.abs(x-duty.x)
     if(duty.field&&p.formCut===1)return Math.hypot(x-duty.x,z)<.43?roof+.528:undefined
     if(along<duty.l*.5&&Math.abs(z)<p.roofW*.883){

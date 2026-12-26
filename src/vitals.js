@@ -11,7 +11,7 @@ import {clamp} from './geo.js'
 const meters=[
   ['food','Food','M4 3h2.4v10.5H9V3h2.5v10.5H14V3h2.6v12.1c0 3.5-1.2 5.3-3.8 6.1L13.4 35a3 3 0 0 1-6.1 0l.6-13.8C5.5 20.4 4 18.3 4 15.1ZM30.6 2.9Q21 7 21 23h5l-.5 12a3 3 0 0 0 6 0V3Z',''],
   ['water','Water','M18 2C15 8 5.3 17.6 5.3 25.2a12.7 12.7 0 1 0 25.4 0C30.7 17.6 21 8 18 2Z','M10 25.5c0 3.9 3 7.4 7 7.4'],
-  ['energy','Rest','M14.4 4.2C6.2 6.9.6 15.5 3.1 24.9a16.7 16.7 0 0 0 30.3 4.5C19.5 31.1 9.9 17.5 14.4 4.2Z','M22.1 6.2h9.1l-9.1 10.1h9.1'],
+  ['energy','Energy','M17 2h12l-8 13h11L11 38l3-15H4Z',''],
   ['warmth','Warmth','M11.8 22.1V8.2a5.7 5.7 0 1 1 11.4 0v13.9a9 9 0 1 1-11.4 0Z','M28 6h4m-4 5h2.2M28 16h4M17.5 13v16']
 ]
 const value=n=>Math.round(clamp(n,0,100))
@@ -52,9 +52,12 @@ export function drawNeeds(panel,g,motion){
     const [key]=meters[i],node=panel.children[i+1],n=value(g[key])
     if(n===node.last)continue
     node.last=n
-    node.className='need '+condition(n)
+    // Energy refills on a walk. Reserve the urgent pulse for needs
+    // that can actually harm the survivor if left unattended.
+    const status=key==='energy'?(n<18?'warning':'healthy'):condition(n)
+    node.className='need '+status
     node.setAttribute('aria-valuenow',n)
-    node.setAttribute('aria-valuetext',n+'% · '+condition(n))
+    node.setAttribute('aria-valuetext',n+'% · '+status)
     node.style.setProperty('--empty',(100-n)+'%')
     node.lastElementChild.textContent=n+'%'
   }
@@ -63,7 +66,7 @@ export function drawNeeds(panel,g,motion){
 // Keep the meter separate from the ammo count. Only the fill moves
 // continuously, so neither the label nor the key cap needs rebuilding.
 const breathMeter=`<div class="breathDial" role="meter" aria-label="Breath available in seconds" aria-valuemin="0" aria-valuemax="8">
-  <b></b><kbd></kbd><span></span><em>${icon('energy',15)}<i></i></em><div></div></div>`
+  <b></b><kbd></kbd><span></span><em>${icon('bolt',15)}<i></i></em><div></div></div>`
 export function drawBreath(dial,g,hints,toggle=false){
   const energy=clamp(g.energy??100,0,100),left=clamp(g.breathLeft??8,0,Math.min(8,energy*2))
   const recovering=g.breathRecover>0

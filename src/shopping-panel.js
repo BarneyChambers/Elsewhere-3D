@@ -5,21 +5,23 @@ import {items,recipeFor} from './items.js'
 import {stamp} from './inventory-art.js'
 import {esc,icon} from './icons.js'
 import {readableDistance} from './geo.js'
-import {nextCraft} from './assembly.js'
+import {assemblyPlan,stepStatus} from './assembly.js'
 import {canExpand} from './material-plan.js'
-import {sewAtTable} from './wardrobe/pattern-book.js'
-import {craftPlan,stations} from './craft-plan.js'
+import {stationName,routeAdvice,orderLines,alternativePart} from './recipe-choices.js'
+import {craftPlan,craftLimit} from './craft-plan.js'
 import {reclaimPlans} from './reclaim.js'
 import {shoppingPlan,listLimit,targetLimit,targetCount,listOutfit} from './shopping.js'
+import {fieldLink} from './gather-guide.js'
 
 const step=(kind,id,n,next,label,face,disabled=false)=>
   `<button class="invButton" data-do="shopping:${kind}~${id}~${n}~${next}" aria-label="${esc(label)}"${disabled?' disabled':''}>${face}</button>`
-export function trackControls(g,kind,id){
+export function trackControls(g,kind,id,count=1){
   const n=targetCount(g,kind,id),r=kind==='recipe'?recipeFor(id):null
   const name=items[r?.id??id].name
   if(!n){
     if(g.shopping?.length>=listLimit)return '<small>List full · remove a target first</small>'
-    return step(kind,id,0,1,'Track '+name+' '+kind,icon('star',16)+' Track '+kind)
+    const amount=count>1?' · '+count+' batches':''
+    return step(kind,id,0,count,'Track '+name+' '+kind+amount,icon('star',16)+' Track '+kind+amount)
   }
   return `<div class="listSteps" role="group" aria-label="${esc(name)} on shopping list">
     ${step(kind,id,n,n-1,'Decrease '+name,'−',n<=1)}
@@ -37,18 +39,26 @@ export function trackSet(g,name){
   return `<button class="invButton" data-do="shopping:set~${set.index}">${icon('star',16)} Track outfit</button>`
 }
 
-function goal(g,row){
+function goal(g,row,forecast){
   const {kind,id,n,expand}=row
+  const {complete,route,shop}=forecast
   const recipe=kind==='recipe',r=recipe?recipeFor(id):null
   const product=r?.id??id,name=items[product].name
-  const action=recipe?'data-do="supplyRecipe:'+id+'"':'data-look="'+id+'"'
+  let action='data-look="'+id+'"'
   let hint=(g.bag[id]||0)+' / '+n+' carried'
   if(recipe){
     const plan=craftPlan(g,r)
     const reclaimed=plan.missing&&reclaimPlans(g,r).some(p=>!p.reason)
-    const ready=reclaimed?'Ready with salvage':plan.reason||'Ready to make'
+    const check=shop&&stepStatus(g,{recipe:r,count:n},shop)
+    const size=reclaimed?1:check?.size??n
+    const ready=!check?'Unavailable':reclaimed?'Ready with salvage':check.reason||(size<n?'Ready for '+size+' of '+n+' batches':'Ready to make')
     const choice=r.variant||r.edition
-    hint=(choice?choice+' · ':'')+ready
+    // The finished product may still need parts that are in the plan.
+    // Show its position instead of telling the player to go looking for them.
+    const index=complete&&check?.reason?route.findIndex(o=>o.step.key===id):-1
+    const scheduled=index>0?'Planned step '+(index+1)+' of '+route.length:ready
+    hint=(choice?choice+' · ':'')+scheduled
+    action='data-do="supplyRecipe:'+id+'" data-recipe-count="'+size+'"'
   }
   return `<li class="listGoal">
     <button ${action}>${stamp(product)}
@@ -59,9 +69,23 @@ function goal(g,row){
         aria-pressed="${!!expand}" aria-label="Plan from scratch for ${esc(name)}">${icon(expand?'check':'craft',16)} Plan from scratch</button></div>`:''}</li>`
 }
 
-function offer(g,plan){
-  const choice=nextCraft(g,plan)
-  if(!choice)return ''
+function made(g,receipt,finished){
+  // The list hides world messages. Show the result here while the local
+  // or confirmed pack still agrees, including after a co-op correction.
+  if(!receipt||g.prepared?.[receipt.id]!==receipt.made||!g.bag[receipt.id])return ''
+  const {id,total}=receipt
+  const label=esc(items[id].name)+' × '+total
+  return `<div class="orderResult">
+    <p role="status">${icon('check',16)} Made ${label}</p>
+    ${finished?`<button class="listLine" data-do="supplyInspect:${id}">${stamp(id)}<span>View in pack<small>${esc(items[id].name)}</small></span>${icon('arrow',16)}</button>`:''}
+  </div>`
+}
+
+function offer(g,plan,forecast){
+  const choice=forecast.offer
+  const hint=routeAdvice(g,plan,forecast)
+  const advice=hint?'<p role="status">'+esc(hint)+'</p>':''
+  if(!choice)return advice
   const {token,id,cost,total}=choice
   const parts=cost.map(([key,n])=>esc(items[key].name)+' × '+n)
   const label=esc(items[id].name)+' × '+total
@@ -70,23 +94,23 @@ function offer(g,plan){
     <div>${stamp(id)}<strong>${label}</strong></div>
     <p>Uses ${parts.join(' · ')}</p>
     <button class="invButton gold" data-do="assemble:${token}" aria-label="Make ${label}">${icon('craft',17)} Make ${label}</button>
-  </section>`
+  </section>`+advice
 }
 
-function making(g,steps){
-  if(!steps.length)return ''
-  const fire=g.atFire,bench=stations(g)
-  const lines=steps.map(({key,recipe:r,count},i)=>{
-    const {reason}=craftPlan(g,r,1,fire,bench)
-    const station=r.bench?sewAtTable(r)?'Sewing table or bench':'Workbench':r.fire?'Heat':'By hand'
-    const mark=reason?icon('arrow',16):icon('craft',16)
-    return `<li><button class="listLine stepLine" data-do="supplyRecipe:${key}">
+function making(g,plan,forecast){
+  if(!plan.steps.length)return ''
+  const steps=orderLines(g,plan,forecast)
+  const lines=steps.map(({key,recipe:r,count,size,ready,note},i)=>{
+    const station=stationName(r)
+    const mark=ready?icon('craft',16):icon('arrow',16)
+    const choice=r.variant||r.edition
+    return `<li><button class="listLine stepLine" data-do="supplyRecipe:${key}" data-recipe-count="${size??Math.min(count,craftLimit)}">
       ${stamp(r.id)}<span><small>${i+1} · ${station} · ${count} ${count===1?'batch':'batches'}</small>
-        ${esc(items[r.id].name)} × ${count*r.n}
-        <small class="${reason?'':'stepReady'}">${esc(reason||'Ready to start')}</small>
+        ${esc(items[r.id].name)} × ${count*r.n}${choice?' · '+esc(choice):''}
+        <small class="${ready?'stepReady':''}">${esc(note)}</small>
       </span>${mark}</button></li>`
   })
-  return `<h2>Make in order <small>${steps.length} ${steps.length===1?'recipe':'recipes'}</small></h2>
+  return `<h2>Make in order <small>${steps.length} ${steps.length===1?'step':'steps'}</small></h2>
     <ol>${lines.join('')}</ol>`
 }
 
@@ -140,6 +164,7 @@ function shopList(run){
 
 export function shoppingPage(g,leads,parcels,stops=[],state={},run){
   const plan=shoppingPlan(g)
+  const forecast=assemblyPlan(g,plan)
   const {rows,need,missing,steps}=plan
   const watch=nightWatch(g)
   const kit=watch&&state.nightOpen&&nightKit(g,plan)
@@ -151,22 +176,30 @@ export function shoppingPage(g,leads,parcels,stops=[],state={},run){
   const toggle=stops.length?`<button data-toggle-stops class="invButton">${icon(route?'back':'map',16)}
     ${route?'Supplies':'Supply run · '+stops.length+(stops.length===1?' stop':' stops')}</button>`:''
   const lines=[...need.values()].sort((a,b)=>Number(!!b.left)-Number(!!a.left))
-  return `<div class="supplyBody shoppingBody">
-    <section class="invPane invScroll" aria-label="Your targets">
+  const supplies=state.listSide==='materials'
+  return `<div class="supplyBody shoppingBody" data-side="${supplies?'materials':'targets'}">
+    <div class="shoppingViews" role="group" aria-label="Shopping list view">
+      <button data-side="targets" aria-pressed="${!supplies}" aria-controls="listTargets">My list</button>
+      <button data-side="materials" aria-pressed="${supplies}" aria-controls="listMaterials">Supplies</button>
+    </div>
+    <section id="listTargets" class="invPane invScroll listTargets" aria-label="Your targets">
       <h2>Shopping list <small>${rows.length} / ${listLimit}</small></h2>
+      ${made(g,state.receipt,!forecast.offer)}
       <p>Track an item to keep it on hand. A tracked recipe counts down as you make each batch.</p>
-      <ul>${rows.map(row=>goal(g,row)).join('')}</ul>
-      ${offer(g,plan)}
-      ${steps.length?'<p>From scratch uses what you have first. Find a part ready-made to skip its recipe.</p>':''}
+      ${fieldLink(g)}
+      <ul>${rows.map(row=>goal(g,row,forecast)).join('')}</ul>
+      ${alternativePart(g,plan,forecast)}
+      ${offer(g,plan,forecast)}
+      ${rows.some(row=>row.expand)?'<p>From scratch uses what you have first. Find a part ready-made to skip its recipe.</p>':''}
       ${!rows.length?'<button class="invButton gold" data-switch-list>Find an item</button>':''}
     </section>
-    <section class="invPane invScroll" aria-label="Combined supplies">
+    <section id="listMaterials" class="invPane invScroll listMaterials" aria-label="Combined supplies">
       <header><h2>${kit?'Night kit':shops?'Shop route':route?'Supply run':missing?'Still needed':steps.length?'Materials ready':need.size?'All packed':'Supplies'}
         <small>${!kit&&!route&&!shops&&missing?missing+' of '+need.size:''}</small></h2>${night}${toggle}${price}</header>
       ${state.updated?'<p role="status">A stop changed. Check the new suggestions before marking one.</p>':''}
       ${kit?nightPanel(g,kit):shops?shopList(run):route?stopList(stops,state.near):`<p>Quantities include your item targets and all recipe ingredients. Choose a supply to check its sources.</p>
-      ${!missing?making(g,steps):''}
+      ${!missing?making(g,plan,forecast):''}
       <ul>${lines.map(row=>line(g,row,leads,parcels)).join('')}</ul>
-      ${missing?making(g,steps):''}`}
+      ${missing?making(g,plan,forecast):''}`}
     </section></div>`
 }

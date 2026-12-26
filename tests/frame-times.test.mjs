@@ -119,6 +119,8 @@ test('sustained slow frames scale down sooner and recover cautiously within the 
   assert.ok(Math.abs(view.scale-.71)<1e-9)
   run(2000,1/60)
   assert.equal(view.scale,1)
+  assert.equal(sizes.length,11)
+  assert.ok(Math.abs(sizes.at(-2)-.95)<1e-9)
 })
 
 test('manual quality and benchmarks never resize and resuming clears incomplete timing samples',()=>{

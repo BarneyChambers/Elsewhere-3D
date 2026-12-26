@@ -57,6 +57,11 @@ export function panels(b,stations,segments,vertex,{skip,omit,relax,cap=0,orienta
   return both
 }
 
+function thread(color,u,i,j,t,lit){
+  for(let q=0;q<3;q++)
+    color[3*u+q]=Math.min(1,mix(color[i*3+q],color[j*3+q],t)*lit+(lit>1.25?.092:0))
+}
+
 // Lay a narrow ragged selvedge and loose weft over the actual cut boundary.
 // Each new vertex inherits the two skin weights of the torn panel. The
 // thread ends flex independently without moving the neighbouring skin.
@@ -72,9 +77,8 @@ function fray(b,rows,holes,n){
     normals[u].copy(normal)
     if(rig[i*4]===rig[j*4]&&rig[i*4+1]===rig[j*4+1])
       rig[u*4+2]=mix(rig[i*4+2],rig[j*4+2],t)
-    const {texels,color,finishData}=b
-    for(let q=0;q<3;q++)
-      color[3*u+q]=Math.min(1,mix(color[i*3+q],color[j*3+q],t)*lit+(lit>1.25?.092:0))
+    const {texels,finishData}=b
+    b.decorate(thread,u,i,j,t,lit)
     for(let q=0;q<4;q++)finishData[4*u+q]=finishData[m*4+q]
     if(texels[2*i])for(let q=0;q<2;q++)texels[2*u+q]=Math.round(mix(texels[2*i+q],texels[2*j+q],t))
     return u

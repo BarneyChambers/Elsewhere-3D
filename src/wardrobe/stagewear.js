@@ -1,4 +1,5 @@
 import {bodice} from './bodice.js'
+import {sewnBell} from './costume-bells.js'
 import {binding,sew} from './stitch.js'
 import {onChest} from './panels.js'
 import {printPanel} from './fabric.js'
@@ -217,28 +218,90 @@ export function stageTorso(b,g){
   }
 }
 
-// The hem follows both hips and the nearest thigh. Every point of the
-// binding and ornaments shares those weights, including alternate pleats.
-function drape(b,start,strength){
+// Keep the waist on the pelvis and match the top seam to the bodice.
+// A flared skirt has room for the thigh to move inside it. Its leading
+// edge rises with the knee while the train has much less lift.
+function flare(b,p,y){
+  if(y>=947)return b.skin(hip,p.x,y,p.z)
+  const side=limit(Math.abs(p.x)/(205*b.breadth))
+  const front=limit(.74+(p.z-b.anchor.Hips.z)/164)
+  const upper=805+66*side+70*front
+  const t=limit((upper-y)/(upper-683-136*front))
+  if(front>.99&&y<819)return b.bone('LeftUpLeg','RightUpLeg',side<.01?.5:p.x<0?1:0)
+  const lift=t*t*(3-2*t)*(.165+.835*front)*limit(side*2.4)
+  return b.bone(hip,joint(p.x>=0?1:-1,'UpLeg'),lift)
+}
+
+function drape(b,start,strength,fitted){
   for(let i=start;i<b.points.length;i++){
     const p=b.points[i],y=p.y*990/b.anchor.Hips.y
-    // Let each side lift with its advancing knee. Share the centre
-    // seam between thighs to keep the skirt continuous on long strides.
     const f=limit((964-y)/217)*strength
-    b.uv[i*2]=limit((985-y)/330)*strength
+    b.uv[i*2]=limit(((fitted?911:985)-y)/330)*strength
     const centre=Math.abs(p.x)<.045*b.width
-    const weights=centre&&y<846?b.bone('LeftUpLeg','RightUpLeg',.5):
+    const weights=fitted?flare(b,p,y):
+      centre&&y<846?b.bone('LeftUpLeg','RightUpLeg',.5):
       b.bone(hip,joint(p.x>=0?1:-1,'UpLeg'),centre?f*.5:f)
     for(let k=0;k<4;k++)b.rig[i*4+k]=weights[k]
+  }
+}
+
+// Split the cloth at each colour change. A raised patch cuts through
+// the fold when the knee rises, so the two colours share the seam.
+function harlequin(b,edge,split,base){
+  const n=edge[0].length
+  for(let k=0;k<n;k+=2){
+    const torn=split&&k===4
+    const c=torn?base:k%4?ink:gold
+    const pin=(row,s,t,col)=>{
+      const i=row[k],j=row[(k+s+n)%n]
+      const normal=b.normals[i].clone().lerp(b.normals[j],t).normalize()
+      const point=b.points[i].clone().lerp(b.points[j],t)
+      const rig=b.rig,wi=4*i,wj=4*j
+      const fromHip=rig[wi]===b.joints.Hips,toHip=rig[wj]===b.joints.Hips
+      // The centre fold spans two thighs. At its outer edge the
+      // advancing leg takes all of the weight from the opposite leg.
+      const anchor=fromHip&&!toHip?wi:wj
+      const weight=rig.slice(anchor,anchor+4)
+      const f=fromHip||!toHip?rig[wi+2]:1,h=toHip||!fromHip?rig[wj+2]:1
+      weight[2]=f*(1-t)+h*t
+      const flex=b.uv[2*i]*(1-t)+b.uv[2*j]*t
+      const p=b.pin(point,weight,0,1,flex,b.offset)
+      b.normals[p].copy(normal)
+      b.paint(col,s?.79:1.05)
+      return p
+    }
+    const left=(k+n-1)%n,right=k+1
+    const tip=pin(edge[0],0,0,c)
+    let last,l=[edge[0][left],edge[0][k]],h=[edge[0][k],edge[0][right]]
+    for(let r=1;r<4;r++){
+      const t=.32+.095*r,course=edge[r]
+      const row=[-1,0,1].map(s=>pin(course,s,t,c))
+      const a=[course[left],pin(course,-1,t,base)],d=[pin(course,1,t,base),course[right]]
+      const tear=split&&r===1?Math.ceil(.69*n):-1
+      if(tear!==left)b.join(l,a,true)
+      if(tear!==k)b.join(h,d,true)
+      if(last)b.join(last,row,true)
+      else{
+        if(tear!==left)b.fan([tip,row[0],row[1]])
+        if(tear!==k)b.fan([tip,row[1],row[2]])
+      }
+      last=row;l=a;h=d
+    }
+    b.fan([edge[4][k],edge[4][left],...l,edge[3][k]])
+    b.fan([edge[4][k],edge[3][k],...h,edge[4][right]])
+    if(!torn)sewnBell(b,tip,13,k*2*Math.PI/n)
   }
 }
 export function stageSkirt(b,g){
   const [end,w,kind]=stageSkirts[g.id],c=g.color,d=w*.81,trim=tint(c,.63)
   const hem=998-(998-end)*Math.max(.82,g.length),start=b.points.length
   const ragged=kind==='tattered',strip=kind==='strips',points=kind==='points'
+  const fitted=points||kind==='feather'
   const split=wear(g)>.61
-  const edge=b.loft(hip,c,[[hem,w,d],[hem+42,w-5,d-4],[819,229,187],[962,193,145],[1017,181,134]],
-    24,.86,0,(r,k,n)=>strip&&r<=2&&k%3===1||split&&r===1&&k===Math.ceil(.69*n))
+  const rows=[[hem,w,d],[hem+42,w-5,d-4],fitted?[819,244,203]:[819,229,187],[962,193,145],[1017,181,134]]
+  const inset=points&&!b.far
+  const edge=b.loft(hip,c,rows,
+    24,.86,0,(r,k,n)=>inset||strip&&r<=2&&k%3===1||split&&r===1&&k===Math.ceil(.69*n))
   const shape=(row,f)=>row.forEach((index,k)=>{
     const p=b.points[index]
     const notch=k%2===1
@@ -247,7 +310,12 @@ export function stageSkirt(b,g){
       p.x*=1-.09*f
       p.z*=1-.08*f
     }
-    if(points||kind==='feather')p.y-=f*(notch?0:points?109:54)*b.scale
+    if(points)p.y-=f*(notch?31:109)*b.scale
+    if(kind==='feather')p.y-=f*(notch?9:54)*b.scale
+    if(fitted&&p.z>b.anchor.Hips.z){
+      if(row.length===24&&(k===1||k===23))p.x*=1-.63*limit(f*2)
+      p.z+=45*f*limit(1-Math.abs(p.x)/(205*b.breadth))
+    }
     if(ragged)p.y+=f*62*Math.sin(k*1.93)*b.scale
   })
   edge.forEach((row,r)=>shape(row,1-r/4))
@@ -262,16 +330,15 @@ export function stageSkirt(b,g){
       for(const s of sides)b.box(hip,white,s*96,836,180,107,92,15,0,s*.23)
       for(let k=0;k<4;k++)b.ball(hip,red,0,905-k*72,176+13*k,8,8,6,6)
     }
-    if(strip||points){
-      const n=points?12:16
+    if(strip){
+      const n=16
       for(let k=0;k<n;k++){
         const a=k*2*Math.PI/n,x=Math.sin(a),z=Math.cos(a)
         if(split&&k===2)continue
         const p=(r,y,offset)=>[x*r+z*offset,y,z*r*.84-x*offset]
-        const col=points?(k%2?ink:gold):tint(c,.78+.27*(k%2))
-        const low=hem-(points?114:35)
+        const col=tint(c,.78+.27*(k%2)),low=hem-35
         b.patch(hip,col,[p(209,959,-35),p(209,959,35),p(w+11,hem+22,37),p(w+23,low,0),p(w+11,hem+22,-37)])
-        b.ball(hip,gold,...p(w+21,points?low:hem+31,0),13,14,13,6)
+        b.ball(hip,gold,...p(w+21,hem+31,0),13,14,13,6)
       }
     }
     if(strip||ragged){
@@ -280,7 +347,8 @@ export function stageSkirt(b,g){
       b.box(hip,trim,0,964,188,67,44,11)
     }
   }
-  drape(b,start,strip?.73:.86)
+  drape(b,start,strip?.73:.86,fitted)
+  if(inset)harlequin(b,edge,split,c)
 }
 export function stageWaist(b,g){
   if(b.far)return

@@ -1,11 +1,17 @@
 import {BufferGeometry,BufferAttribute,DoubleSide,DynamicDrawUsage,Points,Mesh,ShaderMaterial,Quaternion,Vector3} from 'three'
 import {random,facing,right,add,clamp,dist2} from './geo.js'
 import {shelterMask} from './weather.js'
+import {airborneLight} from './lamp-field.js'
+import {awningMask} from './awning.js'
+import {drawPrints,printLimit} from './wild-sign-tracks.js'
 
 const flakesShader=`
-uniform float time,snow,screenHeight;
+uniform float time,snow,screenHeight,day;
 uniform vec2 shift,windOffset,windVelocity;
 ${shelterMask}
+${awningMask}
+${airborneLight}
+varying vec3 flakeLight;
 varying float opacity;
 void main(){
   float seed=position.y*.15;
@@ -20,14 +26,17 @@ void main(){
   float d=length(pos.xyz);
   gl_Position=projectionMatrix*pos;
   gl_PointSize=clamp((.009+.0032*cos(147.*seed))*screenHeight*projectionMatrix[1][1]/max(.3,-pos.z),1.45,23.);
-  opacity=snow*exposed(p)*(1.-smoothstep(4.,8.,d))*smoothstep(.27,1.,d)*(.7+.178*sin(3.4*time+seed*217.));
+  float outside=canopyCount>0&&sheltered(p)?0.:exposed(p);
+  opacity=snow*outside*(1.-smoothstep(4.,8.,d))*smoothstep(.27,1.,d)*(.7+.178*sin(3.4*time+seed*217.));
+  flakeLight=day<.92&&opacity>.0?vehicleScatter(p):vec3(.0);
 }`
 const snowFragment=`
 varying float opacity;
+varying vec3 flakeLight;
 uniform float day;
 void main(){
  float q=length(gl_PointCoord-.5);
- gl_FragColor=vec4(vec3(.89,.931,.984)*(.52+.48*day),opacity*(1.-smoothstep(.16,.48,q)));
+ gl_FragColor=vec4(vec3(.89,.931,.984)*(.52+.48*day)+flakeLight,opacity*(1.-smoothstep(.16,.48,q)));
 }`
 const wakeVertex=`
 uniform float screenHeight;
@@ -66,6 +75,44 @@ varying vec3 imprint;
 uniform float day;
 void main(){
   vec2 q=imprint.xy;
+  if(imprint.z>=4.){
+    // Water carried in from the street transfers along the worn edge,
+    // heel and angled tread. The arch leaves lighter interrupted bars.
+    float sole=length(vec2((q.x-.077)*1.13,(q.y-.33)*1.74));
+    float heel=length(vec2(q.x*1.36,(q.y+.55)*2.63));
+    float edge=min(sole,heel);
+    float rim=smoothstep(.61,.76,edge);
+    float lug=smoothstep(.063,.24,abs(fract(6.*q.y+abs(q.x)*.43)-.5));
+    float alpha=(1.-smoothstep(.82,.97,edge))*max(rim,.295+.705*lug);
+    vec3 ink=mix(vec3(.046,.077,.098),vec3(.49,.639,.72),rim*smoothstep(.09,.8,q.x));
+    gl_FragColor=vec4(ink*(.44+.56*day),alpha*fract(imprint.z));
+    return;
+  }
+  if(abs(imprint.z)>=1.){
+    float kind=floor(abs(imprint.z));
+    float x=abs(q.x),y=q.y;
+    float edge;
+    if(kind<1.5){
+      // Cloven toes taper forward, with small dewclaws behind.
+      float toe=length(vec2((x-.39+.095*y)*(3.05+.73*y),(y-.12)*1.44));
+      edge=min(toe,length(vec2((x-.47)*6.4,(y+.73)*7.62)));
+    }else if(kind<2.5){
+      float pad=length(vec2(x*2.02,(y+.36)*2.64));
+      float innerToe=length(vec2((x-.22)*5.13,(y-.56)*3.55));
+      float outerToe=length(vec2((x-.66)*5.09,(y-.19)*3.88));
+      edge=min(pad,min(innerToe,outerToe));
+    }else{
+      // A hare lands with its long hind feet ahead of the front pair.
+      float back=length(vec2((x-.535+.15*y)*3.43,(y-.4)*2.04));
+      float front=length(vec2((x-.18)*5.35,(y+.55+q.x*.51)*4.2));
+      edge=min(back,front);
+    }
+    float cut=1.-smoothstep(.68,1.,edge);
+    vec3 soil=imprint.z>0.?vec3(.21,.285,.38):vec3(.104,.073,.044);
+    float ridge=smoothstep(.58,.91,edge)*smoothstep(-.3,.3,q.x+.27*q.y);
+    gl_FragColor=vec4((soil+vec3(.46)*ridge)*(.36+.64*day),cut*fract(abs(imprint.z)));
+    return;
+  }
   float sole=length(vec2(q.x*1.13,(q.y-.354)*1.84));
   float heel=length(vec2(q.x*1.34,(q.y+.53)*2.51));
   float arch=length(vec2((q.x+.13)*1.54,(q.y+.093)*1.89));
@@ -97,7 +144,7 @@ export class Traces{
     waking.setAttribute('position',stream(192));waking.setAttribute('life',stream(192))
     this.wake=pass(waking,wakeVertex,wakeShader)
     const stamped=new BufferGeometry()
-    stamped.setAttribute('position',stream(limit*6));stamped.setAttribute('stamp',stream(limit*6))
+    stamped.setAttribute('position',stream((limit+printLimit)*6));stamped.setAttribute('stamp',stream((limit+printLimit)*6))
     this.marks=pass(stamped,footprintVertex,footprintShader,false)
     this.marks.material.polygonOffset=true;this.marks.material.polygonOffsetFactor=-1
     this.marks.material.polygonOffsetUnits=-2
@@ -180,10 +227,12 @@ export class Traces{
         }
         continue
       }
-      const alpha=clamp(1-age/(snow?51:7.4))
+      const damp=f.type==='damp'
+      if(damp&&!g.photo&&(g.clock-f.clock>9||g.clock<f.clock))continue
+      const alpha=clamp(1-age/(snow?51:damp?5.8:7.4))
       if(!alpha)continue
       const front=facing(f.angle),side=right(f.angle)
-      if(age<.38&&quality){
+      if(!damp&&age<.38&&quality){
         for(let j=0;j<(quality===2?15:9)&&k<position.count;j++){
           const speed=.28+(j*1.474)%1.424
           const lift=age*(speed-4.45*age)
@@ -201,9 +250,10 @@ export class Traces{
         const x=indices[j],z=indices[j+1]
         const q=add(add(f.p,front,.182*z),side,x*.079)
         vertices.setXYZ(n,q[0]-ox,f.y+x*f.sx+z*f.sz+.007,q[1]-oz)
-        stamp.setXYZ(n++,x*f.side,z,alpha*(snow?.63:-.47))
+        stamp.setXYZ(n++,x*f.side,z,damp?4+alpha*(5-f.trail)*.16:alpha*(snow?.63:-.47))
       }
     }
+    n=drawPrints(g,view.origin,vertices,stamp,n)
     this.wake.visible=k>0;this.marks.visible=n>0
     wake.setDrawRange(0,k);marks.setDrawRange(0,n)
     if(k){upload(position,k);upload(life,k)}

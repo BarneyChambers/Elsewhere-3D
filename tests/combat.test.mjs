@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {input,world,flat,advance} from './fixture.mjs'
 import {infected} from '../src/horde.js'
+import {legs} from '../src/injury.js'
+import {selectGun} from '../src/field-state.js'
 import {recoilDistance} from '../src/combat.js'
 import {toggleFlight} from '../src/flight.js'
 import {dist,turn,heading,sub} from '../src/geo.js'
@@ -38,6 +40,44 @@ test('a sustained input links three contacts on the same timeline at different r
     assert.equal(g.stats.kills,1)
     assert.equal(g.stamina,69)
     assert(z.hp<=0)
+  }
+})
+
+test('a committed swipe misses a survivor who walks around the shoulder during the turn',()=>{
+  for(const rate of [20,30,60,120,165])for(const speed of [0,2.5]){
+    const g=world(),d=.99,z=opponent(g,[0,-d])
+    Object.assign(z,{wait:0,sight:0,yaw:Math.PI/36,model:1})
+    let hits=0,launch,contact
+    g.bite=()=>hits++
+    for(let i=0;i<1.16*rate;i++){
+      const angle=speed*i/(d*rate)
+      g.p=[-d*Math.sin(angle),d*(Math.cos(angle)-1)]
+      g.time+=1/rate
+      const before=z.attack
+      g.horde.update(1/rate)
+      if(z.attack===1){
+        assert(Math.abs(turn(z.yaw,heading(sub(g.p,z.p))))<1.13)
+        launch=g.time
+      }
+      if(before>.46&&z.attack<=.46)contact=g.time
+    }
+    // A timed miss has to reach the contact frame after turning.
+    assert(launch>.3&&launch<=.67)
+    assert(contact-launch>=.39&&contact-launch<.395+1/rate)
+    assert.equal(hits,speed?0:1)
+  }
+})
+
+test('a crawler one step below can be reached by a long tool but not a shove with it slung',()=>{
+  for(const [weapon,shove] of [[null,false],['fw125',true],['fw125',false]]){
+    const g=world({mode:'explore'}),z=opponent(g,[0,-.86])
+    Object.assign(z,{missing:legs,floorY:-.45})
+    if(weapon)assert(selectGun(g,weapon))
+    g.melee.start(g,shove)
+    const a=g.melee.active
+    a.age=a.move.hit
+    g.melee.impact(g)
+    assert.equal(z.hp<98,!!weapon&&!shove)
   }
 })
 
@@ -182,6 +222,41 @@ test('a two-handed shove interrupts multiple attacks without moving through a re
     assert(!g.space.solid(tracked.p,0,.288))
   }
   assert(tracked.p[1]<-1.32&&tracked.p[1]>-1.81)
+})
+
+test('a returning opponent meets the open palms once across frame rates and survivor builds',()=>{
+  for(const outfit of ['hiker','female-mechanic','fisherman'])for(const hz of [20,24,25,30,38,50,60,90,120,144]){
+    const g=world({mode:'survival',outfit}),z=infected('test',[0,-1.39],3,true)
+    Object.assign(z,{hp:180,yaw:Math.PI,wait:0})
+    g.enemies=[z]
+    const actions=[]
+    for(let i=0;i<hz*2;i++){
+      g.update(1/hz,{...input,hit:i<70*hz/60,shove:i===Math.round(89*hz/60)})
+      if(g.melee.event?.at===g.time)actions.push(g.melee.event.kind)
+      if(g.melee.active?.late)assert.ok(g.melee.active.step<=.230001)
+    }
+    assert.deepEqual(actions,['jab','cross','hook','shove'],outfit+' at '+hz)
+    assert.equal(z.hp,60)
+  }
+})
+
+test('a late shove has no pull on a retreat, a hidden foe or a stationary out-of-range target',()=>{
+  for(const mode of ['behind','still','wall','retreat','water','ledge']){
+    const blocks=mode==='wall'?[{a:[-3,-.6],b:[3,-.6],y:0,h:2,r:.085}]:[]
+    const g=world({},flat(0,0,blocks)),z=opponent(g,[0,-1.68])
+    if(mode==='water')g.space.water=()=>true
+    if(mode==='ledge')g.space.ground=()=>-.6
+    for(let i=0;i<18;i++){
+      g.time+=1/60
+      if(mode!=='still')z.p=[0,(mode==='behind'?1:-1)*(1.68-.045*Math.min(9,i))]
+      const key={...input,shove:i===0,s:mode==='retreat'}
+      g.melee.update(g,key,1/60)
+      assert.deepEqual(g.melee.motion(g,[0,0],key),[0,0],mode)
+      g.horde.impact()
+    }
+    assert.equal(z.hp,98)
+    assert.equal(g.melee.active.step,0)
+  }
 })
 
 test('the recoil integral is independent of step size and the contact pause',()=>{

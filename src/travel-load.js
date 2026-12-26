@@ -57,7 +57,7 @@ export async function stageTravel(world,g,{q,to,platform,proceed},{
       arrival.prepared.push(packet)
       if(packet?.key!==tileKey(...ring[i]))throw Error('No safe arrival point. The map returned an incomplete neighbourhood.')
       progress(start.town,.18+.54*(i+1)/ring.length,'Preparing the destination…')
-    },workers,create,g.mode,signal)
+    },workers,create,g.mode,signal,g.nonce)
     signal.throwIfAborted()
     return arrival
   }catch(error){
@@ -71,7 +71,7 @@ export async function stageTravel(world,g,{q,to,platform,proceed},{
 export function commitTravel(app,{q,to,change,platform},{start}){
   const g=app.game
   if(g.trainTrip)leaveTrainTrip(g)
-  if(to&&!finishTrip(g,to))return false
+  if(to&&!finishTrip(g,to,start))return false
   const marker=g.marker,route=g.route,plan=g.routePlan
   app.point=start.p.slice()
   app.view.reset()

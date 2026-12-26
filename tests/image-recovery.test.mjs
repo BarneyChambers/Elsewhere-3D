@@ -210,3 +210,13 @@ test('a required model failure is observed immediately but cannot race the next 
   await view.init('hiker',null,false)
   assert.equal(view.simplifiedImages,false)
 })
+
+test('recovery sheets preserve the detail normal centre of gravel and tarmac',()=>{
+  for(const [name,r,b] of [['gravel',.396,.2],['tarmac',.274,.182]]){
+    const pixels=plainSheet(name,128)
+    let x=0,z=0
+    for(let i=0;i<pixels.length;i+=4){x+=pixels[i];z+=pixels[i+2]}
+    const scale=4/(255*pixels.length)
+    assert.ok(Math.hypot(x*scale-r,z*scale-b)<.005,name)
+  }
+})

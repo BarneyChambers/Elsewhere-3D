@@ -1,5 +1,22 @@
 import {usableRoute} from '../Elsewhere/src/routing.js'
 import {dist,dist2,readableDistance} from './geo.js'
+import {compoundRoute,laneGuide,sameCompound} from './compound-route.js'
+import {recoverWalk} from './ground-walk.js'
+import {resumeRoadWalk} from './road-trail.js'
+import {stairTrace} from './crew/meet-guide.js'
+
+export function directionsPlan(g,world,request){
+  const {b,mode,regional,floors}=request
+  if(!regional&&!floors&&sameCompound(g,b,mode)){
+    const local=compoundRoute(g,b,mode)
+    if(!local)return {blocked:'base'}
+    // Rebuild the remaining walk around today's obstacles but retain the
+    // original starting point for a return trip after a save and reload.
+    local.origin=request.a.slice()
+    return local
+  }
+  return world.ask('route',request)
+}
 
 // Leave the final pin in place. Navigation projects the survivor onto
 // one street leg only, never onto a train alignment or a shipping lane.
@@ -66,6 +83,15 @@ export function confirmLift(g,frame){
 }
 export function atDestination(g){
   if(!g.marker||dist2(g.p,g.marker)>=3**2)return false
+  if(g.routePlan?.ground&&g.routePlan.p===g.route&&
+    (dist2(g.p,g.marker)>.8**2||g.driving||g.passenger||g.swimming||g.room))return false
+  const stop=g.partner?.passbook?.meetings?.active?.site
+  if(stop&&dist2(g.marker,stop.p)<.01**2&&
+    (Math.abs(g.y-stop.y)>.87||g.space.cast(g.p,g.y+1.21,stop.p,stop.y+1.18,.063)<=.992))return false
+  if(g.routePlan?.compound&&g.routePlan.p===g.route){
+    const end=g.route.at(-1)
+    if(dist2(g.p,end)>=3**2||g.space.cast(g.p,g.y+1.2,end,g.space.height(end)+1.2,.02)<.985)return false
+  }
   const intent=g.resumeRoute
   if(intent?.marker===g.marker&&intent.floors&&publicLevel(g)!==intent.floors.endLevel)return false
   const plan=currentJourney(g)
@@ -130,6 +156,7 @@ function finalApproach(g,cue){
 
 export function boardingGuide(g,cue){
   const plan=currentJourney(g)
+  if(cue&&(g.routePlan?.compound||g.routePlan?.ground)&&g.routePlan.p===g.route)return laneGuide(g,cue)
   if(cue&&!plan)return finalApproach(g,cue)
   if(plan?.mode==='indoor'&&plan.legs[plan.cursor].level!==publicLevel(g)){
     const waiting=plan.pendingLift&&g.time<=plan.pendingLift.until
@@ -170,7 +197,8 @@ export function routeIntent(g){
     return intent
   }
   const plan=currentJourney(g) || (g.route && g.routePlan?.p===g.route && g.routePlan)
-  if(!plan?.p?.length)return
+  // Daily yields and the chosen material are a temporary field quote.
+  if(!plan?.p?.length||plan.ground==='gather')return
   let mode=plan.mode
   const stepFree=plan.access==='wheelchair'
   if(mode==='indoor')mode=stepFree?'wheelchair':'walk'
@@ -179,7 +207,11 @@ export function routeIntent(g){
     mode=park?(stepFree?'stepParkTransit':'parkTransit'):(stepFree?'stepTransit':'transit')
   }else if(mode==='cycle'&&plan.legs?.[0].role==='park')mode='park'
   if(!mode)return
-  const intent={mode,origin:plan.p[0].slice(),cursor:plan.cursor??0,regional:!!plan.regional}
+  const origin=(plan.compound||plan.ground)&&plan.origin||plan.p[0]
+  const intent={mode,origin:origin.slice(),cursor:plan.cursor??0,regional:!!plan.regional}
+  if(plan.ground)intent.ground=plan.ground
+  if(plan.ground==='road')intent.road={...plan.road}
+  if(plan.meeting)intent.meeting=plan.meeting
   if(plan.mode==='indoor')intent.floors={startLevel:plan.startLevel,endLevel:plan.endLevel}
   if(plan.legs)intent.stops=plan.legs.map(stopKey)
   return intent
@@ -197,7 +229,10 @@ export async function restoreDirections(g,world){
   if(!intent||intent.marker!==g.marker)return false
   const {mode,origin,marker,cursor,regional,floors,stops}=intent
   try{
-    const plan=await world.ask('route',{a:origin,b:marker,mode,regional,...(floors&&{floors})})
+    const plan=intent.meeting?stairTrace(g,intent.meeting,marker):
+      intent.ground==='road'?resumeRoadWalk(g,intent.road,marker,origin):
+      intent.ground?recoverWalk(g,marker,intent.ground,origin):
+      await directionsPlan(g,world,{a:origin,b:marker,mode,regional,...(floors&&{floors})})
     if(g.resumeRoute!==intent||g.marker!==marker)return false
     // A saved cursor can point only to an independently navigable leg.
     // Vehicle and lift legs are advanced by the simulation.
@@ -216,7 +251,7 @@ export async function restoreDirections(g,world){
     // trace. Once the request fails the old trace can point to a changed
     // crossing or station. Keep the marker and floor for a map retry.
     g.route=g.routePlan=g.navigator=g.directions=null
-    g.message('Waypoint kept. Recalculate directions in the map.',6)
+    g.message(intent.road?'Waypoint kept. Recheck the walk in Cars.':intent.meeting?'Waypoint kept. Check the meeting in Crew.':'Waypoint kept. Recalculate directions in the map.',6)
   }
   return false
 }

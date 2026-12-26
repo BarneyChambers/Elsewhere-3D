@@ -3,6 +3,7 @@ import {carePlan,dressingOrder} from './care.js'
 import {slotCodes} from './control-actions.js'
 import {quickCode} from './field-kit.js'
 import {keyLabel} from './key-bindings.js'
+import {consumptionWarning} from './condition-guide.js'
 
 // Bindings are references, never additional inventory. Only a null entry
 // is free for a pickup. A depleted binding stays put for the next refill.
@@ -55,7 +56,7 @@ export function offerAction(g,id){
 export function riskyShortcut(g,index,shift=false){
   if(g.dead||g.health<=0||g.flight||g.board||g.pilot||g.helm||g.trainTrip||shift&&actionKeys[index]==='KeyG')return
   const id=g.actionBar?.[index]
-  if(items[id]?.risk&&g.bag[id])return id
+  if(id&&g.bag[id]&&consumptionWarning(g,items[id]))return id
 }
 export function useAction(g,index){
   if(g.dead||g.health<=0||g.flight||g.board||g.pilot||g.helm||g.trainTrip)return false
@@ -68,9 +69,12 @@ export function useAction(g,index){
   return useShortcut(g,id)
 }
 
-export function quickAid(g){
+export function quickAidItem(g){
   const carried=dressingOrder.filter(k=>g.bag[k])
-  const id=carried.find(k=>carePlan(g,items[k])?.useful)??carried[0]
+  return carried.find(k=>carePlan(g,items[k])?.useful)??carried[0]
+}
+export function quickAid(g){
+  const id=quickAidItem(g)
   return !!id&&useShortcut(g,id)
 }
 function useShortcut(g,id){

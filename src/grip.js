@@ -153,7 +153,7 @@ export class Grip{
     this.touchPosition=this.palm.clone().applyQuaternion(rotation(hand)).add(world(hand))
     this.touchDistance=this.touchPosition.distanceTo(goal)
   }
-  update(actor,gesture,f){
+  update(actor,gesture,f,socket){
     const {root,head,hand,elbow}=actor
     root.updateMatrixWorld(true)
     this.enabled=true;this.item=gesture.item
@@ -161,21 +161,24 @@ export class Grip{
     const tilt=smooth((f-.14)/.267)*smooth((.86-f)/.19)
     const contact=smooth((f-.099)/.288)*smooth((.875-f)/.208)
     const face=rotation(head)
-    const lip=this.lip.clone().applyQuaternion(face).add(world(head))
+    const lip=(socket?.lip||this.lip).clone().applyQuaternion(face).add(world(head))
     const torso=rotation(root)
     const angle=drink?-(1.762+.084*Math.cos(f*32))*tilt:-.55*tilt
     this.rotation.copy(torso).multiply(new Q().setFromAxisAngle(new V(1,0,0),angle))
     const offset=gripOffset(gesture.item)
     const center=lip.clone().addScaledVector(new V(0,1,0).applyQuaternion(this.rotation),-offset)
     const original=rotation(hand)
-    const desired=this.rotation.clone().multiply(this.facing).multiply(this.handRest)
+    const desired=this.rotation.clone()
+    if(socket)desired.multiply(socket.facing)
+    else desired.multiply(this.facing).multiply(this.handRest)
     this.weight.value=smooth(f/.209)*smooth((1-f)/.209)
-    const target=world(hand).lerp(center.sub(this.palm.clone().applyQuaternion(desired)),contact)
+    const palm=socket?.palm||this.palm
+    const target=world(hand).lerp(center.sub(palm.clone().applyQuaternion(desired)),contact)
     reach(this.bone,elbow,hand,target,new V(.19,-.31,.079).applyQuaternion(torso),contact)
     original.slerp(desired,this.weight.value)
     hand.quaternion.copy(rotation(elbow).invert().multiply(original)).normalize()
     hand.updateMatrixWorld(true)
-    this.position.copy(this.palm).applyQuaternion(rotation(hand)).add(world(hand))
+    this.position.copy(palm).applyQuaternion(rotation(hand)).add(world(hand))
     this.scale=smooth(f/.129)*smooth((1-f)/.146)
     this.contact=contact
     this.lipPosition=lip

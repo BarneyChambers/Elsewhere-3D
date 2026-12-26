@@ -40,6 +40,17 @@ function hardware(k,id){
       for(const x of [-111,0,111])box(x,-6,0,29,24,178,brass)
       break
     }
+    case 'roadTin':
+      box(0,0,0,106,161,70,brass)
+      for(const y of [0,159])box(0,y,0,110,5,74,steel)
+      box(21,164,0,43,14,42,iron)
+      for(const side of [-1,1]){
+        box(0,41,side*36,77,76,3,red)
+        const label=(x,y,w,h)=>box(x*side,y,side*38,w,h,2,white)
+        label(-15,59,6,41);label(-20,94,9,6)
+        label(8,59,6,41);label(17,59,19,6)
+      }
+      break
     case 'fuel':
       box(0,0,0,266,242,135,red)
       for(const x of [-1,1]){

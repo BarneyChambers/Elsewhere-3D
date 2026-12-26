@@ -1,14 +1,14 @@
 import {keyName} from './key-bindings.js'
+import {phrase} from './message-format.js'
 import {add,clamp,dist,dist2,dot,facing,nearest,normal,sub,unit,width} from './geo.js'
 import {approachReach,copyCrossing} from './copy-crossing.js'
 import {walkingRoute} from './walking-route.js'
 import {roofClear} from './roof-height.js'
 import {roadSpeed} from './chassis.js'
 import {inWell} from './stairs.js'
-import {inGarage} from './garage-space.js'
-import {exitPoint} from './boarding.js'
+import {exitRoute,hasRider} from './vehicle-access.js'
 import {isBike} from './cycles/catalogue.js'
-import {dismount} from './cycles/access.js'
+import {dismountParty} from './cycles/access.js'
 import {recoverCopiedCar} from './vehicle-copy.js'
 import {recoverCopyDrops} from './copy-drops.js'
 
@@ -233,12 +233,14 @@ export function recoveryPlan(g){
   if(v){
     if(roadSpeed(v)>.1||v.airborne||v.tumble&&!v.tumble.rest||v.fall)
       return fail('Stop the vehicle completely before checking for a way out.')
-    const exit=isBike(v)?dismount(g,v):s.safeSpot(exitPoint(v),.41,true,5,inGarage(room,p)?room:null,s.publicFloor(p,y)?.y)
+    const pair=hasRider(g,v)
+    const exit=(isBike(v)?dismountParty(g,v,null,pair):exitRoute(g,v,{pair}))?.p
     if(exit&&wayOut(s,exit,s.ground(exit,y),s.room(exit,y)))
       return fail('There is room to get out. Resume and press '+keyName('exit')+'.')
     kind='exit'
   }else if(!loaded)kind='missing'
-  else if(g.air||g.swimming)return fail('Reach steady ground first. In open water, use '+keyName('flight')+' to look for land.')
+  else if(g.air)return fail('Reach steady ground first.')
+  else if(g.swimming)return fail(phrase('shore.recover','Stop moving and press {key} to face a bank. Check {journal} Condition for safer headings and soundings.',{key:keyName('jump'),journal:keyName('journal')}))
   else if(s.solid(p,y,.33,g.crouch?1.24:1.74))kind='embedded'
   else if(wayOut(s,p,y,room))return fail('There is a route out on this floor. Try walking, crouching or opening a nearby door.')
   else kind='sealed'

@@ -2,6 +2,7 @@ import {parentPort,workerData} from 'node:worker_threads'
 import {WorldEngine} from './world-engine.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {action,readControls} from '../src/server-actions.js'
+import {queueMountInput,sampleMount} from '../src/mount-wire.js'
 import {encodeFrame,refreshAfterAction} from '../src/server-frame.js'
 import {driveState} from '../src/vehicle-replay.js'
 import {pose,trackPeer} from '../src/peer-motion.js'
@@ -101,6 +102,7 @@ function samples(){
       data.meta={...g.dna&&{dna:g.dna},name:data.name,outfit:data.outfit,appearance:data.appearance,wear:data.wear}
       data.identity=JSON.stringify(data.meta)
     }
+    sampleMount(g,grid)
     grid.add(g.p,data)
   }
   net.zombies=zombies.size
@@ -322,6 +324,7 @@ parentPort.on('message',m=>{
       }
       c.seq=m.seq
       c.received=performance.now()
+      queueMountInput(c.g,data,inputs.get(c.role),c.received)
       inputs.set(c.role,data)
     }else if(c.active&&m.op==='action'&&!c.g.dead){
       // Reject individual invalid requests without taking down the world

@@ -1,3 +1,33 @@
+// Ground, meadow blades and distant ridges share one extinction curve.
+// Otherwise a tuft can stay black in fog long after its soil turns pale.
+export const airPath=`
+uniform vec2 lowMist;
+float airVisibility(float range,float d){
+ return exp(-range*(.00072+rain*.00056+mistLevel*.00061)-min(d,8000.)*.000094);
+}
+vec3 airColor(vec3 r){
+ float strength=.194*directSun+.115*twilight;
+ vec3 scatter=vec3(0.);
+ if(strength!=0.)scatter=tintSun*pow(clamp(dot(r,sun),0.,1.),8.)*strength;
+ return horizon*.946+scatter+vec3(.29,.375,.47)*flash;
+}
+float worldVisibility(float horizontal,float distance3D,float rise){
+ if(flight>.5)return airVisibility(horizontal,distance3D);
+ float density=fog;
+ // Visibility is shared by all presets, including automatic fallback.
+ if(lowMist.y>.0){
+   // Integrate a shallow ground layer at two points along the sightline.
+   // No division by ray slope at the horizon. The far chart integrates
+   // the identical first 258 metres before applying its outer loss.
+   vec2 altitude=(cameraPosition.y-lowMist.x)+rise*vec2(.25,.75);
+   vec2 above=clamp(altitude*(1./19.),0.,1.);
+   density-=lowMist.y*.5*(above.x+above.y);
+ }
+ float haze=distance3D*density;
+ return .77*exp(-haze*1.14)+.23*exp(-haze*.31);
+}
+`
+
 // All projected positions are relative to the renderer origin. The motion
 // offsets restore the world phase in double precision before the draw.
 export const atmosphere=`
@@ -6,16 +36,7 @@ uniform vec4 cloudUV,lightning;
 uniform vec3 cloudBase,cloudEdge,moon;
 uniform vec2 deck,sidereal;
 uniform float skyCover,mistLevel,storm,moonlight,twilight,directSun,flash;
-
-float airVisibility(float range,float d){
- return exp(-range*(.00072+rain*.00056+mistLevel*.00061)-min(d,8000.)*.000094);
-}
-vec3 airColor(vec3 r){
- float strength=.194*directSun+.115*twilight;
- vec3 scatter=vec3(0.);
- if(strength!=0.)scatter=tintSun*pow(sat(dot(r,sun)),8.)*strength;
- return horizon*.946+scatter+vec3(.29,.375,.47)*flash;
-}
+${airPath}
 vec3 skyBase(vec3 r){
  vec3 air=airColor(r);
  vec3 space=air;

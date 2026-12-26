@@ -15,6 +15,20 @@ export function playContext(g){
   return 'foot'
 }
 
+// Only a pack opened with the physical Tab key from mouse look owns the
+// return shortcut. Shift+Tab hands this visit to keyboard navigation.
+// A held opening key must neither close the pack nor advance focus.
+export function quickPackTab(app,e){
+  if(e.code!=='Tab'||app.panelId!=='pack'||!app.data?.quickPack)return false
+  if(e.shiftKey||e.target.closest?.('.weaponRoom,input,textarea,select,[contenteditable]')){
+    app.data.quickPack=false
+    return false
+  }
+  e.preventDefault()
+  if(!e.repeat)app.close()
+  return true
+}
+
 export function menuContext(app,target){
   const id=app.panelId
   if(id==='pack'){
@@ -83,13 +97,23 @@ export function cancelClickGuard(){
   }
 }
 
-const protectedChoice=/^(?:assemble:|(?:(select|personal):(background|trait)|personal:dress)\/)/
+const protectedChoice=/^(?:(?:assemble|make|batch|reclaim|gatherWalk|trade|postWork|campWork|campLift|campPick|campView|shelter|crewMeet):|contactAction:meet|postView:\d+\/|(?:(select|personal):(background|trait)|personal:dress)\/)/
+const transferChoice=/^(?:take|stow|takeAmount|stowAmount|dress|all|recipeSize)(?::|$)/
+const packChoice=/^(?:take|wear|amount|storeAmount|deposit|outfit|pick|use|drop|stack|copies|all)(?::|$)/
 
 // Rebuilding the journal can reset the browser's click count even though
 // Confirm or another supply appeared under the pointer.
 export function journalClickGuard(){
   let last
   return (command,e)=>{
+    // Repeated single takes from the same stack are intentional. A row
+    // sliding underneath the pointer must still wait for a fresh tap.
+    if(e.detail&&last?.transfer&&last.command!==command&&
+       e.timeStamp-last.time<(e.detail>1?800:350)&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<6)return true
+    if(e.detail&&transferChoice.test(command)){
+      last={time:e.timeStamp,x:e.clientX,y:e.clientY,command,transfer:true}
+      return false
+    }
     if(!e.detail||!protectedChoice.test(command)){
       last=null
       return false
@@ -114,7 +138,7 @@ export function navigateMenu(host,action,event){
   if(event.code==='Enter'||event.code==='NumpadEnter'){
     // The journal focuses Confirm or the next dressing after rebuilding.
     // A held Enter must not activate that new button.
-    if(!event.repeat||!protectedChoice.test(el.dataset?.do))return false
+    if(!event.repeat||!(protectedChoice.test(el.dataset?.do)||transferChoice.test(el.dataset?.do)||packChoice.test(el.dataset?.inv)))return false
     event.preventDefault()
     return true
   }

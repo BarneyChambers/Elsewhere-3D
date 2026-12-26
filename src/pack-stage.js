@@ -2,6 +2,17 @@ import * as T from 'three'
 import {bindings} from './key-bindings.js'
 import {Survivor} from './survivor.js'
 
+// Both a focused canvas and a chosen shortcut use the same repaint.
+// Each replacement canvas owns only its own preview.
+const turns=new WeakMap()
+export function turnPackModel(canvas,key){
+  if(!canvas?.isConnected||!['ArrowLeft','ArrowRight'].includes(key))return false
+  const turn=turns.get(canvas)
+  if(!turn)return false
+  turn(key==='ArrowLeft'?.32:-.32)
+  return true
+}
+
 // The inventory is paused. Reuse the body-only render layer, gear and GPU
 // context, with a separate skeleton so a mid-action save or pose is untouched.
 // Redraw only on an equipment change, resize or manual turn.
@@ -27,6 +38,9 @@ export class PackStage{
     if(pending!==this.pending){actor.dispose();return}
     this.actor=actor
     if(!canvas.isConnected||current!==app.game||!canvas.clientWidth||fitting&&!fitting.active())return
+    // Use the same close detail as Survivor Studio for this paused
+    // preview. Its actor is separate from the one currently in play.
+    actor.inventoryPreview=true
     const pose=Object.assign(Object.create(g),{
       p:[0,0],y:0,room:null,velocity:[0,0],yaw:Math.PI,camYaw:Math.PI,pitch:.147,speed:0,
       crouch:false,air:false,sprint:false,stagger:0,health:100,driving:null,seat:null,board:null,flight:null,
@@ -58,10 +72,10 @@ export class PackStage{
       })
     }
     canvas.onpointermove=e=>{if(from){this.angle=from[1]-(e.clientX-from[0])*.018;update()}}
+    turns.set(canvas,delta=>{this.angle+=delta;update()})
     canvas.onkeydown=e=>{
       const key=bindings.resolve('model',e)?.code
-      if(!['ArrowLeft','ArrowRight'].includes(key))return
-      e.preventDefault();this.angle+=key==='ArrowLeft'?.32:-.32;update()
+      if(turnPackModel(canvas,key))e.preventDefault()
     }
   }
   frame(item){

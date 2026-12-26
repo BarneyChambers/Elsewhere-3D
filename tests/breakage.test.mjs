@@ -65,9 +65,18 @@ test('an opening survives an Elsewhere export and allows a pursuer through witho
   assert(!planVault(b.space,[0,-3.37],0,[0,-1]))
   const z=infected('visitor',[0,0],5,true)
   b.enemies=[z];b.mode='horde'
-  for(let i=0;i<138;i++){
+  // This seed starts with its back to the opening. Require the
+  // original crossing deadline and a real turn before the strike.
+  let launch=0
+  for(let i=1;i<=172;i++){
     b.update(1/60,input)
     assert(!z.vault)
+    if(z.attack===1)launch=i
+    if(i===138)assert(z.p[1]<-4.5)
+    if(b.health<100){
+      assert(launch&&i-launch===24)
+      break
+    }
   }
   assert(z.p[1]<-4.5&&b.health<100)
   b.unload(t.key)

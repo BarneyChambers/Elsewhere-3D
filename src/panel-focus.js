@@ -1,9 +1,9 @@
 // Keep a logical control across replacement of the sheet. No DOM nodes
 // need to survive a render, and menu history stays out of survivor saves.
 const selector='button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,a[href],[tabindex]'
-const panes='.sheet,.journalPage,.list,.invScroll,.wearGrid,.locker,.recipeDetails,.motorList,.tabs'
+const panes='.sheet,.journalPage,.list,.invScroll,.wearGrid,.locker,.invFacts,.recipeDetails,.motorList,.tabs'
 const controls=host=>Array.from(host.querySelectorAll(selector)).filter(el=>
-  el.tabIndex>=0&&!el.closest('[inert],[hidden]')&&el.getClientRects().length)
+  !el.disabled&&el.tabIndex>=0&&!el.closest('[inert],[hidden]')&&el.getClientRects().length)
 const fields=['do','inv','option','key','slot','cell','map','back','id']
 
 // Native scrollbars can disappear between gestures. Keep the visible cue
@@ -31,6 +31,7 @@ export function controlId(el){
   const data=el.dataset
   const zone=el.closest?.('[data-source-id]')?.dataset.sourceId
   const label=[el.id||'',el.tagName,zone||'']
+  if(data.inv&&/^(deposit|storeAmount):/.test(data.inv))label.push(el.closest?.('.depositRow')?.dataset.item||'')
   for(const k of fields)if(data[k]!==undefined){
     // Vicinity rows sort by distance or price. Removing a drop can change
     // every later numeric index. Keep the real source identity instead.
@@ -58,6 +59,38 @@ export function rememberGuide(host){
   }
 }
 
+// A raw button index crosses into the opposite column when a source
+// empties, or lands on Qty/Equip when the next row has extra actions.
+function column(el){
+  if(el.dataset.do?.startsWith('take:'))return 'searchRows'
+  if(el.dataset.do?.startsWith('stow:'))return 'stowRows'
+  if(el.dataset.inv?.startsWith('take:'))return 'nearList'
+}
+const sourceId=el=>el.closest?.('[data-source-id]')?.dataset.sourceId
+function rowPosition(items,main){
+  const list=column(main)
+  if(!list)return
+  const source=sourceId(main)
+  const siblings=items.filter(el=>column(el)===list&&sourceId(el)===source)
+  const index=Math.max(0,siblings.indexOf(main))
+  return {list,source,index,after:siblings[index+1]&&controlId(siblings[index+1]),
+    before:siblings[index-1]&&controlId(siblings[index-1])}
+}
+function nextStack(host,items,{list,source,index,after,before}){
+  const siblings=items.filter(el=>column(el)===list&&sourceId(el)===source)
+  // Stowing one stack can re-enable a previously blocked worn bag above
+  // it. Prefer the same visible neighbours over the newly shifted index.
+  if(siblings.length)return after&&siblings.find(el=>controlId(el)===after)||
+    before&&siblings.find(el=>controlId(el)===before)||siblings[Math.min(index,siblings.length-1)]
+  const pane=host.querySelector?.('#'+list)
+  if(pane&&list==='nearList'){
+    pane.tabIndex=-1
+    pane.setAttribute('role','group')
+    pane.setAttribute('aria-label','Vicinity')
+  }
+  return pane||items.find(el=>el.dataset.do==='close')
+}
+
 export function rememberPanel(host){
   const el=document.activeElement
   if(!host?.contains?.(el))return null
@@ -67,18 +100,27 @@ export function rememberPanel(host){
   // when another source or a new sort order has moved the row.
   const row=el.closest?.('.amountRow,.vicRow,.depositRow')
   const main=row?.querySelector('.searchItem,.vicTake,.deposit')
+  const item=host.querySelector?.('.invFacts')?.dataset.item
   return {key:controlId(el),index:Math.max(0,items.indexOf(main||el)),caret,
-    stack:main&&main!==el?controlId(main):null,inspect:!!el.closest?.('.invActions'),
+    stack:main&&main!==el?controlId(main):null,row:rowPosition(items,main||el),
+    inspect:!!el.closest?.('.invActions')||el.dataset.inv?.startsWith('pick:')||main?.dataset.inv?.startsWith('deposit:'),
+    item,batches:item&&host.querySelector('.foodDates')?.open,
     scroll:[...host.querySelectorAll(panes)].map(p=>[p.scrollLeft,p.scrollTop])}
 }
 export function restorePanel(host,state,first=true){
   if(!host?.querySelectorAll||host.hidden)return
   if(!state&&!first)return
+  const sameItem=state?.item&&state.item===host.querySelector?.('.invFacts')?.dataset.item
+  if(sameItem&&state.batches){
+    const batches=host.querySelector('.foodDates')
+    if(batches)batches.open=true
+  }
   const items=controls(host)
   const exact=state&&items.find(el=>controlId(el)===state.key)
   // Losing a whole stack also removes its inspection controls. A raw
   // index could now point at a shoulder slot or even an action-bar key.
   const next=exact||state?.stack&&items.find(el=>controlId(el)===state.stack)||
+    state?.row&&nextStack(host,items,state.row)||
     state?.inspect&&items.find(el=>el.dataset.inv?.startsWith('pick:')&&el.classList?.contains('selected'))||
     items[Math.min(state?.index||0,items.length-1)]
   if(!next)return
@@ -86,6 +128,7 @@ export function restorePanel(host,state,first=true){
   if(exact&&state.caret&&typeof next.selectionStart==='number')next.setSelectionRange(...state.caret)
   if(state?.scroll){
     host.querySelectorAll(panes).forEach((p,i)=>{
+      if(!sameItem&&p.classList?.contains('invFacts'))return
       const pair=state.scroll[i]
       if(pair){p.scrollLeft=pair[0];p.scrollTop=pair[1]}
     })

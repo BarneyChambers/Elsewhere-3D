@@ -43,7 +43,7 @@ export function editorContent(settings){
 
 // Keep focus on the same button, even when a swap changes a second row.
 // A modal nested inside the editor gives capture its own Escape boundary.
-export function editKeys(host,settings,save,finish){
+export function editKeys(host,settings,save,finish,focusAction){
   if(host.querySelector('dialog[open]'))return
   const dialog=document.createElement('dialog')
   dialog.className='sheet keyEditor'
@@ -191,6 +191,8 @@ export function editKeys(host,settings,save,finish){
   dialog.oncancel=e=>{e.preventDefault();close()}
   dialog.onkeydown=e=>{
     e.stopPropagation()
+    // Holding the button that opened practice must not start a rebind.
+    if(focusAction&&e.repeat&&['Enter','NumpadEnter','Space'].includes(e.code)){e.preventDefault();return}
     if(cyclePanel(dialog,e))return
     const action=menuActionFor('menu',e)
     if(navigateMenu(dialog,action,e))return
@@ -217,6 +219,15 @@ export function editKeys(host,settings,save,finish){
   render()
   if(bindings.recovered)notice.textContent='Some shortcuts could not be restored. Default keys are active.'
   dialog.showModal()
+  if(controlActions.has(focusAction)){
+    const row=find('[data-action="'+focusAction+'"]')
+    row.closest('details').open=true
+    const key=row.querySelector('[data-key-slot="0"]')
+    key.focus({preventScroll:true})
+    row.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})
+    key.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+    return
+  }
   // Keep the heading and instructions visible at large menu scales.
   const fits=search.getBoundingClientRect().bottom+6<=dialog.getBoundingClientRect().bottom
   const first=fits?search:find('header button')

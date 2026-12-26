@@ -39,7 +39,10 @@ export function parkHomeCars(tile){
 export function garageOccupied(g,v){
   const [length,width]=body(carSpec(v)),out=facing(v.yaw)
   const box={p:v.p,u:normal(out),out,width:2*width,d:2*length}
-  const overlap=(o,w,d)=>dist2(v.p,o.p)<(length+width+w+d)**2&&
+  // A survivor or structure in a basement should not reserve the vehicle
+  // bay directly overhead when an underground save is reloaded.
+  const overlap=(o,w,d)=>(!v.military||o.y==null||o.y+(o.h??1.82)>v.y&&o.y<v.y+carSpec(v).roof)&&
+    dist2(v.p,o.p)<(length+width+w+d)**2&&
     inBay(box,o.p,o.u||facing(o.yaw||0),w,d)
   if(!g.driving&&!g.flight&&!g.pilot&&!g.helm&&overlap(g,.7,.7))return true
   for(const fleet of [g.vehicles,g.wreckage]){

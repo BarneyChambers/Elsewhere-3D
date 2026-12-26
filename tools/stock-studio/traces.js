@@ -5,7 +5,7 @@ import {outfits} from '../../src/professions.js'
 import {presets} from '../../src/wardrobe/catalogue.js'
 import {trades} from '../../src/trade-goods.js'
 
-const methods={search:'Search',buy:'Buy',infected:'Infected',make:'Craft',fill:'Fill',gather:'Gather'}
+const methods={search:'Search',buy:'Buy',infected:'Infected',make:'Craft',fill:'Fill',gather:'Gather',pack:'Pack'}
 const parts={costume:'Complete costume',pocket:'Pocket or reward',worn:'Worn piece'}
 const stations={heat:'Cook over heat',workbench:'At a workbench',hand:'By hand'}
 const wardrobe=new Map(presets.map(p=>[p.id,p.name]))
@@ -36,6 +36,8 @@ function describe(r){
     const book=r.lesson?'Read the field manual for '+trades[r.lesson][0]+' first.':''
     return `<h3>${station}</h3><p>${esc(book)}</p><code>${esc(r.key)}</code>`
   }
+  if(r.kind==='pack')return '<h3>Pack the campfire once it is cold</h3><p>Place the ring outdoors and add one timber to light it again.</p>'
+  if(r.kind==='fill'&&r.station==='vehicle')return '<h3>Fill a reserve tin beside a parked vehicle</h3><p>Open storage on foot. Use one scrap and draw one litre, leaving at least 0.5 L in the donor tank.</p>'
   if(r.kind==='fill')return r.station==='shore'?'<h3>Fill a bottle at the water’s edge</h3>':
     '<h3>Fill a jar in Journal → Trades</h3><p>Get both empty bottles back.</p>'
   if(r.kind==='gather')return '<h3>Gather on open ground</h3><p>One material per square per day. Simulated with the measured yield.</p>'+address(r)

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {discardPlaced} from './camp/cargo.js'
 
 // The preview belongs to the main colour pass alone. It never casts a
 // shadow, changes collision, enters a snapshot or appears in a photograph.
@@ -27,22 +28,21 @@ export class CampPreview{
   // Keep one real prop inside the coloured bounds. Undo the non-uniform
   // parent scale so the mesh keeps its authored dimensions as it turns.
   // Geometry belongs to the preview, material to the world or gear cache.
-  fit(plan){
-    if(!this.model||this.kind===plan.type)return
-    if(this.sample){
-      this.sample.removeFromParent()
-      this.sample.geometry.dispose()
-    }
-    const sample=this.sample=this.model(plan)
+  fit(plan,look,mark){
+    if(!this.model||this.kind===plan.type&&this.look===look&&this.mark===mark)return
+    if(this.sample)discardPlaced(this.sample)
+    const sample=this.sample=this.model(plan,look,mark)
     this.kind=plan.type
-    sample.clear()
+    this.look=look;this.mark=mark
+    if(sample.cargo)sample.cargo.layers.set(0)
+    else sample.clear()
     sample.layers.set(0)
     sample.scale.set(1/plan.w,1/plan.h,1/plan.d)
     sample.position.y=-.5
     this.root.add(sample)
   }
-  show(view,plan){
-    this.fit(plan)
+  show(view,plan,look,mark){
+    this.fit(plan,look,mark)
     const {p,u,w,d,h,y,reason}=plan
     view.pos(p,y+h*.5+.012,this.root.position)
     this.root.rotation.y=-Math.atan2(u[1],u[0])
@@ -56,7 +56,7 @@ export class CampPreview{
   dispose(){
     this.root.removeFromParent()
     for(const obj of [this.root,this.edges,this.front])obj.geometry.dispose()
-    this.sample?.geometry.dispose()
+    if(this.sample)discardPlaced(this.sample)
     this.fill.dispose();this.outline.dispose()
   }
 }

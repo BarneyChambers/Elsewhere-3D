@@ -14,7 +14,7 @@ function compound(type,lang,side,depth){
   const branch={id:id+'/branch',i:1,depth,type,portals,code:'F-09',side}
   const tile={box:centerBox(origin,170),district:lang&&{lang},owns:()=>true,
     base:new BatchLayout(origin),near:new BatchLayout(origin),underground:[],fixtures:[],lights:[],
-    spawns:[],solids:[],containers:[],addresses:[],letters:[],
+    spawns:[],solids:[],containers:[],vehicles:[],addresses:[],letters:[],
     label(p,u,y,w,h,text,...ink){
       this.addresses.push([p,u,y,w,h,...ink])
       this.letters.push(text)
@@ -36,11 +36,20 @@ for(const [i,type] of Object.keys(works).entries())test(type+' · service signs 
   assert(english.letters.includes('F-09  MED'))
   assert(english.underground.every(f=>f.site===works[type][0]))
   assert.equal(english.containers.length,4)
+  const military=type==='military'?true:undefined
+  assert.equal(english.vehicles.length,military?2:0)
+  assert(english.spawns.length>0&&english.spawns.every(s=>s.military===military))
+  assert(english.underground.every(f=>f.military===military))
+  if(military){
+    assert(english.letters.includes('BARRACKS   /   01')&&english.letters.includes('RADIO   /   02'))
+    assert(english.base.indices.length/3<24000&&english.near.indices.length/3<13000)
+    assert(english.lights.length<=72)
+  }
   for(const [lang,script] of Object.entries(scripts)){
     const tile=compound(type,lang,side,depth),{letters}=tile
     const terms=serviceSigns[lang],guide=undergroundSigns[lang]
     const [name,section,store]=terms.sites[type]
-    for(const field of ['addresses','underground','metroDoors','solids','containers','fixtures','lights','spawns'])
+    for(const field of ['addresses','underground','metroDoors','solids','containers','fixtures','vehicles','lights','spawns'])
       assert(isDeepStrictEqual(tile[field],english[field]),lang+' '+field)
     for(const key of ['base','near']){
       assert.equal(tile[key].n,english[key].n)
@@ -87,5 +96,28 @@ test('bunk lockers and goods shelves use the line’s paper stock across a distr
     }
     assert(paper>=4)
     assert(isDeepStrictEqual(ar.data,en.data))
+  }
+})
+
+test('signals equipment fits its collision bay and all six monitors face the blast door',()=>{
+  const limits={servers:[5,3.5,4.4],ordnance:[3.5,1.8,2.4],
+    bunk:[3.5,1.8,2.4],watch:[8.4,.96,4.16]}
+  for(const [zone,[w,d,h]] of Object.entries(limits))for(const index of [0,1]){
+    const tile={base:new Batch(),near:new Batch()}
+    installMachine(tile,{type:'military',id:'signals',depth:40},[0,0],-40,[1,0],zone,index,'en')
+    for(const mesh of [tile.base,tile.near]){
+      const {data}=mesh.bake()
+      assert(data.length>0&&data.every(Number.isFinite))
+      let screens=0
+      for(let i=0;i<data.length;i+=STRIDE){
+        assert(Math.abs(data[i])<=w/2+.001&&Math.abs(data[i+2])<=d/2+.001,zone)
+        assert(data[i+1]>=-40&&data[i+1]<=-40+h+.001,zone)
+        if(zone==='watch'&&data[i+8]===T.display){
+          assert(data[i+5]<-.99)
+          screens++
+        }
+      }
+      if(zone==='watch'&&mesh===tile.base)assert.equal(screens,6*4)
+    }
   }
 })

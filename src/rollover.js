@@ -138,8 +138,8 @@ function land(g,v,tune,r){
     g.carImpact={id:v.id,time:g.time,speed:power*10,intensity:power*.71,x:0,z,out:side,
       p:[v.p[0]+side[0]*z,v.p[1]+side[1]*z],y:v.y+.33}
   }
-  g.sound(roof?'crash':'suspension',v.p,.41+.54*power)
-  g.horde.hear(v.p,34+61*power,1.19)
+  g.sound(roof?'crash':'suspension',v.p,.41+.54*power,v.y)
+  g.horde.hear(v.p,34+61*power,1.19,false,v.y,null,v.id)
 }
 
 // At 120 Hz, vary rotational energy with the changing centre height.
@@ -157,7 +157,8 @@ export function rollStep(g,v,tune,dt){
     if(f<1)return
     delete v.tumble
     v.rollRate=-Math.sign(r.from)*.86;v.heaveSpeed=-1.26
-    g.sound('suspension',v.p,.79)
+    g.sound('suspension',v.p,.79,v.y)
+    g.horde.hear(v.p,24,.68,false,v.y,null,v.id)
     g.message(v.hp?'Back on the wheels':'Disabled · open the boot to repair',2.44)
     g.navVersion++
     return

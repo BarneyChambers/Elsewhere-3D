@@ -1,15 +1,19 @@
 import {lancetGlass} from './shire-church-glass.js'
+import {doorGlass} from './door-view/aperture.js'
 import {shireMaterials} from './shire-materials.js'
 import {clothVertex,clothFragment} from './wardrobe/weave.js'
 import {stairFinishes} from './stair-finishes.js'
-import {shadeFinish} from './window-dressing.js'
+import {shadeFinish,roomDepthFinish} from './window-dressing.js'
 import {stairOcclusion} from './stair-shade.js'
+import {daylightFinish} from './daylight/finish.js'
 import {motorVertex,motorFragment} from './coach/shader.js'
+import {lampField} from './lamp-field.js'
 import {needlework} from './upholstery.js'
 import {canyonStone,T} from './mesh.js'
 import {signWidth} from './label-atlas.js'
 import {signalGlass} from './signals.js'
 import {fasciaBeam,fasciaSpill} from './shop-light.js'
+import {porchGround} from './awning.js'
 import {villageTarBlue} from './road-profile.js'
 import {grimeFinish} from './road-dirt.js'
 import {styleVertex} from './body-style.js'
@@ -40,33 +44,41 @@ uniform highp sampler2DArray book;
 uniform sampler2D cloud;
 uniform float time, dialTime, steadyLights, day, rain, snow, wet, fog, lightOn, burial, drawLimit, powder, flight, inPack;
 uniform vec2 waterStage;
-uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
+uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis, groundFill, skyFill;
 uniform vec2 shift;
 uniform int loadedSectors;
 uniform float detailFade;
 uniform vec4 pools[6],paintLight[6],lampBounds[6];
 uniform vec4 soles[12];
 uniform vec4 wakes[9];
-uniform vec4 beams,blastLight,rearLamps;
-uniform vec3 beamDirection;
+uniform vec4 blastLight;
 uniform mat4 lightMatrix;
 uniform highp sampler2DShadow shadowDepth;
 uniform mat4 roomMatrix;
 uniform highp sampler2DShadow roomDepth;
-uniform vec4 roomLamp,roomExtent;
+uniform vec4 roomLamp,roomExtent,roomSpan;
 uniform vec2 shadowStep;
 uniform int quality;
+uniform vec4 walkOrigin,walkAxis,walkBranch;
+// Open-sided decks use one local basis, even across a sector rebase.
+float walkDry(vec3 p){
+ vec2 delta=p.xz-walkOrigin.xz;
+ vec2 local=vec2(dot(delta,walkAxis.xy),dot(delta,vec2(-walkAxis.y,walkAxis.x)));
+ vec2 margin=walkAxis.zw-abs(local);
+ float dry=smoothstep(-.035,.143,min(margin.x,margin.y));
+ // A cloister leaves its centre open. A cross bore adds a second arm.
+ if(walkOrigin.w>1.5){
+   vec2 overlap=min(p.xz-walkBranch.xy,walkBranch.zw-p.xz);
+   float second=smoothstep(-.035,.143,min(overlap.x,overlap.y));
+   dry=walkOrigin.w>2.5?max(dry,second):dry*(1.-second);
+ }
+ return dry;
+}
 float sat(float v){return clamp(v,0.,1.);}
 float detailWeight(float range){
  return 1.-smoothstep(drawLimit*.68,drawLimit*.98,range);
 }
-// Both flight passes use the same screen-door pattern. Keep one coverage
-// bit per 128 m sector, so the distance mesh also covers worker latency.
-bool fullDetail(vec3 p){
- ivec2 c=ivec2(floor(p.xz/128.+.5))+ivec2(2);
- if(any(lessThan(c,ivec2(0)))||any(greaterThan(c,ivec2(4))))return false;
- if((loadedSectors&(1<<(c.x+c.y*5)))==0)return false;
- vec3 rel=p-cameraPosition;
+bool nearCoverage(vec3 rel){
  // A steep look down from flight should hand the whole distant slope
  // to the horizon mesh. The compressed vertical range belongs to ground
  // cameras, where we want the detailed roofs of nearby tall buildings.
@@ -77,6 +89,14 @@ bool fullDetail(vec3 p){
  if(coverage==0.)return false;
  float threshold=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  return coverage>threshold;
+}
+// Both flight passes use the same screen-door pattern. Keep one coverage
+// bit per 128 m sector, so the distance mesh also covers worker latency.
+bool fullDetail(vec3 p){
+ ivec2 c=ivec2(floor(p.xz/128.+.5))+ivec2(2);
+ if(any(lessThan(c,ivec2(0)))||any(greaterThan(c,ivec2(4))))return false;
+ if((loadedSectors&(1<<(c.x+c.y*5)))==0)return false;
+ return nearCoverage(p-cameraPosition);
 }
 // During a flight the distant handoff is well outside the 48 m AO pass.
 // Store the layer and its contribution in the opaque colour buffer's
@@ -110,13 +130,6 @@ ${frostField}
 ${atmosphere}
 ${towerSky}
 ${distantWater}
-// Near and distant geometry share an extinction curve. If the foreground
-// reaches sky colour before the ridge, the ridge appears to float above it.
-float worldVisibility(float horizontal,float distance3D){
- if(flight>.5)return airVisibility(horizontal,distance3D);
- float haze=distance3D*fog;
- return .77*exp(-haze*1.14)+.23*exp(-haze*.31);
-}
 vec3 escarpment(vec3 p,vec3 n){
  // Project across the wall of a cliff instead of stretching its topsoil.
  vec2 wall=vec2(p.x+p.z*.798,p.y+.102*p.z-.063*p.x);
@@ -444,14 +457,14 @@ varying vec2 coverage;
 // Retain the same extinction through the last sector. Behind that,
 // clear air and the mist layer have different optical depths. Avoid
 // lifting fog on local objects while bringing back the distant ridges.
-float ridgeVisibility(float range,float d){
+float ridgeVisibility(float range,float d,float slope){
  if(flight>.5){
    float outer=max(range-258.,0.);
    return airVisibility(range-outer,d)*exp(-outer*(.00038+.00071*rain+.00072*mistLevel));
  }
  float nearPath=min(d,258.);
  float loss=.00052+max(0.,fog-.00273)*.43;
- return worldVisibility(range,nearPath)*exp(-(d-nearPath)*loss);
+ return worldVisibility(range,nearPath,slope*nearPath)*exp(-(d-nearPath)*loss);
 }
 void main(){
  vec3 v=worldPos-cameraPosition;
@@ -659,7 +672,7 @@ void main(){
    }
    if(seam>.0)col=mix(col,farSea(ray,p,d),seam);
  }
- float visibility=ridgeVisibility(range,d)*(1.-smoothstep(3750.,5000.,range));
+ float visibility=ridgeVisibility(range,d,ray.y)*(1.-smoothstep(3750.,5000.,range));
  // Let distant roofs reveal the hillside behind them instead of
  // turning opaque sky-coloured rectangles in front of it.
  if(built&&range>958.&&hash2(gl_FragCoord.xy)<smoothstep(958.,1435.,range))discard;
@@ -721,6 +734,9 @@ ${styleVertex}
 attribute vec2 surfaceData;
 #ifdef TAILORED
  ${clothVertex}
+ #ifdef SURVIVOR_SIGHT
+   uniform float sightFade;
+ #endif
 #endif
 #ifdef EYE_SLEEVE
  attribute vec2 sleeveDrop;
@@ -738,7 +754,7 @@ flat varying int matID;
  ${waveVertex}
 #endif
 uniform float time;
-uniform vec2 windVelocity;
+uniform vec2 windVelocity,shift;
 #include <skinning_pars_vertex>
 #ifdef USE_INSTANCING
  #if defined(DISTANT) || defined(INFECTED)
@@ -765,7 +781,7 @@ uniform vec2 windVelocity;
   int shirtJoint=0;
   float shirtWeight=0.;
   float clothMotion=1.;
- #else
+ #elif !defined(TAILORED_HORDE)
   attribute vec2 crossPose;
  #endif
  #ifdef INFECTED
@@ -807,6 +823,8 @@ void main(){
  tailor(transformed,objectNormal,time);
  #ifdef USE_INSTANCING
    coverage=instanceMatrix[3].w;
+ #elif defined(SURVIVOR_SIGHT)
+   coverage=1.-sightFade;
  #endif
 #endif
  #ifdef USE_BATCHING
@@ -823,7 +841,8 @@ void main(){
    objectNormal=mat3(chassis)*objectNormal;
  #endif
  #ifdef INFECTED
-   float pigment=0.;
+   float pigment=0.,garmentShade=1.;
+   uniformRow=0;
  #endif
  #include <skinbase_vertex>
  #include <skinnormal_vertex>
@@ -885,19 +904,37 @@ void main(){
        int hidden=int(encoded)-1;
        cutaway=(hidden&int(rigJoints.w))!=0?1.:0.;
        #if defined(INFECTED) || defined(VEHICLE_DEPTH)
-         // Position and colour come from the same static row for every
-         // pass. The empty slots are culled before sampling any bones.
+         // All passes share the same palette and profile selection.
+         // Everyday hats and bags reuse the last three rows per rig.
+         int palette=int(crossPose.w);
+         int street=int(fract(crossPose.w)*16384.);
+         int hemCut=(street&64)!=0?1:(street&512)!=0?65536:0;
          if(rigJoints.z<0.){
-           vec4 piece=texelFetch(wardrobe,ivec2(-rigJoints.z,crossPose.w),0);
+           int pieceRow=palette;
+           if(street!=0){
+             int profile;
+             if(rigJoints.w==16.){
+               profile=street&3;
+               if(rigJoints.z< -40.&&(street&1024)==0)profile=0;
+             }else if(rigJoints.x==0.)profile=(street&8)!=0?1:0;
+             else{
+               profile=(street&4)!=0?1:0;
+               joint=0; // the cross-body case follows the pelvis
+             }
+             if(profile==0){gl_Position=vec4(3.,3.,3.,1.);return;}
+             pieceRow=textureSize(wardrobe,0).y-12+(profile-1)*4+((street>>4)&3);
+           }
+           vec4 piece=texelFetch(wardrobe,ivec2(int(-rigJoints.z),pieceRow),0);
            if(piece.w==0.||cutaway>.5){gl_Position=vec4(3.,3.,3.,1.);return;}
            transformed=piece.xyz;
+           if(street!=0)transformed.xz+=uv;
            if(piece.w<0.){
              // Match each brass clip and canvas strap to the shoulder
              // blend beneath it. A worn coat covers chest pins and a
              // carried backpack takes the place of an attached case.
              bool back=rigJoints.x==.0;
              if(back?crossPose.z<0.:crossPose.z>.5){gl_Position=vec4(3.,3.,3.,1.);return;}
-             vec4 fit=texelFetch(wardrobe,ivec2(textureSize(wardrobe,0).x-1,crossPose.w),0);
+             vec4 fit=texelFetch(wardrobe,ivec2(textureSize(wardrobe,0).x-1,pieceRow),0);
              float up=piece.y-fit.x;
              float level=min(up/fit.y,.58+(up-.58*fit.y)/(fit.y+.166));
              joint=int(fit.z);shirtJoint=int(fit.w);
@@ -905,6 +942,14 @@ void main(){
            }
            #ifdef INFECTED
              pigment=abs(piece.w);
+             uniformRow=-pieceRow;
+             if(street!=0&&(rigJoints.w!=16.||rigJoints.z>=-40.)){
+               // Everyday items share the outer dye in the fitted outfit.
+               // Keep their baked shading and the separate ivory details.
+               vec4 dye=texelFetch(wardrobe,ivec2(0,palette),0);
+               garmentShade=float(int(pigment)>>16)*(1./128.);
+               pigment=dye.w==0.?dye.x:dye.z;
+             }
              rest=piece.xyz;
            #endif
          }else if(uv.y>=4.){
@@ -920,8 +965,22 @@ void main(){
            }
          }else if(uv.y< -2.5){
            float energy=fract(crossPose.z);
+           float seed=fract(encoded)*51.37;
+           #ifdef USE_INSTANCING_COLOR
+           if(uv.y> -6.5&&instanceColor.x>1.){
+             // Move the proxy's lower teeth from the sculpted opening
+             // to the fitted bite. Ease the hinge off at the corners.
+             float jaw=fract(instanceColor.z);
+             if(energy>.001){
+               float loose=smoothstep(.02,.39,jaw);
+               float pulse=sin(time*(3.1+fract(encoded)*2.8)+seed);
+               jaw+=energy*(.61+.39*pulse)*(.117+.883*max(loose,smoothstep(.28,.41,energy)));
+             }
+             float drop=jaw*.02-.0134;
+             transformed.yz-=vec2(1.,.33)*drop*(1.-smoothstep(.091,.371,abs(uv.x)));
+           }else
+           #endif
            if(energy>.001){
-             float seed=fract(encoded)*51.37;
              if(uv.y< -6.5){
                float blink=1.-smoothstep(.003,.022,abs(fract(.189*time+seed)-.5));
                transformed.y-=(uv.y+8.)*.091*blink;
@@ -935,22 +994,38 @@ void main(){
          }else if(uv.x>2.5){
            // Aprons and uncovered locks are sewn to the body, but only
            // submitted for jobs that wear them. Match the depth pass.
-           int flags=int(texelFetch(wardrobe,ivec2(0,crossPose.w),0).w);
-           bool covered=(flags&4194304)!=0;
+           int flags=int(texelFetch(wardrobe,ivec2(0,palette),0).w)|hemCut;
+           bool covered=(flags&4194304)!=0||(street&3)!=0;
+           float cut=1.;
+           #ifdef USE_INSTANCING_COLOR
+           if(instanceColor.x>1.)cut=floor(instanceColor.z);
+           #endif
            if(uv.x>10.5&&uv.x<14.5&&covered){
              float tuck=smoothstep(.21,.694,uv.y);
              transformed.xz*=1.-.124*tuck;
              transformed.y-=max(0.,uv.y-.297)*.021;
+           }else if(uv.x>12.3&&uv.x<14.5){
+             float crown=smoothstep(-.38,.59,uv.y);
+             transformed.x*=1.+.083*crown*max(0.,cut-1.);
+             transformed.y+=(.0027+.008*max(0.,cut-1.))*max(0.,uv.y);
            }
-           bool sling=crossPose.z<0.&&crossPose.z> -1.5;
-           bool harness=crossPose.z< -1.5||(crossPose.z>=0.&&(flags&524288)!=0);
+           bool sling=(crossPose.z<0.&&crossPose.z> -1.5)||(street&4)!=0;
+           bool harness=crossPose.z< -1.5||(crossPose.z>=0.&&((flags&524288)!=0||(street&8)!=0));
            bool hem=uv.x>14.5&&uv.x<18.5;
            bool longCoat=crossPose.z>1.5&&crossPose.z<2.5;
-           if(hem&&!longCoat){
+           if(hem&&(!longCoat||street!=0)){
              float raised=(flags&65536)!=0?.415:(flags&262144)!=0?.81*smoothstep(-.54,.67,normal.z):0.;
+             if(longCoat||(street&64)!=0)raised=longCoat||(street&512)!=0?-.365:-1.067;
              transformed.y+=raised*.212*uv.y;
-             transformed.xz*=1.-.244*raised*uv.y;
-             clothMotion=1.-raised*min(1.,uv.y*3.);
+             transformed.xz*=1.-.244*max(raised,-.31)*uv.y;
+             clothMotion=1.-max(raised,0.)*min(1.,uv.y*3.);
+             if(raised<0.){
+               // As the skirt reaches the knee, its front panels follow
+               // more of the thigh rotation. Keep the rear seam anchored.
+               float front=smoothstep(-.18,.51,normal.z);
+               transformed.z+=.033*front*uv.y;
+               clothMotion+=front*(.41+1.87*(1.-uv.y));
+             }
            }
            bool hidden=false;
            if(uv.x>34.5){
@@ -959,23 +1034,41 @@ void main(){
                transformed+=normal*.0115*cuff;
              }
            }else if(uv.x>30.5){
-             int motif=int(texelFetch(wardrobe,ivec2(textureSize(wardrobe,0).x-2,crossPose.w),0).w);
+             int motif=int(texelFetch(wardrobe,ivec2(textureSize(wardrobe,0).x-2,palette),0).w);
              hidden=(flags&1048586)!=0||crossPose.z>.5||motif==1||motif==4;
            }else if(uv.x>22.5){
              hidden=uv.x>26.5?!sling:!harness;
              if((flags&2)!=0)transformed.z+=.016*smoothstep(.029,.086,position.z);
              if(crossPose.z>.5)transformed+=normal*.009;
+             if((street&4)!=0&&uv.x>26.5)transformed+=normal*.008;
+             if((street&8)!=0&&uv.x<26.5&&crossPose.z>=0.)
+               transformed.yz+=vec2(.078,-.024)*(1.-smoothstep(.02,.236,uv.y));
            }else if(uv.x>18.5)hidden=(flags&2)!=0||sling||harness;
-           else if(hem)hidden=!longCoat&&((flags&327681)==0||crossPose.z>.5);
+           else if(hem)hidden=!longCoat&&hemCut==0&&((flags&327681)==0||crossPose.z>.5);
            else if(uv.x<6.)hidden=(flags&2)==0||crossPose.z>.5;
            else if(uv.x<10.5){
-             hidden=covered;
+             hidden=covered||cut<.5;
              float loose=smoothstep(.441,.933,abs(uv.x-8.))*(1.-smoothstep(.12,.891,uv.y));
-             transformed.x+=loose*.029*(fract(encoded*5.23)-.49);
-             transformed.y+=loose*.023*(fract(encoded*9.11)-.5);
+             transformed.x+=loose*.019*(fract(encoded*5.23)-.49);
+             transformed.y+=loose*(.023*(fract(encoded*9.11)-.5)-.051*step(2.,cut));
            }
            if(hidden){gl_Position=vec4(3.,3.,3.,1.);return;}
+         }else if((street&128)!=0&&(int(rigJoints.w)&12)!=0){
+           // A bare shin and a sock sit inside the trouser envelope.
+           // Keep the same planted support polygon in every render pass.
+           float taper=.014+.008*smoothstep(.69,.84,uv.y);
+           transformed.xz-=normal.xz*taper*smoothstep(.384,.503,uv.y)*smoothstep(.054,.144,position.y);
          }
+         #ifdef INFECTED
+           if(pigment==0.){
+             // Pass additional fabric bits above the 10-bit palette index.
+             // The three available bits between shorts and tunic carry
+             // the shoe dye, consumed separately by uniformDye.
+             int extra=hemCut|((street&128)<<5)|((street&256)<<1);
+             if(crossPose.z>=0.)extra|=(street&8)<<16;
+             uniformRow=palette|(extra<<10)|((street>>11)<<23);
+           }
+         #endif
          if(rigJoints.w==16.)transformed.x*=.956+.083*fract(encoded*7.17);
          else if(bodyFrame.w>0.){
            // Fit the shared bands, including shadow silhouettes and gear,
@@ -994,16 +1087,18 @@ void main(){
        #endif
      }
      #ifdef INFECTED
-       uniformRow=int(pigment>0.?-crossPose.w:crossPose.w);
        cutPanel=pigment>0.?(rigJoints.w==16.?(rigJoints.z>=-16.?101:rigJoints.z>=-32.?102:rigJoints.z>=-40.?101:103):rigJoints.x==0.?105:104):int(dyed.x+.01);
        cutInfo=dyed.yz;
        identity=fract(encoded);
        crowdCoverage=instanceMatrix[3].w;
        bool shirt=cutPanel==10||cutPanel==13||cutPanel==14||cutPanel==30;
        bool arm=cutPanel==11||cutPanel==12||cutPanel==21;
-       float coverage=shirt?1.:arm&&crossPose.z>1.5?1.:0.;
-       outerwear=vec2(crossPose.z,coverage);
-       if(crossPose.z>.5)transformed+=normal*coverage*.009;
+       // A seasonal coat covers a jacket. A vest covers only its chest.
+       float layer=crossPose.z;
+       if((uniformRow&1024)!=0&&(layer>2.5||(cutPanel==30&&layer<1.5)))layer=0.;
+       float coverage=shirt?1.:arm&&layer>1.5?1.:0.;
+       outerwear=vec2(layer,coverage);
+       if(layer>.5)transformed+=normal*coverage*.009;
      #endif
      int frame=int(instanceMatrix[0].w+.5);
      mat4 bone=rig(frame,joint);
@@ -1050,7 +1145,7 @@ void main(){
  st=uv;
  #ifdef INFECTED
    if(uv.y< -2.5)st.y+=uv.y< -6.5?8.:4.;
-   if(uv.x>6.)st.x-=uv.x>34.5?36.:uv.x>30.5?32.:uv.x>26.5?28.:uv.x>22.5?24.:uv.x>18.5?20.:uv.x>14.5?16.:uv.x>10.5?12.:8.;
+   if(uv.x>6.)st.x-=uv.x>34.5?36.:uv.x>30.5?32.:uv.x>26.5?28.:uv.x>22.5?24.:uv.x>18.5?20.:uv.x>14.5?16.:uv.x>12.3?13.35:uv.x>10.5?11.4:8.;
  #endif
  #ifdef USE_SKINNING
   matID=36;
@@ -1078,13 +1173,22 @@ void main(){
  #ifdef GEAR
    matID=46;
  #endif
- #ifdef USE_INSTANCING_COLOR
+ #if defined(USE_INSTANCING_COLOR) && !defined(INFECTED)
    vc*=instanceColor;
  #endif
  #ifdef INFECTED
+   // The shared body now carries two full RGB swatches instead of a
+   // model-wide tint. Gear keeps its own pigment, fragments their wash.
+   vc=vec3(0.);
+   #ifdef USE_INSTANCING_COLOR
+   if(instanceColor.x>1.&&pigment==0.){
+     uint rgb=uint(cutPanel==7?instanceColor.y:instanceColor.x);
+     vc=vec3(float(rgb>>16u),float((rgb>>8u)&255u),float(rgb&255u))*(1./255.);
+   }
+   #endif
    if(pigment>0.){
      uint rgb=uint(pigment);
-     vc=vec3(float(rgb>>16u),float((rgb>>8u)&255u),float(rgb&255u))*(1./255.);
+     vc=vec3(float(rgb>>16u),float((rgb>>8u)&255u),float(rgb&255u))*(garmentShade/255.);
    }
  #endif
  #ifdef TAILORED
@@ -1107,8 +1211,11 @@ void main(){
    if(matID==14&&st.x>7.5)h*=.19;
    // Fallen foliage keeps its atlas ID and a little wind near the ground.
    h*=1.-3.6*fract(surfaceData.x);
-   float sway=sin(p.x*.45+p.z*.38+time*1.64)+.63*sin(p.y*2.7+time*2.31);
-   p.xz+=h*(vec2(sway,.65*cos(time*1.35+p.z*.59))+windVelocity*(.106+.045*sway));
+   // Whole cycles per origin wrap keep both silhouettes and their
+   // shadows continuous when the camera crosses a sector boundary.
+   vec2 windPhase=(p.xz+shift)*(6.28318530718/1024.);
+   float sway=sin(dot(windPhase,vec2(73.,62.))+time*1.64)+.63*sin(p.y*2.7+time*2.31);
+   p.xz+=h*(vec2(sway,.65*cos(time*1.35+windPhase.y*96.))+windVelocity*(.106+.045*sway));
  }
  #ifdef EYE_SLEEVE
    p.xyz+=vec3(-.105*sleeveDrop.y,-.574,.037)*mat3(viewMatrix)*sleeveDrop.x;
@@ -1177,6 +1284,11 @@ uniform float shopPower;
  varying float cutaway;
 #endif
 ${stairOcclusion}
+${daylightFinish}
+#ifdef ROOM_LIGHTING
+ uniform highp sampler2D lampMap;
+ uniform float lampMask;
+#endif
 varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
@@ -1249,10 +1361,12 @@ uniform sampler2D signs;
 #endif
 #ifdef TERRAIN
  varying vec3 riverBank;
+ ${porchGround}
  uniform sampler2D splat,actorDepth,actorColor;
  uniform highp sampler2D vehicleGrid;
  uniform vec3 vehicleOrigin;
  vec4 vehicleData(int id){return texelFetch(vehicleGrid,ivec2(id&31,id>>5),0);}
+ uniform vec2 terrainPhase;
  uniform int pavement;
  uniform vec3 reveal;
  uniform float inWater;
@@ -1304,14 +1418,14 @@ float filteredShadow(highp sampler2DShadow map,vec2 uv,float depth,vec2 stepUV){
  return dot(mix(b,a,w.y*.25),vec2(w.x,4.-w.x)*.25);
 }
 float visShadow(vec3 n) {
- if(quality<1||directSun<.012)return 1.;
+ if(quality<1||directSun<=.012)return 1.;
  vec4 l=lightMatrix*vec4(vp+n*.039,1.);
  vec3 p=l.xyz*.5+.5;
  float band=max(abs(p.x-.5),abs(p.y-.5))*2.;
- if(band>.999||p.z<=0.||p.z>=1.)return .92;
+ if(band>=.997||p.z<=0.||p.z>=1.)return .92;
  float depth=p.z-.000094-.000183*(1.-sat(dot(n,sun)));
  float s=filteredShadow(shadowDepth,p.xy,depth,shadowStep);
- return mix(s,.9,smoothstep(.72,.997,band));
+ return mix(s,.92,smoothstep(.72,.997,band));
 }
 // Mask the edge after sampling. Exiting individual invocations before
 // filteredShadow made a stationary room change brightness on repeat
@@ -1319,17 +1433,35 @@ float visShadow(vec3 n) {
 float bulbLight(vec3 n){
  vec3 delta=roomLamp.xyz-vp;
  float d2=max(dot(delta,delta),.00001);
- float cone=step(0.,delta.y),visible=1.;
- if(quality>0){
+ vec3 toward=delta*inversesqrt(d2);
+ // Let the shade soften the direct light before the circular cone
+ // reaches the square shadow camera. A weak reflected return carries
+ // over the shoulder of the fitting and onto the ceiling.
+ float cone=smoothstep(.262,.574,toward.y),visible=1.;
+ if(roomSpan.w>.5){
    vec4 p=roomMatrix*vec4(vp+n*.022,1.);
    vec3 uv=p.xyz/max(p.w,.001)*.5+.5;
    vec2 edge=abs(uv.xy-.5);
-   cone*=step(max(edge.x,edge.y),.497);
+   cone*=1.-smoothstep(.419,.497,max(edge.x,edge.y));
    visible=filteredShadow(roomDepth,clamp(uv.xy,0.,1.),uv.z-.00076,vec2(1./768.));
  }
- float range=cone*(1.-smoothstep(49.,120.,d2));
- float normalLight=sat(dot(n,delta)*inversesqrt(d2));
- return range*(.15+visible*.85)*(.23+.77*normalLight)*6.3/(d2+2.6);
+ float range=1.-smoothstep(49.,120.,d2);
+ float spread=mix(.194+.022*sat(-toward.y),.11+.89*visible,cone);
+ float focus=mix(6.3,4.45,smoothstep(1.72,2.7,delta.y));
+ return range*spread*(.23+.77*sat(dot(n,toward)))*focus/(d2+2.6);
+}
+// Shared terrain, rug, tile and tread contacts. In a furnished room
+// restrict the vertical reach so the stain cannot climb onto a seat.
+float actorContact(float vertical){
+ float contactLight=1.;
+ for(int i=0;i<12;i++){
+   vec4 s=soles[i];
+   if(s.w==0.)continue;
+   vec3 dd=vp-s.xyz;
+   float exponent=dot(dd,dd)*(i<10?4.75:63.)+vertical*dd.y*dd.y;
+   if(exponent<8.)contactLight*=1.-s.w*(i<10?.39:.43)*exp(-exponent);
+ }
+ return max(.27,contactLight);
 }
 #ifdef MOTOR_GLASS
  void onGlass(inout vec3 paint,inout float glow,inout float alpha,inout float gloss,float grime);
@@ -1359,20 +1491,34 @@ vec3 seaRock(vec3 face,vec3 n,vec3 pigment,float d,out float tide){
  ${causticLight}
 #endif
 #ifdef TERRAIN
- vec3 asphalt(vec2 uv,vec3 coarse,vec3 fine,vec3 tar){
-   return mix(vec3(.23,.241,.259),tar,.64)*(.30+1.39*coarse.r+fine.g*.85)*(.844+.265*noise2(uv*.58));
+ // Keep aggregate, tar and the fractional road shoulder in the same
+ // phase. Repeating sheets need whole repeats per 1024 m, whereas
+ // noise2 needs whole 256-cell tiles over the larger macro period.
+ vec3 asphalt(vec2 uv,vec2 macroUV,out vec3 coarse,out vec3 fine,out vec3 tar){
+   coarse=tex(11,uv*(52./1024.));
+   fine=tex(1,uv*(399./1024.));
+   tar=tex(28,uv*(199./1024.)+coarse.gb*.057);
+   return mix(vec3(.23,.241,.259),tar,.64)*(.30+1.39*coarse.r+fine.g*.85)*(.844+.265*noise2(macroUV*.59375));
  }
  ${waterFragment}
  ${wakeShader}
 #endif
-float lightCone(vec3 n,vec3 dv,float d){
+${lampField}
+float lightCone(vec3 dv,float rr){
  float k=smoothstep(.829,.968,dot(lampAxis,-dv));
- return lightOn*k*(.25+.75*sat(dot(n,dv)))*min(1.8,21./(2.+d*d*.42));
+ return lightOn*k*min(1.8,21./(2.+rr*.42));
 }
 void main(){
  vec3 ray=vp-cameraPosition;
  float d=length(ray);
  if(detailFade>.0&&!fullDetail(vp))discard;
+ #if defined(TERRAIN) || defined(STAIR_SHADE)
+ // Before the distant chart arrives a cliff at the draw limit can
+ // otherwise leave a rectangular patch of air colour over the clouds.
+ // Retire uphill terrain and the rock faces on it together, with the
+ // chart's own coverage from frame one.
+ if(detailFade==.0&&flight<.5&&ray.y>.0&&d>drawLimit*.68&&!nearCoverage(ray))discard;
+ #endif
  ray/=max(d,.001);
  #ifdef MOTOR
  // Moving panels change curvature under suspension load and damage.
@@ -1384,6 +1530,11 @@ void main(){
  // interpolated normal at grazing angles makes bright islands slide
  // across the throat as the camera moves. Keep cloth two-sided.
  bool skin=surfaceFinish.x< -3.5||(surfaceFinish.x<-.5&&surfaceFinish.x> -1.35);
+ #ifdef SURVIVOR_FACE
+ // The groom also has outward normals. Flipping them under the chin
+ // exposes the sky response in a bright line along the beard.
+ skin=skin||surfaceFinish.x< -2.5;
+ #endif
  if(!skin&&dot(n,ray)>0.)n=-n;
  #else
  if(dot(n,ray)>0.)n=-n;
@@ -1396,6 +1547,7 @@ void main(){
  vec2 worldXZ=vp.xz+shift;
  float shadow=visShadow(n)*cloudShadow(vp);
  float shelter=0.;
+ float deckSnow=0.;
  vec3 reflections=vec3(0.);
  float reflectivity=0.;
 #ifdef TERRAIN
@@ -1408,11 +1560,14 @@ void main(){
  ivec2 cell=clamp(ivec2(st*vec2(size)),ivec2(0),size-1);
  vec4 surveyInk=texelFetch(splat,cell,0);
  vec3 inkCell=surveyInk.rgb;
- int groundRed=int(inkCell.r*255.+.5),m=groundRed>>3;
+ int groundRed=int(inkCell.r*255.+.5),m=groundRed>>3,subcell=groundRed&7;
  float band=floor(surveyInk.a*255.+.5);
  bool shallows=band>=3.&&band<=210.;
+ float stand=shallows?bankStand(band):.0;
+ bool bank=abs(inkCell.b-125.5/255.)<2./255.&&inkCell.g>=127.5/255.&&
+   ((m==5&&band>=211.&&band<255.)||(subcell==3&&band>=3.&&(m==1||(m>=6&&m<=9)||m==18||m==27)));
  if(m==5&&band>=211.&&band<255.&&abs(inkCell.b-129./255.)<.001&&vp.y-breaker.x>.12)m=6;
- if(shallows&&band<=(band>=110.?110.+100.*waterStage.y:3.+100.*waterStage.x))m=5;
+ if(shallows&&stand>.0)m=5;
  // A river's free surface carries its own interpolated sounding. Under it,
  // the sloped terrain is gravel even if the flat map painted a blue pixel.
  bool river=matID==31;
@@ -1429,12 +1584,23 @@ void main(){
  else if(underBridge||riverCut||((matID==4||matID==5)&&m==5&&band==255.))m=9;
  vec2 uv=worldXZ;
  float occl=clamp(mask.g*1.31,.12,1.28);
- float broad=noise2(uv*.086)*.3+noise2(uv*.39)*.16;
- float grit=noise2(uv*3.2)*.14;
+ if(bank)occl=(groundRed>>3)==9?.873:1.;
+ else if(mask.b<inkCell.b&&mask.b>124./255.&&inkCell.b<128.5/255.)occl=clamp(inkCell.g*1.31,.12,1.28);
+ // Each octave crosses a whole number of 256-cell noise tiles at
+ // the 8192 m wrap. Rebasing never repaints the ground underfoot.
+ vec2 macroUV=vp.xz+terrainPhase;
+ float broad=noise2(macroUV*.09375)*.3+noise2(macroUV*.375)*.16;
+ float grit=noise2(bank&&quality==0?uv*46.25:macroUV*3.1875)*.14;
+ if(bank&&quality==0)grit=mix(grit,.07,smoothstep(.007,.035,waterFootprint));
+ vec2 hem=vec2(0.);
+ if(canopyCount>0&&d<16.&&m!=5&&n.y>.76)hem=underHem(vp,d,grit,waterFootprint);
+ if(walkAxis.w>0.&&d<18.&&abs(vp.y-walkOrigin.y)<.62)
+   hem.x=max(hem.x,walkDry(vp)*(1.-smoothstep(12.,18.,d)));
+ float surfaceWet=wet*(1.-hem.x);
  ao=(.735+broad+grit*.63)*occl;
  float swept=snowCleared(m)?1.:0.;
  float paved=m==3?1.:0.;
- int subcell=groundRed&7;
+ float stoneFace=1.;
  int turfGrade=m==1?meadowCode:-1;
  bool villageTurf=m==1&&riverMeadow;
  // Antialiased wheel paths can round the same blue value up or down
@@ -1454,10 +1620,8 @@ void main(){
    paved=mix(paved,smoothstep(.34,.66,stone),close);
  }
  if(m==4||m==15||m==14||(m>=20&&m<=23)||(m==3&&paved<1.)){
-   vec3 coarse=tex(11,uv*.051);
-   vec3 fine=tex(1,uv*.39);
-   vec3 tar=tex(28,uv*.194+coarse.gb*.057);
-   albedo=asphalt(uv,coarse,fine,tar);
+   vec3 coarse,fine,tar;
+   albedo=asphalt(uv,macroUV,coarse,fine,tar);
    vec3 aggregate=albedo;
    if(m==15)albedo*=1.15;
    if(m==14)albedo=tex(4,uv*.64)*.76;
@@ -1505,17 +1669,17 @@ void main(){
      float wear=float(subcell<3?subcell+4:subcell-4)/6.;
      albedo=mix(albedo,aggregate,wear);
    }
-   float pool=noise2(uv*.23)*.49+noise2(uv*.69)*.21+noise2(uv*1.85)*.17+grit*.5+fine.g*.12;
-   float film=smoothstep(.57-wet*.11,.62-wet*.118,pool);
-   float spots=m==14?.0:(film*.71+.055+.15*wet)*(m==20?1.12:m==23?.65:1.);
-   spec=(.1+spots)*wet;
-   albedo*=1.-spots*(laneTar?.076+.254*wet:.33);
-   vec2 warp=(fine.rg-vec2(.25,.208))*.025+(textureLod(cloud,uv*.048,0.).xy-.5)*(.005+.009*rain);
+   float pool=noise2(macroUV*.21875)*.49+noise2(macroUV*.6875)*.21+noise2(macroUV*1.84375)*.17+grit*.5+fine.g*.12;
+   float film=smoothstep(.57-surfaceWet*.11,.62-surfaceWet*.118,pool);
+   float spots=m==14?.0:(film*.71+.055+.15*surfaceWet)*(m==20?1.12:m==23?.65:1.);
+   spec=(.1+spots)*surfaceWet;
+   albedo*=1.-spots*(laneTar?.076+.254*surfaceWet:.33*surfaceWet);
+   vec2 warp=(fine.rg-vec2(.25,.208))*.025+(textureLod(cloud,uv*(49./1024.),0.).xy-.5)*(.005+.009*rain);
    n=normalize(n+vec3(warp.x,0.,warp.y)*(laneTar?3.18:6.));
-   reflectivity=spots*(.08+.92*pow(1.-sat(dot(-ray,n)),3.1))*wet;
+   reflectivity=spots*(.08+.92*pow(1.-sat(dot(-ray,n)),3.1))*surfaceWet;
  }else if(m==3||m==13||m==11){
-   spec=wet*.12;
-   reflectivity=wet*.07;
+   spec=surfaceWet*.12;
+   reflectivity=surfaceWet*.07;
    if(m==13){
      vec2 slab=uv*vec2(.25,.1875);
      vec2 seam=abs(fract(slab+.5)-.5);
@@ -1529,7 +1693,7 @@ void main(){
      albedo=mix(vec3(.411,.412,.396),vec3(.257,.268,.267),oil);
      albedo*=.73+grain*.73+.155*crack+.171*noise2(floor(slab));
      albedo*=1.-.47*joint*(1.-smoothstep(.012,.123,max(blur.x,blur.y)));
-     float slick=smoothstep(.39,.549,wear+.16*grain)*wet;
+     float slick=smoothstep(.39,.549,wear+.16*grain)*surfaceWet;
      albedo*=1.-.32*slick;
      spec+=.18*slick;reflectivity+=.25*slick;
    }else if(m==11)albedo=tex(2,uv*.41)*vec3(1.3,.64,.43);
@@ -1546,10 +1710,11 @@ void main(){
    vec3 base=m==24?vec3(.492,.254,.173):m==25?vec3(.315,.335,.346):vec3(.535,.495,.419);
    albedo=base*(.77+.48*tex(2,uv*.86).r+tone*.33*fade+grit);
    albedo=mix(albedo,vec3(.136,.121,.102),joint*.87);
-   float crown=(1.-joint)*fade;
+   stoneFace=1.-joint;
+   float crown=stoneFace*fade;
    n=normalize(n+vec3((fract(courses.x)-.5)*crown,0.,(fract(courses.y)-.5)*crown)*(m==25?.42:.11));
-   spec=wet*(.11+.28*crown);
-   reflectivity=wet*(m==25?.28:.095)*(1.-joint);
+   spec=surfaceWet*(.11+.28*crown);
+   reflectivity=surfaceWet*(m==25?.28:.095)*(1.-joint);
  }else if(m>=27){
    // Gravel, compacted fines, dark earth, ferric clay and loose sand.
    vec3 grain=tex(4,uv*(m==27?.92:.35));
@@ -1558,29 +1723,33 @@ void main(){
    float rough=m==27?1.35:m==28?.47:m==31?.23:.84;
    float dust=.94+rough*(grain.g-.36+grit*1.45)+broad*.34;
    if(m==31)dust+=.055*sin(dot(uv,vec2(11.,3.))+broad*27.)*(1.-smoothstep(9.,33.,d));
-   float damp=wet*smoothstep(.19,.55,broad+grit+grain.g*.32);
+   float damp=surfaceWet*smoothstep(.19,.55,broad+grit+grain.g*.32);
    albedo=tint*dust*(1.-damp*.39);
-   n=normalize(n+vec3(grain.r-.36,0.,grain.b-.33)*rough*.46);
+   n=normalize(n+vec3(grain.r-.396,0.,grain.b-.2)*rough*.46);
    spec=.08*damp;
    reflectivity=(m==29||m==30)?.137*damp:.012*damp;
  }else if(m==5){
    float w,edge=0.;
    // A unit bearing always has a non-zero pair. Closed water carries
    // zero in both bytes, so wind can ripple it without a false current.
-   if(river&&vc.g+vc.b>.04){
+   if(shallows&&!river){
+     // A thin film needs only wind ripples. As the water rises, retire
+     // the separate ground samples before the crest of the flood.
+     vec3 ripple=waterNoise(mat2(1.25,-.5,.5,2.75)*uv-time*vec2(.41,-.89));
+     float amplitude=(.012+.31*stand+.041*rain)*(1.-smoothstep(.07,.47,waterFootprint));
+     n=normalize(n+vec3(ripple.g-.5,.0,ripple.b-.5)*amplitude);
+     w=ripple.x+ripple.y;
+     albedo=vec3(.097,.212,.176)*(.84+w*.16);
+     if(stand<.254){
+       vec3 bed=marshFloor(groundRed>>3,uv+n.xz*stand,broad)*.76;
+       albedo=mix(bed,albedo,smoothstep(.012,.254,stand));
+     }
+     edge=1.-smoothstep(.012,.27,stand);
+   }else if(river&&vc.g+vc.b>.04){
      float depth=max(.0,vc.r*8.25-1.5);
      vec2 current=vc.gb*2.-1.;
      current*=inversesqrt(max(.001,dot(current,current)));
-     // Swim two copies of a wave field along the surveyed reach. Each
-     // copy fades out before wrapping, so bends never stretch over time.
-     // All spatial frequencies repeat across the 1024 m origin wrap.
-     vec2 phase=fract(vec2(.0,.5)+time*.173);
-     float weight=smoothstep(.0,1.,abs(2.*phase.x-1.));
-     vec2 flow=current*(3.47+.77*rain);
-     vec2 a=uv-flow*phase.x,b=uv-flow*phase.y;
-     vec2 longA=textureLod(cloud,(a*1.5+.5)/256.,0.).rg;
-     vec2 longB=textureLod(cloud,(b*1.5+.5)/256.,0.).rg;
-     vec2 run=mix(longA,longB,weight)-.5;
+     vec2 run=flowNoise(uv,current*(3.47+.77*rain)).rg-.5;
      float close=1.-smoothstep(14.,67.,d);
      float riffle=(noise2(uv*vec2(4.5,6.75)+vec2(time*.32,-time*.71))-.5)*close;
      w=1.+run.x+.58*riffle;
@@ -1589,15 +1758,18 @@ void main(){
      n=normalize(n+vec3(slope.x,0.,slope.y)*(.84+.63*rain)*(1.-.62*edge));
      // The bottom remains legible in ankle-deep water. Lose the gravel
      // first, then the last green light over the centre of the channel.
-     vec3 gravel=tex(4,uv*.39+n.xz*.29)*vec3(.614,.654,.596);
+     vec3 gravel=tex(4,macroUV*.375+n.xz*.29)*vec3(.614,.654,.596);
      vec3 channel=mix(vec3(.133,.276,.247),vec3(.047,.138,.167),smoothstep(.31,4.17,depth));
      albedo=mix(gravel,channel,smoothstep(-.08,1.35,depth))*(.968+.192*run.x+.13*riffle);
      float glint=(1.-smoothstep(.0,.074,abs(depth-.059-.122*run.x)))*close;
      albedo+=vec3(.068,.077,.074)*glint;
    }else{
      bool surveyed=band>=211.&&band<255.;
-     bool inland=riverBank.z<.0||(surveyed&&riverBank.z==.0&&inkCell.b<128.5/255.);
-     vec3 ripples=smallWaves(n,uv,d,waterFootprint,(river||inland?.54:.87)+.27*rain+.38*storm);
+     int waterKind=surveyed?subcell:0;
+     bool inland=waterKind==2||waterKind==3||riverBank.z<.0||
+       (waterKind==4&&riverBank.z==.0&&inkCell.b<128.5/255.);
+     float energy=river||inland?.54:waterKind==5?.66:.87;
+     vec3 ripples=smallWaves(n,uv,d,waterFootprint,energy+.27*rain+.38*storm,waterKind==3||waterKind==5);
      w=ripples.x+ripples.y;
      if(!surveyed||inland)mirrorRipple=ripples.x-.5;
      albedo=vec3(.095,.191,.198)*(.84+w*.14);
@@ -1605,18 +1777,27 @@ void main(){
        float depth=max(.0,vc.r*8.25-1.5);
        edge=1.-smoothstep(.012,.41,depth);
        vec3 lake=mix(vec3(.143,.326,.35),vec3(.036,.132,.161),smoothstep(.25,5.7,depth));
-       vec3 margin=tex(4,uv*.39+n.xz*.29)*vec3(.614,.654,.596);
+       vec3 margin=tex(4,macroUV*.375+n.xz*.29)*vec3(.614,.654,.596);
        albedo=mix(margin,lake,smoothstep(-.07,.93,depth))*(.87+w*.13);
-     }else if(shallows)albedo=vec3(.168,.235,.192)*(.72+w*.24);
-     else if(surveyed||riverBank.z!=.0){
+     }else if(surveyed||riverBank.z!=.0){
        float depth=abs(riverBank.z);
        // The wet cells can be narrower than a grid square. In the final
        // metre use the local sounding where the anchored grid reaches zero.
        if(surveyed&&depth<1.)depth=mix(exp((band-211.)*(4./43.))-1.,depth,smoothstep(.0,1.,depth));
-       albedo=oceanBed(depth,uv,n,ray,ripples,d);
-       if(inland)albedo=mix(albedo,vec3(.047,.171,.149),.41);
-       else bubbles=surfFoam(depth,ripples,d,uv,waterFootprint);
-       edge=1.-smoothstep(.012,.41,depth);
+       if(waterKind==5||waterKind==3){
+         // Silt over tidal mud, gravel under the braids. A flat ten
+         // centimetre shoal does not break into white surf everywhere.
+         float grain=tex(4,macroUV*.375+n.xz*min(.31,depth+.115)).r;
+         vec3 bed=vec3(.237,.226,.15)*(.54+.98*grain+broad*.61);
+         vec3 pool=mix(vec3(.073,.229,.202),vec3(.031,.114,.142),smoothstep(.4,4.4,depth));
+         float cover=.39+.61*smoothstep(.0,waterKind==3?1.63:.82,depth);
+         albedo=mix(bed,pool,cover)*(.76+.24*w);
+       }else{
+         albedo=oceanBed(depth,uv,n,ray,ripples,d);
+         if(inland)albedo=mix(albedo,vec3(.047,.171,.149),.41);
+         else bubbles=surfFoam(depth,ripples,d,uv,waterFootprint);
+       }
+       edge=(1.-smoothstep(.012,.41,depth))*(waterKind==5?.27:1.);
      }
    }
    float wake=0.;
@@ -1637,7 +1818,7 @@ void main(){
      n=normalize(n+vec3(ripple.x,0.,ripple.y));
      albedo=mix(albedo,vec3(.75,.87,.89),wake);
    }
-   if(d<98.){
+   if(d<98.&&(hullSize[0].x>.0||washCount>1)){
      float churn=hullWater(vp,uv,n,albedo);
      float trail=propWash(vp,uv,n,albedo);
      bubbles=max(bubbles,max(churn,trail)*(1.-smoothstep(71.,98.,d)));
@@ -1645,6 +1826,7 @@ void main(){
    }
    albedo=mix(albedo,vec3(.81,.897,.896),bubbles);
    bubbles=max(bubbles,wake);
+   if(shallows&&!river)bubbles=max(bubbles,.944*(1.-smoothstep(.012,.144,stand)));
    float fres=pow(1.-sat(dot(-ray,n)),3.8);
    reflectivity=(.063+.88*fres)*(1.-edge*.67)*(1.-bubbles);
    spec=.139*(1.-bubbles);
@@ -1711,14 +1893,48 @@ void main(){
    }
    if(m==9)albedo*=.79;
  }
+ // Wet turf and exposed stone share a narrow band of dark, saturated
+ // soil. Keep the true metre cell for footing, wakes and occlusion.
+ if(shallows&&m!=5){
+   float damp=smoothstep(-.17,.0,stand);
+   albedo*=1.-.24*damp;
+   if(quality>0)spec+=.042*damp;
+ }
+ // Retire the narrow lip before a pixel spans most of a metre.
+ // Otherwise the far edge of a flooded flat appears as a jagged ridge.
+ if(bank&&!river&&waterFootprint<.62){
+   // A diagonal cell counts one neighbour at a convex corner and
+   // three at a concave one. Both need the same contact colour.
+   float outside=bankCover(inkCell.gb,uv);
+   float shore=smoothstep(.0,.246,outside)*(1.-smoothstep(.13,.62,waterFootprint));
+   bool inside=(groundRed>>3)==5||(shallows&&inkCell.b<125.5/255.);
+   float waterSide=(inside?1.-outside:outside)+(broad-.23)*.53;
+   float chips=.0;
+   if(quality==0)chips=(grit-.07)*3.6;
+   else if(d<30.)chips=(tex(4,uv*.625).r-.39)*(1.-smoothstep(11.,30.,d))*1.61;
+   waterSide+=chips*.167;
+   float lip=inkCell.b<125.5/255.?.0:smoothstep(.443,.584,waterSide);
+   vec3 shingle=mix(vec3(.323,.318,.226),vec3(.188,.174,.122),smoothstep(.17,.424,waterSide));
+   vec3 pool=mix(shingle,vec3(.137,.229,.207),lip);
+   pool*=.71+1.46*broad+chips*(1.14-.51*lip);
+   albedo=mix(albedo,pool,shore);
+   if(quality>0){
+     float skim=1.-sat(abs(ray.y));
+     reflectivity=mix(reflectivity,.019+(.043+.67*skim*skim*skim)*lip,shore);
+     spec=mix(spec,.058+.091*lip,shore);
+   }else if(m==5){
+     reflectivity*=1.-shore*(1.-lip);
+     spec*=1.-shore;
+   }
+ }
  // Continue the last centimetres of bitumen over loose aggregate.
  // A hard change in the underlying colour reveals the pixel grid even
  // after the snow itself has been filtered.
  if(swept>.54&&band==255.&&m!=5&&
     (m==27||(subcell!=3&&subcell!=4&&abs(inkCell.b-129./255.)<.001))){
-   vec3 coarse=tex(11,uv*.051);
-   vec3 tar=asphalt(uv,coarse,tex(1,uv*.39),tex(28,uv*.194+coarse.gb*.057));
-   albedo=mix(albedo,tar,smoothstep(.54,.89,swept+grit-.07));
+   vec3 coarse,fine,tar;
+   vec3 shoulder=asphalt(uv,macroUV,coarse,fine,tar);
+   albedo=mix(albedo,shoulder,smoothstep(.54,.89,swept+grit-.07));
  }
  bool rockTint=band==1.&&inkCell.b<.04;
  bool canyon=(m==6||m==7)&&inkCell.b>.63;
@@ -1912,18 +2128,40 @@ void main(){
    float enamel=(mask.b-128./255.)*2.;
    vec3 tint=enamel>0.?vec3(1.12,.684,.478):vec3(.443,.647,.626);
    albedo=tex(3,uv*.34)*mix(vec3(.94,.989,1.05),tint,abs(enamel));
-   spec=wet*(.12+.21*abs(enamel));
-   reflectivity=wet*.07;
+   spec=surfaceWet*(.12+.21*abs(enamel));
+   reflectivity=surfaceWet*.07;
    ${localPavers}
    albedo=mix(ground,albedo,paved);
    spec=mix(roadSpec,spec,paved);
    reflectivity=mix(roadReflection,reflectivity,paved);
  }
+ // A thin film darkens porous paving before low patches start to
+ // reflect the sky. Reuse the world-locked grain and the current
+ // mirror, including its sky-only fallback on lower presets.
+ if(surfaceWet>0.&&(paved>0.||(m>=24&&m<=26))){
+   float exposed=m>=24&&m<=26?1.:paved;
+   float damp=surfaceWet*exposed*smoothstep(.78,.97,n.y);
+   float film=damp*smoothstep(.394-.19*surfaceWet,.47-.19*surfaceWet,broad+grit*.43);
+   float grazing=1.-sat(dot(-ray,n));
+   // Dark mortar takes up moisture but lacks a flat reflecting face.
+   // Schlick weight for a thin water layer, scaled by film coverage.
+   float square=grazing*grazing;
+   float waterFresnel=.02+.98*square*square*grazing;
+   float sheen=film*stoneFace;
+   albedo*=1.-.17*damp-.22*film;
+   spec+=.23*sheen;
+   reflectivity+=sheen*(.052+.71*waterFresnel);
+   n=normalize(mix(n,vec3(0.,1.,0.),sheen*.55));
+ }
+ if(hem.y>.0){
+   albedo+=vec3(.28,.339,.374)*hem.y;
+   spec+=.37*hem.y;
+ }
  // A nearby geological mask stores exposure in blue. Sampling it as
  // road paint would draw a dotted line around the last dry texel.
  float marking=((band==255.&&mask.a<.999?inkCell.b:mask.b)-128./255.)*2.;
  float footprint=max(fwidth(st.x),fwidth(st.y))*float(size.x);
- if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&!rockSection&&!inclined&&band!=0.&&band!=2.&&m!=3&&m!=10&&!villageTurf&&!laneTar&&abs(marking)>.012){
+ if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&!rockSection&&!inclined&&band!=0.&&band!=2.&&m!=3&&m!=5&&m!=10&&!bank&&!villageTurf&&!laneTar&&abs(marking)>.012){
    float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
    // Reconstruct the painted edge when a mask texel spans several
    // pixels. Keep fractional coverage on distant or fast-moving lines.
@@ -1963,7 +2201,13 @@ void main(){
        // in the reflected outline. Drop it before the horizon aliases.
        else ru.y+=.012*mirrorRipple*smoothstep(.37,1.05,waterFootprint)*(1.-smoothstep(3.,7.,waterFootprint));
        float inImage=smoothstep(.0,.075,min(min(ru.x,ru.y),min(1.-ru.x,1.-ru.y)));
-       vec3 reflectedScene=texture(mirror,clamp(ru,0.,1.)).rgb;
+       // Rough paving elongates highlights vertically. Two bilinear
+       // taps soften stair steps without an additional blur pass.
+       vec3 reflectedScene;
+       if(paved>0.||(m>=24&&m<=26)){
+         vec2 spread=vec2(0.,.68/float(textureSize(mirror,0).y));
+         reflectedScene=.5*(textureLod(mirror,ru-spread,0.).rgb+textureLod(mirror,ru+spread,0.).rgb);
+       }else reflectedScene=textureLod(mirror,clamp(ru,0.,1.),0.).rgb;
        reflections=mix(reflections,reflectedScene,inImage*.92);
      }
    }
@@ -2021,12 +2265,6 @@ void main(){
    reflections*=cover;
    spec*=cover;
  }
- for(int i=0;i<12;i++){
-   vec4 s=soles[i];
-   if(s.w==0.)continue;
-   vec3 dd=vp-s.xyz;
-   ao*=1.-s.w*(i<10?.39:.43)*exp(-dot(dd,dd)*(i<10?4.75:63.));
- }
 #else
  // Rigged characters, car bodies and props have a single material family.
  // Leave the entire static world surface library out of those programs.
@@ -2064,7 +2302,7 @@ void main(){
        // illuminated edge of each course without changing the silhouette.
        albedo=mix(vc,albedo,.62-smoothstep(13.,94.,d)*.23);
        if(d<37.&&quality>0){
-         float stepUV=1./768.;
+         float stepUV=1./float(textureSize(book,0).x);
          vec2 slope=vec2(tex(0,st+vec2(stepUV,0.)).g-v,tex(0,st+vec2(0.,stepUV)).g-v);
          n=normalize(n+(vec3(vn.z,0.,-vn.x)*slope.x+vec3(0.,slope.y,0.))*(1.-smoothstep(19.,37.,d))*.76);
        }
@@ -2227,7 +2465,10 @@ void main(){
    albedo*=1.-.317*max(seam.x,seam.y)*(1.-smoothstep(.067,.21,w.x));
    float pool=wet*smoothstep(.338,.498,blot+.057*mark);
    albedo*=1.-.213*pool;
-   spec=.067+.21*pool;reflectivity=.035+.123*pool;
+   spec=.067+.21*pool;
+   float skim=1.-sat(dot(-ray,n));
+   reflectivity=pool*(.054+.31*skim*skim*skim);
+   if(pool>0.)reflections=skyBase(reflect(ray,n))*.84;
  }
  if(m==72){
    float seam=fract(st.y);
@@ -2349,10 +2590,12 @@ void main(){
  if(m==92||m==96){
    // Parquet blocks alternate their grain direction. Planks stagger their
    // end joints along the longer axis of each board.
-   vec2 uv=st;
+   // Differentiate the continuous floor before rotating blocks and
+   // randomising each board. A colour offset isn't a texture footprint.
+   vec2 uv=st,dx=dFdx(st),dy=dFdy(st);
    if(m==92){
      vec2 square=floor(st/.54);
-     if(mod(square.x+square.y,2.)>.5)uv=st.yx;
+     if(mod(square.x+square.y,2.)>.5){uv=st.yx;dx=dx.yx;dy=dy.yx;}
      uv/=vec2(.54,.135);
    }else{
      uv/=vec2(1.83,.174);
@@ -2362,7 +2605,8 @@ void main(){
    float aa=min(.04,.0008+.26*length(fwidth(st)));
    float seam=1.-smoothstep(.001,.003+aa,min(edge.x,edge.y));
    float board=hash2(floor(uv)+vec2(6.71,3.61));
-   float oak=tex(6,vec2(uv.y*.17,uv.x*.4)+board).g;
+   vec2 grainScale=vec2(.17,.4)/(m==92?vec2(.135,.54):vec2(.174,1.83));
+   float oak=textureGrad(book,vec3(uv.yx*vec2(.17,.4)+board,6.),dx.yx*grainScale,dy.yx*grainScale).g;
    albedo*=mix(.74,1.07,board)*(.82+.48*oak)*(1.-.33*seam);
    spec=m==92?.143:.086;shine=.027;
  }
@@ -2374,8 +2618,8 @@ void main(){
    float aa=min(.115,.001+.4*length(fwidth(grid)));
    float grout=1.-smoothstep(.006,.013+aa,min(edge.x,edge.y));
    float tile=hash2(floor(grid)+vec2(.15,.71));
-   vec2 seed=st*vec2(3.,3.7)+tile;
-   float chip=tex(4,seed).r;
+   vec2 seed=st*vec2(3.,3.7);
+   float chip=textureGrad(book,vec3(seed+tile,4.),dFdx(seed),dFdy(seed)).r;
    if(m==95){
      albedo*=(.726+.128*tile+.348*chip+.067*tex(2,st*.5))*(1.-.19*grout);
    }else{
@@ -2543,6 +2787,7 @@ void main(){
    float type=fract(seed*8.91);
    vec3 room=mix(vec3(.044,.058,.069),vec3(.257,.228,.195),type);
    room*=.37+.68*smoothstep(.01,.73,1.-value);
+   ${roomDepthFinish}
    if(!shop&&dress>=0.){
      ${shadeFinish}
    }else if(!shop&&seed>.276&&seed<.71){
@@ -2690,8 +2935,16 @@ void main(){
    vec3 tar=tex(28,road+coarse.gb*.057);
    float grain=.37+coarse.r*1.13+chips.g*.86;
    albedo=mix(vc*.8,tar,.53)*grain*(.88+.215*noise2(road*3.));
-   n=normalize(n+vec3(chips.r-.25,0.,chips.b-.24)*.114);
+   n=normalize(n+vec3(chips.r-.274,0.,chips.b-.182)*.114);
    spec=.068+wet*.12;
+ }
+ if(walkOrigin.w>.5&&(m==3||m==35)&&n.y>.82&&d<18.&&abs(vp.y-walkOrigin.y)<.57){
+   float dry=walkAxis.w>.0?walkDry(vp):0.;
+   float visible=1.-smoothstep(12.,18.,d);
+   float exposed=(1.-dry)*visible;
+   albedo*=1.-.254*wet*exposed;
+   spec+=wet*visible*(m==3?.169*(1.-dry):-.12*dry);
+   deckSnow=powder*exposed;
  }
  if(m==114||m==115){
    shelter=1.-st.x;
@@ -2893,11 +3146,32 @@ void main(){
    if(cutaway>.5||d<.104)discard;
    if(coverage<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=coverage)discard;
    albedo=printCloth(vc);
+   #ifdef SURVIVOR_FACE
+   float angle=dot(ray,n);
+   float roll=1.-sat(abs(angle));
+   float bevel=1.-.87*smoothstep(.13,.46,fwidth(angle));
+   #endif
    n=fabricNormal(n,vp);
    // The upper neck shares the portrait finish, including its
    // response to grazing sunlight and the sky wrap below.
    float neck=surfaceFinish.x> -1.35?max(0.,-surfaceFinish.w):0.;
    float gloss=surfaceFinish.x< -2.5?.095:mix(surfaceFinish.y,.095,neck);
+   #ifdef SURVIVOR_FACE
+   if(surfaceFinish.x< -2.5)gloss=portraitGloss;
+   float film=surfaceFilm(n);
+   float skinWeight=skin&&(surfaceFinish.x> -1.35||surfaceFinish.x< -3.5)?dermalWeight:.0;
+   // A wet dye is already darker. Let the thin film on top change
+   // chiefly the highlight, keeping individual buckles and stitches.
+   albedo*=1.-film*(1.-gloss)*(.116-.074*skinWeight);
+   gloss+=film*(1.-gloss)*.412;
+   vec3 coat=vec3(gloss,roll*(.26+.74*roll)*edgeCoverage*bevel,skinWeight);
+   // The tight beam splits between reflected and diffuse light.
+   // Preserve colour in wet yellow oilskins and polished hardware.
+   vec3 beamDye=albedo*(1.-.53*gloss);
+   vec3 lampSheen=vec3(0.);
+   #elif defined(TAILORED_HORDE)
+   if(surfaceFinish.x< -11.75)gloss=infectedGloss;
+   #endif
    spec=.016+.315*gloss;
    shine=.009+.12*gloss;
  #endif
@@ -2955,7 +3229,7 @@ void main(){
      if(dot(facet,facet)>1.e-18){
        facet=normalize(facet);
        if(dot(facet,n)<0.)facet=-facet;
-       n=normalize(mix(n,facet,cutPanel<10?.247:.357));
+       n=normalize(mix(n,facet,cutPanel<10?.058:.357));
      }
    #endif
    albedo*=.824+.176*smoothstep(.0,.461,rest.y);
@@ -2992,11 +3266,12 @@ void main(){
 #endif
  #ifdef TERRAIN
   bool canSettle=m!=5;
-  float icy=m==8&&!rockTint?1.:powder;
+  float icy=m==8&&!rockTint?1.:powder*(1.-hem.x);
   float gritCleared=swept>=1.?.42:0.;
  #else
   bool canSettle=m==74||m==75||m==73||m==50||m==55||m==${T.greyTile}||m==${T.thatch}||m==${T.stoneTile}||m==${T.limestone}||m==${T.fieldHedge}||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
   float icy=powder;
+  if(deckSnow>.023){canSettle=true;icy=deckSnow;}
   float gritCleared=m==58||m==59||m==60?.42:0.;
  #endif
  #if defined(MOTOR) && !defined(MOTOR_GLASS)
@@ -3035,8 +3310,7 @@ void main(){
  float fresnel=pow(1.-sat(dot(-ray,n)),3.);
  float diffuse=sat(dot(n,sun));
  float hemi=sat(n.y*.46+.55);
- vec3 shade=mix(vec3(.424,.366,.411),vec3(.69,.803,.92),hemi);
- vec3 light=mix(vec3(.181,.258,.366)*(.761+.421*hemi),shade,day);
+ vec3 light=mix(groundFill,skyFill,hemi);
  light+=vec3(.083,.126,.191)*moonlight*(.38+.62*sat(dot(n,moon)));
  light+=vec3(.318,.492,.642)*flash*(.28+.72*hemi);
  // Broad shapes of warm key light over a blue fill, with a narrower
@@ -3055,27 +3329,45 @@ void main(){
    light=mix(light,vec3(.09,.122,.162)+local,shelter);
    shadow*=1.-shelter;
  }
+ #ifdef ROOM_LIGHTING
+   vec4 roomAir=vec4(0.),firstLamps=vec4(1.),lastLamps=vec4(1.);
+   vec3 baySheen=vec3(0.);
+   if(daylightFrame.w>0.&&inPack<.5&&emissive<.001){
+     baySheen=roomLightField(vp,n,reflected,d,matID,light,albedo,shadow,shine,roomAir);
+     if(lampMask>.5){
+       // An exterior fragment uses the empty border. Inactive channels
+       // stay white, including fixtures belonging to a neighbouring room.
+       vec2 uv=max(roomAir.xy,vec2(.5/float(baySide)))*vec2(1.,.5);
+       firstLamps=mix(firstLamps,textureLod(lampMap,uv,0.),daylightLinks.w);
+       lastLamps=mix(lastLamps,textureLod(lampMap,uv+vec2(.0,.5),0.),daylightLinks.w);
+     }
+   }
+ #endif
  vec3 incident=tintSun*keyLight*shadow*.967*directSun;
- if(roomLamp.w>.5&&abs(vp.y-roomLamp.y+.925)<1.55){
+ #ifndef TERRAIN
+ if(roomLamp.w>.5&&vp.y>roomSpan.x-.11&&vp.y<roomSpan.x+roomSpan.y+.11){
    vec2 inside=min(vp.xz-roomExtent.xy,roomExtent.zw-vp.xz);
-   float height=vp.y-roomLamp.y+2.33;
-   float room=smoothstep(-.067,.052,min(min(inside.x,inside.y),min(height,2.915-height)));
+   float height=vp.y-roomSpan.x+.046*n.y;
+   float room=roomSpan.z*smoothstep(-.067,.052,min(min(inside.x,inside.y),min(height,roomSpan.y-height)));
+   #ifdef ROOM_LIGHTING
+     room*=lastLamps.z;
+   #endif
    light*=1.-room*.239;
    vec3 bulb=roomLamp.w>1.5?vec3(.866,.935,1.):vec3(1.,.792,.527);
    // Low reflected fill from the ceiling reaches the side of a tall
    // cabinet even when its direct cone lies in the next aisle.
-   light+=room*(vec3(.063,.054,.044)+bulb*(1.-day)*(.118+.041*hemi));
-   incident+=bulb*bulbLight(n)*(1.08-day*.216)*room;
-   #ifndef TERRAIN
-     if(matID==42||matID==43||matID==41||matID==44||matID==21||matID==101||(matID>=92&&matID<=96)){
-       for(int i=10;i<12;i++){
-         vec4 s=soles[i];
-         vec3 dd=vp-s.xyz;
-         ao*=1.-s.w*.51*exp(-dot(dd,dd)*39.);
-       }
-     }
+   // A warm return from the lit floor reaches collars and the backs
+   // of chairs even with the lamp in front of them.
+   light+=room*(vec3(.076,.067,.051)+bulb*(1.-.39*day)*(.313-.082*hemi));
+   vec3 key=bulb*bulbLight(n)*(1.08-day*.216)*room;
+   incident+=key;
+   #ifdef SURVIVOR_FACE
+     vec3 toBulb=roomLamp.xyz-vp;
+     toBulb*=inversesqrt(max(.001,dot(toBulb,toBulb)));
+     lampSheen=key*localSheen(n,reflected,toBulb,ray,coat);
    #endif
  }
+ #endif
  #ifdef INFECTED
    // Cool skylight can turn a shaded face blue. Let warm pavement and
    // walls bounce some of the daylight back under brows and collars.
@@ -3090,6 +3382,27 @@ void main(){
    ao*=stairContact(vp,n);
  #endif
  #ifdef TAILORED
+   #ifndef STATIC_PORTRAIT
+   // A soft terminator and warm transmission through exposed skin.
+   // Use existing sunlight visibility and mask the corneas below.
+   bool bare=surfaceFinish.x<-.5&&surfaceFinish.x> -1.32;
+   #ifdef SURVIVOR_FACE
+   bare=bare||surfaceFinish.x< -3.5;
+   if(bare)light+=vec3(.087,.061,.045)*day*(1.-shelter)*(.71+.29*hemi);
+   #endif
+   if(bare&&directSun>.0&&quality>0){
+     float ns=dot(n,sun);
+     float wrap=sat(.5+.5*ns);
+     float rim=1.-sat(dot(n,-ray));
+     float through=sat(dot(ray,sun))*sat(-ns);
+     vec3 scatter=vec3(.246,.104,.064)*max(.0,wrap*wrap-diffuse);
+     scatter+=vec3(.418,.134,.063)*rim*rim*through;
+     #ifdef SURVIVOR_FACE
+     scatter*=dermalWeight;
+     #endif
+     incident+=scatter*tintSun*(shadow*directSun*(1.-smoothstep(5.,12.,d)));
+   }
+   #endif
    // The survivor's head uses the portrait atlas. Keep cloth rim
    // lighting off adjacent bare skin so they share the same light.
    #ifdef SURVIVOR_FACE
@@ -3099,7 +3412,7 @@ void main(){
    #endif
      // Soft sky wrap and broad cloth sheen, strongest on the exposed
      // silks and weathered leathers. Suppress outside light indoors.
-     float clothDay=day*(1.-neck);
+     float clothDay=day*(1.-neck)*(1.-.42*(roomAir.z-roomAir.w));
      float wrap=clothDay*(1.-shelter)*(.43+.57*hemi);
      light+=vec3(.146,.149,.151)*wrap;
      light+=vec3(.061,.043,.029)*(1.-hemi)*clothDay;
@@ -3109,6 +3422,13 @@ void main(){
    }
  #endif
  vec3 col=albedo*(light+incident)*ao;
+ #if defined(TAILORED) && defined(SURVIVOR_FACE)
+   if(strandWeight>0.)col+=strandLight(n,ray,sun,light,incident)*ao;
+   col+=nightFinish(albedo,n,ray,reflected,coat,film,(1.-roomAir.z)*(1.-shelter),baySheen)+lampSheen;
+ #endif
+ #ifdef STAIR_SHADE
+   col+=baySheen*ao;
+ #endif
  // Full burial replaces this colour below. Keep the normal derivatives,
  // local lighting and wet lining outside the reflection work.
  if(burial!=1.&&emissive<=0.){
@@ -3165,10 +3485,9 @@ void main(){
    vec3 ahead=vp-beams.xyz;
    float range=dot(ahead,beamDirection);
    float full=beams.w-1.;
-   float throwLength=44.+36.*full;
+   float throwLength=beamReach();
    if(range>.031&&range<throwLength){
-     float side=abs(dot(ahead.xz,vec2(-beamDirection.z,beamDirection.x)));
-     vec2 spread=vec2((side-.68)/(.33+range*.41),(ahead.y-range*beamDirection.y)/(.18+range*.24));
+     vec2 spread=beamProfile(ahead,range);
      float cone=1.-smoothstep(.031,1.15,dot(spread,spread));
      float ramp=cone*smoothstep(.0,1.45,range)*(1.-smoothstep(throwLength*.42,throwLength,range));
      float spot=1.-smoothstep(.0,.234,dot(spread,spread));
@@ -3181,23 +3500,40 @@ void main(){
          ramp*=.096+.904*vis;
        }
      }
-     col+=albedo*vec3(1.,.923,.715)*ramp*(.57+.46*sat(dot(n,-beamDirection)))*(.59+.75*(1.-day));
+     #ifdef SURVIVOR_FACE
+       vec3 dir=-ahead*inversesqrt(max(.001,dot(ahead,ahead)));
+       vec3 coatLight=beamDye*(.32+.66*sat(dot(n,dir)))+localSheen(n,reflected,dir,ray,coat);
+       col+=coatLight*vec3(1.,.923,.715)*ramp*(.59+.75*(1.-day));
+     #else
+       col+=albedo*vec3(1.,.923,.715)*ramp*(.57+.46*sat(dot(n,-beamDirection)))*(.59+.75*(1.-day));
+     #endif
+     #ifdef TERRAIN
+       if(quality>0&&reflectivity>.002&&range<18.&&ramp>.01){
+         vec3 lens=beamSide.w*beamSide.xyz;
+         float glint=lampGlint(ahead-lens,reflected);
+         if(beamSide.w>.082)glint=max(glint,lampGlint(ahead+lens,reflected));
+         col+=vec3(1.,.923,.715)*glint*reflectivity*ramp*(1.-smoothstep(6.,18.,range));
+       }
+     #endif
    }
  }
- if(d<19.&&any(greaterThan(rearLamps,vec4(.0)))){
-   vec3 off=vp-beams.xyz;
-   float behind=-dot(off,beamDirection)-4.412;
-   if(behind>0.&&behind<7.6){
-     float z=dot(off.xz,vec2(-beamDirection.z,beamDirection.x));
-     float lateral=(abs(z)-.67)/(.47+behind*.583);
-     float vertical=(off.y+(4.412+behind)*beamDirection.y+.716)/(.625+behind*.29);
-     float fade=exp(-1.53*(lateral*lateral+vertical*vertical))*
-       smoothstep(.0,.45,behind)*(1.-smoothstep(.04,3.37+3.92*rearLamps.w,behind));
-     float amber=z<0.?rearLamps.x:rearLamps.y;
-     vec3 wash=vec3(1.,.049,.018)*rearLamps.z+vec3(1.,.396,.031)*amber*.96+
-       vec3(.689,.8,.927)*rearLamps.w;
-     col+=wash*fade*(albedo*.67+wet*.074)*(.158+.96*(1.-day));
+ if(sideLamp.w>.5&&d<19.){
+   vec3 off=vp-sideLamp.xyz;
+   if(dot(off,off)<33.){
+     #ifdef TERRAIN
+       col+=markerWash(off,albedo*.79+surfaceWet*.069,reflected,quality>0?reflectivity:0.);
+     #else
+       col+=markerWash(off,albedo*.79,vec3(0.),0.);
+     #endif
    }
+ }
+ if(d<24.&&any(greaterThan(rearLamps,vec4(.0)))){
+   float fall=1.-smoothstep(17.,24.,d);
+   #ifdef TERRAIN
+     col+=fall*rearWash(vp,albedo*.79+surfaceWet*.069,reflected,quality>0?reflectivity:0.);
+   #else
+     col+=fall*rearWash(vp,albedo*.79,vec3(0.),0.);
+   #endif
  }
  if(blastLight.w>.001){
    vec3 v=blastLight.xyz-vp;
@@ -3208,7 +3544,15 @@ void main(){
  }
  if(lightOn>0.&&d<32.){
    vec3 v=lampOrigin-vp;
-   col+=albedo*vec3(1.,.93,.74)*lightCone(n,normalize(v),length(v))*smoothstep(.11,.81,d)*(1.-.29*burial);
+   float rr=max(.00001,dot(v,v));
+   vec3 dir=v*inversesqrt(rr);
+   float beam=lightCone(dir,rr)*smoothstep(.11,.81,d)*(1.-.29*burial);
+   #ifdef SURVIVOR_FACE
+     vec3 coatLight=beamDye*(.125+.774*sat(dot(n,dir)))+localSheen(n,reflected,dir,ray,coat);
+     col+=coatLight*vec3(1.,.93,.74)*beam;
+   #else
+     col+=albedo*vec3(1.,.93,.74)*(.25+.75*sat(dot(n,dir)))*beam;
+   #endif
  }
  if(d<67.&&emissive<.95){
    for(int j=0;j<6;j++){
@@ -3216,6 +3560,10 @@ void main(){
      vec3 v=pools[j].xyz-vp;
      float fall=sat(1.-dot(v,v)*.0094);
      if(fall>0.){
+       #ifdef ROOM_LIGHTING
+         float transmission=paintLight[j].w<0.?(j<4?firstLamps[j&3]:lastLamps[j&3]):1.-roomAir.z+.63*roomAir.w;
+         fall*=sqrt(transmission);
+       #endif
        ${fasciaSpill}
        if(paintLight[j].w<0.){
          #ifdef TERRAIN
@@ -3232,20 +3580,42 @@ void main(){
            bool stair=!lantern&&paintLight[j].w< -16.;
            bool accent=!lantern&&paintLight[j].w< -8.;
            float above=-v.y-paintLight[j].w-(lantern?24.:stair?16.:accent?8.:0.);
-           float volume=min(min(gap.x,gap.y),min(above,stair?v.y+1.32:2.89-above));
+           float ceiling=2.92;
+           #ifdef ROOM_LIGHTING
+             if(daylightFrame.w>0.&&abs(vp.y-above-daylightFrame.z)<.01)ceiling=daylightTerms.x;
+           #endif
+           // Sample the air just above the floor or below the ceiling.
+           // Centring the fade on the slab itself discarded most of the
+           // light on horizontal surfaces while overlighting the walls.
+           if(!stair)above+=.082*n.y;
+           float volume=min(min(gap.x,gap.y),min(above,stair?v.y+1.32:ceiling-.03-above));
            fall*=smoothstep(-.045,stair?.416:.082,volume);
            if(stair){
              fall*=sat(1.-dot(v,v)*.068)/(1.+.338*dot(v,v));
            }else if(accent){
              fall*=sat(1.-dot(v,v)*.369);
-           }else if(paintLight[j].w> -1.35){
-             fall*=sat(1.-dot(v,v)*.74)*smoothstep(-.049,.03,v.y);
+           }else if(!lantern){
+             if(paintLight[j].w> -1.65){
+               // Table lamps and the strip beneath a cupboard cast
+               // short pools, with a soft spill above the shade.
+               fall*=sat(1.-dot(v,v)*.134)*(.38+1.021*smoothstep(-.47,.073,v.y));
+             }else{
+               // A broad diffuser keeps a bright key on a nearby
+               // shoulder. Its light spreads over a larger area by the
+               // time it reaches the floor.
+               float pool=smoothstep(1.72,2.73,v.y);
+               float shade=1.-.433*sat(-n.y)*(1.-smoothstep(.03,.91,v.y));
+               fall*=shade*mix(1.206,.589,pool)*inversesqrt(1.+.057*dot(v,v));
+             }
            }
          #endif
        }
        vec3 dir=v*inversesqrt(max(.00001,dot(v,v)));
        vec3 bulb=paintLight[j].xyz;
        col+=albedo*bulb*(fall*fall*pools[j].w)*(.35+.65*sat(dot(n,dir)));
+       #ifdef SURVIVOR_FACE
+         col+=bulb*(fall*fall*pools[j].w*localSheen(n,reflected,dir,ray,coat));
+       #endif
        if(damp>.0){
          float reflectedLamp=smoothstep(.926,.999,dot(reflected,dir));
          col+=bulb*(damp*reflectedLamp*reflectedLamp*(.46+fresnel)*fall*pools[j].w);
@@ -3258,6 +3628,15 @@ void main(){
      }
    }
  }
+ #ifdef TERRAIN
+ // A nearby shop lamp or torch must not erase planted feet. Bound
+ // overlap for tightly packed actors, including on dark pavement.
+ col*=actorContact(0.);
+ #elif defined(STAIR_SHADE)
+ if(d<22.&&n.y>.65&&(m==41||m==42||m==43||m==44||m==21||m==101||
+     (m>=92&&m<=96)||m==${T.stairCarpet}||m==${T.oakTread}||m==${T.treadPlate}||
+     m==${T.dressedStone}||m==${T.slab}||m==${T.concrete}))col*=actorContact(37.);
+ #endif
  // Keep the brightest sunlit surfaces separable before the byte target.
  vec3 over=max(vec3(0.),col-.74);
  col=min(col,vec3(.74))+over/(1.+3.85*over);
@@ -3274,7 +3653,7 @@ void main(){
  #endif
  if(burial!=1.){
    float horizontal=length(vp.xz-cameraPosition.xz);
-   float depthFog=1.-worldVisibility(horizontal,d);
+   float depthFog=1.-worldVisibility(horizontal,d,vp.y-cameraPosition.y);
    if(m==${T.harbourLamp})depthFog=1.-pow(sat(1.-depthFog),mix(.61,1.,day));
    vec3 air=airColor(ray);
    float haze=flight>.5?0.:(1.-detailFade)*smoothstep(drawLimit*.67,drawLimit,d);
@@ -3408,6 +3787,7 @@ vec3 lens(vec3 c,float center,float turn){
 }
 // The ocular and the sight share an optical centre with the camera.
 // Work in square pixels so ultrawide and portrait views stay circular.
+${doorGlass}
 vec3 sightGlass(vec3 c,float grain){
  float unit=max(pixel.x,pixel.y)/.441;
  vec2 p=(st-.5)/pixel*unit;
@@ -3472,6 +3852,7 @@ vec3 flightResolve(vec4 center){
  return mix(mix(farColor,nearColor,t),center.rgb,detail);
 }
 void main(){
+ if(lensPower<0.){gl_FragColor=vec4(viewerGlass(),1.);return;}
  vec4 sampleFrame=texture(frame,st);
  vec3 c=sampleFrame.rgb;
  if(flight>1.5&&sampleFrame.a>.04&&sampleFrame.a<.96)c=flightResolve(sampleFrame);

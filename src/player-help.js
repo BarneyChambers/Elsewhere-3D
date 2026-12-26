@@ -25,14 +25,78 @@ export const helpTopics=[
       'Copy a location in **Journal → Team** or use **Map → Copy view**. Paste it into **New game → World seed or Elsewhere link**. Keep the whole code, including any minus signs. Your friend needs a matching game version.',
       'Read the world clock in 24-hour time. At **00:00** a new day begins. A checkpoint uses the date and time on your device, in year-month-day order with seconds.'
     ],note:'A view shares its seed, camera, time and weather. Saved games keep your survivor and supplies. Only share a seed you are willing to reveal.'},
+  {id:'military',title:'Find a military base and get back home',
+    intro:'Choose **New game → Military base** to start at Glenfield in Survival. To look for a base in your own world, search the atlas.',
+    steps:[
+      'Press **N** and open **Places → Nearby → Military areas**. Set the search radius to **80 km** and choose **Set waypoint** on a result. Move the map centre to search another area.',
+      'At the base, press **M**. Choose **Military areas** from **Nearby and saved places** and select **00 · COMMAND**. Use **View** to look without changing your pin. Choose **Route** to go there.',
+      'On foot, follow **Walk** or try **Step-free** for a gentler path. Follow each bend around parked vehicles. Replan if the route gets blocked.',
+      'For the way back, open **Return trips** and choose a start. Choose **Resume** when you are using the original travel mode.'
+    ],note:'Waypoint history stays for this session. Leave a field note to keep a location in this save.'},
+  {id:'passenger',title:'Take a train or ferry and find the way back',
+    intro:'On foot, press **E** at a departure board. Select a destination to see the duration, arrival time and any change of day.',
+    steps:[
+      'In Survival, check food, water, energy and health. Use a listed supply to spend one from your pack. A warning may offer a shorter stop on the same service.',
+      'Finish the trip to keep a ticket. At the other end, check the right platform. **Return** marks a scheduled service in the reverse direction. It still takes time and supplies.',
+      'Open **M → Return trips**. Select a saved stop and choose **View** before changing your pin. Choose **Resume** on foot to plan a route from where you are now.',
+      'When you park near the station, check the registration on the ticket. Look for that plate in **Return trips**. On foot within 180 m, choose **Walk to vehicle**. In a shared world, save a roadside return first.'
+    ],note:'Your last six tickets travel with this save. A parked vehicle and its cargo stay behind. An older parking place does not guarantee a vehicle will still be there.'},
+  {id:'sets',title:'Play ten rounds at Glenfield',
+    intro:'Start in the **MX-4 Sentinel** or **Kestrel gunship** under **New game → Horde**. Press **Y** to track the infected. Hold the left mouse button to fire.',
+    steps:[
+      'For a civilian start, set **Horde pace**. **Practice** allows up to 40 at 75% speed. **Build up** adds 25 each round from 25 to 250. **Standard** allows up to 250 from the start. Both military starts use Standard.',
+      'Clear the wave for one point per infected. Take **Next horde** or start a bonus round. **Hold the line** marks a circle, **Beat the clock** gives a deadline and **Streak** rewards quick takedowns.',
+      'Complete the extra goal for double points. If you miss it, clear the remaining infected to bank the usual score. To look around before the next round, choose **Stay here**. Return through **Esc → Round results & next horde**.',
+      'For **Courier**, choose **Stay here**, get out onto a clear street on foot and reopen the results. Hold each marked stop for one game second. Return before the last kill, then clear the wave. Watch the compass for the last few pursuers.',
+      'After ten clears, keep going or open **Replay the opening**. **Save and replay** keeps this winner and starts a fresh attempt at zero.'
+    ],note:'Starting a new round rearms the vehicle you currently operate. A parked vehicle keeps its existing ammunition.'},
+  {id:'corners',title:'Read a gold corner',
+    intro:'Visit a ground-floor room with a painting or sign. Look for a little gold fold and a red seal.',
+    steps:[
+      'Face it up close. Press **E** or open **J → Finds → Gold corners**. Read the question and choose **Map door** to pin the matching picture.',
+      'Use the distance from the entrance to find the second picture. Some pictures have both slips under one fold.',
+      'Return to the first picture and compare the slips. Choose an answer in your journal. A wrong guess leaves a hint.'
+    ],note:'If you visited two buildings, return to the second for a rubbing and the last line of the story.'},
+  {id:'letterboxing',title:'Follow the walking post',
+    intro:'Explore or survive on foot. Visit a landmark or leave the road for dry open country. Press **L** to look for a local trail or open **J → Finds → Letterboxing**.',
+    steps:[
+      'Choose **Take a trail slip**. Map the red triangle or blue circle. **Trace walk** shows the terrain profile and a path over nearby ground when one is clear.',
+      'Stand within 2.6 m facing a sign. Press **E** or read it in Finds. Follow its bearing from the sign to the distance range. Look for a cream-striped tin within 12 m. Read both signs for a precise pin.',
+      'Open the tin on foot. Pack the supplies or leave them to practise a skill. The letter and postmark go in Finds. Choose **Scout nearby starts** to check for walks to a new start at least 144 m from earlier starts.',
+      'In Survival, choose **Check weather & shelter** for the local weather report and a walk to a nearby indoor entrance if one is clear. You can take camp coffee instead of a tin’s usual supplies. Drink it from your backpack.',
+      'Each set of three letters sends one reply back to either of its first two tins. Open **Return map** under the letter to compare distances and trace a walk within 180 m. Look for an envelope. Nine stamps finish the story. Three replies earn a final pear mark.'
+    ],note:'The signs and stamps belong to your survivor. A high bank, new fence or flood may cut off a path. Return to the dotted start or return an unfinished slip to try elsewhere.'},
+  {id:'first-light',title:'Get three supply carts to the shelter',
+    intro:'Help your companion recover the lost pack and finish **The last round**. Speak to them again. Nell, Lev and Kit each need a guide.',
+    steps:[
+      'Open **J → Crew** and mark the crossing or radio post. Keep your companion close. You can choose a different method for each cart.',
+      'For a lamp, walk together to the crossing. Within 3.5 m, face clear ground and crouch with **C**. Take too long and the driver will call for help.',
+      'For radio, stand together within 6 m of the post and turn to keep the bearing inside the green brackets. Watch for infected drawn by the signal.'
+    ],note:'Talk to change a blocked stop. Guiding all three carts adds a daily supply option. Choose one item per day in total.'},
+  {id:'return-ticket',title:'Take a message home with your companion',
+    intro:'While guiding the three carts in **First light**, ask your companion for one favour. Your guide can scout a shorter walk. The harbour hand can cover a radio pulse. A mechanic can steady an aerial.',
+    steps:[
+      'After the last cart, check **J → Crew**. Talk to your companion, choose one of the three drivers’ messages and travel together.',
+      'For **Two tickets home**, take a scheduled service with your companion. The first service stays on the ticket even after a transfer. Ask for a meeting point, walk there together and talk to sign.',
+      'For **The street answers**, ask for a crossing. Stand still together within 5 m for eight seconds. Talk again to sign. The opening signal can draw infected.'
+    ],note:'A blocked stop can move. After signing, open Crew to read the reply or the service stub.'},
+  {id:'relief',title:'Open a relief post',
+    intro:'In **Survival**, stand outdoors on clear, dry ground. Open **J → Posts** and raise a home pennant. Face its pouch and press **E** to open the post again.',
+    steps:[
+      'Bring one of the listed bundles or **Carry the dispatch**. View the ring on the map. Reach a post beyond it or step out, face clear ground and choose **J → Posts** to raise a road pennant.',
+      'Supplies and express delivery each earn two stamps. Allow five minutes to sign within the three-hour window. A later delivery earns one. Open **Stores** at a post to spend up to 12 saved stamps.',
+      'Only one handover opens each day. Miss a day to get the option of a shift without supplies or stamps. If you need to relocate, withdraw any dispatch and move home from **Posts**.',
+      'Read **Letters** after seven handovers. Help the high street, the ferry and the radio loft to earn three cards. Another round opens after the 21st signature.'
+    ],note:'Open **Home and crew** on the map to find your home post and up to three recent road stops. Your stamps and dispatch travel with your survivor.'},
   {id:'nightfall',title:'Survive the night',
     intro:'In **Survival**, the timer below the compass counts down in minutes and seconds of play. Listen for bells at one minute and ten seconds. At sunset the timer switches to **Dawn in**.',
     steps:[
       'To try a short start, choose **New game → Nightfall**. You have 75 seconds to get inside **16 Crowood Place** before the bell draws infected to the street. This creates a separate survivor.',
       'Press **E** to open the door. Once inside, turn to face the open door itself and press **E** to shut it. Aim at the closed door and choose **Tab → Door boards → Place**, then press **E**.',
+      'At a closed entrance with a clear viewer, stop inside and press **Shift + L** or tap **Peephole**. Use **]** to select the door if a switch is in reach. Look around, then press **Esc** to lower the lens. Time keeps running and the door can give way.',
       'Turn towards a clear patch of floor. Press **Shift + F** to preview the watch lantern and **E** to place it. The green circle covers **24 metres** on this floor. A lit campfire covers **8 metres** outdoors.',
       'No lantern left? Press **Shift + F** on foot to see the recipe. You need one battery, one wire and one scrap metal. Choose **Find** beside a missing ingredient to look for supplies nearby.',
-      'Keep quiet and step away from the windows. Streets can fill with ten times as many infected at night. They hear farther and the fastest can outrun you. At dawn, break sight to shake off any pursuers.'
+      'Keep quiet and step away from the windows. Busy streets can fill with ten times as many infected at night. A few wander through quiet farmland and woods. They hear farther and the fastest can outrun you. At dawn, break sight to shake off pursuers.'
     ],note:'Lights stop new spawns. Infected already nearby can still walk in. Use the map to check the lit area and board any broken ground-floor windows.'},
   {id:'loot',title:'Find a chef’s uniform and compare loot chances',
     intro:'Start in **Tab → Find items**. Search for **chef outfit** and select the jacket. Check the matching outfit to see which pieces you already carry.',
@@ -66,6 +130,20 @@ export const helpTopics=[
       'For advertised stock open **Shop route** when available. Check the total and mark a shop. Bring coins and leave room for the order. Prices and stock can change at midnight.',
       'At a search site, choose **List** in **Vicinity** and press **F** for **Take needed**. Check your route again when you leave.'
     ],note:'A list does not reserve supplies. A marked search site is a lead. Only the counter offers show a price and quantity you can buy.'},
+  {id:'work-order',title:'Plan more than one batch',
+    intro:'Open crafting with **B**. Try **Twine** and press **+** to price two batches.',
+    steps:[
+      'Check the ingredients, weight and pocket space. **Other methods** compares alternatives. Select a missing ingredient to see how to make it.',
+      'Read **Work order** and pin the required batches. The list shares ingredients across your orders. Pinning spends nothing.',
+      'Open **List** to check the next step. Make one batch and check the remaining amount.'
+    ],note:'A full pack can sometimes fit a batch if making it frees a pocket. A different batch size can change which step fits first.'},
+  {id:'tracks',title:'Follow tracks and gather wild food',
+    intro:'Look for prints, bent grass and clusters of wild plants. Check **J → Wildlife** for tracks and **J → Trades** for what you can gather.',
+    steps:[
+      'On foot, crouch with **C** to read a trail. Check its age and direction. Rain, thaw and the tide can erase it.',
+      'Approach a wild patch on dry land. Look for golden caps on a woodland floor or reed roots on a riverbank. Stand within 2.6 m.',
+      'Compare the harvest with local building materials before you choose. Gathering takes ten minutes and uses your daily choice in this 128 m square.'
+    ],note:'Try the next square or return another day. Weather and season affect what grows here.'},
   {id:'preserving',title:'Use older food first and preserve a harvest',
     intro:'Select a stack in **Tab** to check its dates. Portions collected at different times can share one stack and still spoil separately.',
     steps:[
@@ -85,12 +163,35 @@ export const helpTopics=[
       'Two blasts of a horn warn of a getaway. Stay clear of the bonnet. When the hazard lights flash, get beside the driver’s door and use **Interact or board** to pull them out and take the wheel. The default key is **E**.',
       'A shot through the windscreen can hit the driver. Let the car roll to a stop before approaching. The horde keeps coming even if the driver dies.'
     ],note:'Keep infected enabled for a chase. Exploration has quiet streets. Parked cars are still available.'},
+  {id:'roadside',title:'Set a road pace and bring back fuel',
+    intro:'Press **Shift + X** in a powered road vehicle to switch on Eco 64. Press again to switch off. You steer and brake.',
+    steps:[
+      'Stop and choose **O → Roadside** for Town 32, Eco 64 or Open 80 km/h. Hold **W** or the right trigger. At **Lift**, release it. At **Brake**, press **S** or the left trigger. Check your estimated range after 100 metres.',
+      'Open storage beside a stranded car on foot. Choose **Save return**. Strip an untouched wreck for three scrap and a wire. Spend one scrap beside a parked petrol vehicle to fill a **1 L reserve tin**.',
+      'Choose **Return to vehicle**. If driving back, select a pace and switch on **Ease near pin** while stopped. It backs off the throttle on a direct approach to this pin. Brake before you reach the car.',
+      'Walk up and choose **Add 1 L**. Spend the remaining two scrap and one wire to restore a disabled vehicle to **12%**. Choose **Quiet** to work more slowly and make less noise.'
+    ],note:'Road pace cannot see obstacles. A hill can carry you past the target speed. Field repairs and fuel transfers work in solo play and on a dedicated host.'},
+  {id:'impact',title:'Compare a parked bicycle, motorbike and sidecar',
+    intro:'Open **J → Cars** in solo play. The private strip uses the road physics without costing you fuel, condition or a vehicle.',
+    steps:[
+      'Choose a car or bike in **My cars** or **Model guide** and open **Impact tests**. The strip starts with a clean copy of that design.',
+      'Choose a speed, angle, position, surface and slope. Use **Run test** for one impact or **Compare three** to keep the same car and change only the bike. Select a result to review it.',
+      'Try **Graze left** or **Graze right** to catch just 10 cm of the bike. Turning it sideways or fitting a sidecar changes where it starts.',
+      'With two or three clips, choose **Together**. The bikes stay centred at the same scale. The coloured bars compare distance travelled. Each bike holds its last recorded pose while the others finish.',
+      'Drag the timeline to scrub. Focus it and press an arrow to move one sample. Try **Landing** for the first ground strike, **Bike** for a close view or **Track** to see both paths.',
+      'In the street, hit a parked bike while driving. Open **Cars → Impact replay** to see that collision. The three most recent clips stay until you leave the solo session.',
+      'If the car hits several bikes in a row or one bike knocks over another, choose **Pile-up → Play from start**. Select a numbered bike to jump to its hit. **Via 1** means bike 1 struck it.',
+      'Choose **Test this hit**. Compare your street recording with a clear strip and a slower impact. Change the speed, brake timing, surface or slope and select **Run test**. Both test vehicles start empty and undamaged.',
+      'Choose **Paths** to compare the car and bike tracks from above. Drag to seek. The coloured lines follow the bikes. Dashed lines show where they go next. **Follow pairs** zooms in on the moving vehicles.'
+    ],note:'The speed comparison covers the impact itself. The remaining distance includes sliding or rolling after contact. A sidecar has a third wheel and can roll away upright.'},
   {id:'boats',title:'Take a boat to sea',
     intro:'Choose **New game → Exploration → Start a sea trial** to leave Claymoor in a Reed Skiff. This starts a separate trip. You can also find boats during ordinary journeys.',
     steps:[
       'At a marina, fishing spot or pier, open **M** and choose **Find a boat nearby**. Approach the marked landing and face the boat. A swimmer can use the stern ladder. Press **E** to board. In a shared room, a passenger can join a stopped boat with a free seat.',
+      'In a canal, look for yellow ladders on the brick walls. Stop moving and tap **Space** to face a way out. Hold **W** to swim to it. At the rails, release **W** and tap **Space** to climb. You need 18 stamina. Open **J → Condition** to compare routes.',
       'Use **W** for power, **S** to slow and reverse, and **A** or **D** to steer. Hold **Z** in a harbour. Watch the clearance under the keel. The speed display uses knots. Press **V** to switch views or hold **C** to look back.',
       'Hold **Space** to brake. At rest, press **E** to step out. The game looks for dry land before putting you in the water. For fuel or a battery use **R**. Use a repair kit with **Shift + R**. Service requires supplies in Survival.',
+      'To steer without holding the throttle, open **Settings → Hold and toggle controls → Boat controls**. Choose **Toggle all four**. Tap **Z** for harbour speed, **W** for power, **C** for rear view or **Space** for the brake. Braking or going astern releases power. Try **Boat movement** under **Try controls safely** before boarding.',
       'Press **Shift + V** at the helm or open **Journal → Boats** on foot. In the **Boat Yard**, roll a design or paste an **EW1** code and select **Load**. Choose **New sea trial** to try it in open water.',
       'In solo Exploration, **Launch here** places a boat within reach of a clear bank or a swimmer. **Swap at rest** replaces a stopped trial boat. A boat discovered in the world stays where you left it.'
     ],note:'These are the default keys. The controls guide shows your current bindings. In a shared room the pilot steers and each person controls their own view. If the pilot leaves, everyone disembarks. Board the stopped boat first to take over.'},
@@ -101,6 +202,8 @@ export const helpTopics=[
       'If the browser blocks audio, choose **Retry sound** in Settings. Choose **Sound captions** to read warnings even when muted.',
       'Choose **Keyboard controls**. Select **Keyboard labels** to match the printed keys. Type **Move forward** into **Find a control**.',
       'Choose the current key to replace it or **+ Add** to keep it and add a second key. Press your new key. **Escape** cancels. If it conflicts, choose a different key or **Swap keys** when offered.',
+      'For one key at a time, press **Insert** and then a key in **Shift shortcuts**. In a car, try **Insert** then **F** for high beams. The list releases movement controls and pauses solo play. Online, the world stays live. If you have no Insert key, reassign **Shift shortcut list** or dedicate one Shift key in **Hold and toggle controls**.',
+      'Choose **Dodge direction → Choose after pressing** in **Hold and toggle controls** to press **Backquote** before a movement key. Select **Try controls safely** to rehearse shortcuts and dodges without affecting your run. Use the edit button below the result to change your keys in play. **Done** returns to the exercise.',
       'Choose **Done** in the editor and **Done** in Settings. Open **Field guide → Controls** to find your current keys by activity. Use **Reset** on one action or **Reset all keys** in the keyboard editor to restore defaults.'
     ],note:'Settings and key changes stay in this browser when storage is available. Set them again in a new profile. **Menu text size**, **HUD size**, **High contrast**, **Camera movement**, **Flash effects** and **Sound captions** are in Settings.'},
   {id:'backup',title:'Back up a survivor',
@@ -124,6 +227,13 @@ export const helpTopics=[
       'Look in **Saved games**. If you find the survivor, export it there. Open the game in the new location and follow **Restore a backup**.',
       'If the old location is gone, search your downloads or backups for **Elsewhere-3D-backup**. Older exports may be called **Elsewhere-3D-backup.json**. Use **Load file** from the new location.'
     ],note:'After the old browser data and every exported copy are gone, the game cannot reconstruct the survivor. Private windows can discard storage on close. A multiplayer host keeps its own records.'},
+  {id:'checkpoints',title:'Recover a checkpoint or replay a start',
+    intro:'If a session stops unexpectedly, check **Saved games**. Look at the device date and the time in the world before choosing a copy.',
+    steps:[
+      'If the current copy is unreadable, look for an earlier checkpoint. After an error, check the affected survivor for **Review earlier checkpoint**. Opening a separate copy keeps the original intact.',
+      'Use **Esc → Export save** for a portable copy. Keep the game that made it. Check your downloads folder before moving your files.',
+      'If your survivor dies, read the end report. **Replay start** repeats a known opening with fresh supplies. **New survivor** rolls another settlement.'
+    ],note:'Death ends that survivor and its local recovery checkpoint. A backup you exported separately can still open as a copy.'},
   {id:'graphics',title:'Reduce graphics load or recover a blank world',
     intro:'If movement stutters or the game is slow to draw, make these changes before starting a run.',
     steps:[

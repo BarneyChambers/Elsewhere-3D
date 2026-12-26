@@ -2,14 +2,16 @@ import {BufferAttribute} from 'three'
 import {underwearField} from './physique.js'
 import {shapeBody} from './morph.js'
 import {features,face} from './portrait.js'
+import {fitInfectedHead} from './infected-face.js'
 import {stageCuts,stageShoes,stageSkirts} from './stagewear.js'
 import {costumeProps} from './costume-props.js'
 import {Tailor} from './tailor.js'
 import {garments,detail} from './catalogue.js'
 import {cuts,bottoms,torso,foundation,skirt,sides,sleeve,sleeveLength,onSide,lower,leg,hemAt,cutaway} from './patterns.js'
-import {accessories,accessoriesIds,hand,gloves,foot,shoes} from './equipment.js'
+import {accessories,accessoriesIds,hand,gloves,foot,shoes,plates} from './equipment.js'
 import {headgear} from './headgear.js'
 import {luggage} from './luggage.js'
+import {winterLayers} from './winter-shell.js'
 import {costumes} from './costumes.js'
 
 const kit={...headgear,...luggage,...costumes,...costumeProps,...Object.fromEntries(accessoriesIds.map(id=>[id,accessories]))}
@@ -39,9 +41,20 @@ function build(b,state,single,helmet){
   b.bibExposed=!costume&&(!main||['shirt','undershirt'].includes(part(main)))&&!at('chestArmour')
   b.cropped=main?.length<.9&&['tee','stringer','satinShirt','blouse','tank'].includes(main.id)
   b.tucked=!!bottom&&!b.cropped&&['satinShirt','blouse','uniformShirt','rolledShirt','dressShirt','stringer'].includes(main?.id)
-  b.coveredShirt=b.tucked&&main.id==='uniformShirt'&&at('chestArmour')?.id==='vest'?main:null
+  const armour=at('chestArmour')?.id
+  b.underVest=armour==='vest'?main:null
+  b.armour=b.hero&&plates[armour]
+  b.softVest=b.hero&&armour==='vest'
   b.waistband=b.tucked||b.cropped||!main&&!b.stringBottom||['patrolShorts','denimHotpants','danceTrousers'].includes(bottom?.id)
-  b.toolRig=at('specialist')?.id==='toolRig'
+  const specialist=at('specialist')
+  b.toolRig=specialist?.id==='toolRig'
+  // The padded wing frame covers the yoke and folds a hood down just
+  // like a pack. Small costume tails leave that part of the coat exposed.
+  const back=at('backpack')?.id
+  b.hasPack=b.hero&&(back==='featherWings'||Object.hasOwn(luggage,back))
+  // When the load includes tools or hard armour, keep the extra cloth
+  // samples at moving joints and use longer panels on straight runs.
+  b.layeredPack=b.hasPack&&!!(specialist||armour&&!b.softVest)
   b.kneePad=b.toolRig&&at('kneeProtection')
   const bareShoulder=person.female&&['satinShirt','blouse'].includes(main?.id)
   const skin={color:person.skin,loss:person.loss,condition:person.loss?{blood:.08+.37*person.loss}:{},fit:1,length:1,sleeve:1}
@@ -52,7 +65,8 @@ function build(b,state,single,helmet){
   }
   // Close the outside sleeve onto its own armhole. A torn or
   // missing sleeve retains the complete layer underneath it.
-  if(!single&&b.close&&!costume&&state.stage<0&&main&&!bareShoulder&&!stageCuts[main.id]){
+  const setIn=state.stage<0||b.infectedRig&&main?.id!=='fieldJacket'&&main?.id!=='raincoat'
+  if(!single&&b.close&&!costume&&setIn&&main&&!bareShoulder&&!stageCuts[main.id]){
     // Leave enough length below the shoulder for the 1297 mm course.
     b.sleeveSides=sides.filter(s=>sleeveLength(main,s)>.27&&!cutaway(b,main,'arm',s))
     b.sleeveTop=main.id
@@ -82,11 +96,17 @@ function build(b,state,single,helmet){
       if(!b.bra&&person.female&&(!main||tear))foundation(b,body,!main)
     }else{
       const low=b.armholes?.length||main&&['stringer','tank','blouse','satinShirt','dressShirt','rolledShirt'].includes(main.id)
-      // The fitted oilskin has a continuous facing right up to the
-      // throat. Keep the lower courses for tears and open armholes.
+      // A fitted coat has a continuous facing right up to the throat.
+      // Keep the lower courses for tears and open armholes.
       const intact=b.sleeveSides?.length===2
       const high=intact&&['rolledShirt','dressShirt'].includes(main.id)
-      const lined=intact&&main.id==='raincoat'
+      // The spine bends almost horizontal in a lunge. Use the closed
+      // facing in place of a floating neckline and hidden chest rows.
+      b.boundNeck=b.infectedRig&&intact&&['tee','graphicTee','thermal','jumper','cardigan',
+        'polo','rolledShirt','dressShirt','workShirt','flannel','uniformShirt',
+        'hoodie','fleece','skiJacket'].includes(main.id)
+      b.openNeck=b.boundNeck&&!stack[1]&&cuts[main.id][2]==='shirt'
+      const lined=b.boundNeck||intact&&(main.id==='raincoat'||main.id==='fieldJacket'||b.hero&&winterLayers.has(main.id))
       b.base=torso(b,skin,null,true,lined?1466:high?1384:low?1265:1342)
     }
     if(!bottom&&!b.stringBottom)lower(b,{...skin,color:0x262a35},true)
@@ -178,15 +198,26 @@ function build(b,state,single,helmet){
 
 // A complete character uses one indexed draw. Pass single only to inspect
 // a standalone pattern in tools, without skin or other worn layers.
-export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single,foldedId,female=model===1,helmet=null,traits,build:body,bodySeed}={}){
+export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single,foldedId,female=model===1,helmet=null,traits,build:body,bodySeed,crowd=false,hero=false,performance=false,refinish}={}){
   const b=new Tailor(sk,model,lod,state.seed,blood,features(state,female,traits,body,bodySeed))
+  b.crowd=crowd&&!skinned&&!single
+  // The live swarm and its full-density wardrobe preview share the
+  // same bind points. A survivor inspecting decay keeps their own rig.
+  b.infectedRig=!skinned&&!single&&state.stage>=0
+  if(b.infectedRig)fitInfectedHead(b)
   b.flexHands=skinned&&b.close&&state.stage<0&&!single
+  // Reserve the extra tailoring for the local survivor and studio. The
+  // shared street meshes and outfit previews keep their own budgets.
+  b.hero=hero&&b.flexHands
+  b.performance=performance&&!b.hero&&b.flexHands
+  b.refinish=refinish
   if(single){
     b.foldedId=foldedId
     const items=state.items.filter(g=>g.id===single)
     if(!items.length)throw Error('Item is not equipped '+single)
     build(b,{...state,items},single)
   }else build(b,state,null,helmet)
+  refinish?.seal(b)
   const geo=b.finish(skinned,true)
   shapeBody(geo,b.anchor,b.person,state.seed)
   // The morph Jacobian needs float normals. Quantise only the completed

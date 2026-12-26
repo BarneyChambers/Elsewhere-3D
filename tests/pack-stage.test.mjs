@@ -52,6 +52,7 @@ for(const name of Object.keys(outfits))test(name+' inventory attaches the equipp
       const drawn=[...meshes].filter(([,obj])=>obj.visible&&camera.layers.test(obj.layers))
       assert.deepEqual(drawn.map(([key])=>key),id?[id]:[])
       assert(!gear.root.visible,'the pack is already fitted to the survivor')
+      assert.equal(actor.fittedHero,true,'use the studio mesh on the inventory actor')
       assert(actor.fitted.items.some(i=>i.id==='expeditionPack'))
       assert(actor.clothes.visible&&camera.layers.test(actor.clothes.layers))
       assert(!actor.mesh.visible)

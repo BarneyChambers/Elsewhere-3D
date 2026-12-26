@@ -1,4 +1,4 @@
-import {add,clamp,cross,dist2,dot,facing,lerp,mix,normal,sub} from './geo.js'
+import {add,clamp,cross,dist2,dot,facing,lerp,mix,normal,sub,turn} from './geo.js'
 import {animalBody} from './cattle.js'
 import {carSpec} from './range.js'
 import {infectedWear} from './vehicle-contact.js'
@@ -7,6 +7,17 @@ import {infectedWear} from './vehicle-contact.js'
 // animals crossing the lane can touch the bumper with just their head.
 // Project both poses so a turning car and moving herd share one time line.
 export function sweepAnimal(car,a,p=a.p,y=a.y,yaw=a.yaw){
+  if(!car.approach)return segment(car,a,p,y,yaw)
+  const {cut,approach}=car
+  const mid={kind:a.kind,size:a.size,p:lerp(p,a.p,cut),y:mix(y,a.y,cut),yaw:yaw+turn(yaw,a.yaw)*cut}
+  const first=segment(approach,mid,p,y,yaw)
+  if(first)first.t*=cut
+  if(first||cut===1)return first
+  const second=segment(car,a,mid.p,mid.y,mid.yaw)
+  if(second)second.t=cut+(1-cut)*second.t
+  return second
+}
+function segment(car,a,p,y,yaw){
   const b=animalBody[a.kind],half=(b.front+b.rear)*a.size*.5
   const shift=(b.front-b.rear)*a.size*.5,width=b.width*a.size
   const u=facing(a.yaw),u0=facing(yaw)
@@ -14,7 +25,7 @@ export function sweepAnimal(car,a,p=a.p,y=a.y,yaw=a.yaw){
   let enter=0,exit=1,nearest=-Infinity,n,push
   function axis(axis0,axis){
     const reach=(f,v)=>Math.abs(dot(f,v)),side=(f,v)=>Math.abs(cross(f,v))
-    const span=(q,v,f)=>car.length*reach(q,v)+car.projected*side(q,v)+half*reach(q,f)+width*side(q,f)
+    const span=(q,v,f)=>car.bumper*reach(q,v)+car.projected*side(q,v)+half*reach(q,f)+width*side(q,f)
     const r0=span(axis0,car.axis,u0),r=span(axis,car.u,u)
     const x0=dot(d0,axis0),x=dot(d,axis)
     for(let sign=-1;sign<=1;sign+=2){
@@ -36,7 +47,7 @@ export function sweepAnimal(car,a,p=a.p,y=a.y,yaw=a.yaw){
   // but meet the windscreen, or descend while over a moving roof.
   const x0=dot(d0,car.axis),x1=dot(d,car.u),z0=cross(car.axis,d0),z1=cross(car.u,d)
   const sample=t=>{
-    const x=clamp(mix(x0,x1,t),-car.length,car.length)
+    const x=clamp(mix(x0,x1,t),-car.bumper,car.bumper)
     const z=clamp(mix(z0,z1,t),-car.projected,car.projected)
     const floor=car.y-car.travel.y*(1-t)+x*car.front.y+(car.capsized?0:z*car.side.y)
     const height=mix(y,a.y,t)-floor
@@ -47,7 +58,7 @@ export function sweepAnimal(car,a,p=a.p,y=a.y,yaw=a.yaw){
   if(at.top<0||at.bottom<0){
     const above=at.top<0,steps=[exit]
     const split=t=>{if(t>enter&&t<exit)steps.push(t)}
-    for(const edge of [-car.length,car.length])split((edge-x0)/(x1-x0))
+    for(const edge of [-car.bumper,car.bumper])split((edge-x0)/(x1-x0))
     for(const edge of [-car.projected,car.projected])split((edge-z0)/(z1-z0))
     for(const [edge] of car.profile)split((edge-x0)/(x1-x0))
     steps.sort((a,b)=>a-b)
@@ -77,11 +88,13 @@ export function sweepAnimal(car,a,p=a.p,y=a.y,yaw=a.yaw){
 }
 
 function collide(g,car,a,dt,p,y,yaw){
-  if(!car||car.speed<.01&&Math.abs(car.spin)<.01||dist2(car.p,p)>(5.6+car.speed*dt+Math.hypot(p[0]-a.p[0],p[1]-a.p[1]))**2)return
+  if(!car||!car.approach&&car.speed<.01&&Math.abs(car.spin)<.01)return
+  const speedBound=Math.max(car.speed,car.approach?.speed||0)
+  if(dist2(car.p,p)>(Math.max(5.6,car.length+2.7)+speedBound*dt+Math.hypot(p[0]-a.p[0],p[1]-a.p[1]))**2)return
   const hit=sweepAnimal(car,a,p,y,yaw)
   if(!hit)return
   const {n,push,speed,t,floor}=hit,b=animalBody[a.kind]
-  const from=lerp(car.from,car.p,t),to=lerp(p,a.p,t)
+  const from=car.positionAt(t),to=lerp(p,a.p,t)
   if(g.space.cast(from,floor+.69,to,mix(y,a.y,t)+.49*b.height*a.size,.035,car.id)<.995)return
   const v=g.vehicles[car===g.horde.contacts.trailer?g.driving:car.id]||g.wreckage[car.id]
   if(!v)return

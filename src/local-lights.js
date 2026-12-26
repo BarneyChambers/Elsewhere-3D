@@ -1,11 +1,12 @@
-import {dist2} from './geo.js'
+import {clamp,dist2} from './geo.js'
 import {poweredFloor,switchedOff,unitAt} from './room-power.js'
 
-// Add only installed lights on the occupied floor. Switching off a lamp
-// leaves the screens and audio equipment on their separate circuit.
-export function fixtureLights(lights,g,room){
+// Add only installed lights on the occupied floor or just inside an
+// open entrance. Screens and audio equipment have a separate circuit.
+export function fixtureLights(lights,g,room,entryWeight=1){
   if(!room?.luminaires||!poweredFloor(g,room.id))return
-  const dark=switchedOff(g,room),circuit=unitAt(room,g.p)?.unit
+  const dark=switchedOff(g,room),unit=unitAt(room,g.p),circuit=unit?.unit
+  const main=unit?.living||unit?.p
   for(const f of room.luminaires){
     // Opaque returns separate the adjacent studios. Their glowing
     // fixtures remain in the mesh but cannot light this side of a wall.
@@ -13,8 +14,10 @@ export function fixtureLights(lights,g,room){
     const off=f.circuit?g.unlit?.[f.circuit]:dark
     if((off&&f.kind!=='accent')||dist2(f.p,g.p)>=144)continue
     const kind=f.kind==='panel'?'strip':f.kind==='accent'?'accent':'fitting'
+    const primary=main?f.kind==='ceiling'&&dist2(main,f.p)<.00001:f===room.primary
     lights.push({p:f.p,y:room.y+f.h-.066,kind,ink:f.ink,
-      fitting:true,bounds:room.box,floor:room.y,cold:!!f.cold,primary:f===room.primary})
+      fitting:true,bounds:room.box,floor:room.y,cold:!!f.cold,primary,entryWeight,
+      supply:room.id,circuit:kind==='accent'?null:circuit||room.id})
   }
 }
 
@@ -29,7 +32,7 @@ function power(l,day,time,steady){
     const brownout=!steady&&l.flicker&&(age%5.7<.18||age%5.7>.87&&age%5.7<.99)
     return (brownout?.105:1)*(l.signal?1.36:.72)
   }
-  if(l.primary)return .12
+  if(l.primary)return .203
   switch(l.kind){
     case 'fitting':return .319-.104*day
     case 'accent':return 1.28-.49*day
@@ -51,7 +54,7 @@ export class LampPool{
     this.chosen=Array(count)
     this.score=new Float64Array(count)
   }
-  select(lights,p,y,day,shopPower){
+  select(lights,p,y,day,shopPower,room){
     const {slots,chosen,score}=this
     chosen.fill(null)
     score.fill(Infinity)
@@ -72,10 +75,22 @@ export class LampPool{
         if(!shopPower)continue
         rank*=.47/shopPower
       }
-      else if(l.kind==='fire'||l.kind==='porch'||l.kind==='beacon')rank*=.53
+      else if(l.kind==='porch'){
+        // A row of dim door lights across the road gets spare slots,
+        // behind the street lamps and the shop on this pavement.
+        rank*=.53+1.9*day*day+.006*Math.max(0,planar-100)
+      }
+      else if(l.kind==='fire'||l.kind==='beacon')rank*=.53
       else if(l.kind==='display'||l.fitting)rank*=.758
       else if(l.bounds)rank=rank*1.34+14
       else if(l.kind==='neon')rank*=.78+day*.42
+      // A display case directly below a bedroom cannot light it. Keep
+      // adjacent floors eligible through the well after nearby fittings.
+      if(room&&l.bounds&&l.kind!=='stair'&&Math.abs(l.floor-room.y)>.1)rank+=96
+      if(l.entryWeight<1){
+        if(!l.entryWeight)continue
+        rank/=l.entryWeight
+      }
       if(rank*.824>score[count-1])continue
       for(let j=0;j<count;j++)if(same(l,slots[j].lamp)){rank*=.824;break}
       let i=count
@@ -85,13 +100,16 @@ export class LampPool{
       chosen[i]=l;score[i]=rank
     }
   }
-  write(u,lights,g,origin){
+  write(u,lights,g,origin,room=g.room){
     const {slots,chosen}=this,day=u.day.value,p=g.p,dt=g.time-this.time
     const jump=this.time===undefined||dt<0||dt>.46||Math.abs(this.day-day)>.36||
       (p[0]-this.x)**2+(p[1]-this.z)**2>24**2
     this.time=g.time;this.day=day;this.x=p[0];this.z=p[1]
     if(jump)for(const s of slots){s.lamp=null;s.alpha=0}
-    this.select(lights,p,g.flight?.y??g.y,day,u.shopPower?.value)
+    this.select(lights,p,g.flight?.y??g.y,day,u.shopPower?.value,room)
+    // When a paused switch restores the circuit, all six slots can
+    // still be held by street lights with no elapsed time to fade.
+    const restored=dt===0&&room?.id&&chosen.some(l=>l?.supply===room.id&&!slots.some(s=>same(l,s.lamp)))
     for(const s of slots){
       if(!s.lamp)continue
       let j=0
@@ -100,7 +118,12 @@ export class LampPool{
         s.lamp=chosen[j];chosen[j]=null
         s.alpha=Math.min(1,s.alpha+dt*6.5)
       }else{
-        s.alpha=Math.max(0,s.alpha-dt*8)
+        // A deliberate switch or power cut must agree with the dark
+        // fixture mesh even on a frozen photo frame. Slot churn still
+        // dissolves in place as the player walks.
+        const l=s.lamp
+        const cut=l.supply&&(!poweredFloor(g,l.supply)||l.circuit&&g.unlit?.[l.circuit])
+        s.alpha=cut||restored?0:Math.max(0,s.alpha-dt*8)
         if(!s.alpha)s.lamp=null
       }
     }
@@ -112,10 +135,10 @@ export class LampPool{
         while(next<count&&!chosen[next])next++
         if(next===count){v.w=0;tint.w=0;continue}
         s.lamp=chosen[next++]
-        s.alpha=jump?1:Math.min(.23,dt*6.5)
+        s.alpha=jump||!dt&&s.lamp.supply?1:Math.min(.23,dt*6.5)
       }
       const l=s.lamp,c=l.ink,b=l.bounds
-      const energy=s.alpha*s.alpha*(3-2*s.alpha)
+      const energy=s.alpha*s.alpha*(3-2*s.alpha)*(l.entryWeight??1)
       if(l.kind==='fascia'){
         // The two brass shades share one slot. A tag above the neon
         // strength range uses the free box for normal, span and overhang.
@@ -125,7 +148,13 @@ export class LampPool{
         continue
       }
       v.set(l.p[0]-x,l.y,l.p[1]-z,power(l,day,g.time,u.steadyLights?.value)*energy)
-      if(b){
+      if(l.kind==='porch'&&l.out){
+        // A porch lantern is a single shielded source (zero spacing).
+        const near=clamp((24**2-dist2(p,l.p))/(24**2-15**2))
+        v.w*=near*near*(3-2*near)
+        u.lampBounds.value[i].set(l.out[0],l.out[1],0,0)
+        tint.set(1.46,.903,.481,4)
+      }else if(b){
         // Negative w reserves a volume inside this storey. Positive w
         // is still the reflected colour strength of an outdoor sign.
         u.lampBounds.value[i].set(b[0]-x,b[1]-z,b[2]-x,b[3]-z)

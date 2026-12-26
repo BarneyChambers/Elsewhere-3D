@@ -60,6 +60,18 @@ export function gloveFinger(b,j,c,s,k){
     point(.89,11,.83,1),point(1,7,.44,.89)])
 }
 
+export function bendSection(b,s,ids,angle,x,y,dx,dy,pivot=.5/Math.tan(angle*.5)){
+  // Solve (rotation - identity) * offset = displacement.
+  const k=s*pivot
+  const hingeX=x+dx*.5+k*dy,hingeY=y+dy*.5-k*dx
+  for(const i of ids){
+    const p=b.points[i]
+    b.uv[i*2]=-angle
+    b.lids[i*2]=.016*(p.x-hingeX)/96
+    b.lids[i*2+1]=(p.y-hingeY)/96
+  }
+}
+
 function flexDigits(b,s,rows,nail){
   if(!b.flexHands)return
   const angles=nail?turns:gloveTurns
@@ -71,18 +83,9 @@ function flexDigits(b,s,rows,nail){
       const {angle,cos:c,sin,pivot}=angles[r],t=s*sin
       dx+=c*(x-ax)+t*(y-ay)
       dy+=c*(y-ay)-t*(x-ax)
-      // Solve (rotation - identity) * offset = displacement.
-      const k=s*pivot
-      const hingeX=x+dx*.5+k*dy,hingeY=y+dy*.5-k*dx
-      const mark=i=>{
-        const p=b.points[i]
-        b.uv[i*2]=-angle
-        b.lids[i*2]=.016*(p.x-hingeX)/96
-        b.lids[i*2+1]=(p.y-hingeY)/96
-      }
-      for(const i of ids)mark(i)
+      bendSection(b,s,ids,angle,x,y,dx,dy,pivot)
       const plate=nail?.[r-rows.length+4]
-      if(plate)for(const i of plate)mark(i)
+      if(plate)bendSection(b,s,plate,angle,x,y,dx,dy,pivot)
     }
     ax=x;ay=y
   }

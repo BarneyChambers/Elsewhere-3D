@@ -8,7 +8,12 @@ function ribbon(){
   const draws=[],listeners={}
   const ctx={
     clearRect(){draws.push({ticks:0})},
-    fillRect(){draws.at(-1).ticks++},
+    fillRect(x,y,w){
+      const frame=draws.at(-1)
+      frame.ticks++
+      if(y===76)frame.arc=[x,w,this.fillStyle]
+      if(y===74)frame.progress=w
+    },
     translate(dx){draws.at(-1).mark=[dx,this.fillStyle]},
     fillText(){},beginPath(){},lineTo(){},moveTo(){},fill(){},save(){},restore(){},rotate(){}
   }
@@ -38,6 +43,76 @@ test('a steady compass skips the entire paint until its heading, pin, colour or 
   g.directions=null;g.objective=()=>({});paint()
   assert.equal(draws.length,6)
   assert.equal(draws[5].mark,undefined)
+})
+
+test('a Breakout opening gives a direction without suggesting a different target distance or hiding pins',()=>{
+  const {canvas,g,paint,draws}=ribbon()
+  let label
+  canvas.setAttribute=(key,value)=>label=value
+  g.objective=()=>({escapeLane:[38,0]})
+  paint();paint()
+  assert.equal(draws.length,1)
+  assert.equal(draws[0].mark[0],942)
+  assert.equal(label,'Facing north · Opening · east')
+  g.marker=[0,-12];paint()
+  assert.equal(label,'Facing north · Waypoint · 12 m north')
+  g.directions={next:[-13,0]};paint()
+  assert.equal(label,'Facing north · Route guide · 13 m west')
+  g.marker=g.directions=null
+  g.objective=()=>({})
+  paint()
+  assert.equal(label,'Facing north')
+  assert(!draws.at(-1).mark)
+})
+
+test('the quiet compass name follows bearings, unchanged ink, route previews and radio calls',()=>{
+  const {canvas,g,paint,draws}=ribbon(),updates=[]
+  canvas.setAttribute=(key,text)=>{assert.equal(key,'aria-label');updates.push(text)}
+  for(let i=0;i<25;i++)paint()
+  assert.deepEqual(updates,['Facing north'])
+  g.marker=[0,-40]
+  paint()
+  g.p=[0,-10];paint()
+  assert.equal(draws.length,2)
+  assert.deepEqual(updates.slice(1),['Facing north · Waypoint · 40 m north','Facing north · Waypoint · 30 m north'])
+  g.camYaw=Math.PI/2
+  g.directions={next:[-15,-10],preview:true,remaining:145}
+  paint()
+  assert.equal(updates.at(-1),'Facing east · Route west · 145 m remaining')
+  g.directions={next:[0,2]};paint()
+  assert.equal(updates.at(-1),'Facing east · Route guide · 12 m south')
+  g.directions=null
+  g.objective=()=>({dial:{delta:10,angle:26,held:true,progress:.5},hint:'Hold E · 3 s left'})
+  for(let i=0;i<24;i++)paint()
+  assert.equal(updates.length,6)
+  assert.equal(updates.at(-1),'Facing east · Waypoint · 30 m north · Hold E · 3 s left')
+  g.marker=null;g.objective=()=>({p:[0,-10]});paint()
+  assert.equal(updates.at(-1),'Facing east · Objective · Here')
+})
+
+test('a radio arc shares the ribbon with a manual pin and only repaints on a visible change',()=>{
+  const {g,canvas,paint,draws}=ribbon()
+  const dial={delta:0,angle:26,progress:0,held:true}
+  g.objective=()=>({dial});g.marker=[10,0]
+  paint();paint()
+  assert.equal(draws.length,1)
+  assert.deepEqual(draws[0].mark,[942,'#b3eeee'])
+  assert.deepEqual(draws[0].arc,[294,372,'#73dcc1'])
+  dial.progress=.5;paint()
+  dial.progress=.5001;paint()
+  assert.equal(draws.length,2)
+  assert.equal(draws.at(-1).progress,186)
+  canvas.width=224
+  dial.held=false;dial.delta=150;paint()
+  assert.deepEqual(draws.at(-1).arc,[206,14,'#ffb575'])
+  assert.equal(draws.at(-1).progress,7)
+  dial.delta=-150;paint()
+  assert.deepEqual(draws.at(-1).arc,[4,14,'#ffb575'])
+  dial.delta=0;dial.held=true;paint()
+  assert.deepEqual(draws.at(-1).arc,[4,216,'#73dcc1'])
+  g.objective=()=>({});paint()
+  assert.equal(draws.at(-1).arc,undefined)
+  assert.deepEqual(draws.at(-1).mark,[206,'#b3eeee'])
 })
 
 test('each canvas repaints after context restoration and after fonts settle',()=>{
@@ -72,6 +147,29 @@ function hud(t){
   globalThis.document={getElementById:id=>layers[id]??=node()}
   return {g,layers,directions,calls}
 }
+
+test('the car cockpit keeps a compact Breakout action and timer without turning on ordinary objectives',t=>{
+  const {g,layers}=hud(t)
+  g.mode='horde'
+  g.ready=g.cockpit=true
+  g.driving='sedan'
+  g.vehicles.sedan={id:'sedan',p:[0,0],y:0,yaw:0,u:[0,-1],type:'car',model:1,hp:100,fuel:85,v:0}
+  g.round={number:2,size:40,start:g.time,series:{choice:'breakout',breakout:{runs:[],timeouts:0}}}
+  Object.assign(g.horde,{count:40,nearest:8,closest:{p:[0,8],hp:1}})
+  const paint=()=>drawHud(g,{project:()=>null},{minimap:false,hints:false},{})
+  paint()
+  assert.match(layers.hotbar.innerHTML,/dash inCab/)
+  assert.match(layers.objective.innerHTML,/breakoutCue.*Horn now/)
+  g.signal()
+  paint()
+  assert.match(layers.objective.innerHTML,/breakoutCue.*30 m to go.*12 s left/)
+  g.cockpit=false
+  paint()
+  assert.doesNotMatch(layers.objective.innerHTML,/breakoutCue/)
+  g.cockpit=true;g.round.series={choice:'standard'}
+  paint()
+  assert.doesNotMatch(layers.objective.innerHTML,/breakoutCue/)
+})
 
 test('markers cast only on screen, keep their nodes during motion and restore after scoping',t=>{
   const {g,layers,directions,calls}=hud(t)
@@ -119,6 +217,17 @@ test('markers cast only on screen, keep their nodes during motion and restore af
   assert.deepEqual(directions,[''])
 })
 
+test('each offered control wraps with its own action on a fallen motorcycle',t=>{
+  const {g,layers}=hud(t)
+  const item={model:9,id:'bike/test~EB1-bobber-63a7df99a5c746ba-16',p:[0,-1],tip:{},hp:0}
+  g.prompt={action:'car',label:'Disabled · Bobber',item}
+  drawHud(g,{project:()=>null},{minimap:false,hints:true},{})
+  const commands=Array.from(layers.prompts.innerHTML.matchAll(/<span class="command">(.*?)<\/span>/g),m=>m[1])
+  assert.equal(commands.length,3)
+  assert.match(commands[0],/<kbd>.+<\/kbd> Disabled · Bobber/)
+  assert.match(commands[1],/<kbd>.+<\/kbd> Lift & wheel/)
+  assert.match(commands[2],/<kbd>.+<\/kbd> Luggage/)
+})
 test('flight labels show horizontal and vertical controls using the active keyboard layout',t=>{
   const {g,layers}=hud(t)
   t.after(()=>bindings.load())
@@ -247,4 +356,70 @@ test('a fading place name releases its space before the next countdown and can a
   g.introAt=g.time
   paint()
   assert.equal(layers.intro.hidden,false)
+})
+
+test('a reunion names the companion and floor, including a vertical-only walk and an explicit traced pin',t=>{
+  const {g,layers}=hud(t)
+  const goal={kind:'reunion',title:'Meet Bea',p:g.p.slice(),y:4,hint:'Cabinet médical · Above'}
+  const labels=[],views=[]
+  g.objective=()=>goal
+  layers.compass.setAttribute=(key,label)=>{if(key==='aria-label')labels.push(label)}
+  const view={eyeView:{},project:(p,y)=>{views.push([p,y]);return {x:.5,y:.52,d:5}}}
+  const paint=()=>drawHud(g,view,{minimap:false,hints:false},{})
+  paint()
+  assert.match(layers.markers.html,/target goal.*Meet ·/)
+  assert.deepEqual(views.at(-1),[goal.p,4+1.68])
+  assert.match(labels.at(-1),/Meet Bea · Above$/)
+  g.marker=goal.p.slice()
+  goal.y=-9
+  paint()
+  assert.match(labels.at(-1),/Meet Bea · Below$/)
+  assert.deepEqual(views.at(-1),[goal.p,-9+1.68])
+  g.marker=[0,-20]
+  paint()
+  assert.match(labels.at(-1),/Waypoint · 20 m north/)
+  assert.doesNotMatch(layers.markers.html,/Meet ·/)
+  g.directions={next:[0,-5],remaining:25,text:'Ahead',arrow:'↑'}
+  paint()
+  assert.match(labels.at(-1),/Route guide · 5 m north/)
+  g.directions=g.marker=null
+  goal.p=[10,0]
+  g.y=-9
+  g.space.metro=()=>({id:'underground',y:-9})
+  paint()
+  assert.match(labels.at(-1),/Meet Bea · 10 m east$/)
+  assert.doesNotMatch(layers.markers.html,/Meet ·/)
+})
+
+test('Horde markers name both dispatch stops, use the right elevation and yield to a personal waypoint',t=>{
+  const {g,layers}=hud(t)
+  g.mode='horde'
+  const delivery={leg:'pickup',pickup:[0,-20],pickupY:4,home:[12,0],homeY:1,held:0}
+  g.round={number:2,size:40,series:{choice:'courier',delivery}}
+  g.horde.count=40
+  const views=[]
+  const view={eyeView:{},project:(p,y)=>{views.push([p,y]);return {x:.5,y:.53,d:20}}}
+  const paint=()=>drawHud(g,view,{minimap:false,hints:false},{})
+  paint()
+  assert.match(layers.markers.html,/target goal/)
+  assert.match(layers.markers.html,/Collect · 20 m/)
+  assert.deepEqual(views.at(-1),[delivery.pickup,4+2.28])
+  delivery.leg='return'
+  paint()
+  assert.match(layers.markers.html,/Return · 12 m/)
+  assert.deepEqual(views.at(-1),[delivery.home,1+2.28])
+  g.marker=[0,-42]
+  paint()
+  assert.match(layers.markers.html,/target waypoint/)
+  assert.doesNotMatch(layers.markers.html,/Return ·/)
+  g.marker=null
+  delivery.leg='delivered'
+  g.horde.count=1
+  g.horde.closest={p:[30,0],floorY:3,hp:42}
+  g.time=15
+  g.round.series.at=8
+  paint()
+  assert.match(layers.markers.html,/target goal/)
+  assert.match(layers.markers.html,/30 m/)
+  assert.deepEqual(views.at(-1),[g.horde.closest.p,3+2.28])
 })

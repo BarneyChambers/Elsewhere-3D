@@ -236,6 +236,10 @@ test('a quick close waits for the requested unlock instead of cancelling the new
   assert(pointer.releasing)
   activation.isActive=false
   pointer.resume()
+  // A queued event can still describe the previous lock.
+  assert(!pointer.accept())
+  assert(pointer.canLook(canvas))
+  assert.equal(state.releases,1)
   assert.equal(state.requests,1)
   page.pointerLockElement=null
   assert(!pointer.accept())
@@ -244,6 +248,26 @@ test('a quick close waits for the requested unlock instead of cancelling the new
   assert(pointer.canLook(canvas))
   page.pointerLockElement=canvas
   assert(pointer.accept())
+})
+
+test('a repeated request and a delayed rejection cannot drop an accepted look on the next pack visit',async()=>{
+  const {state,page,activation,canvas,pointer}=fixture()
+  let reject
+  canvas.requestPointerLock=()=>new Promise((_,deny)=>{state.requests++;reject=deny})
+  page.activeElement=canvas
+  pointer.request()
+  pointer.request()
+  assert.equal(state.requests,1)
+  page.pointerLockElement=canvas
+  assert(pointer.accept())
+  reject(Error('late callback'))
+  await Promise.resolve()
+  pointer.release(true)
+  pointer.accept()
+  activation.isActive=false
+  pointer.resume()
+  assert(pointer.canLook(canvas))
+  assert.equal(state.requests,2)
 })
 
 test('when a browser needs a fresh key, the canvas still turns and a movement key retries only once',async()=>{

@@ -64,6 +64,15 @@ test('physical fittings outrank the premises even on the same seed',()=>{
   for(let seed=0;seed<100;seed++)assert.ok(rows(stockFor(post,seed)).every(k=>fittings.mail.includes(k)))
 })
 
+test('the stock audit requires an empty private bread box and a stocked public bakery counter',()=>{
+  const room='bakery/level/1'
+  const box={room,id:room+'/breadBox',name:'Bread box',fitting:'breadBox',storage:true,capacity:6}
+  checkSource(box,stockFor(box,17))
+  assert.throws(()=>checkSource(box,{bread:1}),/private bread box/)
+  assert.throws(()=>checkSource({...box,storage:false},{}),/invalid bread box/)
+  assert.throws(()=>checkSource({id:room+'/shelf',place:'bakery',fitting:'shelf',name:'Counter'},{}),/empty/)
+})
+
 test('release audit reports the path and item that breached the rules',()=>{
   const ordinary={id:'south/drawer',fitting:'cabinet',place:'office',name:'Desk'}
   assert.throws(()=>checkSource(ordinary,{letter:1,comet:1}),/south\/drawer.*Desk.*comet/)

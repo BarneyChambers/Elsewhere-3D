@@ -20,7 +20,7 @@ function sector(i,j){
   let data=recent.get(key)
   if(data)recent.delete(key)
   else{
-    data=land.generate(i,j,0,mode)
+    data=land.generate(i,j,0,mode,'full',nonce)
     // Preserve road cover, the surveyed collision geometry, hydrology,
     // fixtures, wildlife habitat and all other data used by Game.
     for(const field of ['base','near','glass','mask'])delete data[field]

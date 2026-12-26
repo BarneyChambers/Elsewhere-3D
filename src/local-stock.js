@@ -13,6 +13,7 @@ import {uniformStock} from './stock/workwear.js'
 import {souvenirAt,souvenirIds} from './souvenirs.js'
 import {homeSafe,safeStock} from './stock/home-safe.js'
 import {equipmentStock,reserveStock} from './stock/equipment.js'
+import {militaryStock} from './stock/military.js'
 
 // All natural civilian stock goes through one gate, including independent
 // supplements. Issued gear, saved/player inventory and authored prizes have
@@ -35,6 +36,7 @@ export function addStock(f,base,seed,skill=0){
   if(f.pickup)return {[f.pickup]:1}
   if(privateStorage(f))return {}
   if(homeSafe(f))return safeStock(f,seed)
+  if(f.military)return militaryStock(f,seed)
   if(f.reserve)return reserveStock(f,seed)
   if(f.metro&&f.stock!=='metro'){
     const sealed={}

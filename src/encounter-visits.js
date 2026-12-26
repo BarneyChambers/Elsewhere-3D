@@ -3,16 +3,22 @@ import {MINUTES_PER_SECOND,seedClimate} from './climate.js'
 import {nightWatch} from './night-watch.js'
 import {coveringLight} from './camp-light.js'
 import {keyName} from './key-bindings.js'
+import {assaultSize,deploy,launchAssault} from './military-encounters.js'
+import {roundSeat} from './military-horde.js'
 
 // A visit supplies a known destination. The ordinary New game screen owns
 // the survivor, kit and rules. Only direct links allocate a nonce here.
 export function visitPicker(sites){
   const has=key=>Object.hasOwn(sites,key)
-  function run(visit){
+  // Looking up an existing opening must never roll another gameplay nonce.
+  function lookup(visit){
     if(!has(visit))return
     const site=sites[visit]
-    return {...site,point:site.point.slice(),mode:site.mode??'explore',visit,
-      nonce:crypto.getRandomValues(new Uint32Array(1))[0]}
+    return {...site,point:site.point.slice(),mode:site.mode??'explore',visit}
+  }
+  function run(visit){
+    const site=lookup(visit)
+    if(site)return {...site,nonce:crypto.getRandomValues(new Uint32Array(1))[0]}
   }
   function choose(app,visit){
     if(app.game||app.loading||app.online||app.panelId&&app.panelId!=='new'||!has(visit))return false
@@ -34,18 +40,36 @@ export function visitPicker(sites){
     if(seed!==site.seed||mode!==(site.mode??'explore')||point[0]!==site.point[0]||point[1]!==site.point[1])return
     return {visit:link.visit,seed,point,mode,destination:site.destination}
   }
-  return {run,choose,open,selected,has}
+  return {run,choose,open,selected,has,lookup}
 }
 
 const halcyon={seed:'Halcyon',mode:'survival'}
+const pad=[-21782.34,-11677.98],lane=[-21926,-11520]
+const rounds={
+  'sentinel-horde':{seed:'Halcyon',mode:'horde',point:lane,destination:'Glenfield · MX-4 Sentinel'},
+  'gunship-horde':{seed:'Halcyon',mode:'horde',point:pad,destination:'Glenfield · Kestrel gunship'}
+}
+export const roundPostings=Object.keys(rounds)
 const sites={
+  ...rounds,
+  military:{...halcyon,point:[-21760,-11461],destination:'Glenfield · Military command'},
+  airlift:{...halcyon,point:pad,destination:'Glenfield · Airlift'},
+  motorpool:{...halcyon,point:[-21912.23,-11542],destination:'Glenfield · Motor pool'},
+  sentinel:{...halcyon,point:lane,destination:'Glenfield · MX-4 Sentinel'},
+  gunship:{...halcyon,point:pad,destination:'Glenfield · Kestrel gunship'},
   nightfall:{...halcyon,point:[-56.40016312120415,-32.088414769751616],destination:'Nightfall · 16 Crowood Place'},
   raiders:{...halcyon,point:[-37.82295055629098,37.32250744345478],destination:'Raider house · 19 Hartwick Way'},
   getaway:{...halcyon,point:[-20.96,-30.02],destination:'Getaway · Marham Road'}
 }
 const house='raid/5lxw75/1qa9jzs'
 export const encounters=visitPicker(sites)
-export const needsPursuit=(visit,rules)=>(visit==='getaway'||visit==='nightfall')&&rules?.population===0
+export const postingLabels={
+  military:['camp','Command'],airlift:['plane','Airlift'],motorpool:['car','Motor pool'],
+  sentinel:['crosshair','Sentinel horde'],gunship:['crosshair','Gunship horde']
+}
+export const postings=Object.keys(postingLabels)
+export const needsPursuit=(visit,rules)=>rules?.population===0&&
+  (visit==='getaway'||visit==='nightfall'||assaultSize(visit)>0)
 
 const address='16 Crowood Place'
 export const shelterSeconds=75
@@ -80,13 +104,40 @@ export function shelterGoal(g){
   return {title:'Survive until dawn',hint:'Stay quiet and watch the windows'}
 }
 
+// The direct start points to the real shared case. A waypoint, a relay
+// in progress or leaving the command post restores normal navigation.
+export function commandGoal(g){
+  if(!g.militaryStart||g.marker||g.driving||g.pilot||g.mission?.phase)return
+  const d=g.space.get(g.p)
+  if(d?.garrison?.kind==='airlift'&&dist2(g.p,sites.airlift.point)<12**2){
+    const heli=d.planes?.find(v=>v.type==='kestrel')
+    if(heli&&!g.planes.get(heli.id)?.modified)return {title:'Pilot the Kestrel',p:heli.p,
+      hint:keyName('use')+' Board  ·  Hold '+keyName('climb')+' to rise'}
+  }
+  if(d?.garrison?.kind==='transport'&&dist2(g.p,sites.motorpool.point)<13**2){
+    const truck=d.vehicles.find(v=>v.military==='troop'&&dist2(v.p,sites.motorpool.point)<10**2)
+    const car=g.vehicles[truck?.id]
+    if(car&&dist2(car.p,truck.p)<3**2)return {title:'Drive the MX-6',p:car.p,
+      hint:keyName('use')+' Board by the cab  ·  Drive out to the apron'}
+  }
+  if(d?.garrison?.kind!=='command'||dist2(d.origin,sites.military.point)>64**2)return
+  const f=d.containers.find(c=>c.military==='command')
+  if(!f||Object.hasOwn(g.cache,f.id))return
+  const close=dist2(g.p,f.p)<2.35**2
+  return {title:close?'Search the black case':'Raid bunker 00',p:f.p,
+    hint:close?keyName('quickPack')+'  ·  Vicinity  ·  Wear set':'Command reserve  ·  Watch for heavy guards'}
+}
+
 // The player may have arrived at setup from a bookmark. Keep that exact
 // pin and mode on the way back, while retaining edits to their survivor.
 export function chooseEncounter(app,visit){
   const {seed,point,link,mode,siege}=app
-  if(app.panelId!=='new'||app.fitting?.draft||mode!=='survival'&&mode!=='explore'||link?.visit)return false
+  const round=roundSeat(visit),group=round?roundPostings:postings
+  const change=group.includes(link?.visit)&&group.includes(visit)
+  if(app.panelId!=='new'||app.fitting?.draft||link?.visit&&!change)return false
+  if(round?mode!=='horde':mode!=='survival'&&mode!=='explore')return false
   if(!encounters.choose(app,visit))return false
-  app.link.previous={seed,point,link,mode,siege}
+  app.link.previous=change?link.previous:{seed,point,link,mode,siege}
   return true
 }
 
@@ -94,7 +145,7 @@ export function unpinEncounter(app){
   const visit=encounters.selected(app)?.visit
   if(!visit||!app.link.previous)return
   Object.assign(app,app.link.previous)
-  return visit
+  return postings.includes(visit)?'military':visit
 }
 
 // The gameplay nonce can repeat. Use the same independent save identity
@@ -110,18 +161,43 @@ export function enterEncounter(g,key){
   const {point,seed,mode}=sites[key],p=point.slice()
   if(g.firstVisit!==key||!g.ready||g.tick||g.aim||g.benchmark||g.serverReplica||g.trafficReplica||
     g.mode!==mode||g.seed!==seed||dist2(g.p,p)>1||needsPursuit(key,g.rules))
-    throw Error('Choose this encounter in a new offline Survival game.')
+    throw Error('Choose this encounter in a new offline '+(mode==='horde'?'Horde':'Survival')+' game.')
   const y=g.space.height(p)
   if(!g.space.get(p)||g.space.room(p,y)||g.space.water(p,y)||g.space.solid(p,y,.36))
     throw Error('The street at this starting point is blocked.')
+  const command=key==='military',post=postings.includes(key),assault=assaultSize(key,g.rules)
+  const sector=g.space.get(p)
+  const seat=roundSeat(key)
+  if(seat){
+    if(!g.round.size||g.horde.count!==g.round.size)throw Error('The opening horde could not reach the base.')
+    g.firstVisit=null
+    g.p=p;g.y=y;g.room=null;g.walkView=false
+    deploy(g,sector,seat)
+    g.log('Glenfield · Clear all '+g.round.size+' infected. Press '+keyName('mountSight')+' to track and hold '+keyName('mountFire')+' to fire.')
+    g.updateContext()
+    return true
+  }
+  const next=key==='airlift'?sector.planes?.find(v=>v.type==='kestrel'):
+    key==='motorpool'?sector.vehicles.find(v=>v.military==='troop'&&dist2(v.p,p)<10**2):null
+  if(post&&!command&&!assault&&!next)throw Error('The vehicle at this post is unavailable.')
   const door=key==='nightfall'&&front(g)
   if(key==='nightfall'&&!door)throw Error('16 Crowood Place is unavailable.')
   const site=key==='raiders'&&g.raids.sites.get(house)
   if(key==='raiders'&&!site)throw Error('19 Hartwick Way is unavailable.')
   g.p=p;g.y=y;g.room=null;g.walkView=false
-  g.yaw=g.camYaw=g.skyYaw=door?heading(sub(door.p,p)):site?heading(sub(site.p,p)):-.4633
-  g.pitch=site?.094:.065
+  g.yaw=g.camYaw=g.skyYaw=command?0:next?heading(sub(next.p,p)):door?heading(sub(door.p,p)):site?heading(sub(site.p,p)):-.4633
+  g.pitch=command?-.079:next?.054:site?.094:.065
   g.firstVisit=null
+  if(post){
+    g.militaryStart=true
+    g.clock=560
+    seedClimate(g)
+    if(assault)launchAssault(g,key,assault)
+    g.log(assault?assault+' infected at the crossing · '+keyName('mountSight')+' Track  ·  '+keyName('mountFire')+' Fire  ·  '+keyName('mountHeavy')+(key==='gunship'?' Rockets':' Grenades'):
+      command?'Glenfield · Search bunker 00, then take the right-hand lift down to B-40. Heavy guards withstand five times as much damage.':
+      key==='airlift'?'Airlift · Board the Kestrel and climb above the tower before turning.':
+      'Motor pool · Both trucks are fuelled. Check the cargo bay before departure.')
+  }
   if(door){
     // Give this independent save one set of boards. Every other item,
     // inhabitant and opening is part of the regular Survival game.
@@ -135,7 +211,7 @@ export function enterEncounter(g,key){
   g.horde.seedArea()
   if(site){
     if(!g.raids.groups.get(house)?.members.length)throw Error('The raiders could not reach 19 Hartwick Way.')
-  }else if(!door&&(!g.traffic.requestGetaway(g,{showcase:true})||!g.traffic.cars.get(g.traffic.escape?.id)?.driverHP))
+  }else if(key==='getaway'&&(!g.traffic.requestGetaway(g,{showcase:true})||!g.traffic.cars.get(g.traffic.escape?.id)?.driverHP))
     throw Error('The getaway route is blocked.')
   g.horde.count=g.enemies.filter(z=>z.hp>0).length
   g.updateContext()

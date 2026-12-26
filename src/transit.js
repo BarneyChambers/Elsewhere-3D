@@ -1,6 +1,9 @@
 import {departureProblem} from './reunion.js'
+import {setDownCompanion,together} from './company.js'
+import {paidLeg} from './crew/passbook.js'
 import {monorailSchedule} from './monorail.js'
-import {followLift} from './itinerary.js'
+import {followLift,publicLevel} from './itinerary.js'
+import {stampTicket} from './passenger/stubs.js'
 import {consumption} from './climate.js'
 import {waterbusLine,waterbusSchedule} from './waterbus.js'
 import {metroLayout} from '../Elsewhere/src/metro.js'
@@ -53,6 +56,18 @@ function opposite(route,p){
 }
 
 export function departures(w,fixture){
+  const board=stationBoard(w,fixture)
+  // The civic area is often much larger than a station. Preserve the
+  // printed departure name for a real return to an earlier stop, including
+  // a same-town change and journeys that bypass the street map.
+  for(const t of board.trips){
+    if(board.name)t.from=board.name
+    if(board.id)t.origin=board.id
+  }
+  return board
+}
+
+function stationBoard(w,fixture){
   if(fixture.viewing)return {name:fixture.name,kind:fixture.service,trips:[]}
   if(fixture.metro){
     const town=fixture.town===w.home.id?w.home:findSites(w,centerBox(fixture.p,55000),2).find(t=>t.id===fixture.town)
@@ -155,17 +170,24 @@ export function changeLevel(g,fixture,level){
     p=spot;y=g.space.height(p)
   }
   if(Math.abs(y-to.y)>.55||g.space.solid(p,y,.33))return false
+  const a=g.partner
+  const pair=!g.serverReplica&&together(g,4.5)&&!a.ride&&!a.board&&!departureProblem(g)
   const direction=fixture.axis
   g.p=p;g.y=y;g.speed=g.vertical=0;g.velocity=[0,0];g.pitch=.08
   const face=level===-1&&fixture.code==='D'?normal(direction).map(x=>x*fixture.side):
     fixture.code==='C'?direction.map(x=>-x):direction
   g.camYaw=g.yaw=heading(face)
   g.room=g.prompt=g.aim=null
+  if(pair)setDownCompanion(g,a)
   followLift(g,fixture,level)
   g.message(landingName(level,fixture)+' · Lift '+fixture.code,2.5)
   return true
 }
 
+export function travelNeeds(g,to){
+  const rate=g.rules?.needs??1
+  return {food:to.minutes*(consumption.food*rate),water:to.minutes*(consumption.water*rate)}
+}
 export function canTravel(g,to){
   if(g.dead||g.health<=0)return 'You cannot travel.'
   if(g.mode==='horde')return 'Clear the horde on foot to finish this round.'
@@ -176,15 +198,18 @@ export function canTravel(g,to){
   if(g.mode==='explore')return ''
   if(g.bleed>0)return 'Dress your wounds before departing.'
   if(g.enemies.some(z=>z.hp>0&&dist2(g.p,z.p)<12**2))return 'Lose the infected near the station before boarding.'
-  if(g.food<to.minutes*consumption.food||g.water<to.minutes*consumption.water)return 'Eat and drink before this journey.'
+  const cost=travelNeeds(g,to)
+  if(g.food<cost.food||g.water<cost.water)return 'Eat and drink before this journey.'
   return ''
 }
 
-export function finishTrip(g,to){
+export function finishTrip(g,to,landing=to){
   if(!g.advance(to.minutes,'travel'))return false
   g.stamina=clamp(g.stamina+to.minutes*1.4,0,g.staminaLimit)
   g.stats.transit=(g.stats.transit||0)+to.metres
   g.stats.journeys=(g.stats.journeys||0)+1
+  stampTicket(g,to,publicLevel(g))
+  paidLeg(g,to,landing)
   g.log(to.kind+' to '+to.name+' · '+to.minutes+' min')
   g.message('Arrived · '+to.name,4)
   return true

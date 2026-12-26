@@ -4,6 +4,43 @@ import {Space} from '../src/space.js'
 import {rect,random,dir,add,dist2} from '../src/geo.js'
 import {Horde} from '../src/horde.js'
 import {listen} from '../src/infected-perception.js'
+import {routePastPanels} from '../src/pocket-doors.js'
+
+test('one room query matches individual capsule tests through doors, furniture and vehicle hulls',()=>{
+  const x=8221257.9,z=-12566063.7,w=63,d=45
+  const space=new Space(0,()=>.53)
+  const vehicle={p:[x+6,z+7],id:'truck',y:0,u:dir(.7)}
+  space.setDynamic([{...vehicle,vehicle,w:4.2,d:1.86,h:1.75},
+    {p:[x+14,z+9],u:dir(-.41),y:0,id:'deck',hull:true,w:5,d:3.3,h:2}])
+  const cabinet=rect([x+3,z+3],dir(-.62),2.4,1.38)
+  const span=(a,b,extra)=>({a,b,h:2,r:.05,y:0,...extra})
+  space.index({key:'block',cells:new Set(),doors:[]},[
+    ...cabinet.map((a,k)=>span(a,cabinet[(k+1)%4],{shape:cabinet})),
+    span([x+9,z+7],[x+12,z+8],{door:'panel',pocket:true}),
+    span([x+5,z+6],[x+18,z+10],{y:3}),
+    span([x+2,z+4],[x+10,z+1],{door:'exit'}),
+    span([x+1,z+2],[x+20,z+9],{snapped:true}),
+    span([x+12,z+2],[x+12,z+2],{r:.15})
+  ])
+  const visit=space.each.bind(space)
+  for(const [step,y,route] of [[.435,0,null],[.312,0,routePastPanels],[.435,3,null]]){
+    if(route)space.open.add('exit')
+    const wall=new Uint8Array(w*d),expected=wall.slice()
+    const point=i=>[x+i%w*step,z+Math.floor(i/w)*step]
+    for(let j=1;j<d-1;j++)for(let i=1;i<w-1;i++){
+      const k=i+j*w,p=point(k)
+      expected[k]=+space.solid(p,y,.319,1.56,route)
+      wall[k]=+space.solidVolume(p,y,.319,1.56,route)
+    }
+    let visits=0
+    space.each=(...args)=>{visits++;return visit(...args)}
+    space.floorWalls({x,z,width:w,height:d,wall,step,point},y,.319,1.56,route)
+    space.each=visit
+    assert.equal(visits,1)
+    assert.ok(expected.includes(1))
+    assert.deepEqual(wall,expected)
+  }
+})
 
 test('collision lookup keeps moving and parked vehicle sides in resolution order across cells',()=>{
   const space=new Space(),r=random(4711)

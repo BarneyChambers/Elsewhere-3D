@@ -157,7 +157,7 @@ export function replayDrive(g,base,time,commands){
     time,driving:car.id,passenger:null,p:car.p.slice(),serverReplica:true,vehicles:{[car.id]:car},moving:base.moving,
     caravans:trailer?{[trailer.id]:trailer}:{},stats:{driven:0},driveLoads:loads,load:motion?.load??g.load,
     passengerOf:id=>id===car.id&&motion?.rider,partner:motion?.partner?{ride:car.id}:null,
-    rolling:new Map(),wreckage:{},drops:[],mission:null,breaks:new Map(),leaks:new Set(),
+    rolling:new Map(),fallingBikes:new Set(),wreckage:{},drops:[],mission:null,breaks:new Map(),leaks:new Set(),
     tipping:new Set(),tossing:new Set(),carImpact:motion?.contact,thumpAt:motion?.thumpAt||0,navVersion:0,
     sound:quiet,train:quiet,message:quiet,reindex:quiet,horde:{hear:quiet}
   }))

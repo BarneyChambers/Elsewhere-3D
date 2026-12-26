@@ -9,9 +9,13 @@ import {coats,depotCoats} from './garage.js'
 import {suspension,vehicleFit} from './vehicle-surface.js'
 import {arrivalHeight} from './exploration-cars.js'
 import {MotorBand} from './coach/pool.js'
+import {militarySpec} from './range.js'
+import {CarrierMounts} from './mount-view.js'
 import {patina,transfers,coachSheet} from './coach/finish.js'
 
 export {suspension}
+// The same spatial grid fades the shadow away as the skids lift clear.
+const skids={z:1.46,axle:[-1.62,1.41],span:3.03}
 // The legacy survey fixture remains available for chassis-fit tests. The
 // game now ships no vehicle GLBs, material maps or per-model loaders.
 export const vehicleAssets=['rusty-abandoned-car','rusty-abandoned-suv','rusty-old-pickup-truck','rusty-old-van',
@@ -19,6 +23,7 @@ export const vehicleAssets=['rusty-abandoned-car','rusty-abandoned-suv','rusty-o
 
 export class Fleet{
   shadows=new VehicleShadows()
+  mounts=new CarrierMounts()
   m=new Matrix4()
   euler=new Euler()
   candidates=[]
@@ -128,15 +133,24 @@ export class Fleet{
       const cargo=g.cache?.[boot]
       const options={running,driver,rolling,steady,still,sheet:this.sheet(g,v),cockpit:driver&&g.cockpit&&!g.rearView&&!g.photo,time:g.time,coat:coats[finish]?.[1],
         loaded:!!cargo&&Object.keys(cargo).length>0}
+      if(board?.hand&&board.id===v.id&&board.rise===1)options.hand=true
       if(board||partner||v.peerDoor)for(const door of [board,partner,v.peerDoor]){
         if(door?.id===v.id&&door.door)options[door.side<0?'left':'right']=door.angle
       }
       const guest=doors.size&&doors.get(v.source??v.id)
-      if(guest)options.left=guest.angle
+      if(guest)options[guest.side<0?'left':'right']=guest.angle
       const fit=band.add(key,v,!drivable,m,options)
+      // An interpolated peer pose may only have the original bay's ID.
+      const source=v.source&&g.vehicles[v.source]||v
+      const sight=g.gunner?.sight&&g.gunner.id===v.id&&!g.photo
+      if(drivable&&source.military==='carrier'&&militarySpec(source)&&!sight)this.mounts.add(view,source,m,driver||d<near,v)
       shadows.add(a[12],a[13],a[14],v,fit)
     }
+    this.mounts.finish()
     this.touring.sync(g,shadows,origin)
+    if(g.planes)for(const v of g.planes.values()){
+      if(v.type==='kestrel'&&v.agl<.85)shadows.add(v.p[0]-origin[0],v.y,v.p[1]-origin[1],v,skids)
+    }
     shadows.finish()
     for(const b of bands)b.flush()
   }

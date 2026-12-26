@@ -159,6 +159,54 @@ test('camera parallax, ground, water, wall and open sky give distinct impact fee
   assert(!blocked.shotFX.hit&&blocked.shotFX.point.p[1]>-3)
 })
 
+test('a raised muzzle clears a low sill on either shoulder and in first person while a high one stops the shot',()=>{
+  for(const crouch of [false,true])for(const [offset,x] of [[0,0],[.65,-.38],[1.5,.52],[3.4,-.63]]){
+    const sill=crouch?.962:1.39
+    for(const [h,focus,pass] of [[sill,true,true],[sill,false,false],[crouch?1.03:1.44,true,false]]){
+      const g=scene('courier',flat(0,0,[{a:[-1,-.48],b:[1,-.48],r:.055,y:0,h}]))
+      g.crouch=crouch;g.focus=focus;g.firstPerson=focus&&!offset
+      g.aim={p:[x,offset],y:crouch?1.072:1.569,axis:[0,0,-1]}
+      const front=target(x,6),rear=target(x,-1.33)
+      g.enemies=[front,rear]
+      g.horde.shoot()
+      assert.equal(g.shotFX.surface,pass?'actor':'wall')
+      assert.equal(front.hp<1000,pass)
+      assert.equal(rear.hp,1000)
+    }
+  }
+})
+
+test('range, centre assistance and close fan width are measured from the survivor at every camera distance',()=>{
+  for(const offset of [0,.22,1.42,3,4.55]){
+    for(const [id,x,d,hit] of [['courier',0,44,true],['courier',0,47,false],
+      ['courier',.61,9.8,false],['courier',.61,13,true],['fw092',.79,1,false],['fw092',.51,1,true]]){
+      const g=scene(id)
+      g.aim.p=[0,offset]
+      g.enemies=[target(x,d)]
+      g.horde.shoot()
+      assert.equal(g.shotFX.hit,hit,id+' at '+d+', camera '+offset)
+      if(!hit)assert.equal(g.shotFX.point.p[1],-46)
+    }
+  }
+})
+
+test('looking down at a close horde cannot sweep sideways or behind the survivor',()=>{
+  for(const offset of [0,1.42,4.4])for(const yaw of [0,Math.PI/2,2.7]){
+    const pitch=1.21,s=Math.sin(yaw),c=Math.cos(yaw)
+    const at=(x,d)=>[s*d+c*x,-c*d+s*x]
+    const g=scene('fw092')
+    g.firstPerson=g.focus=offset===0
+    g.aim={p:at(0,-offset*Math.cos(pitch)),y:1.569+offset*Math.sin(pitch),
+      axis:[s*Math.cos(pitch),-Math.sin(pitch),-c*Math.cos(pitch)]}
+    g.enemies=[[0,.52],[1.3,.5],[-1.3,.5],[.31,-.34]].map(([x,d])=>
+      Object.assign(target(x,d),{p:at(x,d),yaw:Math.PI+yaw}))
+    g.horde.shoot()
+    assert.equal(g.shotFX.count,1)
+    assert(g.enemies[0].hp<1000)
+    assert(g.enemies.slice(1).every(z=>z.hp===1000))
+  }
+})
+
 function scoped(choice){
   const g=scene('fw072')
   g.gunOptics={fw072:choice}

@@ -1,5 +1,6 @@
 import {roofHeight,roofClear} from './roof-height.js'
 import {metroFloor,castMetro} from './underworld-space.js'
+import {rotorWalls} from './rotorcraft.js'
 import {bikeBounds} from './cycles/balance.js'
 import {tile,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir,contains} from './geo.js'
 import {rockHeight,rockSolid,rockCeiling,passageFloor,indexVault,castRock} from './rock-space.js'
@@ -36,6 +37,9 @@ const cellSize=8
 // Persisted sector IDs and the public sectors map still use atlas addresses.
 const key=(x,z)=>x*2**25+z
 const vehicleRange=2.75
+function blocksCapsule(s,y,h,ignore){
+  return !(ignore&&(s.entity===ignore||s.shape===ignore||ignore===routePastPanels&&s.pocket)||s.y>=y+h||s.y+s.h<=y+.02)
+}
 // Dense interiors put many small wall segments in the same 8 m cell.
 // Build a contiguous list of their extents only when the cell is visited.
 // The endpoint test in cast() admits a radius along both local axes.
@@ -129,6 +133,7 @@ export class Space{
     this.tops=new Map()
     this.dynamic=[]
     this.hulls=new Map()
+    this.rotors=new Map()
     this.hullRange=0
     this.decks=new Map()
     this.rockSectors=new Set()
@@ -569,27 +574,59 @@ export class Space{
     }
     return false
   }
-  solid(p,y,r=.32,h=1.68,ignore,vehicleCentre){
+  solidVolume(p,y,r,h,ignore){
     if(y<0&&this.seas.size&&y+.02<this.bedHeight(p)&&!this.metro(p,y))return true
     if(this.rockSectors.size&&rockSolid(this.get(p),p,y,r,h))return true
     if(this.roadLayers.size&&roadCeiling(this.roadLayers.get(this.get(p)),p,y,r)<y+h)return true
-    if(this.insideObstacle(p,y,h,ignore))return true
+    return this.insideObstacle(p,y,h,ignore)
+  }
+  insideVehicle(s,p){
+    if(s.hull){
+      const {p:q,u,w,d}=s.hull,x=p[0]-q[0],z=p[1]-q[1]
+      return Math.abs(x*u[0]+z*u[1])<w*.5&&Math.abs(z*u[0]-x*u[1])<d*.5
+    }
+    if(s.coach)return insideCaravan(s.coach,p)
+    const deck=s.entity&&this.decks.get(s.entity)
+    if(!deck)return false
+    const {v}=deck,dx=p[0]-v.p[0],dz=p[1]-v.p[1]
+    return Math.abs(dx*v.u[0]+dz*v.u[1])<(deck.w||4.46)*.5&&Math.abs(dz*v.u[0]-dx*v.u[1]-(deck.offset||0))<(deck.d||1.93)*.5
+  }
+  hullSearch(r){return Math.max(this.hullRange||0,r,this.coaches.size?1.06:this.decks.size?1:0)}
+  solid(p,y,r=.32,h=1.68,ignore,vehicleCentre){
+    if(this.solidVolume(p,y,r,h,ignore))return true
     // Four thin sides enclose a car. A spawn, noclip landing or save
     // recovery can lie inside the box without touching any of its sides.
-    const search=Math.max(this.hullRange||0,r,this.coaches.size?1.06:this.decks.size?1:0)
+    const search=this.hullSearch(r)
     return this.each(p,search,s=>{
-      if(ignore&&(s.entity===ignore||s.shape===ignore||ignore===routePastPanels&&s.pocket)||s.y>=y+h||s.y+s.h<=y+.02)return false
+      if(!blocksCapsule(s,y,h,ignore))return false
       if(vehicleCentre&&coveredBridgeSupport(this,s,vehicleCentre,y,p))return false
-      if(segDist2(p,s.a,s.b)<(r+s.r)**2)return true
-      if(s.hull){
-        const {p:q,u,w,d}=s.hull,x=p[0]-q[0],z=p[1]-q[1]
-        return Math.abs(x*u[0]+z*u[1])<w*.5&&Math.abs(z*u[0]-x*u[1])<d*.5
+      return segDist2(p,s.a,s.b)<(r+s.r)**2||this.insideVehicle(s,p)
+    })
+  }
+  // A storey can have thousands of samples in the same few spatial cells.
+  // Visit the wall index once, clipping each capsule to the affected rows.
+  // Use the same world-space segment test as solid(), including at large
+  // atlas coordinates where rounding the cell centre can change a jamb.
+  floorWalls(grid,y,r,h,ignore){
+    const {x,z,width:w,height:d,wall,step}=grid
+    const cx=(w-1)*step*.5,cz=(d-1)*step*.5
+    const search=this.hullSearch(r)
+    this.each([x+cx,z+cz],Math.max(cx,cz)+search,s=>{
+      if(!blocksCapsule(s,y,h,ignore))return
+      const vehicle=s.hull||s.coach||s.entity&&this.decks.has(s.entity)
+      const pad=(vehicle?search:r)+s.r+.000001
+      const i0=Math.max(1,Math.ceil((Math.min(s.a[0],s.b[0])-x-pad)/step))
+      const i1=Math.min(w-2,Math.floor((Math.max(s.a[0],s.b[0])-x+pad)/step))
+      if(i1<i0)return
+      const j0=Math.max(1,Math.ceil((Math.min(s.a[1],s.b[1])-z-pad)/step))
+      const j1=Math.min(d-2,Math.floor((Math.max(s.a[1],s.b[1])-z+pad)/step))
+      const limit=(r+s.r)**2
+      for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+        const k=i+j*w
+        if(wall[k])continue
+        const p=grid.point(k)
+        if(segDist2(p,s.a,s.b)<limit||vehicle&&this.insideVehicle(s,p))wall[k]=1
       }
-      if(s.coach)return insideCaravan(s.coach,p)
-      const deck=s.entity&&this.decks.get(s.entity)
-      if(!deck)return false
-      const {v}=deck,dx=p[0]-v.p[0],dz=p[1]-v.p[1]
-      return Math.abs(dx*v.u[0]+dz*v.u[1])<(deck.w||4.46)*.5&&Math.abs(dz*v.u[0]-dx*v.u[1]-(deck.offset||0))<(deck.d||1.93)*.5
     })
   }
   // Discrete sweeps with a step smaller than the radius prevent tunnelling
@@ -690,7 +727,11 @@ export class Space{
         }
       }
     }
-    if(len<.001||probe&&slab<.999)return slab
+    if(len<.001||probe&&!probe.nearest&&slab<.999){
+      if(probe)probe.wall=undefined
+      return slab
+    }
+    if(probe?.nearest)probe.wall=undefined
     const ux=dx/len,uz=dz/len
     const pad=r*Math.SQRT2
     const bounds=[Math.min(p[0],q[0])-pad,Math.min(p[1],q[1])-pad,Math.max(p[0],q[0])+pad,Math.max(p[1],q[1])+pad]
@@ -707,6 +748,8 @@ export class Space{
       // A latch sight line ends on its own closed door. Keep the rest of
       // the wall, its lintel and all other doors solid.
       if(ignore&&(s.entity===ignore||s.step===ignore||ignore===routePastPanels&&s.pocket)||alsoIgnore&&s.entity===alsoIgnore||acrossFences&&s.fence)return
+      // An acoustic probe may already have counted this exact partition.
+      if(probe&&s===probe.skip)return
       if(Math.max(y,z)<s.y-r||Math.min(y,z)>s.y+s.h+r)return
       const radius=s.r+r
       const ax=s.a[0]-p[0],az=s.a[1]-p[1],bx=s.b[0]-p[0],bz=s.b[1]-p[1]
@@ -714,6 +757,7 @@ export class Space{
       if(Math.min(va,vb)>radius||Math.max(va,vb)<-radius)return
       const ta=ax*ux+az*uz,tb=bx*ux+bz*uz
       if(Math.max(ta,tb)<-radius||Math.min(ta,tb)>hit+radius)return
+      const before=hit
       if(va*vb<=0&&Math.abs(va-vb)>1e-7){
         const k=va/(va-vb),t=ta+(tb-ta)*k
         if(windows&&s.glazing&&t>=0&&t<=hit&&
@@ -722,11 +766,11 @@ export class Space{
       }
       if(Math.abs(va)<radius&&ta>-radius)test(s,Math.max(0,ta-Math.sqrt(radius*radius-va*va)))
       if(Math.abs(vb)<radius&&tb>-radius)test(s,Math.max(0,tb-Math.sqrt(radius*radius-vb*vb)))
-      // Hearing needs any obstruction. Re-test the last one before
-      // visiting the grid, only within this listener's synchronous sample.
-      if(probe&&hit/len<.999){
+      // An attenuation test needs any obstruction. A clue placed at a
+      // wall needs the nearest one, irrespective of grid insertion order.
+      if(probe&&hit<before&&hit/len<.999){
         probe.wall=s
-        return true
+        return !probe.nearest||!hit
       }
       return !windows&&hit===0
     }
@@ -790,6 +834,28 @@ export class Space{
     }
     if(deck.boot){deck.boot.p=add(v.p,v.u,-2.02);deck.boot.y=v.y+.9}
   }
+  // The pilot has no local hull. Other players need the cabin and tail
+  // to leave the pad together, including on a purely vertical takeoff.
+  // Only crossing a streaming boundary changes the number of walls.
+  repositionRotor(v){
+    const hull=this.rotors.get(v.id)
+    if(!this.get(v.p))return !hull
+    if(!hull)return false
+    if(hull.x===v.p[0]&&hull.z===v.p[1]&&hull.y===v.y&&hull.yaw===v.yaw)return true
+    hull.x=v.p[0];hull.z=v.p[1];hull.y=v.y;hull.yaw=v.yaw
+    const parts=[]
+    rotorWalls(v,parts)
+    hull.p=parts[0].p;hull.u=v.u
+    for(const [i,part] of parts.entries()){
+      const ps=rect(part.p,part.u,part.w,part.d)
+      for(let j=0;j<4;j++){
+        const wall=this.dynamic[hull.start+i*4+j]
+        updateWall(wall,ps[j],ps[(j+1)%4],part.y)
+        cacheVehicleWall(this.vehicleCells,wall,true)
+      }
+    }
+    return true
+  }
   setDynamic(list){
     this.vehicleCells.clear()
     this.dynamic=[]
@@ -798,6 +864,7 @@ export class Space{
     this.wreckBoots.length=0
     this.coaches.clear()
     this.hulls.clear()
+    this.rotors.clear()
     this.hullRange=0
     const hulls=this.boatContacts?.()
     if(hulls?.length)list=list.concat(hulls)
@@ -808,6 +875,7 @@ export class Space{
         hull={p,u,w,d,hull:true,start:this.dynamic.length}
         this.hullRange=Math.max(this.hullRange,d*.5)
         if(item.underway)this.hulls.set(id,hull)
+        if(item.rotor)this.rotors.set(id,hull)
       }
       if(item.coach)this.coaches.set(id,{w,d,start:this.dynamic.length})
       if(item.vehicle){

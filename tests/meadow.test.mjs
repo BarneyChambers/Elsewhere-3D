@@ -4,14 +4,16 @@ import * as THREE from 'three'
 import {Meadow,patchBounds} from '../src/meadow.js'
 import {furrowFrequency} from '../src/ground-cover.js'
 import {fragment} from '../src/shaders.js'
+import {airPath} from '../src/sky.js'
+import {fasciaBeam} from '../src/shop-light.js'
 import {GRID,SIZE,HALF,random,surface} from '../src/geo.js'
 
-function field(side,paint){
+function field(side,paint,uniforms={}){
   const d={origin:[0,0],seed:131,mask:new Uint8Array(side*side*4),heights:new Float32Array((GRID+1)**2)}
   for(let i=0;i<d.mask.length;i+=4){d.mask[i]=paint;d.mask[i+1]=196}
   for(let i=0;i<d.heights.length;i++)d.heights[i]=104+Math.sin(i*.315)*2.8
   const t={group:new THREE.Group(),texture:new THREE.DataTexture(d.mask,side,side),d}
-  const view={uniforms:{rain:{value:1},windVelocity:{value:new THREE.Vector2(13,-4)}}}
+  const view={uniforms:{rain:{value:1},windVelocity:{value:new THREE.Vector2(13,-4)},...uniforms}}
   const camera=new THREE.PerspectiveCamera(59,16/9,.065,8200)
   view.cam=camera
   const grass=new Meadow(view,t)
@@ -45,6 +47,26 @@ test('a paved sector submits no grass and an unchanged view reuses its row list'
   meadow.draw(0,0,0)
   assert.equal(meadow.grass.visible,false)
   meadow.dispose()
+})
+
+test('grass shares the moving mist layer, sky fill and shielded lamps without a fragment light loop',()=>{
+  const uniform={lowMist:{value:new THREE.Vector2(101,.008)},groundFill:{value:new THREE.Vector3()},
+    skyFill:{value:new THREE.Vector3()},fog:{value:.019},lampBounds:{value:[]}}
+  const {grass,draw,dispose}=field(512,12,uniform)
+  const {vertexShader:vertex,fragmentShader:pixel}=grass.material
+  for(const code of [airPath,fasciaBeam]){
+    assert(vertex.includes(code)&&fragment.includes(code))
+    assert(!pixel.includes(code))
+  }
+  for(const key in uniform)assert.equal(grass.material.uniforms[key],uniform[key])
+  draw(0,0,2)
+  const rows=grass.geometry.attributes.rowStart
+  const version=rows.version
+  uniform.lowMist.value.set(313,.0)
+  uniform.fog.value=.002
+  draw(0,0,2)
+  assert.equal(rows.version,version)
+  dispose()
 })
 
 test('tufts taper gradually across both presets and vanish before the patch boundary',()=>{

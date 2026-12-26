@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {flat,world} from './fixture.mjs'
 import {items,contents} from '../src/items.js'
-import {packing,roomFor,slotLimit,storedCount,placeStack} from '../src/packing.js'
+import {fits,incomingSpace,packing,roomFor,slotLimit,storedCount,placeStack} from '../src/packing.js'
+import {equipmentComparison} from '../src/equipment-comparison.js'
 import {withinReach,vicinity,takeNearby,collectNearby} from '../src/vicinity.js'
 import {inventory} from '../src/inventory.js'
 import {panel} from '../src/panels.js'
@@ -24,7 +25,8 @@ function openPack(t,bag,setup){
       root={html,addEventListener(){},querySelector:()=>({dataset:{}})}
     }
   }
-  globalThis.document={getElementById:id=>id==='panel'?panel:{}}
+  const controls={}
+  globalThis.document={getElementById:id=>id==='panel'?panel:controls[id]??={}}
   const g=world({mode:'explore'}),app={game:g,panelId:'pack',selected:'water'}
   g.bag=bag
   setup?.(g)
@@ -39,7 +41,7 @@ function openPack(t,bag,setup){
     }}
     root.onclick({target,detail,timeStamp,clientX,clientY:50,shiftKey,preventDefault(){}})
   }
-  return {app,g,click,html:()=>root.html}
+  return {app,g,click,html:()=>root.html,root:()=>root,notice:()=>controls.packNote?.textContent}
 }
 test('a second click on Drop cannot open Recipes when the last stack action disappears',t=>{
   const {app,g,click}=openPack(t,{water:2})
@@ -257,6 +259,99 @@ test('Search exposes the slot budget, compatible stacks and auto-wear before the
   g.cache[f.id]={cell:1}
   show()
   assert.match(html(),/1 stack<span>/)
+})
+test('filtered luggage still counts hidden gear, and a stale deposit cannot follow a moving boot',t=>{
+  const boot={id:'case',name:'Luggage',kind:'crate',storage:true,p:[0,-1],capacity:1.5}
+  const {app,g,click,html,notice}=openPack(t,{water:3},g=>{
+    g.bootSource=()=>boot
+    g.cache.case={coat:1,wire:1}
+  })
+  app.packScope='supplies'
+  inventory(app)
+  assert.doesNotMatch(html(),/data-inv="take:0:coat"/)
+  assert.match(html(),/Storage weight limit/)
+  assert.match(html(),/data-inv="deposit:0" disabled/)
+  assert.match(html(),/data-inv="storeAmount:0"[^>]+disabled/)
+  panel({game:g,panelId:'loot',data:boot})
+  assert.match(html(),/id="stowRows" role="group"/)
+  assert.match(html(),/data-do="stow:water"[^>]+disabled/)
+  assert.match(html(),/data-do="stowAmount:water"[^>]+disabled/)
+  boot.capacity=2
+  inventory(app)
+  assert.match(html(),/1 fit · Storage weight limit/)
+  assert.doesNotMatch(html(),/data-inv="deposit:0" disabled/)
+  const sent=[]
+  app.online={command:m=>sent.push(m)}
+  g.bootSource=()=>({...boot,id:'other'})
+  g.cache.other={}
+  click('deposit:0')
+  assert.equal(g.bag.water,3)
+  assert.equal(g.cache.case.water,undefined)
+  assert.deepEqual(g.cache.other,{})
+  assert.deepEqual(sent,[])
+  assert.match(notice(),/out of reach/)
+})
+test('a right click cannot skip the dehydration warning on a salty ration',t=>{
+  const {g,app,root,html,click}=openPack(t,{water:1,crackers:1},g=>{
+    g.mode='survival';g.water=2;g.food=26
+  })
+  const target={closest:selector=>selector==='[data-held]'?{dataset:{held:'crackers'}}:null}
+  root().oncontextmenu({target,preventDefault(){}})
+  assert.equal(app.selected,'crackers')
+  assert.equal(g.bag.crackers,1)
+  assert.equal(g.water,2)
+  assert.match(html(),/leave you dehydrated/)
+  assert.match(html(),/Eat anyway/)
+  click('use:crackers',0)
+  assert.equal(g.bag.crackers,undefined)
+  assert.equal(g.water,0)
+})
+test('using a final copy follows the next arranged pocket instead of acquisition order',t=>{
+  const {g,app,click}=openPack(t,{cloth:1,water:1,wire:1},g=>{
+    g.testKit=false;g.equip={};g.order=['cloth','water','wire']
+  })
+  click('drop:water')
+  assert.equal(app.selected,'wire')
+  assert.deepEqual(g.bag,{cloth:1,wire:1})
+})
+test('gear comparisons use the displaced piece, effective condition and actual post-swap capacity',()=>{
+  const g=world({testKit:false})
+  g.bag={satchel:1,radio:12};g.equip={back:'satchel'}
+  const before=structuredClone([g.bag,g.equip])
+  const text=equipmentComparison(g,'ruck','source')
+  assert.match(text,/Canvas satchel/)
+  assert.match(text,/\+18 slots · \+9 kg limit · 13 \/ 36 slots after/)
+  assert.match(equipmentComparison(g,'satchel'),/Pockets full/)
+  assert.deepEqual([g.bag,g.equip],before)
+  const f=place(g,'worn',[0,-1],{ruck:1})
+  assert.equal(takeNearby(g,f.id,'ruck',1,true),1)
+  assert.equal(packing(g).used,13)
+  assert.equal(packing(g).limit,36)
+  assert.equal(g.capacity,29)
+  g.equip.body='jacket';g.bag.jacket=1
+  assert.match(equipmentComparison(g,'coat','source'),/-6 slots · \+11 insulation/)
+  g.garments.jacket={wet:100,dirt:0,wear:0}
+  assert.match(equipmentComparison(g,'coat','source'),/\+11.9 insulation/)
+  assert.match(equipmentComparison(g,'vest','source'),/Infected damage reduction 0% → [1-9]/)
+})
+test('snapshot row quotes match live transactions for full, partial, hooked and legacy packs',()=>{
+  const g=world({testKit:false})
+  for(const [bag,equip,testKit] of [
+    [{},{},false],[{wire:7,radio:11},{},false],[{lantern:1,warden:1,radio:13},{},false],
+    [{water:34,wire:2},{},false],[{water:35,wire:2},{},false],
+    [{satchel:1,radio:17,water:1},{back:'satchel'},false],
+    [{wire:2},{back:'ruck'},false],[{radio:8,ammo:50},{},true]
+  ]){
+    Object.assign(g,{bag,equip,testKit})
+    const incoming=incomingSpace(g)
+    for(const id of ['water','wire','radio','warden','grouse','lantern','coins','ruck','satchel','ammo','seed','boots','cell']){
+      for(const n of [1,2,17,10000]){
+        const max=fits(g,id,n)
+        const reason=max===n?'':roomFor(g,{[id]:max+1})
+        assert.deepEqual(incoming(id,n),{max,reason},JSON.stringify([id,n,bag,equip]))
+      }
+    }
+  }
 })
 test('spare clothing leaves the worn item in place and reordering survives a save',()=>{
   const g=world()

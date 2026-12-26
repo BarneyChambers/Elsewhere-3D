@@ -70,6 +70,16 @@ function tradeCeiling(m,room,y,u,v,scheme,style,coarse){
   }
 }
 
+// One draw per eligible opening, in wall order. The room's light survey
+// can replay the same slat heights without building the ceiling mesh.
+export function officeBlinds(room){
+  const scheme=room.office||room.workplace
+  if(!scheme||scheme.warm||scheme.industrial)return
+  if(room.workplace&&!['medical','school','laboratory','books','office','bank'].includes(room.workplace.kind))return
+  const r=random(hash('blinds',room.salt))
+  return h=>Math.floor(r(.274,.86)*h/.082)
+}
+
 export function officeCeiling(m,room,coarse=false,style,clock){
   const y=room.y+(room.stairs?.ceiling||2.92)
   const scheme=room.office||room.workplace
@@ -110,8 +120,8 @@ export function officeCeiling(m,room,coarse=false,style,clock){
     m.observe?.(start,'wallClock')
   }
   if(scheme.fan)fan(m,scheme.fan,y,u)
-  if(room.workplace&&!['medical','school','laboratory','books','office','bank'].includes(room.workplace.kind))return
-  const r=random(hash('blinds',room.salt))
+  const rows=officeBlinds(room)
+  if(!rows)return
   for(const wall of room.walls){
     const dir=[wall.inward[1],-wall.inward[0]]
     for(const {x,w,b,h,door} of wall.holes){
@@ -119,7 +129,7 @@ export function officeCeiling(m,room,coarse=false,style,clock){
       const p=add(add(wall.a,wall.u,x),wall.inward,.172)
       const witness=m.n,high=room.y+b+h
       m.box(p,high-.086,w,.077,.094,metal,T.metal,dir)
-      const n=Math.floor(r(.274,.86)*h/.082)
+      const n=rows(h)
       for(let i=0;i<n;i++){
         const at=high-.126-i*.082
         m.panel(p,dir,at,w-.031,.043,0x979f96,T.metal)

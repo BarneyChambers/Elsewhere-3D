@@ -229,7 +229,7 @@ export class Fitting{
     rig.hideGear=hideGear
     this.headgearChanged?.(this.inspectHead&&hasHeadgear)
     const model=name==='female-mechanic'?1:name==='fisherman'?2:0
-    const geo=outfitMesh(mesh.skeleton,model,state,{skinned:true,traits})
+    const geo=outfitMesh(mesh.skeleton,model,state,{skinned:true,hero:true,traits})
     if(!rig.skin){
       const material=new THREE.MeshStandardMaterial({roughness:.76,side:THREE.DoubleSide})
       material.defines.SURVIVOR_FACE=1

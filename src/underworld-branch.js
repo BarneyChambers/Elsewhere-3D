@@ -1,6 +1,8 @@
 import {add,at,bounds,dist,hash,hits,lerp,middle,mix,normal,pad,rect,sub,unit} from './geo.js'
 import {T,span} from './mesh.js'
 import {installMachine} from './underworld-machinery.js'
+import {militaryVehicle} from './military-vehicles.js'
+import {commandGantry} from './underworld-command.js'
 import {buildShelter} from './venues/bunker.js'
 import {reserve} from './underworld-reserves.js'
 import {stationStyle} from './station-styles.js'
@@ -37,15 +39,15 @@ export function buildBranch(tile,f){
   const terms=serviceSigns[guide.lang]
   const [site,,,colour]=works[b.type]
   const [name,section,store]=terms.sites?.[b.type]??works[b.type]
-  const clean=b.type==='lab',wet=b.type==='drain'
-  const wall=clean?0xb0b4aa:wet?0x737e79:0x8a8576,finish=clean?T.wallTile:T.precast
-  const ink=clean?0xbdecff:wet?0xbaf8e4:0xffdda3
+  const clean=b.type==='lab',wet=b.type==='drain',military=b.type==='military'
+  const wall=clean?0xb0b4aa:wet?0x737e79:military?0x808684:0x8a8576,finish=clean?T.wallTile:T.precast
+  const ink=clean?0xbdecff:wet?0xbaf8e4:military?0xc2e4ff:0xffdda3
   const box=(x,z,y,w,h,d,c,t=T.metal,batch=m)=>batch.box(q(x,z),y,w,h,d,c,t,u,true)
   let serial=0
   function floor(p,structure,clearance,detail){
     const box=bounds(p),id=b.id+'/floor'+serial++
     if(hits(tile.box,box))tile.underground.push({id,box,p,kind:'metro',stacked:true,
-      structure,clearance,branch:b.id,code:b.code,datum:top,site,...(b.type==='bunker'&&{bunker:true,...detail})})
+      structure,clearance,branch:b.id,code:b.code,datum:top,site,...(military&&{military}),...(b.type==='bunker'&&{bunker:true,...detail})})
   }
   // One sector owns each static element. Floor polygons also reach the
   // other side of a sector seam so that a step never snaps up to daylight.
@@ -134,7 +136,7 @@ export function buildBranch(tile,f){
   }
   function machine(x,z,y,zone,i,flip=false){
     if(!owns(x,z))return
-    const p=q(x,z),axis=flip?[-u[0],-u[1]]:u,large=zone==='plant'
+    const p=q(x,z),axis=flip?[-u[0],-u[1]]:u,large=zone==='plant'||zone==='servers'
     installMachine(tile,b,p,y,axis,zone,i,guide.lang)
     tile.obstacle(p,axis,large?5:3.5,large?3.5:1.8,y,large?4.4:2.4)
   }
@@ -142,7 +144,7 @@ export function buildBranch(tile,f){
     for(const [i,[x,z]] of points.entries()){
       if(!owns(x,z))continue
       const id=b.id+'/'+key+i
-      tile.spawns.push({id,p:q(x,z),y,metro:b.id,dormant:hash(id)%3!==0})
+      tile.spawns.push({id,p:q(x,z),y,metro:b.id,dormant:hash(id)%3!==0,...(military&&{military})})
     }
   }
   function stripe(a,c,y,width=.095,tint=yellow){
@@ -153,6 +155,7 @@ export function buildBranch(tile,f){
   const first=tile.solids?.length
   service(kit)
   lowerWorks(kit)
+  if(military)commandGantry(kit)
   if(b.type==='bunker')buildShelter(kit)
   if(tile.solids)for(let i=first;i<tile.solids.length;i++)tile.solids[i].branch=b.id
   for(const [slot,x,z,y] of [['aid',-4,34,mid],['supply',49,62,mid],['arsenal',60,27,low],['relic',60,33,low]])
@@ -164,7 +167,7 @@ export function buildBranch(tile,f){
 
 function service(k){
   const {tile,guide,terms,q,u,v,branch:b,mid:y,room,lamp,panel,flight,machine,guards,box,owns,stripe,colour,name,section}=k
-  const {base:m,near:n}=tile,front=[],yard=b.type==='depot'||b.type==='military'
+  const {base:m,near:n}=tile,front=[],military=b.type==='military',yard=b.type==='depot'||military
   for(const [i,gate] of b.portals.entries()){
     const x=52*i,h=gate.y
     front.push(mouths(x))
@@ -195,7 +198,9 @@ function service(k){
     front.push(mouths(x))
     room(x-5,end,x+5,32,y,3.8,{s:[[x-5,x+5,3.2]]})
     lamp(x,end+4,y+3.57,x===38,v)
-    for(const i of [-1,1])machine(x+i*2.4,end+1.3,y,'bay',x+i,b.side===1)
+    const bunks=military&&x!==26
+    if(military)panel(x,32.18,y+3.28,4.17,.38,(bunks?section:terms.radio)+'   /   0'+(bays.indexOf(x)+1),'s',colour)
+    for(const i of [-1,1])machine(x+i*2.4,end+1.3,y,bunks?'bunk':'bay',x+i,b.side===1)
     guards('stores'+x+'-',y,[[x+2,end+5],[x-3,29],[x,30]])
   }
   room(-7,32,59,40,y,4.4,{n:front.sort((a,c)=>a[0]-c[0]),s:[[3,7],[45,49]]})
@@ -234,7 +239,11 @@ function service(k){
   room(0,48,52,65,y,height,{n:[[3,7],[45,49]],s:[[24,28]]})
   const xs=yard?[11,41]:[13,39]
   for(const [i,x] of xs.entries())for(const [j,z] of [52,61].entries()){
-    machine(x,z,y,'plant',i*2+j,(j===0)===(b.side===1))
+    // Point both carriers down the long aisle. The live chassis alone owns
+    // the collision hull, so the marked bay clears when the vehicle moves.
+    if(military&&i!==j){
+      if(owns(x,z))militaryVehicle(tile,q(x,z),y,i?[-u[0],-u[1]]:u,'carrier')
+    }else machine(x,z,y,'plant',i*2+j,(j===0)===(b.side===1))
     for(const d of [-2.2,2.2])stripe(q(x-3.14,z+d),q(x+3.14,z+d),y,.14,colour)
   }
   for(const x of [2,10,18,26,34,42,50]){
@@ -294,11 +303,11 @@ function lowerWorks(k){
   panel(-6,16.17,y+2.2,9.13,1.23,store+'   /   '+b.code,'s',colour)
   for(const x of [-11,1])machine(x,30,y,'plant',x===1?5:4)
   guards('intake',y,[[-10,41],[-6,37],[1,38],[-7,29],[-6,25],[-10,22],[-3,18],[1,22]])
-  const bypass=b.type==='military'||b.type==='bunker'||b.type==='power'
+  const military=b.type==='military',bypass=military||b.type==='bunker'||b.type==='power'
   room(4,18,36,22,y,3.2,{w:true,e:true,s:[[14,18]]})
   room(4,38,36,42,y,3.2,{w:true,e:true,n:bypass?[[24,28]]:[]})
   room(9,22,31,bypass?38:35,y,4.8,{n:[[9,31,3.2]],s:bypass?[[9,31,3.2]]:[]})
-  for(const x of [13,27])machine(x,30,y,'plant',x===13?6:7)
+  for(const x of [13,27])machine(x,30,y,military?'servers':'plant',x===13?6:7,military&&x===27)
   for(const x of [8,16,24,32]){
     lamp(x,20,y+2.96,x===16)
     lamp(x,40,y+2.96,x===32)
@@ -329,15 +338,24 @@ function lowerWorks(k){
   }
   panel(46.78,30,y+2.91,5.83,.77,terms.restricted+'    /    '+b.code,'w',red)
   panel(47.24,30,y+2.91,3.64,.55,'↑    '+guide.exit,'e',safe)
-  panel(62.82,30,y+2.42,9.56,1.14,store+'    /    '+b.code,'w',colour)
+  if(military){
+    // Both surveyed sides must face the consoles towards the blast door.
+    const axis=v.map(t=>-t*b.side),p=q(62.4,30)
+    if(tile.owns(p)){
+      installMachine(tile,b,p,y,axis,'watch',0,guide.lang)
+      tile.obstacle(p,axis,8.4,.96,y,4.16)
+    }
+    panel(62.57,30,y+4.25,7.86,.66,store+'    /    '+b.code,'w',colour)
+    lamp(60.91,30,y+4.94,false,v)
+  }else panel(62.82,30,y+2.42,9.56,1.14,store+'    /    '+b.code,'w',colour)
   for(const z of [20,30,40])lamp(41.5,z,y+4.97,z===30,v)
   for(const z of [24,36])for(const x of [51,56,60]){
-    machine(x,z,y,'bay',x+(z===24?0:3),(z===24)===(b.side===1))
+    machine(x,z,y,military?x===51?'bunk':'ordnance':'bay',x+(z===24?0:3),(z===24)===(b.side===1))
     lamp(x,z+(z===24?2.34:-2.34),y+4.94,x===51,v)
   }
   for(const z of [27,33]){
     for(const t of [-1,1])stripe(q(58,z+t),q(61.5,z+t),y,.19)
-    if(owns(62.3,z))box(62.3,z,y,.77,2.1,2.4,slate,T.louver)
+    if(!military&&owns(62.3,z))box(62.3,z,y,.77,2.1,2.4,slate,T.louver)
   }
   if(b.type==='bunker'&&tile.solids)for(let i=first;i<tile.solids.length;i++)tile.solids[i].refuge=id
   guards('watch',y,[[39,18],[40,23],[43,26],[38,28],[41,33],[43,37],[39,41],[44,42]])

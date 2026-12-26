@@ -122,7 +122,7 @@ async function drawPool(names,count,size,write){
 // Foliage needs cut-outs for both its colour and its shadow. Other optional
 // masks can be transparent, otherwise they would cover whole streets.
 const albedo={brick:0xb9907e,wood:0xb19979,roof:0x8f7870,bark:0x77604f,
-  grass:0x8e9f6b,tarmac:0x666462,clay:0xbd826b,windows:0x688396,tar:0x656565}
+  grass:0x8e9f6b,tarmac:0x46392f,gravel:0x655534,clay:0xbd826b,windows:0x688396,tar:0x656565}
 export function plainSheet(name,size,transparent=false){
   const data=new Uint8Array(size*size*4)
   if(transparent)return data

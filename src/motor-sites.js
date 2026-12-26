@@ -26,12 +26,13 @@ export function forecourtAxis(f,site,aisle){
   return normal(unit(sub(from,site.p)))
 }
 
-export function nearestMotor(world,p){
+export function nearestMotor(world,p,excluded){
+  const skip=excluded?.length&&new Set(excluded)
   let best,d2=Infinity
   for(const radius of [960,2100]){
     for(const f of streetFeatures(world,centerBox(p,radius),19)){
       const slot=motorSite(f)
-      if(!slot)continue
+      if(!slot||skip&&skip.has(slot.id))continue
       const d=dist2(p,slot.p)
       if(d<d2&&d<=radius*radius){best=slot;d2=d}
     }

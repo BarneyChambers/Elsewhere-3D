@@ -56,7 +56,11 @@ Reduced motion stops menu animations, camera bob, speed zoom and impact shake. T
 
 ## Using the local map
 
-Press **M** and **Tab** to the local street map. North is up. On the focused map, the arrow keys move the centre by the **Step** distance, **+** and **−** zoom, **Home** returns the centre to you, **Enter** pins the centre and **Delete** clears your waypoint. **Esc** closes the map.
+In a narrow or short window the chart stays visible while you change sections. **Map** has the direction and zoom controls. **Find** opens the place list, including **Military areas**. **Route** shows directions and travel modes. Look under **More** for your location, coordinates, fuel and airport searches, and the world atlas. Underground, choose **Rooms** for the room list and lift guide or **More → Surface map** for outside routes.
+
+With a touch screen, tap once to set a waypoint, drag to move the map or pinch to zoom. With the keyboard, use the left and right arrows on a section button to switch sections, then Tab to reach its controls.
+
+Press **M** to open the local street map. North is up. On the focused map, the arrow keys move the centre by the **Step** distance, **+** and **−** zoom, **Home** returns the centre to you, **Enter** pins the centre and **Delete** clears your waypoint. **Esc** closes the map.
 
 Use **Tab** to reach the same controls as buttons. Under **Nearby and saved places**, choose a landmark, companion, field note or current objective. Choose **Pin selected place**, then **Walk route** or **Drive route**. If no route is available, your pin stays in place. Choose another destination or try the route again.
 
@@ -70,7 +74,7 @@ Conflicts name the action and the screen where the two keys overlap. **Swap keys
 
 Choose English US, English UK, French AZERTY or German QWERTZ labels. Key positions stay in the same place. The US movement keys **W A S D** read **Z Q S D** on French AZERTY. These guides show the default US keys. Search **Field guide → Controls** in the game for your current choices. In compact slots **N1** means number pad 1 and **⇧** means Shift.
 
-Escape always goes back or cancels. Native Tab and Shift + Tab move between controls. Enter activates focused buttons. Text entry keeps its normal keys. Your keyboard choices belong to this browser on this device. Changing computers or switching to a copy of the offline game can start with default settings.
+Escape always goes back or cancels. Tab and Shift + Tab move between controls. If you opened your backpack with Tab while using mouse look, press Tab again to return to play. Start with Shift + Tab or open with I to navigate the backpack by keyboard. Enter activates focused buttons. Text entry keeps its normal keys. Your keyboard choices belong to this browser on this device. Changing computers or switching to a copy of the offline game can start with default settings.
 
 ## Hold and toggle controls
 
@@ -80,8 +84,23 @@ Escape always goes back or cancels. Native Tab and Shift + Tab move between cont
 - With a ranged item equipped, **End** toggles first person and **Page Down** toggles shoulder aim. You can also choose a longer tap window for **Y** and right mouse, a toggle for either view or hold-only shoulder aim. Guard has separate hold and toggle options.
 - Forward, sprint, slow walk and steady aim can each toggle. Press the same key again to release it. Toggle steady aim ends when your breath runs out. When forward toggles, double-tapping forward no longer triggers a dodge.
 - In a vehicle, forward controls the accelerator. The handbrake and rear view can toggle too. **S** or **Space** releases a toggled accelerator. A vehicle can keep rolling. **Backquote** applies accelerator and brake together for a burnout.
+- At the helm, **Boat controls → Match movement toggles** applies your forward, slow walk, handbrake and rear view preferences to **W** ahead, **Z** harbour speed, **Space** brake and **C** rear view. **Toggle all four** switches just those four boat controls to single presses. Hold **S** for astern and **A** or **D** to steer. See [At the helm](Helm.md#drive) for stopping and practice.
 
 Check the active controls beside your condition. Opening a menu, changing transport or leaving the game window clears movement toggles.
+
+### One key at a time
+
+Press **Insert**, release it, then press a key shown in **Shift shortcuts**. There’s no time limit. In a car, **Insert** then **F** switches the high beams. In your backpack, **Insert** then **1** clears the first action bar slot and leaves the item in the bag. Existing Shift combinations still work.
+
+The list follows your activity and assigned keys. Use **↑** and **↓** to browse, **Enter** to choose, or tap a row. On longer lists, **Tab** reaches search. **Esc** clears a search, then closes the list. Opening the list releases movement controls and pauses solo play. **Online, the world stays live.**
+
+If your keyboard lacks Insert, reassign **Shift shortcut list** in **Keyboard controls** or choose **Also right Shift** or **Also left Shift** in **Hold and toggle controls**. Press and release that Shift key on its own to open the list. Use the other Shift for sprint or steady aim. Choose **Off** to disable the list.
+
+**Dodge direction** has two other options. With **Last movement**, tap and release a direction, then press **Backquote** to dodge that way. With **Choose after pressing**, press **Backquote** first. Use a listed movement key or select a direction with the arrow keys and confirm with **Enter**. **Esc** cancels. Holding a direction still works immediately in either mode.
+
+Open **Try controls safely** under **Hold and toggle controls** to practice with your own keys before starting. Choose an activity, focus the practice button or boat controls and follow the instructions. You can also tap buttons. The result appears below them. The sample character uses a separate backpack.
+
+To change a key, choose **Edit list key**, **Edit dodge key** or **Edit boat keys** below your result. The keyboard editor opens at the matching action. Changes here apply in play. Choose **Done** to return to the same activity and try the new keys.
 
 ## Controls
 
@@ -93,9 +112,9 @@ In **J → Skills**, open the XP line to see what the next level changes. **J �
 
 | Default US input | Action |
 | --- | --- |
-| WASD, mouse or arrow keys | Move and look around. Turn off **Settings → Capture mouse** to drag instead. When you close your backpack with **Escape** or **I**, mouse look resumes if it was active before. Switching windows releases the cursor. |
+| WASD, mouse or arrow keys | Move and look around. Turn off **Settings → Capture mouse** to drag instead. With mouse look active, **Tab** opens your backpack and a second **Tab** returns to the camera. **Escape** or **I** also close the pack. Switching windows releases the cursor. |
 | Shift, Z, C | Sprint, slow walk, toggle crouch. Hold Z while crouched to creep more quietly. Hold Shift while crouched to sprint low at a cost of stamina and noise. |
-| Space | Jump, vault a fence, climb a parked vehicle or a clear solid surface up to 1.25 m high. Dodge while guarding. |
+| Space | Jump, vault a fence, climb a parked vehicle or a clear solid surface up to 1.25 m high. Dodge while guarding. In water, release movement and tap Space to face a checked bank. |
 | Backquote, double-tap a direction | Dodge |
 | Backslash, middle mouse | Shove without a ranged item |
 | Right mouse or Y, V | With a ranged item, tap to toggle first person or hold for shoulder view. Otherwise hold right mouse or press Y to toggle guard. V changes shoulders. |
@@ -131,7 +150,7 @@ In **J → Skills**, open the XP line to see what the next level changes. **J �
 | U | Toggle noclip flight or land |
 | Esc | Back or pause |
 
-For vehicle controls, see [driving and repairs](Driving.md), [riding a bike](Driving.md#riding-motorbikes-and-bicycles) and [flying a plane](#fly-an-aircraft).
+For vehicle controls, see [driving and repairs](Driving.md), [riding a bike](Driving.md#riding-motorbikes-and-bicycles), [mounted weapons](#mounted-weapons), [flying a helicopter](#fly-the-kestrel) and [flying a plane](#fly-an-aircraft).
 
 ## First expedition
 
@@ -142,6 +161,90 @@ Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, 
 - **Survival** follows a supply trail to a damaged radio relay. Pick up the marked supplies, restore the signal, defend the relay and follow the voice on the other end. Search buildings for equipment and materials. Carrying weight, exposure, thirst, hunger, energy, bleeding and infection affect the journey. After travelling over 2 km from the current signal, open **J**. **Locate signal** shows the original destination in the atlas. **Tune local relay** chooses a nearby mast until you activate one. It keeps your items and leaves already searched supplies behind. **J** lists nearby supplies you dropped or stored. If the marked cache runs out, follow the objective to the mast. Press **E** to open its service panel, then **E** again to start the broadcast. The spares stay at that mast.
 - **Horde** starts with up to 250 infected in pursuit and equipment ready. Each infected gets its own pursuit speed between 20% and 99% of your healthy sprint (1.14–5.63 m/s). It keeps that pace after dark and across saves. Fatigue and injuries can cost you the lead. Clear the streets and start the next round. Fallen supplies last through the following round. If your starting point has no reachable opponents, the game looks for a dry street in the same world before the round begins. Moving during a round preserves the number of surviving opponents. The counter shows this round’s defeats.
 - **Exploration** lets you walk, swim and drive without infected or lethal survival needs. Open the world atlas to travel. Try [the pickup in Wrenwall](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) or [the vault beside Kirkbridge Close](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3721037.3055&y=8773145.3245&z=17) on a running local server.
+
+### Playing a Horde set
+
+For a civilian start, choose **New game → Horde → Horde pace**. **Practice** caps each round at 40 infected and runs at three quarters speed. **Build up** starts at 25, adds 25 each round and resets after the tenth round. **Standard** starts at up to 250. Both Glenfield starts use Standard. Tight spaces can admit fewer.
+
+Clear ten rounds to finish a set. Each cleared round banks one point per infected. Choose **Next horde** for a standard round or choose a challenge to start it straight away. Each challenge doubles the round’s points if you meet the bonus target. Missing the bonus still lets you clear the round.
+
+- **Hold the line** · Stay inside the dashed circle.
+- **Beat the clock** · Watch your back for a column and finish before time runs out.
+- **Streak** · Chain takedowns within three seconds of each other.
+- **Courier** · Choose **Stay here**, get onto a clear street on foot, then open **Esc → Round results & next horde**. Reach the marked dispatch and return. Stay within 2.25 m of each stop for one game second. Finish the trip before the last kill. Clear the wave for bonus ammunition and double points. Moving to a new town or enabling noclip abandons an unfinished delivery.
+
+If the last few infected scatter, follow the compass bearing and check the floor cue. Open the round history to compare when you first came under attack, the health left at the clear and how long the last group took.
+
+Targets get harder through the set. **Stay here** gives you time to prepare. Return through **Esc → Round results & next horde**. After ten clears, you can keep playing or open **Replay the opening** and choose **Save and replay** to keep the winner and compete against its score in a fresh slot. Replay needs a known starting point and a safe seat.
+
+### Glenfield in Horde mode
+
+In a solo game choose **New game → Horde**. Under **Glenfield · 250 infected**, choose **[MX-4 Sentinel](http://127.0.0.1:4173/?visit=sentinel-horde&survivor=choose)** to start at the wheel on the motor pool lane or **[Kestrel gunship](http://127.0.0.1:4173/?visit=gunship-horde&survivor=choose)** to hover above the helipad. The links open the same choices on [a local server](../README.md#run-locally).
+
+The first round brings **250 infected**, including **62 heavy guards**. Press **Y** to track a target, then hold the left mouse button to fire. If the crowd moves below the gun, hold **S** briefly to reverse or fly backwards. The [weapon display](#mounted-weapons) shows how many infected remain.
+
+Clear them all to see your time. Choose **Stay here** to explore or **Next horde** to call in another wave. If you’re still driving the MX-4 or piloting the Kestrel, **Next horde** refills that vehicle’s gun and explosives and clears its heat and cooldowns. Parked vehicles keep their remaining supplies. You can save mid-round and return to the same attackers and ammunition.
+
+### Military bases
+
+Press **M**, choose **Military areas** in the place list, then **Find Command within 80 km**. On a small screen, open **Find** first. The map previews the closest confirmed Command post to your survivor. Choose **Inspect** for the site name and facilities, or **Pin place** to replace your waypoint. You can still select other loaded posts such as Airlift or the Motor Pool directly from the list.
+
+To search from a different location, press **N → Places → Nearby → Military areas**. Move the World atlas to the area you want to search, set the radius to **80 km**, select a result and choose **Set waypoint**. In Exploration you can also use **Travel to centre**. Atlas results mark the outer military area. The local map checks where buildings could actually be placed.
+
+Choose **New game → Military base**, pick an entry point and press **Start game**. Each starts a new Survival run at Halcyon’s Glenfield Military Area. With [the local server](../README.md#run-locally) running you can open any of them directly.
+
+- **[Command](http://127.0.0.1:4173/?visit=military&survivor=choose)** starts at the south gate. Follow the objective to the black case in bunker 00, then look for the B-40 lift on the right.
+- **[Airlift](http://127.0.0.1:4173/?visit=airlift&survivor=choose)** puts you beside a [Kestrel UH-7](#fly-the-kestrel). Press **E** and hold **Space** to climb.
+- **[Motor pool](http://127.0.0.1:4173/?visit=motorpool&survivor=choose)** starts by the cab of an [MX-6 troop truck](Driving.md#military-vehicles). Press **E** to board and **W** to pull away.
+- **[Sentinel horde](http://127.0.0.1:4173/?visit=sentinel&survivor=choose)** puts you at the wheel of an MX-4 as 32 infected charge down the motor pool lane.
+- **[Gunship horde](http://127.0.0.1:4173/?visit=gunship&survivor=choose)** starts you hovering over the helipad with 36 infected approaching the crossing.
+
+These two Survival encounters scale with **Infected presence**. The counts above assume 100%. Keep infected enabled to play. After the fight you can keep exploring Glenfield. For a timed round, choose [Horde mode](#glenfield-in-horde-mode).
+
+Press **M** for the field map. Follow the striped service roads or look for gaps in the outer wire. The stock belongs to the physical case. Taking it empties it for everyone in a shared world. In browser-hosted co-op, stay within 96 m of the host to claim the command case or the B-40 reserves.
+
+| Code | Where to search |
+| --- | --- |
+| **00 Command** | Pass between the open blast doors. The black case with gold chevrons sits in front of six monitors. The side door behind the bunks provides a second way out. |
+| **01 Airlift** | Check the arched hangar and freight yard. The helipad has a Kestrel and a medical cache. |
+| **02 Field Hospital** | Look for red cases under the canvas crosses and a weapon case by the helicopter. |
+| **03 Barracks** | Check the tent aisles, signals building and freight containers. |
+| **04 Motor Pool** | Check the hangar and cargo stacks for ammunition and equipment. The four marked service bays offer fuel and repairs. |
+| **05 Signals** and **06 Supply** | On the outer approaches, use the radio dishes and stacked cargo as landmarks. Each post has weapons, field kit, medical supplies and rations. |
+
+**Watch the armour.** Heavy weapons specialists wear broad plates and goggles. Bomb disposal guards have deep visors and padded limbs. Armoured combat engineers carry twin air cylinders behind a blast suit. These three outfits withstand five times the damage of an equivalent unarmoured infected. Headshots still help. Ordinary soldiers and spare vests carry no extra resistance.
+
+**Make room for the prize.** Open **Tab → Vicinity** and use **Wear set** before **Take all**. The supplied rucksack expands your carrying capacity. The command case contains heavy plate, a heavy helmet, a rucksack, two thermal field rations, medical supplies, 240 rounds and one of four weapons. The draw can give you an M134 Minigun, FGM-148 Javelin, Mk 19 or M2 Browning. Other cases carry service, precision and support weapons, armour, clean water, stew, porridge and medical kits. Open hangars, tent interiors, offices and the bunker shelter you from rain and snow. The yards remain exposed.
+
+#### Mounted weapons
+
+Drive an MX-4 or pilot either Kestrel. Fire in chase view or press **Y** to follow a visible infected through the gunner sight. After a kill, the sight looks for the next target. The MX-4 turret turns a full circle. In the Kestrel, turn with **A/D** to bring a group behind you into view.
+
+| Default control | Action |
+| --- | --- |
+| **Y** | Enter or leave the gunner sight |
+| Mouse or arrow keys in the sight | Aim manually. In the Kestrel, keep flying with the keyboard. |
+| **Home** | Resume tracking or select the next visible infected |
+| **Page Up** | Switch between 1.5× and 3× magnification |
+| Left mouse button or **Enter** | Hold to fire the MX-4 cannon or the Kestrel rotary gun. Release between bursts to cool it. |
+| Middle mouse button or **Backslash** | Launch a grenade or rocket. Right-click also works in the sight. |
+| **End** | Rearm from your pack while stopped on the ground |
+
+The bar under the gun shows heat. When **Cooling** appears, wait for the gun to cool or switch to explosives. The bar under the grenade or rocket count fills when the next shot is ready. Aim at an infected or the ground beyond the vehicle. Explosives stay in the rack if the impact would be too close. Walls and roofs can shield a group from the blast.
+
+Each MX-4 starts with **480 rounds and 10 grenades**. Each Kestrel carries **900 rounds and 14 rockets**. Reloading draws from spare rounds in your ammo pouch and leaves loaded magazines alone. The MX-4 takes rifle grenades or Orchard grenades. The Kestrel takes anti-tank rockets. Switching vehicles or reloading a save preserves the ammunition left in each one.
+
+For a refill, search the **hangar armouries** at Command, Airlift and the Motor Pool or the **helipad armoury** at the Field Hospital. Each carries 192 rounds and three Orchard grenades. All three hangars also have three rifle grenades. Airlift and the Field Hospital each have three anti-tank rockets. Take the supplies into your pack, get back in and press **End** before moving off.
+
+#### The B-40 command reserve
+
+Inside **00 Command**, face the blue lift doors on the right wall and press **E**. The lift descends 40 m. Check the directory at the landing. Each new run changes the outer walls as well as the rooms. You might find an L or T, twin or offset wings, a horseshoe, three wings off one spine, a loop around solid rock or a columned concourse. Wing lengths, room sizes and door positions vary. The lift stays directly below Command. Returning to your run keeps the layout and the supplies you left behind.
+
+**A · Personnel** serves the clinic, mess and barracks. Cross to **B · Logistics** for the workshop, generator and guarded stores. Every room opens onto a hall. You can reach the vault without passing through another room.
+
+Press **M** for the floor plan. Select any room on the plan to zoom in. The numbered list tracks the marked cases. The **Clinic** has medicine and water. The **Generator** room holds field supplies. Look for a sealed armoury in the **Quartermaster** room and another inside the **Vault**. Search both vault cases for rare weapons, three trauma capsules and five thermal field rations. Look for a loose ventilation panel in a service room to find the sixth case.
+
+Keep enough medicine for the return trip. Follow the blue arrows or choose **Show lift route** on the floor plan to trace a path back on your minimap. Face the call panel and press **E** to return to Command.
 
 ### Raiders and getaway drivers
 
@@ -158,7 +261,7 @@ In a solo game choose **New game → Raider house** or **Getaway**. These are tw
 
 **Fight the crew.** Watch for a flinch or a pause to reload. A close shotgun blast can take off an arm or leg. A guard with one arm can still shoot and a limping guard can still follow. Gunfire draws infected, which can force the scouts to retreat. Search each body with **E**. Look for the chief’s weapon and armour or a rucksack, and for serum on a medic. If you leave gear behind, look for a bag at the same spot after the body disappears.
 
-A getaway is rare. It needs time on the streets, a clear approach and enough infected to give chase. If you shoot the driver through the glass, the car can coast beyond the body. A driver pulled out alive tries to escape on foot. Both can leave a weapon, ammunition and road supplies. [Driving and vehicle recovery](Driving.md#the-streets-after-the-outbreak) work as usual once you take the wheel.
+A getaway is rare. It needs time on the streets, a populated district, a clear approach and enough infected to give chase. If you shoot the driver through the glass, the car can coast beyond the body. A driver pulled out alive tries to escape on foot. Both can leave a weapon, ammunition and road supplies. [Driving and vehicle recovery](Driving.md#the-streets-after-the-outbreak) work as usual once you take the wheel.
 
 ### First broadcast in Wrenwall
 
@@ -190,7 +293,9 @@ You can take **one supply a day** in total. You can still choose the usual item 
 
 A companion can travel with you, wait, carry 12 kg, fight nearby infected and ride in the passenger seat. Give them a bandage if they go down. Recover their pack to unlock supplies once a day. A companion waiting at a location stays there when you travel. A follower needs to be close to join a trip. If they get separated, go back and check for closed doors.
 
-If you lose sight of a follower, open **Crew**. **Find a meeting point** checks loaded ground for a dry path to speaking distance. A closed gate or a stretch of water can stop the path at the last clear approach. Open the gate or find a crossing and check again. On stairs, return to the same landing. **Locate** always marks their actual position.
+If you get separated, open **J → Crew**. Choose **Find a meeting point · Halfway** or **Meet at camp**. Check your path (solid) and your companion’s path (dashed) before you **Agree to meet**. The sketch faces north outdoors. On stairs, it shows the floors from the side. The ring marks the shared landing. **Trace my walk** replaces your waypoint with directions. **Locate** marks your companion’s actual position.
+
+If a door closes or danger gets too close, check on your companion and choose **Check the path again**. If you can’t reach the same spot, use **Find a dry approach**, open the gate or find a crossing. At the meeting, press **E** to talk and decide whether to **Walk on together** or **Keep watch here**. Setting a new watch replaces the previous one.
 
 A ticket warns you when a follower cannot board with you. Choose **Find** to regroup, or **Travel alone…** and **Leave them waiting** to go on without them. Return to their marker and ask them to follow again. They keep their injuries and pack.
 
@@ -200,15 +305,73 @@ Try [meeting Ari on the Rye seed](http://127.0.0.1:4173/#seed=Rye&x=-3959355.630
 
 ![Ari outside a shop in the Rye world](screens/ari.jpg)
 
+### Compare two photographs
+
+Press **K** beside a vehicle or your companion. Under **Compose → Frame**, try **Fit again** or change sides. **Profile** shows a vehicle from the side. Walls and nearby objects can limit the view. Hold angle **A**, change the light or move the camera, then hold **B**. Choose **Split A/B** and drag the dividing line or use the slider. **H** hides the controls. **Save photo** exports the current picture without the guides or the comparison.
+
+With a camera in your pack, add a title and **Keep print**. Find it under **J → Album**. Return to the same spot and use **K → Compose → Local prints** to **Load angle** or **Try light**. After a reload, the comparison uses the smaller album picture. A print remembers its composition. A moving subject can leave the frame.
+
+### First light
+
+Finish **The last round** by calling the shelter or delivering a meal. Talk to your companion again. Nell has water, Lev has blankets and Kit has a field kitchen. Each needs help finding the way in. Open **J → Crew** to see who is still waiting and pin the next stop. Choose a method for each driver.
+
+- **Place a route lamp** · Reach the crossing together. Stand within 3.5 m on the same side, face clear ground and crouch with **C**. The shelter provides the lamp. Taking too long prompts a call that can draw infected.
+- **Guide by radio here** · Stay together on foot within 6 m of the post. Keep the bearing inside the green compass brackets while the bar fills. Looking away pauses the signal. Listen for the two pulses.
+
+Talk to your companion to change plans if a crossing is blocked. The earlier shelter call saves two seconds on each radio fix. A meal buys ten extra seconds before a late call. Mixing the two methods gives a different ending. The extra supply joins your companion’s daily choices. You can still take just one item each day.
+
+You can ask for **one favour** across all three drivers. A guide can find a shorter walk when one is available. A harbour hand can cover the second radio pulse if asked before halfway. A mechanic can brace an aerial, widening its angle while you stay crouched and still.
+
+### The return ticket
+
+After the third cart, open **J → Crew**. Each driver has a message. Talk to your companion and choose one. You can sign for it in either of two ways.
+
+- **Two tickets home** · Take a scheduled passenger service together. The first completed leg is printed on the ticket. You can transfer again before asking for a handover. Walk to the meeting point together, then talk to sign.
+- **The street answers** · Ask for a nearby crossing. Stand still together within 5 m for eight seconds, then talk to sign. The first signal can attract infected. Move a blocked post without losing your progress.
+
+Your companion remembers a watch location, past journeys, supplies and reunions. Read the completed reply in Crew.
+
+### Relief posts
+
+In Survival, stand outdoors, face a clear patch of dry ground and choose **J → Posts**. Confirm to raise the home pennant just ahead on the right. Face the pouch and press **E** to open it again. **M → Home and crew** lists your home and the three most recent road posts.
+
+Each handover offers a choice. Supply one listed bundle at a post, or carry the dispatch across the dashed gold ring on the map. Walk, drive or ride in any direction. Get out on dry ground and select **J → Posts** to sign at an existing post or raise another one. The distance is measured between pennants. Turn away from the centre to put the new post outside the ring.
+
+For a difficult verge, use **Find clear ground**. **Face this spot** turns you towards a suitable site within reach. **Guide me there** marks a longer walk. Follow the trail, then open **Posts** again to check the site and raise the pennant. The map keeps your previous pin in **Return trips**.
+
+| Choice | Pay | Time |
+| --- | --- | --- |
+| Supply a bundle | 2 stamps | 10 minutes |
+| Work in the yard from the fourth handover | 1 stamp | 55 minutes with raw materials, 15 with a finished piece |
+| Deliver within three game hours | 2 stamps | 5 minutes to collect, 5 minutes to sign |
+| Deliver later | 1 stamp | The dispatch stays in your book |
+| Cover a shift after missing a day | No stamps | 60 minutes |
+
+The next handover opens at midnight or six hours after the previous one, whichever comes later. The request waits for you. If you get stranded, **Withdraw dispatch** leaves the request open. On clear ground away from other posts, use **Move home post here**. The move takes 20 minutes. Your stamps, letters and road posts stay with you.
+
+After three signatures, **Posts → Yard** rotates between a pottery, rope walk, paving yard and glasshouse. Bring two measures of clay, rushes, gravel or sand, or the prepared piece on the slip. **Gather** spends ten minutes and the daily pick on this square. You keep the goods until you confirm the shift. The shift signs today's request. The crew sends the regular order for you. You can buy timber for a stamp at Stores.
+
+Spend stamps at **Stores** before you reach 12. New supplies unlock at 3, 7, 14 and 21 signatures. After each group of seven, check **Letters**. Help the high street, the ferry and the radio loft to earn all three illustrated cards. You can start another round after the 21st handover. The book keeps your last three completed cards, current progress, total signatures and distance.
+
+If a full pack leaves you hungry or thirsty, use **Posts → Stores** at a pennant. A mug of water or a bowl of beans costs one stamp. Eat or drink it there. You keep every item in your pack.
+
+### Planning the next twelve hours
+
+In Survival, choose **J → Condition → Plan the next 12 hours**. Compare staying where you are, going indoors and walking outdoors. The lines show health, warmth, water, food and energy. Check the first warning, see which food will spoil soon and use the shortcuts to open your pack or plan a fire.
+
+Each estimate uses the local weather and your current clothing. It assumes you stay awake without meals or treatment. A fight, a new shelter event or a change of location can alter the outcome. When you confirm a timed post job, check for a health warning first.
+
 ## Lanterns and night runners
 
 In Survival, dusk and dawn follow the sun at your location. **Nightfall in** under the compass counts down in minutes and seconds of play. The watch turns orange and sounds a bell at one minute, then tolls again with ten seconds left. The last five seconds tick down. At sunset, the watch switches to **Dawn in**. The clock pauses with a solo game. Travel, sleep and changing latitude can change the time left.
 
-**Sunset brings ten times the usual street population.** A busy neighbourhood can go from 20 to 200 infected. In smaller settlements each local spawn site draws up to nine extra visitors. Wilderness without spawn sites stays quiet. The infected need a clear, unlit approach beyond your view. Streets you cleared during the day can fill again after dusk. A visitor you kill stays dead for that night, even across midnight and reloads.
+**The busiest neighbourhoods can go from 20 to 200 infected at sunset.** Crowds gather around occupied streets and busy destinations. An isolated farmhouse draws far fewer visitors. Expect a few scattered wanderers in deep woods and open country. Arrivals need clear, dry ground out of sight, beyond the reach of camp lights. Streets you cleared during the day can fill again after dusk. A visitor you kill stays dead for that night, even across midnight and reloads.
+
+At speed, watch both verges. A loud engine can draw infected out of side streets and across your lane. Busy roads have more people along the shoulders than remote tracks. Slow down early if you need a clear stopping distance.
 
 At dawn the visitors leave once they lose interest and move out of sight. Anyone already chasing you can keep chasing. The next sunset brings a fresh group. Underground packs, relay reinforcements and challenge waves have their own counts.
 
-At night, infected react to sounds from 2.5 times as far away, keep searching for 2.5 times as long and recover between attacks 2.5 times as fast. The fastest fifth can outrun a healthy sprint. A closed door still breaks sight and a thick wall muffles your footsteps.
+At night, infected react to sounds from 2.5 times as far away, keep searching for 2.5 times as long and recover between attacks 2.5 times as fast. The fastest fifth can outrun a healthy sprint for a short chase. They start to tire after 80 metres of hard running and settle back to their usual pace by 140 metres. They recover while walking or standing. A closed door still breaks sight and a thick wall muffles your footsteps.
 
 ### Pack for the night
 
@@ -217,6 +380,12 @@ In a Survival game with infected, open **Tab → Find items → List → Night k
 Choose **Track shortages** to add the missing items or recipes to your shopping list. It keeps your other targets and any coins you set aside. Choose **Supply run** for places to search or **Shop route** for advertised stock within your budget. The list stays personal in co-op. Check the kit again when you move to a different building.
 
 **Through dawn** estimates how much food and water you'll need to stay above the recovery thresholds if you stay awake indoors. It counts only safe portions that keep until dawn and leaves ingredients for your other recipes. A salty snack can increase the water you need. Running or travelling in heat can cost more. Injuries and illness can still prevent healing.
+
+### Look through a closed door
+
+Stand still on the inside of a front door or flat entrance. If you can see the viewer and reach it, **Shift+L** or the **Peephole** button lets you look outside. Press **]** to select the door if a light switch is closer. Use the look keys, drag, or move the captured mouse to scan the edges. **Esc**, **Shift+L** or **Lower** brings you back.
+
+Time keeps running. A warning appears as the latch weakens. On the last hit, the door opens and the camera returns to your survivor. If boards block the viewer, stay in cover.
 
 ### Keep the entrance lit
 
@@ -228,7 +397,7 @@ For a path, make **three marker lamps** with one battery, one wire and one tape.
 
 During a power cut, open a refrigerator and fit one battery for **12 hours** of cooling. Or connect a **battery station** to power the lights, electric hobs and refrigerators on that floor for **24 hours**. Check electrical stores or build one at a workbench with three batteries, two electronic parts, two wires and scrap metal. Use **Tab → Battery station → Connect to floor** indoors. You can set it up in the last twelve hours before the outage and keep the full day of backup. Light switches still work. Use a watch lantern to keep new infected away.
 
-When infected are near, get indoors to sleep through the night. Close the front door and board any broken ground-floor windows. A nap outdoors can end abruptly at sunset. If an infected is within 15 metres, even a sealed building is too dangerous for sleep.
+You can stay up all night. To sleep when infected are nearby, get indoors. Close the front door and board any broken ground-floor windows. A nap outdoors can end abruptly at sunset. If an infected is within 15 metres, even a sealed building is too dangerous for sleep.
 
 ### Nightfall at 16 Crowood Place
 
@@ -242,6 +411,12 @@ Choose **New game → Nightfall → Start game**, or [open Nightfall on your loc
 At sunrise the radio objective returns. You can also leave the neighbourhood or set a waypoint to follow your own route.
 
 ## Pursuit and injuries
+
+**Watch the head before you run.** In Survival a distant figure or a shoulder in a doorway can draw a look. Back out of sight while it is still looking. Sprinting, carrying a light or standing in a lit room makes you easier to recognise. You can crouch behind low cover or approach quietly from behind. Brushing past at arm’s length can give you away.
+
+**Listen for the call.** Neighbours turn towards the caller. They still have to find you. A footstep through a doorway can draw one to the opening. Several clear steps in the same direction can lead it a little farther. Breaking sight and standing just around the first corner is risky. Keep moving quietly past a second corner or throw a noise lure with **Shift + G**.
+
+**Watch the hands.** A pursuer has to turn, set its feet and reach. Move sideways as the shoulders commit. A good sidestep can escape the swipe, but the next infected may already be winding up. Watch for heavy plate, a bomb suit or the combat engineer’s blast kit. These three full military outfits absorb four fifths of incoming damage. An ordinary uniform gives no such protection.
 
 [Break a pursuit](../README.md#infected-in-the-sandbox) by cutting sight, then moving quietly. Use a lure to move a group out of a room. For a fight on several floors, try [Stonview](http://127.0.0.1:4173/?visit=metro-siege) in Survival.
 
@@ -267,9 +442,13 @@ Search according to the job a place did before the outbreak. A bakery's cases ca
 
 **Looking for a first gun?** Check the wall near the front door inside ordinary homes. About one in twenty has a squat, dark green **Gun safe** with a brass dial and red seal. A crowded entry can push it farther into the room. Press **E** to search it. Take the pistol and the 6–10 rounds, then press **R** to reload. Look for a gold pistol icon once you’re inside. The safe needs no key. If several actions overlap, press **[** or **]** to select it. The Armoury lists the source and leaves the exact house for you to find.
 
-For a larger selection, look for a **Sporting arms rack** in a gun shop or a **Police equipment locker** at the station. Check the marked relay supplies early in Survival. Guarded underground response cases carry service weapons. The deepest **Armoury** cases can hold launchers from 32 m down. The lowest tier is at 40 m. Items you leave in a container stay there.
+For a larger selection, look for a **Sporting arms rack** in a gun shop or a **Police equipment locker** at the station. Check the marked relay supplies early in Survival. Guarded underground response cases carry service weapons. The deepest **Armoury** cases can hold launchers from 32 m down. The lowest underground tier is at 40 m. One [military command reserve](#military-bases) per surface installation also carries a deep or bottom-tier weapon. Items you leave in a container stay there.
 
 ## First aid
+
+An inward arrow marks the direction of a recent blow. A shield marks a block or parry. The side follows your view as you turn. It stays at the point of contact if the attacker moves. The card shows what you lost and suggests a response. Open **J → Condition → Last hit** within 45 seconds of game time to check again. You can review a dressing or a cloth wrap recipe before deciding whether to use it. **Esc** returns to the entry.
+
+Under **Settings → Incoming hits**, choose **Text only** to remove the arrows or **Off** to hide the cue. **Sound direction → Hidden** also hides directions on the card.
 
 Open **J → Condition** to see which injuries affect your stride, crafting or stamina. Each injured area offers a supply from your pack. If you’re bleeding, the journal favours a dressing. Once bleeding stops, it offers a matching support first. Applying a wrist splint only affects the hands, even if your legs are worse. Using a general dressing straight from the pack treats your most serious injury.
 
@@ -296,6 +475,8 @@ Tap **Y** or the right mouse button for first person. Hold for shoulder aim or t
 Hold **Shift** while aiming through any sight or over your shoulder to stop sway for up to eight seconds. Each second costs half a point of energy. Watch the eight segments above your ammo and the energy percentage alongside them. Release **Shift** early and the breath meter starts refilling right away. If you use the full eight seconds, release **Shift** and wait 3.5 seconds before holding again.
 
 ## Pockets and looting
+
+Search a bedroom wardrobe to see what the residents left behind. Compare an item with the one you have on. **Wear** takes one piece, puts it on and keeps your previous garment in your pack if everything fits. The shelves and hangers show what remains.
 
 Press **Tab → Find items** to search by name, use, outfit or workplace. Try **chef outfit** for the toque, jacket, trousers and clogs. Select a piece to see the rest of the set and how many you’re carrying. Search a restaurant kitchen for a clean uniform or take the clothes from a fallen chef.
 
@@ -394,6 +575,12 @@ Choose **Full set** on a piece that belongs to a matching outfit. A choice marke
 - Choose **Unpick** on an eligible spare. Check which print you selected and what you will recover. **Unpick one** takes that garment apart permanently and keeps the worn copy.
 - Use **J → Condition** for clothing care. Dirt, moisture and wear weaken clothing bonuses. Wash with soap and clean water, dry indoors or by a fire and mend with twine and cloth or linen. Copies of the same type share their condition.
 
+### Gold corners
+
+Look for a gold fold on a ground-floor picture. A painting, medical cross or chalk menu can carry one. Face it up close and press **E**, or open **J → Finds → Gold corners**. Read the slip, choose **Map door** and use the directions from the doorway to find its match. Some pictures have a second slip under the same fold.
+
+Compare the two slips back at the first picture. Choose an answer in the journal, or cycle with **[** and **]** and press **E**. A wrong guess adds a hint. Solving helps mood and stress. If the slips came from different buildings, return to the second picture for a rubbing, the last line and skill practice. The story index gives a hint for each of the twenty stories.
+
 ## Shopping and making a home
 
 A library card, note or travel paper left in a book exchange, tape exchange or steamer trunk adds a journal entry when you take it. Returning the same paper to storage does not create another lead.
@@ -426,6 +613,18 @@ Walk up to a laid table. A camera beside a road map, a loaf by a set of scales o
 - **Comfort**. Carry a pocket watch and set an alarm to finish a rest early. Wear a wool scarf with a coat, use perfume or flowers for a lift, or play a cassette. A sewing tin can become twine or go into a scarf. A clinic tin unpacks into two bandages and pain relief.
 - **Breakdowns**. A workshop wrench and one scrap can recover up to 14 points of condition on a stationary vehicle, up to 65%. The wrench stays in the pack. A repair kit can restore the remaining condition.
 
+### Planning a work order
+
+Press **B** and search for **Twine**. Use **+** to plan two batches and compare the total required materials with the contents of your bag. **Other methods** compares ingredients, lessons and equipment. Open a missing ingredient for the recipe that covers the shortfall.
+
+Check **Work order** before pinning a quantity. The list includes parts you can make and shares supplies across jobs. Check the next step for its impact on weight and pocket space. Pinning spends nothing. Making a batch updates the amount left to do.
+
+### A bakery breakfast
+
+Look for the glass pastry case. Press **E** to read **House recipes** and pick a dish. The menu can point you to the deck oven and ingredients you have already seen on this floor. Look behind the counter for a kneading bench. Where there is a deck oven, use it to cook if the power is on.
+
+Open the brass **Bread box** beside a fitted display to put out a loaf, a bite and a drink. Check how long each one will keep. Take them out again before leaving. A full tray is an easy way to see what you have prepared for the road.
+
 ### Cooking before food spoils
 
 Select a stack in **Tab** to check the dates. If you have four portions of milk and only one expires tonight, the other three keep their own dates. Eating, cooking, selling and moving part of a stack all use the oldest portions first.
@@ -452,6 +651,14 @@ Look for coloured fruit on bushes. Cold ground can grow cloudberries, while warm
 
 Tree searches always yield wood. Under a pine you might also find kernels. Look under date and coconut palms for their fruit. Piles of fallen wood can hide mushrooms and bait. Street pallets give timber once. In freight yards look for cable reels for wire and lumber stacks for building supplies.
 
+### Finding a bank
+
+In water, release the direction keys and tap **Space**. Hold **W** to follow the suggested heading under your own power. Release it to stop stroking. Looking away, stepping sideways or pressing Jump again gives you back the heading. The current can still carry you.
+
+For a choice of landings, open **J → Condition**. The arrow can point upstream of the destination to allow for drift. The guide checks nearby loaded ground, the slope, clearance and footing. A wet leg leads to shallower water or back towards where you entered. Check again at the end of that leg. Keep an eye on warmth while you swim.
+
+In the canal quarter, yellow ladders lead up the brick quays. The guide stops at the rungs. Release **W**, then tap **Space** again to climb. On a touch screen, lift your finger from **Hold to swim** and tap **Climb ladder**. You need 18 stamina. If the landing becomes blocked you will climb back down. Stop and look for another exit.
+
 ## Interiors, weather and shelter
 
 To report a map issue, press **M** and choose **Copy view**, or press **V** in noclip. Review the link and choose **Copy link**. A local file shares just the fragment so the path stays private. The link carries the exact seed, camera position, direction, field of view, game time and weather. Paste it into New game to inspect the same place in Exploration. It omits survivors, altered scenery, inventory and saved progress.
@@ -474,9 +681,28 @@ Close doors, board them up and build walls, stashes, bedrolls, campfires, rain c
 
 Select a camp item in **Tab** or its action bar slot to preview it. The outline follows the exact footprint. Walk or look around to move it, press **R** or **Shift+R** to turn it 15° and read the prompt for any obstacle. Door boards follow the closed door you aim at. Confirm with **E**, **Enter** or a click. **Esc**, **Tab** or right click cancels and keeps the item. The game checks the spot again before spending anything.
 
-Face a camp object on the same floor. **E** recovers a wall, door boards or a hindrance mat. **Shift+E** packs an empty crate, cold campfire, unclaimed bedroll or emptied barrel. Bottle full litres first. Packing drains the last fraction. A planted plot and a bedroll anchoring a shelter stay in place. If your pack is full, the object stays where it is.
+### The camp workbench
+
+**Harvest to crate** sends the entire crop and any seed packet to a numbered storage crate. Stand within reach of both the bed and the crate with a clear path to each. The bench shows what went in and when the oldest food expires. **Harvest to pack** and **E** at the bed use your backpack. If the harvest needs extra pockets or weight allowance, it stays on the plant.
+
+In Survival, open **J → Shelter → Camp workbench**. In Exploration and Horde, use **J → Camp** near your kit. Select an object to see its condition, contents and distance. Stand close on the same floor to work on it.
+
+Outdoors in solo Survival, select a packed kit under **Find a campsite**. The sketch shows where to stand and which way to face. On a hillside, a bedroll may fit across the slope. Follow **Guide me there** if you need to move, open the workbench again and choose **Preview on the ground**. Press **E** to place the kit. You can press **J** from a blocked preview to look for a better site.
+
+- **Move intact** lets you shift a full crate or rain collector up to three metres along a clear path. Check the stamina cost and irrigation preview. Press **R** to rotate, **E** to place or **Esc** to cancel. Food keeps its age. A planted plot or bedroll anchoring a shelter stays put.
+- **Repairs** use timber for slats or wire for a damaged mat. Rivet a repaired defence with scrap metal to reinforce it. Dismantling a badly damaged defence returns parts.
+- **Fire and water** let you fill bottles from a barrel, feed the fire or put it out before a move. A packed cold ring needs one timber to burn for seven hours. In **Shelter watch**, a reachable barrel can supply one litre to fight a shelter fire.
+- **Drying rack** appears when you select the campfire. Stand where you can reach both the fire and a ripe plot or a crate. Choose one or two trays from that source, or use your pack. A harvest puts the spare produce and seeds in your pack. Start with two apples for one serving of rings, two greens for crisp leaves, or one river fish and herbs for river flakes. The oldest usable ingredients go first.
+
+The rack uses the fire you already have. Each batch takes 90–150 game minutes. You can leave, sleep or save. Putting out the fire pauses the rack. Relight it to finish. Look for curled leaves and amber fruit, or check the remaining time in the workbench. Collect the batch once, even after the fire goes cold. Put it in your pack or a nearby crate before moving the fire. Dried food keeps on the road and makes you thirsty.
+
+On a steep hillside, a campsite or post sketch may lead you across the slope. Follow the bends and check the ground again at the dot. Saving halfway preserves the target. When you return, the guide checks the walk again from your new position.
+
+To recover an intact wall, door boards or mat, face it and press **E**. **Shift+E** packs an empty crate, cold campfire, unclaimed bedroll or emptied barrel. Bottle full litres first. Packing drains the last fraction.
 
 Walls and floors block heat and cooking. To use a fire, stand within five metres with a clear path to the flame. A mat catches feet on its own surface. An infected on the other side of a solid wall or on the next floor cannot strike a barricade through it.
+
+**Sleep is optional.** Staying awake never drains energy. Walking or standing with your weapon lowered restores six energy points per game hour up to 90%. Travel also restores energy. Sitting, sleep and certain foods or drinks can raise it to 100%. Aiming, sprinting and hard pedalling pause this recovery. Holding your breath, winding a generator, training and smoke still cost energy.
 
 Beds and bedrolls allow up to four hours of sleep. A seated rest lasts up to 30 minutes. Hunger and thirst pause while you sleep. Eat or drink before resting if either meter is at 12% or below. Cold or infection can still wake you early. The journal records why you woke. At rest while awake, food drops by about 0.46 percentage points per game hour and water by 0.61. Exertion and hot weather increase consumption. Fishing and travel also advance the clock. A fatal trip ends at the departure point. Fishing uses bait when you cast and awards a catch only if you survive.
 
@@ -514,6 +740,46 @@ In **Postcards → Outer Isles → Rime ice → The high table**, you start on t
 
 An injured cow can scatter a herd. A fallen cow leaves two raw steaks. Cook them with potatoes and carrots for Sunday dinner. Sheep and cattle remember injuries for the day. Uncollected food can spoil while you're away.
 
+### Reading the ground
+
+Crouch with **C** near an animal trail. A fresh print can tell you the species, the direction it took and whether it fled. Rain, thaw and tides can erase the trail. Compare prints under **J → Wildlife**.
+
+Look for a cluster of golden caps or reeds on a riverbank. Walk to within 2.6 m on dry ground and check **J → Trades** for the harvest. Gathering takes ten minutes and uses the same daily choice as collecting materials in that 128 m square. Try another square or return the next day. Patches change with habitat, season and weather.
+
+## Roadside recovery
+
+For a disabled or empty car, stop, get out and open storage beside it. **Save return** remembers this vehicle while you look for parts, a stocked pump or a fuel donor. Inspect the route on the map before setting out. The distance to a lead is a straight line.
+
+Open **O → Roadside → Plan recovery walk** to check the walking distance, your pack load and the noise each job will make. Previewing a walk leaves your map pin alone. In solo play you can guide all the stops, or walk to just the first one. A linked guide moves the pin when you finish each job. It never spends your supplies. On a dedicated host, save your return first and plan each leg separately.
+
+The sketch shows the white starting point, the first walk in gold and later walks as dashed lines. It checks loaded ground and looks for a place to stand within reach. Each search covers up to 180 m. A wall, water or moving traffic can block an approach. If the way changes, open **J → Cars → Plan recovery walk** at your new position.
+
+1. At an untouched wreck, **Strip for 3 scrap + 1 wire** uses up its spare wheel.
+2. At a parked petrol vehicle, **Fill 1 L reserve tin** costs one scrap and draws exactly one litre. Leave at least half a litre in the donor. An electric bike needs a cell.
+3. Choose **Return to vehicle** and walk back. **Restore to 12%** uses two scrap and one wire to get a disabled vehicle moving. Choose **Add 1 L** if the tank is empty. Look for a proper repair kit.
+
+The work takes a few seconds and can attract infected. Choose **Quiet** to work more slowly and make less noise. Moving away or taking a hit interrupts the job. Roadside work is available in solo play and on a dedicated host.
+
+### Petrol station parts counters
+
+Choose **Check nearby counters** on a recovery walk to see whether you can get everything at a local service station. You can also search for repairs on the map. Walk up to a public pump and press **E**. Check what the exchange costs before collecting each order. The two sides of a station share their repair cases. Every order uses one case. A fuel can uses 44% of a tank from the separate fuel supply.
+
+| Bring in your pack | Collect |
+| --- | --- |
+| 1 spare cloth | 2 scrap metal and 1 wire for a field repair |
+| 1 scrap metal and 1 duct tape | Vehicle repair kit |
+| 1 wire | Spare wheel |
+| 1 scrap metal and 1 wire | Scissor jack |
+| Electronic parts × 1 and wire × 1 | Battery for an electric bike |
+
+When the order covers your breakdown, choose **Walk back** on the receipt. Open storage beside the vehicle to use the supplies. For an electric bike, use **Fit battery** in its luggage.
+
+### Parked bikes
+
+Hitting an unattended bike can tip it onto its side and send it sliding away. An off-centre hit turns the frame. A loaded motorbike takes more speed out of a car than a bicycle. A sidecar stays upright and can pin a bumper against a wall.
+
+Wait for the slide to finish. Use **E** to lift and ride a working bike. To move it on foot instead, press **Shift+E** and wait for **Park bike**. Use **W** or **S** to wheel it, **A** or **D** to steer and **E** to park. This also works with an empty tank or a disabled engine. A heavy bike takes more effort uphill. Leave room for the handlebars to turn. Step clear of passing traffic.
+
 ## Road tapes
 
 Look in car boots, on Night Owl Radio shelves and at tape exchanges outside homes. Each painted sleeve holds one of nine instrumentals. Pick a tape in the inventory or open **Shift+J**. You can play it on foot. In a car, the stereo also plays any tapes stored in that particular boot. Carry a favourite in your pack if you want to keep listening when you get out.
@@ -521,6 +787,15 @@ Look in car boots, on Night Owl Radio shelves and at tape exchanges outside home
 The journal remembers sleeves you found, even when the recording is back at camp. Move the position slider to seek. Choose **Repeat off** to stop after the final tape in your current collection, **Repeat all** to wrap or **Repeat track** for a single recording. The deck has its own level and follows the Music setting. The pause menu suspends playback. Saves include the recording, position, volume and repeat mode.
 
 The pieces, credited to fictional in-world bands, were arranged and mixed for the game. Instrument samples are from the [Versilian Community Sample Library](https://versilian-studios.com/vcsl/) and [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE). The game includes the finished MP3s. No network access, Python or audio tools are needed to play. For the optional score build, install Python with NumPy, SciPy, SoundFile and imageio-ffmpeg. Run `python tools/audio/instruments.py .cache/samples` to download the pinned CC0 takes, then `python tools/audio/tapes.py .cache/samples assets/audio/tapes` to render all nine tracks. Append a zero-based track number to render just that track.
+
+## Fly the Kestrel
+
+Look for a **Kestrel UH-7** on a pad at **01 Airlift** or **02 Field Hospital**. For a first flight choose [the Airlift start](#military-bases). Both helicopters carry a [rotary gun and rocket pods](#mounted-weapons).
+
+1. Face the cabin and press **E** to board. Hold **Space** while the rotor spins up. Climb straight above the tower and its aerials before turning.
+2. Hold **W** to fly forwards or **S** to back up. Turn with **A/D**. Use **Space/C** to climb or descend. **R** centres the mouse controls and camera. **V** switches between nose and chase views.
+3. Above a clear patch of level, dry ground, hold **Z** to brake to a hover. Leave room for the tail and the full rotor disc. Use **C** for a manual descent, or release the controls and tap **T** for landing assist. Steering or pressing **T** again cancels the assist.
+4. Below 45 m the **Below** indicator checks the ground under the rotor and estimates braking distance. Stop over clear ground. If the display warns of water, a slope or an obstruction, climb and try another spot. After touchdown press **E** to get out.
 
 ## Fly an aircraft
 
@@ -588,3 +863,9 @@ If a bridge has moved, leave **Find a dry bank** checked to start on a bank with
 If a new wall traps your car or attached caravan, or the bridge under it is gone, the game checks for a clear lane within 48 metres. It keeps the passenger and the caravan with you. Parked vehicles and bicycles stay where they were.
 
 If the game cannot place you safely, it stops loading the copy. You can still open the original save in its matching game version.
+
+### Recovery and replay
+
+Open **Saved games** and check the local checkpoint date. If the current copy is unreadable, an earlier verified checkpoint may be available. A stopped session can also offer **Review earlier checkpoint**. Open it as a separate copy and check the date before continuing. Keep a portable backup with **Esc → Export save**.
+
+Death ends that local survivor and its recovery checkpoint. **Replay start** repeats a known opening in a fresh slot, with the original settings, outfit and starting supplies. **New survivor** rolls a new settlement. Older saves without a known opening offer the new settlement only. A separately exported file stays separate.

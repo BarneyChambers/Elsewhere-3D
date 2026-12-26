@@ -107,28 +107,33 @@ function section(p,side,crank){
     if(a===profile.at)return profile.pose
     const c=Math.cos(a),s=Math.sin(a)
     let slope=0,lo=-.166,hi=.166
-    let h,active
+    let h,active,shoe
     for(const pt of points)pt[3]=pt[2]*s-pt[1]*c
     for(let i=0;i<10;i++){
       h=-Infinity
-      for(const [x,,,depth] of points){
-        const gap=depth-x*slope
-        if(gap>h){h=gap;active=x}
+      for(const pt of points){
+        const gap=pt[3]-pt[0]*slope
+        if(gap>h){h=gap;active=pt[0];shoe=pt}
       }
+      const hardware=h
       const radial=Math.sqrt(c*c+slope*slope)
       const back=rearEdge(s,radial)+p.rr*(radial-c)-p.rear*slope
       const front=frontEdge(s,radial)+p.fr*(radial-c)-p.front*slope
-      if(h<=Math.min(back,front)&&!slope){h=Math.max(front,back);break}
+      if(h<=Math.min(back,front)&&!slope){h=Math.max(front,back);shoe=null;break}
       if(back>h){h=back;active=p.rear}
       if(front>h){h=front;active=p.front}
-      if(i===9)break
+      if(i===9){
+        if(h-hardware>.012)shoe=null
+        break
+      }
       if(active>cx)lo=slope
       else hi=slope
       slope=(lo+hi)*.5
     }
     profile.at=a
     const pitch=Math.atan(slope)
-    return profile.pose={pitch,height:h*Math.cos(pitch),load:h+cx*slope}
+    return profile.pose={pitch,height:h*Math.cos(pitch),load:h+cx*slope,
+      along:shoe?.[0],across:shoe&&side*(shoe[1]*s+shoe[2]*c)}
   }
   cache.set(p,profile)
   return profile

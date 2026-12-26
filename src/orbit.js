@@ -12,7 +12,7 @@ export function photoOrbit(g,target,y,yaw,pitch,length){
   function cast(h,a){
     const dy=Math.sin(a)*length
     const q=add(target,facing(h),-Math.cos(a)*length)
-    let t=g.space.cast(target,y,q,y+dy,.17,g.driving)
+    let t=g.space.cast(target,y,q,y+dy,.17,g.photo.rideId||g.driving)
     if(g.swimming)t=riverCamera(g.space,target,y,q,dy,t)
     if(room?.stairs)t=stairCamera(room.stairs,target,y,q,dy,base,t)
     if(room&&dy>0)t=Math.min(t,((room.stairs&&inWell(room.stairs,target,.31)?base:room.y)+2.71-y)/dy)

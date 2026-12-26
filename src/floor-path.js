@@ -24,8 +24,9 @@ class Field{
     const route=room.pockets?routePastPanels:null
     for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){
       const p=this.point(i+j*w)
-      if(inShape(p,room)&&!(onFlight(room.stairs,p,room.y,.09))&&!g.space.solid(p,room.y,.319,1.56,route))this.wall[i+j*w]=0
+      if(inShape(p,room)&&!onFlight(room.stairs,p,room.y,.09)&&!g.space.solidVolume(p,room.y,.319,1.56,route))this.wall[i+j*w]=0
     }
+    g.space.floorWalls(this,room.y,.319,1.56,route)
   }
   point(i){return [this.x+i%this.width*this.step,this.z+Math.floor(i/this.width)*this.step]}
   cell(p){
@@ -121,6 +122,12 @@ function followFlight(s,z,delta){
     z.flight={id:s.id,sign,i,side}
   }
   const a=z.flight,points=lanes(s,a.side)[a.sign===1?1:0]
+  // Two or more abreast on a straight run can pass the first marker
+  // well outside its radius. Once on the treads, continue up or down.
+  if(s.kind==='straight'&&a.i<2){
+    const [x,w]=local(s,z.p)
+    if(Math.abs(w)<=s.half-.32&&(a.sign===1?x>-.05:x<s.run+.05))a.i=2
+  }
   // A neighbour can push someone past their next corner. Re-project onto
   // the local lane so a missed waypoint cannot turn the whole queue around.
   for(let j=a.i;j<Math.min(points.length-1,a.i+3);j++){
@@ -144,6 +151,10 @@ export function floorDestination(g,z,base,here,aim,aimY=g.y){
   const inside=onFlight(s,z.p,z.floorY)
   const desired=(aim===g.p?base===here:inShape(aim,base))?aimY:s.y
   const delta=desired-z.floorY
+  // A neighbour can push someone around the far guard of a straight
+  // run before the last marker. Use the floor path around the rail.
+  // Turning flights still need their return lane to clear the well.
+  if(s.kind==='straight'&&!inside&&z.flight&&Math.abs(delta)<.1)delete z.flight
   if(inside||z.flight){
     const q=followFlight(s,z,delta)
     if(q)return q
@@ -154,7 +165,16 @@ export function floorDestination(g,z,base,here,aim,aimY=g.y){
     const sign=Math.sign(delta)
     if(level+sign!==clamp(level+sign,0,s.levels-1))return null
     target=lanes(s,nearerBranch(s,z.p))[sign===1?1:0][0]
-    if(dist2(z.p,target)<.343**2)return followFlight(s,z,delta)
+    // Let pursuers approaching from either side queue on that side.
+    // Leave room for the rail, the capsule and a turn onto the tread.
+    if(s.kind==='straight'&&s.half>.68&&dist2(z.p,target)<3.7**2){
+      const lane=local(s,z.p)[1],limit=s.half-.68
+      target=add(target,s.v,clamp(lane,-limit,limit))
+    }
+    // Three shoulders can balance just outside the central waypoint.
+    // On a broad straight flight the first riser accepts them abreast.
+    const entry=s.kind==='straight'?clamp(s.half-.4,.343,.58):.343
+    if(dist2(z.p,target)<entry**2)return followFlight(s,z,delta)
   }else if(!level&&here!==base)return null
   const room=g.space.level(base,level)
   return steerInside(g,z,room,target)
@@ -163,7 +183,9 @@ function steerInside(g,z,room,target){
   // Query the same walkable aperture at every instant of the slide.
   // Stay just inside the movement radius when starting against a jamb.
   const route=room.pockets?routePastPanels:null
-  const clear=q=>g.space.cast(z.p,z.floorY+.82,q,z.floorY+.82,route?.286:.301,route)>.995
+  // Match the street capsule at railings. A wider cast can start inside
+  // a guard after a legal slide and reject even a path away from it.
+  const clear=q=>g.space.cast(z.p,z.floorY+.82,q,z.floorY+.82,route?.286:.291,route)>.995
   let next=target
   if(!clear(target)){
     let field=fields.get(room)

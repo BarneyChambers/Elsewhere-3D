@@ -106,8 +106,13 @@ test('native Horde saves retain corpse loot and the remaining pursuers through a
   advance(g,1.6)
   assert.ok(fallen.dropped)
   const saved=await roundTrip(g.snapshot())
-  // Spatial bins are rebuilt for the new sector ring on the next tick.
-  const durable=g.enemies.map(z=>{const copy={...z};delete copy.i;delete copy.j;return copy})
+  // Spatial bins and the pre-turn velocities are rebuilt on the next
+  // tick. Neither should ever be stored in a checkpoint.
+  const durable=g.enemies.map(z=>{
+    const copy={...z}
+    for(const key of ['i','j','runX','runZ'])delete copy[key]
+    return copy
+  })
   assert.deepEqual(saved.enemies,JSON.parse(JSON.stringify(durable)))
   const h=world({saved})
   h.readyAtSpawn(true)

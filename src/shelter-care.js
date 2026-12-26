@@ -1,10 +1,13 @@
 import {dist2,readableDistance,dist} from './geo.js'
 import {button,esc} from './icons.js'
 import {facadeAge} from './facade-age.js'
+import {workReach} from './camp/work.js'
+import {campTag,rating} from './camp/state.js'
 
 // Each property stores two furniture contacts and a short list of
 // nearby barricade IDs, so an unattended site needs no loaded sectors.
 const interval=360,spread=15,burnout=30,limit=4
+export const shelterDelay=stage=>[interval,spread,burnout,0][stage]
 const lastBuild=new WeakMap()
 const burning=s=>s.stage===1||s.stage===2
 const place=p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<=2**39)
@@ -24,8 +27,7 @@ export function validShelter(list,state){
   if(!state)return true
   if(!Array.isArray(state.structures))return false
   return list.every(s=>{
-    const delay=[interval,spread,burnout,0][s.stage]
-    if(s.next>state.clock+delay+.001)return false
+    if(s.next>state.clock+shelterDelay(s.stage)+.001)return false
     // IDs may outlive boards lost to normal play. Never accept references
     // to surviving out-of-range structures, other storeys or storage.
     return state.structures.every(b=>!s.walls.includes(b?.id)||
@@ -38,10 +40,20 @@ function near(g,s){
   const room=g.space.room(g.p,g.y)
   return s.camp?!room&&dist2(g.p,s.p)<=4**2:room?.id===s.id
 }
-function walls(g,s){
-  return g.structures.filter(b=>['wall','board'].includes(b.type)&&Math.abs(b.y-s.y)<1.45&&
+function guards(g,s,b){
+  return (b.type==='wall'||b.type==='board')&&Math.abs(b.y-s.y)<1.45&&
     dist2(b.p,s.p)<=6**2&&(s.camp?!g.space.room(b.p,b.y):g.space.room(b.p,b.y)?.id===s.id||
-      b.type==='board'&&b.door===s.id)).slice(0,32).map(b=>b.id)
+      b.type==='board'&&b.door===s.id)
+}
+function walls(g,s){
+  return g.structures.filter(b=>guards(g,s,b)).slice(0,32).map(b=>b.id)
+}
+export function movedBarricade(g,b){
+  for(const s of g.shelter||[]){
+    if(guards(g,s,b)){
+      if(s.walls.length<32&&!s.walls.includes(b.id))s.walls.push(b.id)
+    }else if(s.walls.includes(b.id))s.walls=s.walls.filter(id=>id!==b.id)
+  }
 }
 function site(g){
   if(g.shelter?.length>=limit||g.shelter?.some(s=>near(g,s))||
@@ -69,7 +81,7 @@ function site(g){
 function adjustWalls(g,s,amount){
   for(const b of [...g.structures]){
     if(!s.walls.includes(b.id)||!['wall','board'].includes(b.type)||!Number.isFinite(b.hp))continue
-    if(amount>0)b.hp=Math.max(b.hp,Math.min(145,b.hp+amount))
+    if(amount>0)b.hp=Math.max(b.hp,Math.min(rating(b),b.hp+amount))
     else if((b.hp+=amount)<=0)g.removeBuild(b,false)
   }
 }
@@ -89,16 +101,31 @@ export function shelterWarning(g){
   if(!s)return ''
   return burning(s)?'Shelter fire · Open Journal → Shelter':'Repair this shelter before resting · Journal → Shelter'
 }
+// The next local wear check that can ignite bedding. Wake at its actual
+// time, before charging even a fraction of a minute of smoke in sleep.
+export function shelterAlarm(g){
+  let at=Infinity
+  if(g.mode!=='survival'||g.benchmark||!g.shelter)return at
+  for(const s of g.shelter){
+    if(s.stage||!near(g,s))continue
+    const checks=Math.ceil((s.condition-20)/s.wear)
+    const fire=s.next+Math.max(0,checks-1)*interval
+    if(fire>g.clock)at=Math.min(at,fire)
+  }
+  return at
+}
 export function advanceShelter(g,start){
-  if(!g.shelter||g.mode!=='survival'||g.benchmark||g.clock<=start)return
+  if(!g.shelter||g.mode!=='survival'||g.benchmark||g.clock<=start)return 0
+  let smoke=0
   for(const s of g.shelter){
     if(lastBuild.get(s)!==g.stats.built){
       if(near(g,s))s.walls=walls(g,s)
       lastBuild.set(s,g.stats.built)
     }
     if(s.stage===3||!s.stage&&g.clock<s.next)continue
-    advanceSite(g,s,start)
+    smoke+=advanceSite(g,s,start)
   }
+  return Math.min(smoke,g.clock-start)
 }
 function advanceSite(g,s,start){
   let exposed=0
@@ -129,9 +156,23 @@ function advanceSite(g,s,start){
   if(exposed&&near(g,s)){
     g.energy=Math.max(0,g.energy-exposed*.32)
     g.wellbeing.stress=Math.min(100,g.wellbeing.stress+exposed*1.4)
+    return exposed
   }
+  return 0
 }
 
+// An outdoor watch can be defended without bottling the water first.
+// Require a real path to both the burning bed and the barrel. Include
+// the active fire and the exact barrel in the confirmation.
+function rainSupply(g,s,i){
+  if(!s.camp||!burning(s)||!near(g,s))return
+  const bed=g.structures.find(b=>b.type==='bedroll'&&b.id===s.id)
+  if(!bed||workReach(g,bed))return
+  const barrel=g.structures.find(b=>b.type==='collector'&&b.litres>=1&&!workReach(g,b))
+  if(!barrel)return
+  const tag=campTag(g,barrel),key='rain/'+i+'/'+[s.p,s.stage,s.next,tag].join('|')
+  if(tag&&key.length<=256)return {barrel,key}
+}
 export function shelterAction(g,command){
   if(g.mode!=='survival'||g.dead||g.health<=0||g.benchmark||g.trainTrip)return false
   if(command==='claim'||command==='rescue'){
@@ -160,11 +201,17 @@ export function shelterAction(g,command){
     g.log('Left the shelter at '+s.name)
     return true
   }
-  if(task==='douse'&&burning(s)){
-    const water=g.bag.dirty?'dirty':'water'
-    if(!g.exchange({[water]:-1,empty:1})){
-      g.message('Bring water and make room for the empty bottle')
-      return false
+  if((task==='douse'||task==='rain')&&burning(s)){
+    if(task==='rain'){
+      const supply=rainSupply(g,s,index)
+      if(g.serverReplica||supply?.key!==command)return false
+      supply.barrel.litres--
+    }else{
+      const water=g.bag.dirty?'dirty':'water'
+      if(!g.exchange({[water]:-1,empty:1})){
+        g.message('Bring water and make room for the empty bottle')
+        return false
+      }
     }
     s.stage=0;s.next=g.clock+interval
     g.sound('pour')
@@ -208,7 +255,9 @@ function sitePanel(g,s,i){
   let options=''
   if(!here)options=choose('locate','Mark on map · '+readableDistance(dist(g.p,s.p)),'map')
   else if(burning(s)){
-    if(g.bag.water||g.bag.dirty)options=choose('douse','Extinguish · 1 '+water,'drop')
+    const supply=rainSupply(g,s,i)
+    if(supply)options+=action(supply.key,'Douse from rain barrel · 1 L','drop')
+    if(g.bag.water||g.bag.dirty)options+=choose('douse','Extinguish · 1 '+water,'drop')
   }else{
     if(s.condition<100&&g.bag.wood)options=choose('repair','Repair · 1 timber','craft')
     if(s.condition>40)options+=choose('release','End shelter watch','back')
@@ -217,6 +266,7 @@ function sitePanel(g,s,i){
     '<p class="note">'+(burning(s)?'Smoke drains energy and raises stress. A bottle of spring or untreated water puts out the fire.':
       'Wear · '+s.wear+'% every six hours. At 20% or below, fire breaks out. One timber restores 40% and patches nearby barricades.')+'</p>'+
     (!here?'<p>Return on foot to tend this shelter.</p>':'')+
+    (s.camp&&burning(s)?'<p class="note">Stand within reach of both the bedroll and a rain barrel to put out the fire with one litre.</p>':'')+
     (s.condition<=20?'<p>Rest here is unavailable until the damage is repaired.</p>':'')+
     '<div class="actions">'+options+'</div>'
 }

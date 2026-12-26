@@ -2,16 +2,25 @@ import {visibleCamp,activeRadius,drawCoverage} from './camp-light.js'
 import {usableRoute} from '../Elsewhere/src/routing.js'
 import {noteColours} from './field-log.js'
 import {MapControls,mapControls,mapHint,relativePlace} from './map-controls.js'
+import {bindFieldGesture} from './field-gesture.js'
+import {bindFieldLayout} from './field-layout.js'
+import {stairLabel} from './crew/meet-guide.js'
+import {departure,rememberTrip} from './map-return.js'
+import {parkWalk} from './road-trail.js'
 import {bindFloor,bunkerPlan,drawFloor,floorKey,floorTools} from './bunker-plan.js'
 import {carName,registration} from './motor-record.js'
 import {fuelPercent} from './petrol.js'
 import {isPedal} from './cycles/catalogue.js'
-import {applyRoute,currentJourney,publicLevel,walkingGap} from './itinerary.js'
+import {applyRoute,currentJourney,directionsPlan,publicLevel,walkingGap} from './itinerary.js'
 import {journeyInstructions} from '../Elsewhere/src/journey.js'
 import {roadInstructions,roadCue} from '../Elsewhere/src/roadbook.js'
 import {tankCount} from './garage.js'
+import {locateRepairs,partsDirections,siteLabel} from './forecourt/finder.js'
 import {harbourMark,drawHarbourMark} from './harbour-chart.js'
+import {militaryChart} from './military-chart.js'
+import {chartPosts} from './relief/chart.js'
 import {mapAircraft,mapAirfield} from './airfield-map.js'
+import {airframes} from './airframes.js'
 import {locateBoats,boatMarker} from './boats/locations.js'
 import {movedPlanes} from './aircraft.js'
 import {icon,esc,button,identifier} from './icons.js'
@@ -31,6 +40,38 @@ export function villageHere(g,p=g.p){
 }
 export function mapReference(place,seed,p){
   return '<span>'+identifier(place)+'  /  '+identifier(seed)+'  /  '+coordinates(p)+'</span>'
+}
+
+// The worker knows airport stands. Only the live fleet knows where a
+// helicopter was last set down or whether another survivor has boarded.
+function nearerHelicopter(g,stand){
+  let found,distance=stand?dist(g.p,stand.p):Infinity
+  for(const v of g.planes.values()){
+    if(!airframes[v.type]?.rotor||v.airborne||g.pilot?.id===v.id||g.driverOf?.(v.id))continue
+    const d=dist(g.p,v.p)
+    if(d<distance){found=v;distance=d}
+  }
+  return found
+}
+
+// Pin the drive-through lane, not the face of the pump. The station ID
+// tracks remaining stock even after the sector is streamed back in.
+function* fieldBays(g){
+  for(const d of g.space.sectors.values())for(const f of d.fixtures||[]){
+    if(f.type==='garage'&&f.station?.startsWith('mx/fuel/'))
+      yield {id:f.station,name:f.name,p:f.centre,reserve:f.reserve}
+  }
+}
+const remainingFuel=(g,site)=>g.garages?.[site.id]?.fuel??site.reserve
+function nearestService(g,site,minimum){
+  if(site&&remainingFuel(g,site)<minimum)site=null
+  let distance=site?dist(g.p,site.p):Infinity
+  for(const bay of fieldBays(g)){
+    if(remainingFuel(g,bay)<minimum)continue
+    const d=dist(g.p,bay.p)
+    if(d<distance){site=bay;distance=d}
+  }
+  return site
 }
 
 // Both views read the saved game clock on demand. A panel can remain
@@ -101,6 +142,7 @@ export {Atlas,atlasPosition} from './atlas-bridge.js'
 const ridingModes={cycle:'Cycle route',park:'Park and walk',parkTransit:'Cycle then transit',
   stepParkTransit:'Cycle then transit · step-free paths'}
 const fieldModes={walk:'Walk',wheelchair:'Step-free',...ridingModes,cycle:'Cycle',transit:'Transit',stepTransit:'Transit · step-free paths'}
+const levels=[[-1,'−1 Arcade'],[0,'G Street'],[1,'+1 Platform / deck']]
 
 function journeyDetails(title,steps,note){
   return '<details class="journey"><summary>'+esc(title)+'</summary><ol>'+
@@ -152,8 +194,13 @@ function driveStatus(g,plan){
 }
 export class FieldMap{
   constructor(app){
-    this.g=app.game;this.app=app;this.zoom=1.28;this.source=app.data?.shop||app.data?.motor||app.data?.ad?app.data:undefined
-    this.pinName=this.source?.shop?.name
+    const view=app.data?.mapView
+    this.g=app.game;this.app=app;this.zoom=1.28
+    this.source=view?view.source:app.data?.shop||app.data?.motor||app.data?.ad?app.data:undefined
+    const vehicle=this.source?.ad||this.source?.motor
+    const note=app.data?.fieldMark&&this.g.marker&&this.g.fieldNotes?.find(n=>dist(n.p,this.g.marker)<.01)
+    this.pinName=rememberTrip(this.g,view?.pinName||this.source?.shop?.name||this.source?.runTitle||
+      (vehicle&&carName(vehicle))||note?.text)
     const {driving,vehicles,routePlan,route}=this.g
     const plan=currentJourney(this.g),stepFree=plan?.access==='wheelchair'
     if(driving&&!isPedal(vehicles?.[driving]))this.mode='drive'
@@ -173,6 +220,10 @@ export class FieldMap{
         break
       }
     }
+    // A walker at the south gate can see command and all four adjacent
+    // compounds without the first zoom-out. Leave pinned visits alone.
+    if(!this.source&&!this.g.marker&&this.g.space?.get?.(this.g.p)?.garrison)this.zoom=.59
+    if(!this.source&&routePlan?.ground&&routePlan.p===route)this.zoom=clamp(112/Math.max(1,routePlan.metres),1.28,3.75)
     const line=this.source?.run?.line
     if(line)this.zoom=clamp(115/Math.max(1,...line.map(p=>dist(line[0],p))),.54,3.75)
     this.center=(app.data?.fieldMark&&this.g.marker||line?.[0]||this.source?.motor?.p||this.source?.ad?.p||this.source?.shop?.p||this.g.p).slice()
@@ -181,11 +232,49 @@ export class FieldMap{
     this.onFloor=!!this.bunker
     this.controls=new MapControls(this)
     this.routeTicket=0
+    if(view){
+      this.center=view.center;this.zoom=view.zoom;this.mode=view.mode;this.floorTarget=view.floorTarget
+      this.preview=view.preview;this.controls.group=view.group;this.controls.restoreKey=view.key
+      this.controls.commands=view.commands
+      this.rect=view.rect;this.extent=view.extent;this.routeMessage=view.message
+    }
+  }
+  // Temporary panels keep the field camera, chosen stop and keyboard
+  // context. A journal or atlas pin is an explicit new destination.
+  leave(focus){
+    const marker=this.g.marker
+    rememberTrip(this.g,this.pinName)
+    this.view={marker,focus,source:this.source,center:this.center.slice(),zoom:this.zoom,
+      mode:this.mode,floorTarget:this.floorTarget,step:$('mapStep')?.value,pinName:this.pinName,
+      group:this.controls.group,key:$('mapPlace')?.value,preview:this.preview,commands:this.controls.commands,
+      rect:this.rect,extent:this.extent,floor:this.floorView?.state(),section:this.layout?.page,
+      message:this.routing===this.routeTicket?'':this.routeMessage,note:!this.searching&&$('mapNote')?.last,
+      details:$('routestatus')?.querySelector?.('details')?.open}
+    this.routeTicket++
+  }
+  returning(data){
+    const view=this.view
+    if(!view||data)return data
+    if(view.marker!==this.g.marker)return this.g.marker?{fieldMark:true}:{surface:true}
+    return {...view.source,mapView:view,surface:!view.floor}
   }
   get title(){
     if(this.onFloor)return this.bunker.here.bunker+' bunker'
     const vehicle=this.source?.ad||this.source?.motor
     return vehicle?carName(vehicle):this.source?.shop?.name||this.g.street||this.g.town
+  }
+  // Keep the remote site's name and coordinates together. On returning
+  // to the player, restore the local street and the original map reference.
+  commandHeading(){
+    const site=!this.source&&!this.onFloor?this.controls.commands?.find(s=>dist(this.center,s.p)<.01):undefined
+    if(this.commandSite===site)return
+    const title=$('panelTitle'),stamp=document.querySelector?.('.mapSeed')
+    if(!title||!stamp)return
+    this.commandSite=site
+    title.textContent=site?.name||this.title
+    stamp.innerHTML=site?mapReference('00 · COMMAND',this.g.seed,site.p):
+      mapReference(villageHere(this.g)||this.g.town,this.g.seed,this.g.p)
+    this.layout?.location()
   }
   floorSelection(){
     if(this.mode!=='walk'&&this.mode!=='wheelchair')return
@@ -199,18 +288,50 @@ export class FieldMap{
     const modes=this.g.driving?ridingModes:fieldModes
     const choices=Object.entries(modes).map(([value,name])=>
       '<option value="'+value+'"'+(this.mode===value?' selected':'')+'>'+name+'</option>').join('')
-    const floors=[[-1,'−1 Arcade'],[0,'G Street'],[1,'+1 Platform / deck']].map(([floor,name])=>
+    const floors=levels.map(([floor,name])=>
       '<option value="'+floor+'"'+(this.floorTarget===floor?' selected':'')+'>To '+name+'</option>').join('')
     const hidden=this.mode==='walk'||this.mode==='wheelchair'?'':' hidden'
     const level=this.g.driving?'':'<select id="fieldfloor" aria-label="Destination floor"'+hidden+'>'+floors+'</select>'
     return '<select id="fieldmode" aria-label="Route mode">'+choices+'</select>'+level+button('navigate','Route','arrow','primary')
   }
-  setRoute(plan){
+  setRoute(plan,start){
     const g=this.g
     applyRoute(g,plan,this.mode)
+    if(plan)rememberTrip(g,this.pinName,start)
     // A pin still has a destination floor before directions are available.
     const floors=!plan&&g.marker&&this.floorSelection()
     if(floors)g.resumeRoute={marker:g.marker,origin:g.p.slice(),mode:this.mode,cursor:0,regional:false,floors}
+  }
+  resumeMode(trip){
+    const g=this.g
+    if(!trip?.mode||g.pilot||g.helm)return
+    if(g.driving&&!isPedal(g.vehicles?.[g.driving]))return trip.mode==='drive'?'Drive':undefined
+    const choices=g.driving?ridingModes:fieldModes
+    return Object.hasOwn(choices,trip.mode)?choices[trip.mode]:undefined
+  }
+  async resumeTrip(trip){
+    if(!this.resumeMode(trip)||this.onFloor||this.controls.selectedPlace()?.trip!==trip)return
+    this.mode=trip.mode;this.floorTarget=trip.floor
+    const choice=$('fieldmode'),floor=$('fieldfloor')
+    if(choice)choice.value=this.mode
+    if(floor){
+      floor.value=String(this.floorTarget)
+      floor.hidden=this.mode!=='walk'&&this.mode!=='wheelchair'
+    }
+    this.center=trip.p.slice()
+    if(trip.parked&&this.mode==='walk'&&dist(this.g.p,trip.p)<=180){
+      const leg=parkWalk(this.g,trip.parked,trip.p)
+      if(!leg)return this.routeFeedback('No clear walk to the vehicle. Check the map or use Pin place.')
+      if(!leg.metres)return this.routeFeedback('You are already beside '+trip.name+'.')
+      this.pin(leg.p.at(-1),trip.name,trip)
+      this.setRoute(leg,departure(this.g))
+      this.draw()
+      this.controls.announce(this.status())
+      this.layout?.result()
+      return
+    }
+    this.pin(trip.p,trip.name,trip)
+    await this.navigate(trip.regional)
   }
   itinerary(){
     const plan=currentJourney(this.g)
@@ -220,23 +341,36 @@ export class FieldMap{
   }
   routeStatus(journey=this.itinerary()){
     const g=this.g,plan=g.routePlan
+    const floor=stairLabel(g,g.marker)
+    if(floor)return (this.pinName||'Meeting')+' · '+floor
     if(!g.route)return g.marker?'Waypoint  ·  '+readableDistance(dist(g.p,g.marker)):g.street||g.town
     if(journey)return journey.message
     if(plan?.p!==g.route)return 'Following route'+(g.directions?'  ·  '+readableDistance(g.directions.remaining):'')
+    if(plan.compound&&g.directions?.blocked)return 'Lane blocked · Choose Route to replan'
     const gap=walkingGap(g)
-    if(gap&&g.directions?.bearing)return 'Off path · '+readableDistance(g.directions.remaining)+' to pin'
     const remaining=g.navigator?.path===g.route&&g.directions?g.directions.remaining:plan.metres+gap
+    if(plan.ground==='road'&&plan.road?.job==='park')return g.directions?.blocked?
+      'Walk blocked · Select the vehicle again':'Parked vehicle · '+readableDistance(remaining)+' on foot'
+    if(plan.ground==='road')return g.directions?.blocked?'Walk blocked · Check Journal → Cars':
+      'Roadside · '+readableDistance(remaining)+' on foot · Journal → Cars for the next stop'
+    if(plan.ground==='gather')return g.directions?.blocked?'Trail blocked · Check Journal → Trades':
+      plan.pick.label+' · '+readableDistance(remaining)+' on foot · Journal → Trades to gather'
+    if(plan.ground&&g.directions?.blocked)return 'Trail blocked · Check the ground again in the journal'
+    if(gap&&g.directions?.bearing)return 'Off path · '+readableDistance(g.directions.remaining)+' to pin'
+    if(plan.ground)return 'Follow the trail · '+readableDistance(remaining)+' · Open '+(plan.ground==='camp'?'Camp workbench':'Posts')+' on arrival'
     const minutes=Math.max(1,Math.round(plan.seconds/60*remaining/(plan.metres||1)))
-    return [fieldModes[plan.mode]||'Drive',readableDistance(remaining),'~'+minutes+' min',
+    return [fieldModes[plan.mode]||'Drive',plan.compound&&'Base lanes',plan.alongside&&'Beside vehicle',readableDistance(remaining),'~'+minutes+' min',
       gap&&readableDistance(gap)+' off path'].filter(Boolean).join('  ·  ')
   }
   html(){
     const v=this.source?.motor,ad=this.source?.ad
     const fuel=v&&!isPedal(v)?esc(fuelPercent(v))+'% fuel · ':''
-    return `${this.bunker?floorTools(this.bunker):''}<div class="split mapTools" id="surfaceTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+fuel+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':mapHint}</div>
-      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${square('findBoat','boat','Find a boat nearby')+square('findAirport','plane','Find nearest flyable plane')}${button('copyView','Copy view','link')}${this.bunker?'':button('atlas','World atlas','map')}</div></div>
-      ${mapControls(this.bunker&&floorKey(this.bunker,this.g.p))}
-      <div class="split mapRoute" id="surfaceRoute"><div id="routestatus"></div><div class="tools">${button('markField','Field notes','pin')}${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${this.routeControl()}</div></div>`
+    return `<div class="fieldShell"><div id="fieldTools"><strong id="fieldName"></strong>
+      ${this.bunker?floorTools(this.bunker):''}<div class="split mapTools" id="surfaceTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+fuel+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':mapHint}</div>
+      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel')+square('findRepairs','craft','Find a stocked parts exchange')}${square('findBoat','boat','Find a boat nearby')+square('findAirport','plane','Find nearest plane or helicopter')}${button('copyView','Copy view','link')}${this.bunker?'':button('atlas','World atlas','map')}</div></div>
+      </div>${mapControls(this.bunker&&floorKey(this.bunker,this.g.p))}
+      <div id="surfaceRoute"><div class="note" id="mapLegend"></div>
+      <div class="split mapRoute"><div id="routestatus" tabindex="-1"></div><div class="tools">${button('markField','Field notes','pin')}${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}<div class="fieldModes">${this.routeControl()}</div></div></div></div></div>`
   }
   bind(){
     const canvas=$('fieldmap')
@@ -258,7 +392,6 @@ export class FieldMap{
       this.setRoute(null)
       this.draw()
     }
-    let drag
     // Commit every input immediately, but draw one map for each display frame.
     const schedule=()=>{
       if(this.frame!=null)return
@@ -267,35 +400,31 @@ export class FieldMap{
         if(this.app.map===this&&this.app.panelId==='map'&&$('fieldmap')===canvas)this.draw()
       })
     }
+    const view=this.app.data?.mapView
+    if(view?.step&&$('mapStep'))$('mapStep').value=view.step
+    if(view?.note)update('mapNote',view.note)
     this.controls.bind(canvas,schedule)
-    if(this.bunker)this.floorView=bindFloor(this,canvas)
-    canvas.onpointerdown=e=>{
-      drag={x:e.offsetX,y:e.offsetY,p:this.center};canvas.setPointerCapture(e.pointerId)
-    }
-    canvas.onpointermove=e=>{
-      if(!drag)return
-      this.center=[drag.p[0]-(e.offsetX-drag.x)/this.k,drag.p[1]-(e.offsetY-drag.y)/this.k];schedule()
-    }
-    canvas.onpointerup=e=>{
-      if(!drag)return
-      if(Math.hypot(e.offsetX-drag.x,e.offsetY-drag.y)<5){
-        if(this.onFloor)this.floorView.tap([e.offsetX,e.offsetY])
-        else this.pin([this.center[0]+(e.offsetX-this.w/2)/this.k,this.center[1]+(e.offsetY-this.h/2)/this.k])
-      }else this.controls.announce(this.controls.position(),240)
-      drag=null
-    }
-    canvas.onpointercancel=()=>{drag=null}
-    canvas.onwheel=e=>{
-      e.preventDefault()
-      this.controls.zoom(this.zoom*Math.exp(-e.deltaY*.0013))
-    }
+    if(this.bunker)this.floorView=bindFloor(this,canvas,view?.floor)
+    this.layout=bindFieldLayout(this,canvas,view?.section)
+    this.cancelGesture=bindFieldGesture(this,canvas,schedule)
     this.draw()
+    if(view?.details)$('routestatus')?.querySelector?.('details')?.setAttribute('open','')
+    const Observer=canvas.ownerDocument?.defaultView?.ResizeObserver
+    if(Observer){
+      this.viewport=new Observer(()=>{
+        if(this.g&&(canvas.clientHeight!==this.h||canvas.clientWidth!==this.w))schedule()
+      })
+      this.viewport.observe(canvas)
+    }
     // The first set of options can change the sheet height and scrollbar.
     if(canvas.clientHeight!==this.h||canvas.clientWidth!==this.w)schedule()
   }
   // Keep the map for pending navigation and the journal's return path, but
   // never let the last field view keep a released game and its sectors alive.
   dispose(){
+    this.viewport?.disconnect()
+    this.cancelGesture?.();this.cancelGesture=null
+    this.layout?.dispose();this.layout=null
     this.controls.dispose()
     this.floorView?.dispose();this.floorView=null
     if(this.frame!=null)cancelAnimationFrame(this.frame)
@@ -304,24 +433,39 @@ export class FieldMap{
       const el=$('fieldmap')
       const choice=$('fieldmode')
       if(choice)choice.onchange=null
-      if(el)el.onkeydown=el.onpointerdown=el.onpointermove=el.onpointerup=el.onpointercancel=el.onwheel=null
+      const floor=$('fieldfloor')
+      if(floor)floor.onchange=null
+      if(el)el.onkeydown=el.onpointerdown=el.onpointermove=el.onpointerup=el.onpointercancel=el.onlostpointercapture=el.onwheel=null
     }
-    this.frame=this.g=this.source=this.extent=this.sheet=this.path=this.bunker=null
+    this.frame=this.g=this.source=this.extent=this.sheet=this.path=this.bunker=this.view=this.viewport=this.preview=null
   }
-  pin(point,name){
-    this.clearAddress()
+  pin(point,name,retry){
     const g=this.g
+    if(!retry&&g.route&&g.marker&&dist(g.marker,point)<.01){
+      this.preview=null
+      this.draw()
+      this.controls.announce('Already pinned. '+this.status())
+      return
+    }
+    this.clearAddress()
     g.marker=point.slice();this.setRoute(null)
-    this.pinName=name;this.draw()
+    this.pinName=name
+    rememberTrip(g,name,departure(g),retry)
+    this.draw()
     this.controls.announce('Waypoint set. '+this.status())
   }
   clearPin(){
     this.clearAddress()
     this.g.marker=null;this.setRoute(null)
     this.draw()
-    this.controls.announce('Waypoint cleared. '+this.controls.position())
+    const goal=this.g.objective()
+    const target=goal.p?['Objective',goal.title,relativePlace(this.g.p,goal.p)].filter(Boolean).join(' · '):this.controls.position()
+    this.controls.announce('Waypoint cleared. '+target)
   }
   clearAddress(){
+    rememberTrip(this.g,this.pinName)
+    this.controls.stopSearch()
+    this.preview=null
     this.searching=null
     this.routeTicket++
     this.routeMessage=this.pinName=''
@@ -330,6 +474,7 @@ export class FieldMap{
     if(this.source?.motor||this.source?.ad||this.source?.shop){
       $('panelTitle').textContent=this.g.street||this.g.town
       document.querySelector('.mapSeed').innerHTML=mapReference(villageHere(this.g)||this.g.town,this.g.seed,this.g.p)
+      this.layout?.location()
     }
     this.source=undefined
     if($('mapNote').textContent!==mapHint)update('mapNote',mapHint)
@@ -346,7 +491,10 @@ export class FieldMap{
       }
       parts.push('Following route · '+readableDistance(g.directions?.remaining??this.metres+walkingGap(g)))
     }
-    if(g.marker)parts.push((this.pinName||'Waypoint')+' · '+relativePlace(g.p,g.marker))
+    if(g.marker&&!stairLabel(g,g.marker)){
+      parts.push((this.pinName||'Waypoint')+' · '+relativePlace(g.p,g.marker))
+      if(this.floorSelection())parts.push('To '+(levels[this.floorTarget+1]?.[1]||this.floorTarget))
+    }
     if(!parts.length)parts.push(g.street||g.town)
     if(this.stage)parts.push(this.stage)
     if(this.fieldError)parts.push(this.fieldError)
@@ -362,48 +510,64 @@ export class FieldMap{
   routeFeedback(message){
     this.routeMessage=message
     if($('routestatus'))this.controls.announce(this.renderStatus())
+    this.layout?.result()
   }
-  async navigate(){
+  async navigate(regional=false){
     const {app,g}=this,world=app.world
     const place=this.controls.selectedPlace()
+    this.controls.stopSearch()
     if(place&&(!g.marker||dist(place.p,g.marker)>.01)){
       this.center=place.p.slice()
-      this.pin(place.p,place.name)
+      this.pin(place.p,place.trip?.name||place.name)
     }
     if(!g.marker){
-      const goal=g.objective().p
-      if(!goal){this.routeFeedback('Select a place under Nearby and saved places or choose Pin centre.');return}
-      this.pin(goal)
+      const goal=this.controls.group==='nearby'&&g.objective()
+      if(!goal?.p){this.routeFeedback('Select a place or choose Pin centre.');return}
+      this.pin(goal.p,goal.title)
     }
     const destination=g.marker,ticket=++this.routeTicket,mode=this.mode
     const current=()=>app.panelId==='map'&&this===app.map&&app.world===world&&app.game===g&&
       ticket===this.routeTicket&&destination===g.marker&&mode===this.mode
     this.routeFeedback('Calculating route…')
+    this.routing=ticket
     try{
-      const floors=this.floorSelection()
-      const route=await world.ask('route',{a:g.p,b:destination,mode,...(floors&&{floors})})
+      const floors=this.floorSelection(),start=departure(g)
+      const route=await directionsPlan(g,world,{a:start.p,b:destination,mode,...(floors&&{floors}),...(regional&&{regional})})
       if(!current())return
-      this.setRoute(usableRoute(route)?route:null)
+      this.setRoute(usableRoute(route)?regional?{...route,regional:true}:route:null,start)
       this.routeMessage=g.route?'':floors?'No public route on these floors. Waypoint kept. Select a point within 4 m of a passage.':
+        route?.blocked==='base'?(mode==='wheelchair'?'No clear step-free lane. Waypoint kept. Try another entrance.':
+          'Base lane blocked. Waypoint kept. Move into an open lane and retry.'):
         'No route. Waypoint kept. Try another place.'
       if($('routestatus')){
         this.draw()
         this.controls.announce(this.status())
+        this.layout?.result()
       }
     }catch(e){
       if(current())this.routeFeedback('Route unavailable. Try again. '+e.message)
-    }
+    }finally{if(this.routing===ticket)this.routing=null}
   }
   async findAirport(terminal=false){
     if(this.searching)return
     const request=this.searching={}
-    update('mapNote',terminal?'Finding the nearest passenger airport…':'Looking for a flyable plane…')
+    update('mapNote',terminal?'Finding the nearest passenger airport…':'Looking for a plane or helicopter…')
     try{
       const site=await this.app.world.ask('airport',{p:this.g.p,terminal,departed:movedPlanes(this.g,true)})
       if(this.app.panelId!=='map'||this.app.map!==this||this.searching!==request)return
-      if(!site){update('mapNote',terminal?'No nearby passenger airport.': 'No flyable planes in this region. Try the world atlas.');return}
+      const helicopter=!terminal&&nearerHelicopter(this.g,site)
+      if(helicopter){
+        const name=airframes[helicopter.type].name
+        this.center=helicopter.p.slice()
+        this.pin(helicopter.p,name)
+        update('mapNote',esc(name)+' · '+relativePlace(this.g.p,helicopter.p)+'<div class="tools">'+button('findTerminal','Find airliners','plane')+'</div>')
+        return
+      }
+      if(!site){update('mapNote',terminal?'No nearby passenger airport.': 'No flyable aircraft in this region. Try the world atlas.');return}
       this.clearAddress()
       this.g.marker=site.p.slice();this.setRoute(null)
+      this.pinName=site.plane
+      rememberTrip(this.g,this.pinName,departure(this.g))
       this.center=site.p.slice();this.source={airfield:site};this.draw()
       const go=this.g.mode==='explore'?button('flyFromStand','Travel to stand','plane','primary'):''
       const hub=site.terminal?'':button('findTerminal','Find airliners','plane')
@@ -424,19 +588,44 @@ export class FieldMap{
     const gate=b.boarding&&!this.g.swimming&&!this.g.helm?'Dry landing':'Boat'
     update('mapNote',esc(b.plan.name)+' · '+esc(b.plan.tier)+' · '+gate+' · '+relativePlace(this.g.p,p))
   }
-  async findFuel(){
+  async findRepairs(){
     if(this.searching)return
+    const request=this.searching={}
+    const current=()=>this.app.panelId==='map'&&this.app.map===this&&this.searching===request
+    update('mapNote','Looking for a forecourt with repair stock…')
+    try{
+      const site=await locateRepairs(this.g,this.app.world,current)
+      if(!current())return
+      if(!site){update('mapNote','No stocked exchange found within 2.1 km. Try a wreck or the next town.');return}
+      this.center=site.p.slice()
+      this.pin(site.p,site.name)
+      update('mapNote',esc(partsDirections(this.g,site)))
+    }catch(e){if(current()&&$('mapNote'))update('mapNote',esc(e.message))}
+    finally{if(this.searching===request)this.searching=null}
+  }
+  async findFuel(can){
+    if(this.searching)return
+    const v=this.g.vehicles?.[this.g.driving]
+    can??=!this.g.driving||!!v&&(v.fuel<=0||v.hp<=0)
     const request=this.searching={}
     update('mapNote','Looking for a service bay near you…')
     try{
-      const site=await this.app.world.ask('garage',{p:this.g.p})
+      // A small residual supply is useful to a parked car. A survivor
+      // walking back to a stranded car needs a complete portable can.
+      const minimum=can?44:.5
+      const excluded=Object.entries(this.g.garages||{}).filter(([id,stock])=>stock?.fuel<minimum&&
+        id.length<=256&&!id.startsWith('mx/fuel/')).slice(-128).map(([id])=>id)
+      const garage=await this.app.world.ask('garage',{p:this.g.p,...excluded.length&&{excluded}})
       if(this.app.panelId!=='map'||this.app.map!==this||this.searching!==request)return
-      if(!site){update('mapNote','No motor service within 2.1 km. Try the next highway stop or town.');return}
-      this.clearAddress()
-      this.g.marker=site.p.slice();this.setRoute(null)
-      this.center=site.p.slice();this.draw()
-      const fuel=this.g.garages[site.id]?.fuel??site.reserve
-      update('mapNote',esc(site.name)+' · '+readableDistance(dist(site.p,this.g.p))+' · '+(fuel>=.5?tankCount(fuel)+' left':'Pump dry'))
+      const site=nearestService(this.g,garage,minimum)
+      if(!site){update('mapNote',can?'No full fuel can within 2.1 km. Try a parked donor or the next town.':
+        'No stocked pump within 2.1 km. Try the next highway stop or town.');return}
+      this.center=site.p.slice()
+      this.pin(site.p,site.name)
+      const fuel=remainingFuel(this.g,site)
+      const stock=this.g.serverReplica?'Check current stock at the pump':tankCount(fuel)+' left'
+      update('mapNote',esc(site.name)+' · '+readableDistance(dist(site.p,this.g.p))+' · '+stock+
+        (can?' · Take a can on foot · 1.4 kg · 0.44 tanks':''))
     }catch(e){if(this.app.map===this&&this.searching===request&&$('mapNote'))update('mapNote',esc(e.message))}
     finally{if(this.searching===request)this.searching=null}
   }
@@ -467,6 +656,7 @@ export class FieldMap{
     sheet.waterscapes=[]
     sheet.harbour=[]
     sheet.marinas=[]
+    sheet.military=new Map()
     sheet.formations=[]
     sheet.isles=[]
     for(const f of fs){
@@ -484,6 +674,7 @@ export class FieldMap{
       // A marina is a named boundary spanning open water and land.
       // Preserve the underlying shoreline, even where it crosses a pier.
       if(f.kind==='area'&&t.leisure==='marina'){sheet.marinas.push(f);continue}
+      if(f.militaryRing)sheet.military.set(f.id,f)
       if(f.hydro)sheet.hydro.push(f)
       if(f.abbey)sheet.abbey.push(f)
       if(f.yard&&!t.highway){
@@ -540,6 +731,7 @@ export class FieldMap{
     if(!el)return
     const w=this.w=el.clientWidth,h=this.h=el.clientHeight,g=this.g
     if(!w||!h)return
+    this.commandHeading()
     const c=el.getContext('2d'),k=this.k=this.scale(w,h)
     if(!this.onFloor)this.requestMap(w,h,k)
     if(el.width!==w*2)el.width=w*2
@@ -574,6 +766,7 @@ export class FieldMap{
       c.beginPath();shape(f.p,true,c)
       for(const ring of f.holes||[])shape(ring,true,c)
       c.fillStyle=building?(t.building==='retail'?'#867158':'#67695d'):water(t)?'#345561':t.aeroway==='apron'?'#535953':t.landuse==='industrial'?'#393b31':t.leisure?'#3a4f3c':'#343f37'
+      if(f.militaryRing)c.fillStyle='#484e3b'
       if(f.isle)c.fillStyle=({lava:'#4a3936',hazard:'#994036',quarry:'#b27950',deck:'#83725d',pitch:'#39633e',
         crop:'#716336',crater:'#458984',paddock:'#546638',spring:'#56b7b5',grove:'#597952',fill:'#616157',
         scar:'#966445',glacier:'#8eafb6',tidal:'#766347',stack:'#82664d',stadium:'#7a5638'})[f.isle.role]||c.fillStyle
@@ -636,12 +829,20 @@ export class FieldMap{
       c.stroke(shape(f.p))
     }
     const labels=[]
-    const label=(p,text,color='#eee8d8',priority=0,listOnly=false)=>{
+    const label=(p,text,color='#eee8d8',priority=0,listOnly=false,vehicle=false)=>{
       if(!text)return
       const [x,y]=point(p)
-      if(x>=0&&x<=w&&y>=0&&y<=h)labels.push({p,x,y,text,color,priority,listOnly})
+      if(x>=0&&x<=w&&y>=0&&y<=h)labels.push({p,x,y,text,color,priority,listOnly,vehicle})
     }
     let stage=sheet.waterscapes.length&&waterChart(c,sheet.waterscapes,g.clock,shape,point,label,outside)
+    for(const f of sheet.military.values()){
+      if(outside(f.box,2/k))continue
+      militaryChart(c,f,point,k,label,p=>{
+        if(outside([p[0],p[1],p[0],p[1]],51))return false
+        const d=g.space.get?.(p)
+        return d?d.garrison?.id===f.id:!!this.extent
+      },this.controls.group==='military')
+    }
     for(const road of sheet.roads){
       const thickness=road.bore?1.9:Math.max(1,road.width*k)
       if(outside(road.box,(thickness/2+1)/k))continue
@@ -892,6 +1093,7 @@ export class FieldMap{
     const drawLabels=()=>{
       const boxes=[[25,21,20,15],[18+bar/2,h-26,bar/2+7,16],[...point(g.p),15,15],[w/2,h/2,14,14]]
       if(g.marker)boxes.push([...point(g.marker),9,9])
+      if(objective.p)boxes.push([...point(objective.p),11,11])
       c.textAlign='center';c.font='600 15px Barlow,sans-serif';c.strokeStyle='#152020';c.lineWidth=3
       for(const {x,y,text,color,priority,listOnly} of labels.sort((a,b)=>b.priority-a.priority)){
         if(listOnly)continue
@@ -935,6 +1137,11 @@ export class FieldMap{
       dot(f.p,'#ffae61',3)
       label(f.p,f.name,'#ffdaac')
     }
+    if(sheet.military.size)for(const bay of fieldBays(g)){
+      const fuel=remainingFuel(g,bay),dry=fuel<.5,colour=dry?'#b4b0a4':'#ffdc84'
+      if(k>1.1)dot(bay.p,colour)
+      label(bay.p,bay.name+' · '+(dry?'Pump dry':tankCount(fuel)),colour,1,k<3)
+    }
     const stations=new Set()
     for(const f of sheet.fuel)if(!stations.has(f.id)){
       const {p,name}=f.motor
@@ -944,7 +1151,7 @@ export class FieldMap{
       const half=f.highwayStop?15:8
       c.fillRect(x-half,y-8,2*half,16);c.strokeRect(x-half,y-8,2*half,16)
       c.save();c.fillStyle='#ffefc6';c.font='bold 13px sans-serif';c.textAlign='center';c.fillText(f.highwayStop?'F+M':'F',x,y+4);c.restore()
-      label(p,name,'#ffdc84',true)
+      label(p,this.zoom>1.31?siteLabel(g,f.motor):name,'#ffdc84',true)
     }
     for(const f of sheet.stops){
       const t=f.tags,p=f.p[0],ferry=t.amenity==='ferry_terminal'
@@ -997,18 +1204,22 @@ export class FieldMap{
     }
     // Parked cars stay selectable at walking scale. Zoom in for names.
     const walking=g.marker&&(this.mode==='walk'||this.mode==='wheelchair')&&this.zoom<1.65
-    for(const b of Object.values(g.vehicles)){
+    const vehicles=Object.values(g.vehicles)
+    const crowded=Math.min(w,h)<365&&k<1.65&&vehicles.filter(({p:[x,y]})=>x>=left&&x<=right&&y>=up&&y<=down).length>12
+    const selected=crowded&&(this.preview?.p||this.source?.motor?.p||g.marker)
+    for(const b of vehicles){
       if(b.incident){
         dot(b.p,'#fa8651',5)
         label(b.p,carName(b)+' · '+({collision:'Crashed',breakdown:'Broken down',abandoned:'Out of fuel'})[b.incident],'#ffc07d',3)
         continue
       }
-      dot(b.p,walking?'#87a4ad':'#a4c7d5',b.parked&&!walking?5:3)
-      if(b.parked&&!b.tow)label(b.p,carName(b),'#bde5ff',2,walking)
+      const quiet=crowded&&b.parked&&(!selected||dist(b.p,selected)>.5)
+      dot(b.p,walking?'#87a4ad':'#a4c7d5',quiet?2.15:b.parked&&!walking?5:3)
+      if(b.parked&&!b.tow)label(b.p,carName(b),'#bde5ff',2,walking||quiet,!b.rolling&&b.id!==g.driving&&!g.driverOf?.(b.id))
     }
     for(const t of Object.values(g.caravans)){
       dot(t.p,'#f1bb6b',4)
-      label(t.p,t.puller?'Touring caravan':'Parked caravan','#f8da9e',3)
+      label(t.p,t.puller?'Touring caravan':'Parked caravan','#f8da9e',3,false,!t.puller)
     }
     const objective=g.objective()
     if(g.partner&&!g.partner.ride&&(!objective.p||dist(g.partner.p,objective.p)>2)){
@@ -1030,10 +1241,15 @@ export class FieldMap{
       dot(note.p,colour,5)
       label(note.p,note.text,colour,3)
     }
+    const postHint=g.postRun&&chartPosts(g,c,point,k,label)
     const atGoal=g.marker&&objective.p&&dist(g.marker,objective.p)*k<15
     if(objective.p){
-      dot(objective.p,'#f29756',6)
-      label(objective.p,objective.title+(atGoal?' · '+readableDistance(dist(g.p,g.marker)):''),'#ffae72',4)
+      // A diamond still has visible corners beneath a coincident round
+      // waypoint. Neither is the white heading arrow at the player.
+      const [x,y]=point(objective.p)
+      c.beginPath();c.moveTo(x,y-11);c.lineTo(x+11,y);c.lineTo(x,y+11);c.lineTo(x-11,y);c.closePath()
+      c.fillStyle='#f29756';c.fill();c.strokeStyle='#11221d';c.lineWidth=1.5;c.stroke()
+      label(objective.p,objective.title+(atGoal?' · '+(stairLabel(g,objective.p)||readableDistance(dist(g.p,g.marker))):''),'#ffae72',4)
     }
     if(g.marker){
       const plan=currentJourney(g)
@@ -1080,6 +1296,18 @@ export class FieldMap{
     c.restore()
     this.stage=stage?stage.name+' '+stage.percent+'% · '+stage.trend:''
     this.controls.refresh(objective,labels)
+    if($('mapLegend')){
+      const parts=['<span><b aria-hidden="true">▲</b> You</span>']
+      if(postHint)parts.push('<span><b class="mapDispatch" aria-hidden="true">◯</b> '+esc(postHint)+'</span>')
+      if(objective.p)parts.push('<span><b class="mapGoal" aria-hidden="true">◆</b> Objective · '+
+        esc(objective.title)+' · '+esc(stairLabel(g,objective.p)||relativePlace(g.p,objective.p))+'</span>')
+      if(g.marker){
+        parts.push('<span><b class="mapWaypoint" aria-hidden="true">●</b> Waypoint</span>')
+        parts.push(g.route?'<span>Route</span>':'<span>Dashed line · direct bearing</span>')
+      }
+      if(g.route&&g.navigator?.path===g.route&&g.directions?.text)parts.push('<span>'+esc(g.directions.text)+'</span>')
+      update('mapLegend',parts.join(''))
+    }
     this.renderStatus()
   }
 }

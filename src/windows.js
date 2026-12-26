@@ -1,4 +1,5 @@
 import {add,sub,dot,clamp,hash,roll,dist2,nearest,centerBox} from './geo.js'
+import {impactNoise} from './impact-noise.js'
 
 // IDs depend on generator features and wall coordinates, not mesh slots.
 // They survive streaming, changes to nearby plots and a saved expedition.
@@ -20,24 +21,25 @@ export function openPane(wall,p,y,r=0,trace,t,patches){
       const edge=bottom+slope*(.5+dx/(cut.w*1.16))
       if(h>=edge-r&&h<=edge+.19+r)return false
     }
-    if(Array.isArray(trace))trace.push({t,id:paneKey(wall,cut,level),p,y,u:wall.u,out:wall.out})
+    if(Array.isArray(trace))trace.push({t,id:paneKey(wall,cut,level),p,y,floor:wall.y+level*wall.rise,u:wall.u,out:wall.out})
     return true
   }
   return false
 }
 
-export function breakWindow(g,hit){
+export function breakWindow(g,hit,source){
   const {id,p,y,u,out}=hit
   if(g.brokenPanes[id])return false
   g.brokenPanes[id]=true
   g.glassVersion++
   g.glassChanges?.set(id.slice(0,id.lastIndexOf('@')),g.glassVersion)
   g.sound('shatter',p,1,y)
+  impactNoise(g,p,hit.floor??y-1.21,21,source,Number.isFinite(hit.t)?y:undefined)
   if(g.shards.length>=7)g.shards.shift()
   g.shards.push({p,y,u,out,seed:hash(id),time:g.time})
   return true
 }
-export function breakCrossed(g,from,to,r=.031,cover){
+export function breakCrossed(g,from,to,r=.031,cover,source){
   const hits=[]
   const fraction=g.space.project(from.p,from.y,to.p,to.y,r,hits,cover)
   let shattered=false
@@ -45,7 +47,7 @@ export function breakCrossed(g,from,to,r=.031,cover){
     if(hit.t>fraction+.00001)continue
     // A pane replaced or boarded after this shot must survive validation.
     if(cover&&(cover.broken.has(hit.id)||g.space.patches.has(hit.id)))continue
-    shattered=breakWindow(g,hit)||shattered
+    shattered=breakWindow(g,hit,source)||shattered
   }
   return shattered
 }
@@ -53,11 +55,11 @@ export function breakCrossed(g,from,to,r=.031,cover){
 // Search at the existing, staggered perception cadence. A wall reference
 // stays here in a weak table so it never serialises with an infected agent.
 const contacts=new WeakMap()
-export function windowSense(g,z,d){
-  if(!g.room||g.room.level>0||d>14||z.decoy||z.vault||z.support||z.hp<=0){
+export function windowSense(g,z,d,room=g.room,observe=true){
+  if(!room||room.level>0||d>14||z.decoy||z.vault||z.support||z.hp<=0){
     contacts.delete(z);return false
   }
-  const floor=z.floorY??g.space.height(z.p),room=g.room,radius=1.16
+  const floor=z.floorY??g.space.height(z.p),radius=1.16
   let best=1.152**2,next
   g.space.each(z.p,radius,s=>{
     const w=s.glazing
@@ -90,7 +92,7 @@ export function windowSense(g,z,d){
     next.phase=roll(hash(z.id),27)*.56
   }
   contacts.set(z,next)
-  return !!next.pane&&z.stagger<=.02&&g.space.project(z.p,floor+1.36,g.p,g.y+1.16,.046)>.999
+  return observe&&!!next.pane&&z.stagger<=.02&&g.space.project(z.p,floor+1.36,g.p,g.y+(g.crouch?.84:1.16),.046)>.999
 }
 
 // The two nearest distinct supporting planes fit in the same instance
@@ -161,10 +163,10 @@ export function wallContact(g,z,y,plane,opening,index){
   opening.setXYZW(index,x,pane.w*.5-.085,sill+.097,sill+pane.h-.073)
 }
 
-export function leanOnWall(g,z,chase,dt){
+export function leanOnWall(g,z,chase,dt,room=g.room){
   const c=contacts.get(z)
-  if(!c||!chase||!g.room||g.room.level>0||z.decoy||z.stagger>.02||z.attack>0||z.vault||z.support||
-    dist2(z.p,c.q)>1.18||(g.room.stairs?.id||g.room.id)!==c.w.room){
+  if(!c||!chase||!room||room.level>0||z.decoy||z.stagger>.02||z.attack>0||z.vault||z.support||
+    dist2(z.p,c.q)>1.18||(room.stairs?.id||room.id)!==c.w.room){
     z.press=null
     return null
   }
@@ -172,7 +174,7 @@ export function leanOnWall(g,z,chase,dt){
   // Those on a pier or beside the door keep shuffling sideways. After
   // several attempts, even the first row will peel off to find the door.
   const passage=g.space.open.has(c.w.room)&&!g.space.blocked.has(c.w.room)
-  if(g.room.door&&dist2(z.p,g.room.door)<(passage?2.54:1.69)**2){z.press=null;return null}
+  if(room.door&&dist2(z.p,room.door)<(passage?2.54:1.69)**2){z.press=null;return null}
   // If the search for a door strands the same agent in the crush, it
   // tries the window again. Never pull it back from an available door.
   const retry=g.time-c.start-11.5-c.phase*4
@@ -190,8 +192,7 @@ export function leanOnWall(g,z,chase,dt){
     g.knockAt=g.time+.135
     const y=c.floor+1.34
     if(!g.brokenPanes[id]&&!c.pane.boards&&cycle>=2){
-      breakWindow(g,{id,p:c.q,y,u:c.w.u,out:c.w.out})
-      g.horde.hear(c.q,21,.88,false,c.floor)
+      breakWindow(g,{id,p:c.q,y,floor:c.floor,u:c.w.u,out:c.w.out},{world:true,instigator:z.id})
     }else if(!open)g.sound(patched||c.pane.boards?.length?'boardKnock':'windowKnock',c.q,.81,y)
     else if(g.time>=(g.rattleAt||0)){
       g.rattleAt=g.time+.84;g.sound('groan',z.p,.79,c.floor,z)

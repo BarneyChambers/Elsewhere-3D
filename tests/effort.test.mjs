@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Effort,doubleDodge,dodgeDirection,effortDefaults,loadEffort} from '../src/effort.js'
+import {Effort,doubleDodge,dodgeDirection,effortDefaults,loadEffort,requestDodge} from '../src/effort.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,toggleAim} from '../src/field-state.js'
 import {quickCode,switchGun} from '../src/field-kit.js'
 import {helpKeys} from '../src/hud.js'
@@ -33,11 +33,20 @@ function armed(){
 
 test('effort defaults preserve classic controls and discard malformed device choices',()=>{
   assert.deepEqual(loadEffort({aimMode:'2',guardMode:3,dodgeTiming:99,aimTiming:-1,toggleForward:'true'}),effortDefaults)
-  const choices={aimMode:3,guardMode:2,aimTiming:1,dodgeTiming:3,...toggles}
+  const choices={aimMode:3,guardMode:2,aimTiming:1,dodgeTiming:3,dodgeMode:2,shortcutMode:2,helmMode:2,...toggles}
   assert.deepEqual(loadEffort(JSON.parse(JSON.stringify(choices))),choices)
   const html=settingsContent(choices)
   for(const key of Object.keys(choices))assert.match(html,new RegExp('data-option="'+key+'"'))
   assert.match(html,/Hold and toggle controls/)
+  assert.equal(loadEffort({shortcutMode:3}).shortcutMode,3)
+  assert.equal(loadEffort({shortcutMode:'1'}).shortcutMode,0)
+  assert.equal(loadEffort({shortcutMode:4}).shortcutMode,0)
+  assert.equal(loadEffort({dodgeMode:3}).dodgeMode,0)
+  assert.equal(loadEffort({helmMode:'2'}).helmMode,0)
+  assert.equal(loadEffort({helmMode:3}).helmMode,0)
+  assert.match(html,/Boat controls.*Match movement toggles.*selected>Toggle all four/)
+  assert.match(html,/Dodge direction.*Last movement.*selected>Choose after pressing/)
+  assert.match(html,/Shift shortcuts.*Assigned key · Insert.*Also right Shift.*selected>Also left Shift/)
   assert.match(html,/data-option="aimTiming" disabled/)
   assert.doesNotMatch(settingsContent(effortDefaults),/data-option="aimTiming" disabled/)
 })
@@ -163,6 +172,34 @@ test('a sprint tap, steady aim and slow walk do not activate one another or turn
   tap('Space')
   assert(!frame().w)
   assert.equal(effort.status(g),'')
+})
+
+test('last movement is optional, follows command direction and cannot cross a seat or toggle release',()=>{
+  const {g,effort}=actor()
+  const app={game:g,settings:{dodgeMode:1,toggleForward:true},input:{effort},keys:new Set()}
+  const press=key=>effort.press(g,key,app.settings)
+  press('KeyW');press('KeyD');press('KeyW')
+  assert.equal(effort.lastMove,'KeyD')
+  assert.match(effort.status(g),/Dodge right/)
+  assert.equal(dodgeDirection(new Set(['KeyS']),effort.lastMove),'KeyS')
+  const before=g.stamina
+  requestDodge(app,{})
+  assert.equal(g.evading.clip,'Dodge_Right')
+  assert.equal(g.stamina,before-18)
+  advance(g,1.1)
+  g.seat={};effort.sync(g)
+  assert.equal(effort.lastMove,null)
+  g.seat=null
+  press('KeyA')
+  assert.equal(effort.lastMove,'KeyA')
+  g.vehicles.unit={id:'unit',model:0,hp:100,fuel:50}
+  g.driving='unit';press('KeyD')
+  assert.equal(effort.lastMove,null)
+  g.driving=null
+  press('KeyW')
+  app.settings.dodgeMode=0
+  requestDodge(app,{})
+  assert.equal(g.evading.clip,'Dodge_Backward')
 })
 
 test('single accelerator, brake and rear-view commands operate a car and clear on transport changes',()=>{

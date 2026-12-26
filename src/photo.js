@@ -1,16 +1,21 @@
 import {Matrix3,Vector3} from 'three'
 import {inLens} from './observations.js'
+import {infectedInLens} from './infected-lens.js'
 import {keyText} from './control-labels.js'
 import {keepPrint,printLimit} from './finds.js'
 import {experimentHTML,SkyControls} from './sky-controls.js'
-import {clamp,dist,middle,heading,sub} from './geo.js'
+import {clamp} from './geo.js'
+import {opticFov} from './optics.js'
+import {PhotoDesk,deskHTML,viewfinderHTML} from './photo-desk.js'
+import {fitSubjects,photoSubjects,stillLocal} from './photo-fit.js'
+import {photoAspect,stampFrame,matchLens} from './photo-stamp.js'
 import {$} from './hud.js'
 import {esc,icon} from './icons.js'
 
 // The scene freezes at the current pose. Camera edits live in an ephemeral
 // object so leaving photo mode never changes the player's aim or game save.
 export class Photo{
-  constructor(game,view,telephoto=false,fieldLens=0,online=false){
+  constructor(game,view,telephoto=false,fieldLens=0,online=false,reference){
     this.online=online
     this.game=game;this.view=view
     this.scene=Object.create(game)
@@ -18,44 +23,56 @@ export class Photo{
     this.scene.focus=false
     this.scene.glasses=fieldLens
     const fixed=game.flight||fieldLens
-    this.nearest=fieldLens?Math.min(12,Math.floor(view.cam.fov)):game.bag.camera&&game.bag.lens?12:27
+    const fieldFov=reference&&fieldLens&&view.settings?.fov?opticFov(view.settings.fov,fieldLens):view.cam.fov
+    this.nearest=fieldLens?Math.max(1,Math.min(12,Math.floor(fieldFov))):game.bag.camera&&game.bag.lens?12:27
     this.previous={distance:view.camDistance,fov:view.cam.fov,height:view.lastHeight,focus:view.screen.focus.value}
     const el=this.el=$('photo')
     const slider=(label,key,min,max,step)=>`<label>${label}<input aria-label="${label}" type="range" id="photo-${key}" min="${min}" max="${max}" step="${step}"></label>`
-    const partner=game.partner
-    const close=!fixed&&!game.helm&&partner&&!partner.ride&&dist(partner.p,game.p)<18
-    const frames=[['free','Free orbit']]
-    if(!fixed&&!game.driving&&!game.helm&&!game.board)frames.push(['portrait','My portrait'])
-    if(close)frames.push(['companion',partner.name+'’s portrait'],['pair','Both survivors'])
+    const {frames,ride}=this.subjects=photoSubjects(game,fieldLens)
+    this.ride=ride
     const options=frames.map(([k,text])=>'<option value="'+k+'">'+esc(text)+'</option>').join('')
     el.hidden=false
-    el.innerHTML=`<div class="photoTitle"><b>${icon('camera')} Photo mode</b><div class="tiny">${esc(game.town)} &nbsp; / &nbsp; <span id="shotTime">${game.date}</span></div>
+    el.innerHTML=`${viewfinderHTML}<div class="photoLead"><div class="photoTitle"><b>${icon('camera')} Photo mode</b><div class="tiny">${esc(game.town)} &nbsp; / &nbsp; <span id="shotTime">${game.date}</span></div>
       <span>Drag to ${fixed?'look':'orbit'} &nbsp; · &nbsp; ${keyText('photoIn')} / ${keyText('photoOut')} to zoom &nbsp; · &nbsp; ${keyText('hud')} to hide controls</span></div>
+      ${deskHTML(game.bag.camera)}</div>
       ${experimentHTML(game)}
-      <div class="photoFocus">${frames.length>1?'<select aria-label="Frame" id="photoFrame">'+options+'</select>':''}${slider('Depth blur','blur',0,100,1)}</div>
-      <div class="photoTools">${slider(this.nearest===12?'Telephoto':'Lens','fov',this.nearest,89,1)}${slider('Distance','distance',1.1,13,.1)}${slider('Height','lift',.24,3.5,.02)}
+      <div class="photoRail"><div class="photoFocus">${frames.length>1?'<select aria-label="Frame" id="photoFrame">'+options+'</select>':''}${slider('Depth blur','blur',0,100,1)}</div>
+      <div class="photoTools">
+      <button class="button" id="photoAdjust" aria-controls="photoSettings" aria-expanded="false"></button>
+      <div id="photoSettings">${slider(this.nearest===12?'Telephoto':'Lens','fov',this.nearest,89,1)}${slider('Distance','distance',1.1,13,.1)}${slider('Height','lift',.24,3.5,.02)}
       <button class="button" id="photoSubject">${icon('run')}<span>Hide survivor</span></button>
+      <button class="button" id="photoReset">Reset</button></div>
       ${game.bag.camera?'<button class="button" id="print">'+icon('camera')+'<span>Keep print</span></button>':''}
-      <button class="button" id="photoReset">Reset</button>
-      <a id="photoDownload" class="button primary" title="Save the scene without controls or game progress as a JPEG" download="Elsewhere-3D-photo.jpg">${icon('load')} Save photo</a>
+      <a id="photoDownload" class="button primary" aria-label="Save photo" title="Save the scene without controls or game progress as a JPEG" download="Elsewhere-3D-photo.jpg">${icon('load')}<span>Save photo</span></a>
       <button class="button" id="retryPhoto" hidden>Retry photo</button>
       <a id="photoPrevious" class="button" download="Elsewhere-3D-previous.jpg" hidden>Save previous photo</a>
       <span class="photoStatus" id="photoStatus" role="status" aria-atomic="true"></span>
       <span class="photoStatus" id="albumStatus" role="status" aria-atomic="true"></span>
-      <button class="square" aria-label="Leave photo mode" data-do="close">${icon('x')}</button></div>`
+      <button class="square" aria-label="Leave photo mode" data-do="close">${icon('x')}</button></div></div>`
     $('retryPhoto').onclick=()=>this.prepare(true)
     this.controls=['distance','lift','fov','blur']
     if(fixed){
       for(const el of [$('photo-distance').parentElement,$('photo-lift').parentElement,$('photoSubject'),$('photo-blur').parentElement.parentElement])el.hidden=true
     }
     if($('photoFrame'))$('photoFrame').onchange=e=>this.frame(e.target.value)
-    for(const key of this.controls)$('photo-'+key).oninput=e=>{this[key]=+e.target.value;this.change()}
-    $('photoSubject').onclick=()=>{this.hide=!this.hide;this.update()}
+    for(const key of this.controls)$('photo-'+key).oninput=e=>{this[key]=+e.target.value;this.change(key!=='blur')}
+    $('photoSubject').onclick=()=>{
+      if(!this.available(this.subject))return
+      this.hide=!this.hide
+      if(this.fitAspect&&this.subject==='ride')fitSubjects(this)
+      this.update()
+    }
+    $('photoAdjust').onclick=()=>{
+      const button=$('photoAdjust')
+      this.desk.show(false)
+      this.sky.show(false)
+      button.setAttribute('aria-expanded',String(button.getAttribute('aria-expanded')!=='true'))
+    }
     if($('print')){
       $('print').onclick=()=>this.print()
       this.printState()
     }
-    $('photoReset').onclick=()=>{this.sky.reset();this.reset()}
+    $('photoReset').onclick=()=>{this.sky.reset();this.desk.guide('off');this.desk.split.show('');this.reset()}
     let drag
     el.onpointerdown=e=>{
       if(e.target!==el)return
@@ -66,32 +83,44 @@ export class Photo{
       if(!drag)return
       this.scene.camYaw=drag[2]-(e.clientX-drag[0])*.006/(this.scene.glasses||1)
       this.scene.pitch=clamp(drag[3]-(e.clientY-drag[1])*.005/(this.scene.glasses||1),game.flight?-1.566:-1,game.flight?1.566:1.27)
-      this.change()
+      this.change(true)
     }
     el.onlostpointercapture=el.onpointerup=()=>{drag=null}
     el.onwheel=e=>{
-      e.preventDefault();this.fov=clamp(this.fov+Math.sign(e.deltaY)*3,this.nearest,89);this.update()
+      if(e.target!==el)return
+      e.preventDefault();this.fov=clamp(this.fov+Math.sign(e.deltaY)*3,this.nearest,89);this.update(true)
     }
     this.ticket=0
     this.sky=new SkyControls(this)
+    this.desk=new PhotoDesk(this)
     this.reset()
     if(telephoto&&this.nearest===12){
       this.fov=18;this.hide=true
       if(!game.driving){this.distance=1.1;this.lift=1.58}
       this.update()
     }
+    this.desk.list()
+    if(reference)this.desk.load(reference)
+  }
+  available(kind){
+    if(!this.online||stillLocal(this.game,kind,this.ride))return true
+    this.reset()
+    $('albumStatus').textContent='Subject moved · free orbit restored.'
+    return false
   }
   frame(kind){
+    if(!this.available(kind))return false
     if(kind==='free'){this.reset();return}
     const g=this.game,companion=kind==='companion',pair=kind==='pair'
+    const ride=kind==='ride'
     this.subject=kind
-    this.hide=companion
-    this.blur=pair?46:79
-    if(pair){
-      this.center=middle(g.p,g.partner.p);this.base=(g.y+g.partner.y)*.5
-      this.scene.camYaw=heading(sub(g.partner.p,g.p))+Math.PI/2
-      this.scene.pitch=.108;this.distance=clamp(dist(g.p,g.partner.p)*1.018+2.4,2.9,13)
-      this.fov=42;this.lift=1.19
+    this.match=this.fitSide=null
+    this.rideId=ride?this.ride.id:null
+    this.cropped=this.obstructed=false;this.fitAspect=0
+    this.hide=companion||ride&&!g.driving
+    this.blur=pair?46:ride?27:79
+    if(pair||ride){
+      fitSubjects(this)
     }else if(companion){
       const a=g.partner,z=this.view.friend.head.matrixWorld.elements[13]-a.y
       this.center=a.p;this.base=a.y
@@ -115,9 +144,10 @@ export class Photo{
   }
   reset(){
     this.subject='free';this.center=null;this.base=this.game.y;this.blur=0
-    if($('photoFrame'))$('photoFrame').value='free'
+    this.match=this.fitSide=null
+    this.rideId=null;this.fitAspect=0;this.cropped=this.obstructed=false
     this.scene.camYaw=this.game.camYaw;this.scene.pitch=this.game.pitch
-    this.fov=Math.round(this.previous.fov);this.lift=this.game.driving?1.6:1.16
+    this.fov=clamp(Math.round(this.previous.fov),this.nearest,89);this.lift=this.game.driving?1.6:1.16
     this.distance=this.game.driving?7.3:this.game.room?2.3:3.85
     if(this.game.helm){
       const {length,height}=this.game.helm.plan
@@ -127,22 +157,52 @@ export class Photo{
     this.hide=false
     this.update()
   }
-  update(){
+  recall(angle){
+    // Rebuild anchors from the current actor or vehicle. Neither the
+    // player nor a saved camera target can be moved by a print.
+    if(this.frame(angle.subject)===false)return
+    this.hide=angle.hide;this.blur=angle.blur
+    if(angle.fit){
+      this.fitSide=angle.fitSide
+      fitSubjects(this)
+    }
+    else{
+      this.fitAspect=0;this.cropped=this.obstructed=false
+      this.scene.camYaw=angle.yaw;this.scene.pitch=angle.pitch
+      this.distance=angle.distance;this.lift=angle.lift;this.fov=Math.max(this.nearest,angle.fov)
+      if(angle.aspect)this.match=angle
+    }
+    this.update()
+  }
+  sync(){
+    if($('photoFrame'))$('photoFrame').value=this.subject
+    $('photoFitTools').hidden=this.subject!=='pair'&&this.subject!=='ride'
+    $('photoProfile').hidden=this.subject!=='ride'
     for(const k of this.controls)$('photo-'+k).value=this[k]
     $('photoSubject').querySelector('span').textContent=this.hide?'Show survivor':'Hide survivor'
-    this.change()
+  }
+  update(manual=false){
+    this.sync()
+    this.change(manual)
+  }
+  dismiss(){
+    return !this.el.classList.contains('quiet')&&(this.sky.dismiss()||this.desk.dismiss())
   }
   key(k){
-    if(k==='KeyH')this.el.classList.toggle('quiet')
+    if(k==='KeyH'){
+      const focus=document.activeElement
+      if(this.el.classList.toggle('quiet'))this.hiddenFocus=this.el.contains(focus)?focus:null
+      else this.hiddenFocus?.focus({preventScroll:true})
+    }
     if(k==='Equal'||k==='Minus'){
       this.fov=clamp(this.fov+(k==='Equal'?-3:3),this.nearest,89)
-      this.update()
+      this.update(true)
     }
     if(k.startsWith('Arrow')){
       const horizontal=k==='ArrowLeft'?-1:k==='ArrowRight'?1:0
       this.scene.camYaw+=.065*horizontal
       this.scene.pitch=clamp(this.scene.pitch+(horizontal?0:k==='ArrowUp'?-.045:.045),-1,1.27)
-      this.change()
+      this.change(true)
     }
   }
   printState(kept=false){
@@ -151,11 +211,13 @@ export class Photo{
     const n=this.game.prints.length
     b.disabled=kept||n>=printLimit
     b.querySelector('span').textContent=kept?'In album':n>=printLimit?'Album full':'Keep print · '+n+'/'+printLimit
+    b.setAttribute('aria-label',b.querySelector('span').textContent)
+    b.setAttribute('data-short',kept?'Kept':n>=printLimit?'Full':'Print')
     b.title=n>=printLimit?'Remove a print in Journal / Album to make room.':this.online?'Prints stay on this device for this visit only.':''
   }
   print(){
     const status=$('albumStatus')
-    if($('print')?.disabled)return
+    if($('print')?.disabled||!this.available(this.subject))return
     const source=this.view.canvas
     let jpeg
     try{
@@ -173,22 +235,38 @@ export class Photo{
       return
     }
     const {cam,origin}=this.view,v=cam.position,m=cam.matrixWorld.elements
-    const seen=inLens(this.game,[v.x+origin[0],v.z+origin[1]],v.y,[-m[8],-m[9],-m[10]],cam.fov,true)
+    const seen=inLens(this.game,[v.x+origin[0],v.z+origin[1]],v.y,[-m[8],-m[9],-m[10]],cam.fov,true)||
+      infectedInLens(this.scene)
     const owner={}
     const saved=ok=>{
       if(this.online||this.kept!==owner)return
       status.textContent=ok?'':'Print kept in memory. Save unconfirmed. Pause and export a backup before leaving.'
     }
-    if(!keepPrint(this.game,jpeg,this.scene,seen,saved)){
+    if(!keepPrint(this.game,jpeg,this.scene,seen,saved,stampFrame(this,this.desk.name?.value))){
       status.textContent=jpeg?.length>28000?'Print too large. Try a simpler frame or Save photo.':'No print added. Check your camera and album or use Save photo.'
       return
     }
     this.kept=owner
+    if(!this.desk.source)this.desk.reference(this.game.prints.at(-1),true)
+    this.desk.list()
     this.printState(true)
     if(seen)$('print').querySelector('span').textContent='In album · '+seen.label
     status.textContent=this.online?'Kept for this visit only. Use Save photo for a lasting copy.':'Saving print…'
   }
-  change(){
+  change(manual=false){
+    if(manual){this.fitAspect=0;this.cropped=this.obstructed=false;this.match=this.fitSide=null}
+    if(this.match){
+      Object.assign(this,matchLens(this.match,photoAspect(this.view),this.nearest))
+      this.sync()
+    }
+    if(this.fitAspect&&this.fitAspect!==photoAspect(this.view)){
+      if(!this.available(this.subject))return
+      fitSubjects(this)
+      this.sync()
+    }
+    this.desk?.hint()
+    this.desk?.split.resize()
+    $('photoAdjust').textContent='Lens · '+Math.round(this.fov||this.previous.fov)+'°'
     this.printState()
     this.prepare(false)
   }
@@ -227,7 +305,7 @@ export class Photo{
     }
   }
   render(){
-    if(!this.dirty)return
+    if(!this.dirty||!this.available(this.subject))return
     this.dirty=false
     const view=this.view
     try{view.draw(this.scene,0)}
@@ -246,7 +324,6 @@ export class Photo{
       catch{this.failed('Photo downloads unavailable.');return}
       const link=$('photoDownload'),previous=$('photoPrevious'),retry=$('retryPhoto')
       const focus=document.activeElement===retry||document.activeElement===previous
-      const old=this.url
       link.href=this.url=next
       link.hidden=false
       link.removeAttribute('aria-disabled')
@@ -255,7 +332,7 @@ export class Photo{
       retry.removeAttribute('aria-disabled')
       $('photoStatus').textContent=''
       if(focus)link.focus()
-      if(old)URL.revokeObjectURL(old)
+      this.desk.split.ready(ticket,next)
     }
     this.wait=setTimeout(()=>finish(null,'Preparing this photo took too long.'),12000)
     try{view.canvas.toBlob(blob=>finish(blob),'image/jpeg',.965)}
@@ -266,7 +343,7 @@ export class Photo{
     this.kept=null
     clearTimeout(this.wait)
     clearTimeout(this.settle)
-    if(this.url)URL.revokeObjectURL(this.url)
+    this.desk.split.dispose()
     this.url=null
     this.view.camDistance=this.previous.distance
     this.view.lastHeight=this.previous.height

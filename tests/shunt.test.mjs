@@ -1,9 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {parked} from '../src/vehicle-surface.js'
-import {bodyContact} from '../src/car-impact.js'
-import {flat,world,input} from './fixture.mjs'
-import {add,facing,rect,dist} from '../src/geo.js'
+import {parked,runningGear} from '../src/vehicle-surface.js'
+import {roadSamples} from '../src/road-grip.js'
+import {carPair} from '../src/car-pair.js'
+import {handling} from '../src/tuning.js'
+import {bodyContact,looseStep} from '../src/car-impact.js'
+import {advance,flat,world,input} from './fixture.mjs'
+import {add,facing,rect,dist,normal} from '../src/geo.js'
+import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
+import {coachPlan,footprint} from '../src/coach/plan.js'
+import {restAngle} from '../src/cycles/balance.js'
+import {replayDrive} from '../src/vehicle-replay.js'
+import {crashes} from '../src/crash/record.js'
+import {validateSurvivor} from '../src/survivor-save.js'
+import {makeCaravan,hitch,socket} from '../src/caravan.js'
 import {infected} from '../src/horde.js'
 
 function stage(speed=22,offset=0,model=1,yaw=0,g=world({mode:'explore'})){
@@ -15,6 +25,331 @@ function stage(speed=22,offset=0,model=1,yaw=0,g=world({mode:'explore'})){
 function run(g,t,hz=60,keys=input){
   for(let i=0;i<Math.round(t*hz);i++){g.time+=1/hz;g.tick++;g.motor(keys,1/hz)}
 }
+
+function cycleHit({key='citybike',off=0,yaw=0,speed=22,down=false,wall}={}){
+  const order=buildOrder('Bike probe',key),tile=flat(0,0,wall?[wall]:[])
+  const bike={...orderVehicle(order,'bike/'+order.stamp),p:[off,speed<0?10:-10],yaw,y:0}
+  if(down)bike.tip=restAngle(coachPlan(bike),1)
+  tile.cycles=[bike]
+  const g=world({mode:'explore'},tile)
+  const a=g.vehicles.v={id:'v',p:[0,0],v:speed,yaw:0,u:facing(0),model:0,hp:100,fuel:80,y:0}
+  g.driving=a.id;g.reindex()
+  return {g,a,b:g.vehicles[bike.id],tile}
+}
+
+test('a light frame gives way on the bumper, falls, slides and settles at its new pitch',()=>{
+  for(const hz of [15,60,144]){
+    const {g,a,b}=cycleHit()
+    const original=b.p.slice()
+    advance(g,.6,{},hz)
+    assert(a.v>19&&a.hp===100&&!g.carImpact)
+    assert(b.modified&&b.rolling&&b.fall&&b.hp<100&&!g.canReachCar(b))
+    assert(b.p[1]<-14&&Math.abs(b.tip)>.4)
+    const hp=b.hp
+    advance(g,2,{},hz)
+    assert(!g.rolling.size&&!g.fallingBikes.size&&!b.fall&&!b.pushedBy)
+    assert.equal(b.hp,hp)
+    assert(Math.abs(b.tip)>1&&dist(original,b.p)>10)
+    assert(!g.space.each(original,1,s=>s.entity===b.id))
+    assert(g.space.solid(b.p,0,.3))
+    assert.equal(g.space.decks.get(b.id).d,footprint(b).d)
+  }
+})
+
+test('a glancing strike spins the bike outwards and reversing can move a fallen bicycle',()=>{
+  for(const sign of [-1,1]){
+    const {g,b}=cycleHit({off:sign*.88,yaw:Math.PI/2})
+    advance(g,.6)
+    assert(sign*b.p[0]>1.4&&sign*b.spin>1)
+  }
+  const {g,a,b}=cycleHit({down:true,speed:-11})
+  const tip=b.tip
+  advance(g,1.2)
+  assert(b.p[1]>12&&a.v< -7&&b.tip===tip)
+})
+
+test('motorbike mass takes progressively more speed out of the bumper and limits the slide',()=>{
+  for(const hz of [30,60,120]){
+    let previous
+    for(const key of ['citybike','scooter','superbike','roadking']){
+      const {g,a,b}=cycleHit({key})
+      const start=b.p.slice(),mass=coachPlan(b).kg
+      advance(g,.6,{},hz)
+      assert(b.rolling&&b.fall&&b.hp<100&&a.v>15&&a.hp>95)
+      const speed=a.v,hp=b.hp
+      advance(g,2,{},hz)
+      const slide=dist(start,b.p)
+      assert(slide>7&&Math.abs(b.tip)>1&&!g.rolling.size&&!g.fallingBikes.size)
+      assert.equal(b.hp,hp)
+      if(previous)assert(mass>previous.mass&&speed<previous.speed&&slide<previous.slide)
+      previous={mass,speed,slide}
+    }
+  }
+})
+
+test('grazes use the entering bumper across substep phases and leave parallel clear passes alone',()=>{
+  for(const hz of [30,60,120])for(const [speed,overlap,gap,sign] of [
+    [31,.133,10,1],[31,.133,10.02,1],[22,.085,10.14,-1],[-16,.045,10,-1],
+    [31,-.02,10,1],[31,-.15,10.02,-1]
+  ]){
+    const {g,a,b}=cycleHit({key:'superbike',speed})
+    const start=b.p=[sign*(handling(a).halfWidth+footprint(b).d/2-overlap),-Math.sign(speed)*gap]
+    g.reindex()
+    run(g,1.38,hz)
+    if(overlap>0){
+      assert(b.modified&&b.hp<100&&dist(b.p,start)>2&&Math.abs(b.tip)>1)
+      assert.equal(crashes(g).length,1)
+    }else{
+      assert(!b.rolling&&!b.tip&&b.hp===100&&dist(b.p,start)===0)
+      assert.equal(crashes(g).length,0)
+    }
+  }
+})
+
+test('a wedged frame rests against a wall but can fall over a kerb even when the tyres are stuck',()=>{
+  for(const h of [.119,1.4]){
+    const {g,b,tile}=cycleHit({key:'superbike',speed:15})
+    const gap=footprint(b).d*.5+.116
+    const walls=[-gap,gap].map(x=>({a:[x,h>1?-10:-8.7],b:[x,-23],r:.04,h,y:0}))
+    if(h>1)walls.push({a:[-2,-12],b:[2,-12],r:.04,h,y:0})
+    tile.solids.push(...walls)
+    g.space.index(tile,walls)
+    run(g,.92)
+    run(g,2,60,{...input,jump:true})
+    const [cut]=crashes(g)
+    assert.equal(cut.ended,'At rest')
+    assert(!b.fall&&!b.rolling&&!g.fallingBikes.size&&!g.rolling.size)
+    assert.equal(b.bank,b.tip)
+    assert.equal(cut.frames.at(-1).bike.bank,b.tip)
+    assert.equal(!!cut.landing,h<1)
+    assert(h>1?Math.abs(b.tip)>.05&&Math.abs(b.tip)<.6:Math.abs(b.tip)>1)
+    assert.equal(g.space.decks.get(b.id).d,footprint(b).d)
+  }
+})
+
+test('a reversing car displaces a fallen motorcycle without righting it or recapturing it',()=>{
+  const {g,a,b}=cycleHit({key:'tourer',yaw:Math.PI/2,off:-.2,speed:-11,down:true})
+  const before=b.tip
+  advance(g,1.2)
+  assert(b.modified&&b.p[1]>11&&a.v< -6&&b.hp<100)
+  advance(g,1.2)
+  assert(!b.rolling&&!b.pushedBy&&!b.fall)
+  assert.equal(b.tip,before)
+  assert.equal(g.space.decks.get(b.id).d,footprint(b).d)
+})
+
+test('the bumper sheds both square and oblique strikes before the frame reaches the middle of the chassis',()=>{
+  for(const key of ['citybike','superbike','roadking']){
+    for(const [angle,off] of [[0,0],[61,0],[90,0],[125,.4],[180,0]]){
+      const {g,a,b}=cycleHit({key,off,yaw:angle*Math.PI/180})
+      const tune=handling(a)
+      let maxDepth=0,contact=0,passed=false
+      for(let i=0;i<128;i++){
+        run(g,1/60)
+        if(b.rolling)contact++
+        const x=(b.p[0]-a.p[0])*a.u[0]+(b.p[1]-a.p[1])*a.u[1]
+        if(Math.abs(x)<1.9){
+          const hit=carPair(a,g.space.decks.get(b.id),tune)
+          maxDepth=Math.max(maxDepth,hit?.depth||0)
+        }
+        if(!passed&&x< -2.2){
+          // Measure at clearance. Off-centre hits also change the
+          // heading for the rest of the unsteered coast.
+          assert(Math.abs(a.p[0])<1)
+          passed=true
+        }
+      }
+      assert(contact>10&&passed&&Math.abs(b.tip)>1)
+      assert(maxDepth<.3,[key,angle,maxDepth].join('/'))
+      assert(a.v>10&&a.hp>95)
+    }
+  }
+})
+
+test('one tyre can climb a stack of loose frames without changing the slope, grip or other wheels',()=>{
+  const lift=key=>{
+    const {g,a,b}=cycleHit({key,down:true})
+    const fit=runningGear(a),sample=()=>roadSamples(g,a,fit)
+    const base=sample(),p=coachPlan(b)
+    // Put the centre of the folded frame directly under the front left.
+    const centre=add(base.xy[2],b.u,-(p.front+p.rear)*.5)
+    b.p=add(centre,normal(b.u),-Math.sin(b.tip)*p.seat*.62)
+    g.space.reposition(b)
+    b.rolling=true;g.rolling.set(b.id,b)
+    assert.deepEqual(sample(),base)
+    b.pushedBy=a.id;b.y=3
+    assert.deepEqual(sample(),base)
+    b.y=0
+    const raised=sample()
+    for(const field of ['ground','bank','pitch','grip','friction','surface','drag','rough'])assert.equal(raised[field],base[field])
+    for(const i of [0,1,3])assert.equal(raised.height[i],base.height[i])
+    assert(raised.rideGround>base.rideGround&&raised.ridePitch>base.ridePitch)
+    assert(raised.rideBank>base.rideBank)
+    g.rolling.set('extra',{...b,id:'extra'})
+    g.space.decks.set('extra',{plan:p})
+    assert.deepEqual(sample(),raised)
+    g.rolling.clear()
+    assert.deepEqual(sample(),base)
+    return raised.height[2]-base.height[2]
+  }
+  const pedal=lift('citybike'),sport=lift('superbike'),tour=lift('roadking')
+  assert(pedal>0&&pedal<sport&&sport<tour&&tour<=.18)
+})
+
+test('a sidecar can be pushed but holds a bumper off a wall without repeated impact damage',()=>{
+  const wall={a:[-8,-11.9],b:[8,-11.9],h:2,r:.05,y:0}
+  for(const key of ['sidecar','outfit']){
+    const {g,a,b}=cycleHit({key,wall,off:-.52})
+    const {g:road,b:free}=cycleHit({key,off:-.52})
+    advance(road,.6)
+    assert(free.rolling&&free.p[1]<-13&&!free.tip)
+    advance(g,2)
+    assert(a.p[1]>-8&&Math.abs(a.v)<.1&&b.p[1]<-10&&b.p[1]>-11.9)
+    assert(!b.tip&&!b.rolling&&!b.fall&&b.hp<100)
+    assert.equal(b.hp,free.hp)
+  }
+})
+
+test('a passenger or pickup in progress prevents the car from claiming a parked motorbike',()=>{
+  for(const protect of ['passengerOf','board','partner']){
+    const {g,b}=cycleHit({key:'superbike'})
+    if(protect==='passengerOf')g.passengerOf=id=>id===b.id?'guest':null
+    else if(protect==='board')g.board={id:b.id,pickup:true}
+    else g.partner={ride:b.id}
+    run(g,.65)
+    assert(!b.rolling&&!b.fall&&!g.fallingBikes.has(b))
+    assert.deepEqual(b.p,[0,-10])
+  }
+})
+
+test('a loose motorbike digs into gravel and slides farther on wet or snowy pavement',()=>{
+  function coast(roadSurface,wet=0,snow=0){
+    const {g,b}=cycleHit({key:'superbike',down:true})
+    const d=g.space.get(b.p)
+    d.roads.push({kind:'line',tags:{highway:'primary'},roadSurface,p:[[0,-55],[0,55]]})
+    g.wet=wet;g.packSnow=snow
+    Object.assign(b,{v:14,lateral:0,spin:0,rolling:true})
+    g.rolling.set(b.id,b)
+    for(let i=0;i<480&&b.rolling;i++)looseStep(g,1/120)
+    assert(!b.rolling)
+    return -10-b.p[1]
+  }
+  const dry=coast('asphalt'),rain=coast('asphalt',1),snow=coast('asphalt',1,1)
+  assert(coast('gravel')<dry&&dry<rain&&rain<snow)
+})
+
+test('a sliding motorbike passes momentum down a row without waking an occupied machine',()=>{
+  for(const occupied of [false,true]){
+    const {g,a,b}=cycleHit({key:'roadking',down:true})
+    g.driving=null
+    delete g.vehicles[a.id]
+    const addFrame=(key,z)=>{
+      const v={...orderVehicle(buildOrder('Bike probe',key),'row'),p:[0,z],yaw:0,y:0,
+        u:facing(0),v:0,hp:100,fuel:50}
+      g.vehicles[v.id]=v
+      return v
+    }
+    const middle=addFrame('superbike',-12.8),end=addFrame('citybike',-15.35)
+    if(occupied)g.driverOf=id=>id===middle.id?'other':null
+    Object.assign(b,{v:18,lateral:0,spin:0,rolling:true})
+    g.rolling.set(b.id,b)
+    g.reindex()
+    for(let i=0;i<360&&g.rolling.size;i++){
+      g.time+=1/120
+      looseStep(g,1/120)
+    }
+    assert(!g.rolling.size&&!g.fallingBikes.size)
+    if(occupied){
+      assert(!middle.tip&&!end.tip&&middle.hp===100&&end.hp===100)
+      assert.deepEqual(middle.p,[0,-12.8])
+    }else{
+      assert(middle.hp<100&&Math.abs(middle.tip)>1)
+      assert(end.p[1]<-15.65&&Math.abs(end.tip)>1)
+    }
+  }
+})
+
+test('a ridden bike or sidecar pushes the unattended bicycle with the mass of its riders',()=>{
+  function hit(key,passenger=false){
+    const {g,a,b}=cycleHit({speed:12})
+    delete g.vehicles[a.id]
+    Object.assign(a,orderVehicle(buildOrder('Crossing',key),'rider'))
+    g.driving=a.id;g.vehicles[a.id]=a
+    if(passenger)g.passengerOf=id=>id===a.id?'guest':null
+    g.reindex()
+    advance(g,1.1)
+    assert(a.v>8&&a.hp===100&&b.p[1]<-12&&b.hp<100)
+    assert(!a.fall&&!a.rolling&&Math.abs(b.tip)>.3)
+    const speed=a.v
+    advance(g,2)
+    assert(!g.rolling.size&&!g.fallingBikes.size&&Math.abs(b.tip)>1)
+    return speed
+  }
+  hit('citybike')
+  hit('superbike')
+  assert(hit('sidecar',true)>hit('sidecar'))
+})
+
+test('reversing a caravan shunts a bicycle and keeps the hitch joined',()=>{
+  const {g,a,b}=cycleHit({speed:-8})
+  a.tow='t'
+  const t=g.caravans.t=makeCaravan(a,'t')
+  g.reindex()
+  advance(g,.65)
+  assert(a.v< -5&&a.hp===100&&b.p[1]>11&&b.rolling)
+  assert.equal(b.pushedBy,t.id)
+  assert(dist(hitch(a),socket(t))<.00001)
+  advance(g,2.2)
+  assert(!g.rolling.size&&Math.abs(b.tip)>1)
+})
+
+test('one impact against a pinned bike leaves the wall solid and the frame clear of it',()=>{
+  const wall={a:[-8,-11],b:[8,-11],h:2,r:.05,y:0}
+  const pinned=cycleHit({wall,yaw:Math.PI/2}),free=cycleHit({yaw:Math.PI/2})
+  for(const hit of [pinned,free])advance(hit.g,2)
+  const {a,b}=pinned
+  assert(a.p[1]>-9&&a.hp<90&&free.a.hp===100)
+  assert.equal(b.hp,free.b.hp)
+  const f=footprint(b)
+  assert(b.p[1]>-11&&!bodyContact(add(b.p,normal(b.u),f.offset),b.u,wall,f.w/2,f.d/2))
+})
+
+for(const key of ['cargo','tourer'])test(key+' keeps its load and recoil across a sliding save and a tile reload',()=>{
+  const opts={key,off:.72,yaw:1.52}
+  const {g,a,b}=cycleHit(opts),empty=cycleHit(opts)
+  const boot='boot/'+b.id
+  g.cache[boot]={water:6}
+  advance(g,.55);advance(empty.g,.55)
+  assert(a.v<empty.a.v&&b.rolling&&b.fall)
+  const saved=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  const copy=world({saved},cycleHit(opts).tile)
+  assert(copy.rolling.has(b.id)&&copy.fallingBikes.has(copy.vehicles[b.id]))
+  for(const game of [g,copy])advance(game,2,{jump:true})
+  copy.unload('0:0')
+  copy.integrate(cycleHit(opts).tile)
+  const other=copy.vehicles[b.id]
+  assert.deepEqual(other.p,b.p)
+  assert.equal(other.yaw,b.yaw)
+  assert.equal(other.tip,b.tip)
+  assert.equal(copy.cache[boot].water,6)
+  assert.equal(copy.space.dynamic.filter(w=>w.entity===b.id).length,4)
+})
+
+for(const key of ['citybike','superbike'])test(key+' prediction moves only its private copy and respects another rider',()=>{
+  const {g,a,b}=cycleHit({key,off:.6,yaw:Math.PI/2})
+  const before=structuredClone(b)
+  const commands=Array.from({length:33},()=>({input,dt:1/60}))
+  const {sim,car}=replayDrive(g,{car:a},0,commands)
+  assert.deepEqual(b,before)
+  assert(!g.rolling.size&&!g.fallingBikes.size)
+  advance(g,.55)
+  assert(dist(sim.vehicles[b.id].p,b.p)<.01&&Math.abs(car.v-a.v)<.01)
+  const owned=cycleHit({key})
+  owned.g.driverOf=id=>id===owned.b.id?'guest':null
+  run(owned.g,.55)
+  assert(!owned.b.fall&&!owned.b.rolling&&!owned.g.rolling.size)
+  assert.deepEqual(owned.b.p,[0,-10])
+})
 
 function wreckTile(x=0){
   const t=flat()

@@ -1,6 +1,7 @@
 import {hash,random} from '../geo.js'
 import {dress,garmentFabric} from '../wardrobe/wardrobe.js'
-import {clothingManifest,recoverable} from '../wardrobe/ratings.js'
+import {clothingManifest,inventoryGear,recoverable} from '../wardrobe/ratings.js'
+import {militaryLine,militaryStock} from './military.js'
 
 // One supply of freshly laundered work clothes per eligible workplace.
 // The probabilities describe finding an unattended set at the workplace,
@@ -115,10 +116,22 @@ export function clothingLabel(staff,piece,room){
 // The player can preview that fabric without stocking or marking a container.
 const prepared=new WeakMap()
 export function uniformStock(f,seed){
-  if(!acceptsClothes(f))return
-  const line=ranges[f.workwear]
+  const issued=f.workwear==='military'&&(f.military==='gear'||f.military==='command')
+  const line=issued?militaryLine(f):acceptsClothes(f)?ranges[f.workwear]:null
+  if(!line)return
   const memo=prepared.get(f)
   if(memo?.seed===seed&&memo?.line===line&&memo?.id===f.id)return memo.fabrics
+  if(issued){
+    // The Wear set preview and the host's confirmation must agree with
+    // the exact wearable subset. Weapons and food stay in the case.
+    const state={preset:f.military==='command'?48:46,seed:hash(f.id+'/dye',seed)}
+    const fabrics={}
+    for(const id of Object.keys(militaryStock(f,seed))){
+      if(Object.hasOwn(inventoryGear,id))fabrics[id]=Object.freeze(garmentFabric(state,inventoryGear[id]))
+    }
+    prepared.set(f,{seed,line,id:f.id,fabrics:Object.freeze(fabrics)})
+    return fabrics
+  }
   const r=random(hash(f.id+'/clothing',seed)),preset=r.pick(line.presets)
   const state=dress(preset,hash(f.id+'/dye',seed))
   if(line.slots.length)state.items=state.items.filter(i=>line.slots.includes(recoverable.get(i.id)?.slot))

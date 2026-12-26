@@ -32,7 +32,7 @@ export function insideFloor(room,p,u,w,d){
 // Fill spans between polygon edges, then check clearance in a narrow band
 // along each wall. A courtyard is subtracted before flooding the free cells.
 // This runs for every candidate staircase as well as every furnished floor.
-function raster(rings,cols,rows,ox,oz,step,radius){
+export function floorMask(rings,cols,rows,ox,oz,step,radius=0){
   const free=new Uint8Array(cols*rows)
   const crossings=[]
   for(let k=0;k<rings.length;k++){
@@ -57,6 +57,7 @@ function raster(rings,cols,rows,ox,oz,step,radius){
       }
     }
   }
+  if(!radius)return free
   // Intersect each edge with the horizontal strip traversed by the body.
   // The square bound is conservative. The last test still uses the exact
   // circle/segment distance, including both ends of the wall.
@@ -90,7 +91,7 @@ export function walkingGrid(room,entry){
   const cols=Math.ceil((r-x)/step)+2,rows=Math.ceil((b-z)/step)+2
   const cells=cols*rows,open=new Uint8Array(cells),queue=new Int32Array(cells)
   const radius=.404,s=room.stairs,ox=x-step/2,oz=z-step/2
-  const free=raster([room.p,...(room.holes||[])],cols,rows,ox,oz,step,radius)
+  const free=floorMask([room.p,...(room.holes||[])],cols,rows,ox,oz,step,radius)
   if(s){
     const a=s.length+radius,c=s.half+radius
     const cx=s.p[0]+s.u[0]*s.length/2-ox,cz=s.p[1]+s.u[1]*s.length/2-oz

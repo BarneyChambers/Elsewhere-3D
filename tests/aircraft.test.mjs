@@ -6,7 +6,7 @@ import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
 import {findAirfield} from '../src/airfield-plan.js'
-import {airframes} from '../src/airframes.js'
+import {airframes,fixedWing} from '../src/airframes.js'
 import {FlightYoke} from '../src/air-input.js'
 import {aircraftHud,drawFlightStick} from '../src/aircraft-hud.js'
 import {aircraftKey,aircraftStep,movedPlanes} from '../src/aircraft.js'
@@ -106,8 +106,8 @@ test('mouse takeoff and landing at Foz, no steering during taxi or leftover inpu
   assert.ok(!('yoke' in g.snapshot().planes[0]))
 })
 
-test('all aircraft bank with mouse, keyboard takes over per axis and the camera tracks each turn immediately',()=>{
-  for(const type of Object.keys(airframes)){
+test('fixed-wing aircraft bank with mouse, keyboard takes over per axis and the camera tracks each turn immediately',()=>{
+  for(const type of Object.keys(fixedWing)){
     const spec=airframes[type],p=[0,0],u=[0,-1],sector=flat()
     sector.planes=[{id:type,type,paint:0,p,u,yaw:0}]
     const g=world({mode:'explore'},sector)
@@ -194,7 +194,7 @@ test('a level horizon leaves pitch, bank, direction and stall cues available in 
 })
 
 test('stick and help follow the selected flight mode, view and free look',()=>{
-  const v={type:Object.keys(airframes)[0],airborne:true,agl:50,v:100,climb:0,throttle:.75,nose:false}
+  const v={type:Object.keys(fixedWing)[0],airborne:true,agl:50,v:100,climb:0,throttle:.75,nose:false}
   const i={yoke:new FlightYoke()},el={hidden:true,firstElementChild:{lastElementChild:{setAttribute:(k,val)=>{el[k]=val}}}}
   assert.match(aircraftHud(v,-1).hint,/pull back/)
   assert.doesNotMatch(aircraftHud(v,0).hints,/RMB/)
@@ -344,7 +344,7 @@ function edgePlane(type,p){
 }
 
 test('the nose and a reversing tail wait for their own sector before crossing at taxi speed',()=>{
-  for(const type of Object.keys(airframes))for(const direction of [1,-1]){
+  for(const type of Object.keys(fixedWing))for(const direction of [1,-1]){
     const spec=airframes[type],z=-direction*(64-spec.length*.478-.06)
     const g=edgePlane(type,[0,z]),v=g.pilot,p=v.p.slice()
     v.v=direction*3
@@ -415,7 +415,7 @@ test('on short final the ground and landing state are held until a wing has clea
 })
 
 test('all four frames taxi, bank in the air and shed lift below their own stall speeds',()=>{
-  for(const type of Object.keys(airframes)){
+  for(const type of Object.keys(fixedWing)){
     const spec=airframes[type],p=[0,0],u=[0,-1]
     const sector=flat()
     sector.planes=[{id:type,type,paint:0,p,u,yaw:0}]

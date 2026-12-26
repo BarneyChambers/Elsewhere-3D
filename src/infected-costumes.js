@@ -1,34 +1,85 @@
 import {BufferAttribute,DataTexture,FloatType,RGBAFormat} from 'three'
-import {designs,fieldKits,streetFlags} from './infected-designs.js'
-import {basics,basicLayer,basicPalette} from './wardrobe/population.js'
+import {armouredKits,designs,fieldKits,streetFlags} from './infected-designs.js'
+import {basics,basicLook,basicPalette} from './wardrobe/population.js'
 import {clothingKey,everyday,fallbackOccupation,militaryPreset} from './wardrobe/distributions.js'
 import {heads} from './infected-head.js'
 import {fittings} from './infected-body.js'
-import {fitKit,kitMesh} from './infected-kit.js'
+import {fitKit,kitColumns,kitMesh} from './infected-kit.js'
 import {head,trunk} from './injury.js'
 import {scale} from './geo.js'
 
-// The only changing per-instance datum is the row number in crossPose.w.
-// A blank row keeps actors from older saves in their original clothes.
-const uniforms=[...designs,...fieldKits]
+// The integer part of crossPose.w always selects a palette. A blank row
+// keeps actors from older saves in their original clothes.
+const uniforms=[...designs,...fieldKits,...Object.values(armouredKits)]
 const firstRow=Object.fromEntries(uniforms.map(({id},i)=>[id,i*4+1]))
 export const costumeRow=(id,model)=>Object.hasOwn(firstRow,id)?firstRow[id]+model:0
-// Plain tops have no extra geometry. Their colour rows can be shared by
-// every skeleton. This keeps the entire costume texture under 2 MiB.
+// Split everyday silhouettes from the shared dye rows. A cap, a folded
+// knit and a broad brim cost three rows per skeleton, not per dye or bag.
+// These are the last 12 rows of the same <2 MiB atlas at every distance.
 const streetStart=1+uniforms.length*4
-export const costumeRows=streetStart+basics.length*2
-export function crowdRow({id,outfit,attire},model,seed){
+const streetGeometry=streetStart+basics.length*2
+const grey=0x808080,ivory=0xded7bf
+const streetFits=[
+  {id:'streetCap',head:'cap',hat:0,carry:'daypack',draw(crown,brim,box){
+    crown(0,93,-4,198,126,248,grey)
+    brim(0,30,123,172,14,132,grey,.98)
+    box(0,71,115,59,29,6,ivory,.13)
+    box(0,71,120,19,18,4,0x463d38,.723)
+  }},
+  {id:'streetKnit',head:'knit',hat:1,carry:'-',draw(crown,brim,box){
+    crown(0,91,-7,204,146,258,grey)
+    brim(0,42,-6,211,50,264,grey,.973)
+    box(0,185,-9,58,58,54,ivory,-.11)
+    box(0,185,-9,58,58,52,0xd5cfb6,.67)
+  }},
+  {id:'streetBrim',head:'cap',hat:0,carry:'-',draw(crown,brim){
+    crown(0,91,-7,198,126,248,grey)
+    brim(0,31,-3,329,13,360,grey,.976)
+  }}
+]
+export const costumeRows=streetGeometry+streetFits.length*4
+export function crowdRow({id,outfit,attire},model,seed,key){
   const preset=attire&1023
   if(everyday(preset)){
-    const key=clothingKey(seed,id)
-    const layered=preset===2||preset===7||preset===13||!!basicLayer(key,(attire>>15&3)===1,attire&1<<19)
-    return streetStart+basicPalette(key)*2+Number(layered)
+    key??=clothingKey(seed,id)
+    const row=streetStart+basicPalette(key)*2
+    // A bare preset has no regional supplier or individual fittings.
+    if(attire===preset)return row+Number(preset===2||preset===7||preset===13)
+    const look=basicLook(key,attire),hat=look.hat
+    const style=!hat?0:hat==='snapback'||hat==='baseballCap'?1:hat==='beanie'||hat==='pomHat'?2:3
+    // At row indices below 1024 the next 14 bits are exact in a float32.
+    // Use the last three for the neutral shoe dye's brightness. Body and
+    // shadow share the same profile, attachment slots, rig and hem length.
+    const bits=style|(look.shoulder?4:0)|(look.pack?8:0)|(style||look.pack||look.shoulder?model<<4:0)|
+      (look.coat?64:0)|(look.shorts?128:0)|(look.gloves?256:0)|
+      (look.layered&&(!look.coat||look.coat==='parka')?512:0)|
+      (hat==='snapback'||hat==='pomHat'?1024:0)|((look.shoes>>>21)<<11)
+    return row+Number(look.layered)+bits/16384
   }
   if(militaryPreset(preset)){
-    const kit=preset===42?1:preset===43?2:[45,46,49,52,53,55,57,60].includes(preset)?3:0
+    if(armouredKits[preset])return costumeRow(armouredKits[preset].id,model)
+    const kit=preset===42?1:preset===43?2:[45,46,52,53,55,57].includes(preset)?3:0
     return costumeRow(fieldKits[kit].id,model)
   }
   return costumeRow(fallbackOccupation(outfit,attire),model)
+}
+
+// The small cross-body bag fits the first chest slot on the cap row.
+// It rides at the hip independently of headwear and a full-sized pack.
+function streetBag(data,i,{sx,sz,z0,waist,rise}){
+  const casePart=(wide,low,high,depth,thickness,dark,light)=>{
+    for(const top of [false,true])for(const [a,b] of rings[4]){
+      const u=a*wide*(top?1:.886),v=depth+b*thickness
+      data[i++]=sx*(94+.855*u+.519*v)*.001
+      data[i++]=(waist+(top?high:low)*rise/442-.057*u)*.001
+      data[i++]=(z0+sz*(164-.519*u+.855*v))*.001
+      data[i++]=top?light:dark
+    }
+  }
+  casePart(75,-164,17,0,38,0x515151,grey)
+  // Only the close rig has the other two chest slots.
+  casePart(74,-48,17,38,6,0x646464,0xa0a0a0)
+  casePart(13,-76,-27,44,6,0x454545,0xb0b0b0)
 }
 
 // The bind frame is shared by the shirt pattern and the signs of each
@@ -52,16 +103,52 @@ function chestPanel(data,i,fit,design,x,t,z,w,h,depth,color,angle){
   }
 }
 
+// The rigid insert follows the upper spine, so a rolled coat cannot
+// hide it as it would a shirt pin. The three smaller inserts are only
+// sampled at close range. The main plate survives both simpler meshes.
+function armourPanel(data,index,fit,design){
+  const {sx,sz,z0,waist,rise}=fit,[width,depth,lo,hi]=design.plate
+  const [cloth,,trim]=design.palette
+  function point(x,level,z,color){
+    data[index++]=sx*x*.001
+    data[index++]=(waist+level*rise+Math.max(0,level-.58)*166)*.001
+    data[index++]=(z0+z*sz)*.001
+    data[index++]=color
+  }
+  function plate(cx,bottom,top,w,front,back,taper,color){
+    for(const level of [bottom,top])for(const [a,b] of rings[4]){
+      const x=cx+a*w*.5*(level===bottom?taper:1)
+      point(x,level,b>0?front:back,level===bottom?scale(color,.71):color)
+    }
+  }
+  // Sloped sides wrap around the ribs. Pull the front shoulders
+  // inward to leave the neck free as the head turns.
+  for(const high of [false,true])for(const [x,z] of rings[4]){
+    const side=x*width*.5
+    if(z>0)point(side*(high?.627:.766),high?hi-.013:lo,high?depth:depth-17,scale(cloth,high?.94:.657))
+    else point(side*(high?1:.871),high?hi-.084:lo+.116,high?-31:6,scale(cloth,high?.667:.466))
+  }
+  if(design.head==='support'){
+    for(const x of [0,-105,105])plate(x,.102,.447,92,depth+49,depth-29,.93,cloth)
+  }else if(design.head==='blast'){
+    plate(0,.477,.905,218,depth+23,depth-13,1.4,trim)
+    for(const side of [-1,1])plate(side*123,.06,.383,79,depth+22,depth-35,.94,cloth)
+  }else{
+    plate(0,.481,.674,123,depth+19,depth-12,.49,0x3f99a5)
+    for(const side of [-1,1])plate(side*194,.582,.883,92,depth-52,-91,1.53,trim)
+  }
+}
+
 // Head, upper spine and pelvis have independent pivots. A tall back case
 // follows the spine instead of tipping forward with the pelvis on a crawl.
 const pieces=[
   ['Head',8,1,1,1],['Head',8,1,1,1],['Head',4,4,2,1],
-  ['Spine',4,4,1,1],['Hips',4,5,2,1]
+  ['Spine',4,4,1,1],['Hips']
 ]
 let width=1
-const starts=pieces.map(([,n,count])=>{
+const starts=pieces.map(([joint,n,count])=>{
   const offset=width
-  width+=2*n*count
+  width+=joint==='Hips'?kitColumns:2*n*count
   return offset
 })
 // Unfilled rims on the same skinned head. Four sides per eye nearby,
@@ -141,19 +228,22 @@ export function costumeTexture(rigs){
     data.set([shirt,pants,outer,streetFlags],(streetStart+2*i)*width*4)
     data.set([outer,pants,shirt,0],(streetStart+2*i+1)*width*4)
   }
-  for(const design of uniforms){
+  for(const design of [...uniforms,...streetFits]){
+    const street=streetFits.indexOf(design)
     for(let model=0;model<heads.length;model++){
       const fit=fittings[model]
       const bones=rigs?.[model].mesh.skeleton.bones
       const [cx,eye,z0,wx,hy,dzFace]=heads[model]
-      const base=costumeRow(design.id,model)*width
-      data.set(design.palette,base*4)
+      const base=(street<0?costumeRow(design.id,model):streetGeometry+4*street+model)*width
+      if(street<0)data.set(design.palette,base*4)
+      else if(street===0)streetBag(data,4*(base+starts[3]),fit)
       const key=design.head,framed=lenses.has(key)
       if(framed||key==='specs')eyeRims(data,4*(base+optics),heads[model])
-      data.set([eye*.001,z0*.001,design.hat,design.motif],(base+width-2)*4)
+      data.set([eye*.001,z0*.001,design.hat,design.motif??0],(base+width-2)*4)
       data.set([fit.waist*.001,fit.rise*.001,bones?.findIndex(b=>b.name==='Spine02')??9,
         bones?.findIndex(b=>b.name==='neck')??16],(base+width-1)*4)
       fitKit(data,4*(base+starts[4]),design,fit,rings[8])
+      if(design.plate)armourPanel(data,4*(base+starts[3]),fit,design)
       design.draw(...pieces.map(([joint,n,limit],part)=>{
         let count=part===2?1:0
         return (x,y,z,w,h,d,color,shape=0)=>{
@@ -180,6 +270,13 @@ export function costumeTexture(rigs){
                 }else if(key==='hood'||key==='hoodmask'||key==='lamp'){
                   if(!end){px*=.862;py+=15*b+9*Math.abs(a)}
                 }
+              }else if(design.plate&&count===2){
+                // Face shields narrow at the jaw and sit into the shell.
+                if(!end)px*=.823
+                if(b<0)pz-=49
+                else if(end)pz-=7
+              }else if(key==='support'&&!end){
+                px*=.857
               }else if(key==='specs'&&x!==0){
                 px-=Math.sign(x)*(pz-43)*.24
               }else if(framed&&x!==0){
@@ -217,9 +314,10 @@ export function fitCostumes(geo,bones,lod){
   const indices=Array.from(geo.index.array)
   const normals=[],weights=[]
   const spine=bones.findIndex(b=>b.name==='Spine01')
+  const chest=bones.findIndex(b=>b.name==='Spine02')
   for(let part=0;part<pieces.length;part++){
     const [joint,n,...budget]=pieces[part]
-    const bone=bones.findIndex(b=>b.name===joint)
+    const bone=joint==='Spine'&&chest>=0?chest:bones.findIndex(b=>b.name===joint)
     if(part===0){count+=joinCrown(indices,count,normals,weights,bone,spine,starts[0],lod);continue}
     if(part===4){
       count+=kitMesh(indices,normals,weights,count,bone,spine,trunk,starts[part],lod,rings[8])
@@ -269,6 +367,17 @@ export function fitCostumes(geo,bones,lod){
     }else next.set(attr.array)
     if(name==='normal')next.set(normals,before*3)
     if(name==='rigJoints')next.set(weights,before*4)
+    if(name==='uv'&&lod===2){
+      // The four samples of an octagon leave a diagonal chord through
+      // the forehead. Square the far street crown over the temples. The
+      // rigid parts otherwise leave their UVs unused in both passes.
+      for(let i=0;i<8;i++){
+        const [x,z]=rings[8][2*(i%4)],low=i<4
+        const source=low?1:.45,target=low?.935:.658
+        next[(before+i)*2]=.1*(Math.sign(x)*target-x*source)
+        next[(before+i)*2+1]=.125*(Math.sign(z)*target-z*source)
+      }
+    }
     geo.setAttribute(name,new BufferAttribute(next,attr.itemSize))
   }
   geo.setIndex(indices)

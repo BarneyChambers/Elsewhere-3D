@@ -1,5 +1,7 @@
 import {esc} from '../icons.js'
 import {keyName} from '../control-labels.js'
+import {helmToggles} from '../effort.js'
+import {phrase} from '../message-format.js'
 import {powerBar} from '../motor-dash.js'
 import {currentAt} from '../water-current.js'
 import {exitBoat,recoveryTip} from './gameplay.js'
@@ -66,7 +68,7 @@ export function helmKey(g,key,shift=false){
   if(key==='KeyQ'&&!(g.nextBoatHorn>g.time)){
     g.nextBoatHorn=g.time+1.24
     const big=b.plan.length>9
-    g.horde.hear(b.p,big?202:132,4)
+    g.horde.report(b.p,big?202:132,4,{vehicle:b.id,y:b.waterY})
     g.sound(big?'airhorn':'horn')
   }
   if(key==='KeyR')service(g,b,shift)
@@ -85,7 +87,7 @@ function waterLabel(g,b){
   return b.kind==='sea'?'Open water':b.kind==='river'?'River':'Lake'
 }
 
-export function helmHud(g){
+export function helmHud(g,settings={}){
   const b=g.helm,p=b.plan,crew=g.helmSeat>0,first=g.helmView??b.first
   const speed=Math.hypot(b.v,b.drift)*3600/1852
   const margin=b.depth-p.draft
@@ -102,15 +104,19 @@ export function helmHud(g){
     powerBar(Math.abs(b.throttle))+'</section>'+
     '<div class="dashHealth"><span class="gauge">'+level(b)+'</span>'+
     '<span class="gauge">Hull '+Math.ceil(b.hp)+'%</span></div></div>'
+  const mode=helmToggles(settings)
   const keys=g.padHints?[...(crew?[]:[['Throttle','RT / LT'],['Steer','LS'],['Brake','A'],['Hold','B',' for harbour speed'],
     ['Lights','D-pad ↑'],['Horn','LS press'],[electric(b)?'Battery':'Fuel','LB'],['Repair','RB']]),
     ['Look','RS'],['View','Y'],['Leave','X']]:
-    [...(crew?[]:[['Ahead / astern',keyName('ahead')+' / '+keyName('astern')],
-      ['Port / starboard',keyName('port')+' / '+keyName('starboard')],['Brake',keyName('boatBrake')],
-      ['Hold',keyName('harbour'),' for harbour speed'],['Navigation lights',keyName('navLights')],['Horn',keyName('boatHorn')],
+    [...(crew?[]:[[mode.toggleForward?phrase('helm.toggleAhead','Toggle ahead / hold astern'):'Ahead / astern',keyName('ahead')+' / '+keyName('astern')],
+      ['Port / starboard',keyName('port')+' / '+keyName('starboard')],
+      [mode.toggleBrake?phrase('helm.toggleBrake','Toggle brake'):'Brake',keyName('boatBrake')],
+      mode.toggleWalk?[phrase('helm.toggleHarbour','Toggle harbour speed'),keyName('harbour')]:['Hold',keyName('harbour'),' for harbour speed'],
+      ...(mode.toggleRear?[[phrase('helm.toggleRear','Toggle rear view'),keyName('boatRear')]]:[]),
+      ['Navigation lights',keyName('navLights')],['Horn',keyName('boatHorn')],
       [electric(b)?'Battery':'Fuel',keyName('marineFuel')],['Repair',keyName('marineRepair')]]),
     [first?'Chase view':'Helm view',keyName('helmView')],['Boat Yard',keyName('motors')],['Leave',keyName('leaveHelm')]]
   const leave=speed<.8&&!warning?'  ·  '+(g.padHints?'X':keyName('leaveHelm'))+' Leave boat':''
-  const hints=keys.map(([name,key,suffix=''])=>'<div>'+name+' <kbd>'+esc(key)+'</kbd>'+suffix+'</div>').join('')
+  const hints=keys.map(([name,key,suffix=''])=>'<div>'+esc(name)+' <kbd>'+esc(key)+'</kbd>'+suffix+'</div>').join('')
   return {title:p.name+'  ·  '+p.tier,hint:hint+leave,gauge,hints,guide:''}
 }

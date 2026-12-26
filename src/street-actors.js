@@ -143,8 +143,7 @@ export class StreetActors{
     this.wounds?.reset()
     this.wounds=null
     this.drivers=new WeakMap()
-    for(const [id,entry] of this.fittings.cache)this.fittings.release(id,entry)
-    this.fittings.pending.clear()
+    this.fittings.reset()
     for(const b of this.bands){
       b.visible=false
       b.count=b.fittedCount=0

@@ -1,6 +1,7 @@
 import {at,basis,hash,roll,TAU} from './geo.js'
 import {T} from './mesh.js'
 import {parcelUV} from './parcel-print.js'
+import {ordnance,servers,watch} from './underworld-command.js'
 
 const iron=0x303e46,black=0x172328,steel=0x819399,white=0xe5dfc9,brass=0xc89b5b
 const amber=0xf6b23a,red=0xad3926,green=0x46776b,olive=0x596542,blue=0x315c78
@@ -374,6 +375,7 @@ function radios(k){
   for(let i=0;i<3;i++)part(0,-.64+i*.077,1.059,.617,.048,.018,steel,T.louver)
 }
 
+const command={bunk:bunks,ordnance,servers,watch}
 const plant={bunker:scrubbers,power:generator,lab:chambers,depot:hoist,drain:pumps,military:antenna}
 const bays={bunker:bunks,power:breakers,lab:instruments,depot:stores,drain:valves,military:radios}
 
@@ -382,5 +384,6 @@ export function installMachine(tile,branch,p,y,u,zone,index,lang){
   if(zone==='plant'){
     k.box(0,0,0,4.76,3.18,.16,0x696860,T.concrete)
     plant[branch.type](k)
-  }else bays[branch.type](k)
+  }else if(zone==='bay')bays[branch.type](k)
+  else command[zone](k)
 }

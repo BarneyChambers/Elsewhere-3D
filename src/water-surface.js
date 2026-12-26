@@ -1,5 +1,6 @@
 import {surveyTag} from './water-columns.js'
 import {waveCount,waveSharpness} from './waves.js'
+import {stageDepth} from '../Elsewhere/src/water-current.js'
 
 // Ground is a two-metre grid with the same samples at both sides of a
 // sector seam. Each sounding carries the actual water column in metres.
@@ -7,7 +8,8 @@ import {waveCount,waveSharpness} from './waves.js'
 export const waveVertex=`
 uniform float drawLimit;
 uniform vec4 trains[${waveCount}];
-varying vec2 breaker;
+uniform vec2 bankRate;
+varying vec4 breaker;
 void displaceWater(inout vec4 p,inout vec3 n,float depth,float fetch){
   float h=0.,curl=0.;
   vec2 gradient=vec2(0.);
@@ -23,13 +25,13 @@ void displaceWater(inout vec4 p,inout vec3 n,float depth,float fetch){
   // The distant survey is rendered at the mean elevation. Bring the
   // amplitude down before the two detail levels share a dithered edge.
   float limit=1.-smoothstep(drawLimit*.424,drawLimit*.673,length(p.xz-cameraPosition.xz));
-  breaker=vec2(h*gain*limit,curl*fetch);
+  breaker.xy=vec2(h*gain*limit,curl*fetch);
   p.y+=breaker.x;
   n=vec3(-gradient.x*gain,1.,-gradient.y*gain);
 }
 `
 export const moveWater=`
-  breaker=vec2(0.);
+  breaker=vec4(0.);
   if(matID==31)displaceWater(p,vn,max(.0,vc.r*8.25-1.5),vc.g+vc.b>.04?.064:.204);
   else if(matID>${surveyTag}&&matID<=${surveyTag+3}){
     float fetch=matID==${surveyTag+1}?1.:matID==${surveyTag+2}?.204:.064;
@@ -38,6 +40,10 @@ export const moveWater=`
     // A mixed triangle can end on a dry vertex. Interpolate the signed
     // column so the whole triangle keeps its water type up to the bank.
     riverBank.z=matID==${surveyTag+1}?column:-column;
+    // The two spare components carry signed metres per second. Anchored
+    // vertices remain at zero, so a stream tapers out toward the shallows.
+    if(matID!=${surveyTag+2}&&vc.g+vc.b>.01&&vc.g+vc.b<1.99)
+      breaker.zw=(vc.gb*255.-128.)*(matID==${surveyTag+1}?bankRate.y:bankRate.x);
   }else if(riverBank.z>.0&&abs(p.y)<.07)displaceWater(p,vn,riverBank.z,1.);
 `
 
@@ -61,14 +67,54 @@ vec3 farSea(vec3 ray,vec2 p,float d){
 // Surface gradients are filtered by footprint, so distant ripples merge
 // into a broad band of reflected sky. Coordinates wrap on 1024 m centres.
 export const waterFragment=`
-varying vec2 breaker;
+varying vec4 breaker;
+// Each corner of a labelled metre cell sees 0..3 neighbouring cells on
+// the other side of the margin. Interpolate their coverage in world space.
+float bankCover(vec2 ink,vec2 p){
+  int k=((int(round(ink.y*255.))&1)<<7)|(int(round(ink.x*255.))&127);
+  vec2 f=fract(p);
+  vec4 c=vec4(k&3,(k>>2)&3,(k>>4)&3,(k>>6)&3);
+  return .25*mix(mix(c.x,c.y,f.x),mix(c.z,c.w,f.x),f.y);
+}
+
+// Use the same centimetre-scale onset and high stand as stageDepth.
+// A dry bank stores the distance to the advancing contour instead.
+float bankStand(float band){
+  float level=band>=110.?waterStage.y:waterStage.x;
+  float mark=band-(band>=110.?110.:3.);
+  float rise=100.*level-mark;
+  if(rise<.0)return rise*.01;
+  return mix(${stageDepth(.5,.5)},${stageDepth(1,.5)},level>=1.?1.:rise/max(1.,100.-mark));
+}
+
+// A wading shelf retains the grass, matted stems or mud seen at low
+// water. Let the surface wash out the finest ground detail as it rises.
+vec3 marshFloor(int material,vec2 p,float broad){
+  if(material==9)return tex(4,p*.28)*.79;
+  if(material==7)return tex(13,p*.24)*vec3(1.32,1.38,1.47);
+  if(material==27)return tex(4,p*.92);
+  vec3 lawn=tex(10,p*.33)*vec3(.71,.87,.74),leaf=tex(4,p*.31);
+  vec3 grass=mix(lawn,leaf,smoothstep(.21,.36,broad));
+  return material==18?grass*vec3(.62,.75,.75):grass;
+}
+
 vec3 waterNoise(vec2 p){
   vec2 f=fract(p);
   return textureLod(cloud,(floor(p)+f*f*(3.-2.*f)+.5)/256.,0.).rgb;
 }
-vec3 smallWaves(inout vec3 n,vec2 p,float range,float footprint,float energy){
+// Each copy fades out before its phase wraps. Travel is bounded to one
+// cycle, even after a long voyage or when the tidal current reverses.
+vec3 flowNoise(vec2 p,vec2 span){
+  vec2 phase=fract(vec2(.0,.5)+time*.173);
+  float weight=smoothstep(.0,1.,abs(2.*phase.x-1.));
+  vec3 a=textureLod(cloud,((p-span*phase.x)*1.5+.5)/256.,0.).rgb;
+  vec3 b=textureLod(cloud,((p-span*phase.y)*1.5+.5)/256.,0.).rgb;
+  return mix(a,b,weight);
+}
+vec3 smallWaves(inout vec3 n,vec2 p,float range,float footprint,float energy,bool channel){
   float near=1.-smoothstep(32.,101.,range);
-  vec3 chop=waterNoise(mat2(.75,.25,-.25,.75)*p-time*vec2(.57,.19));
+  vec3 chop=channel?flowNoise(p*.5,breaker.zw*(.5/.173)):
+    waterNoise(mat2(.75,.25,-.25,.75)*p-time*vec2(.57,.19));
   vec3 run=waterNoise(mat2(1.25,-.5,.5,2.75)*p-time*vec2(.41,-.89)+chop.rg*.85);
   vec2 slope=(chop.gb-.5)*.091+(run.rg-.5)*.183*near;
   float speckle=.5;
@@ -77,10 +123,12 @@ vec3 smallWaves(inout vec3 n,vec2 p,float range,float footprint,float energy){
     float rippleMask=(1.-smoothstep(.059,.205,footprint))*near;
     slope+=(detail.gb-.5)*rippleMask*.153;
     speckle=mix(.5,detail.r,rippleMask);
-    if(quality>1&&footprint<.076){
+    if(quality>1&&!channel&&footprint<.076){
       vec3 pore=waterNoise(mat2(13.,-7.,3.,19.)*p+time*vec2(-2.1,1.68)+detail.gb*1.9);
-      slope+=(pore.rg-.5)*.112*(1.-smoothstep(.015,.076,footprint))*near;
-      speckle=mix(speckle,pore.b,.27*near);
+      // Fade foam and slope together before retiring the finest octave.
+      float fine=(1.-smoothstep(.015,.076,footprint))*near;
+      slope+=(pore.rg-.5)*.112*fine;
+      speckle=mix(speckle,pore.b,.27*fine);
     }
   }
   slope*=energy*(1.-smoothstep(.27,1.05,footprint));

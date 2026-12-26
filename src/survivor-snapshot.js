@@ -2,10 +2,42 @@ import {gameFormat} from './saves.js'
 import {infectedSnapshot} from './horde.js'
 import {aircraftSnapshot} from './aircraft.js'
 import {boatSnapshot} from './boats/records.js'
+import {parkPickup} from './cycles/mount.js'
 import {currentJourney,routeIntent} from './itinerary.js'
+import {parkCar,releasePosition} from './vehicle-release.js'
+
+// A dedicated observer receives nearby cars and trailers on independent
+// budgets. Keep a confirmed pair together. If one end went out of view or
+// changed hitches, release only the unmatched pointer on the solo copy.
+function replicaVehicles(g,state){
+  for(const t of Object.values(state.caravans))if(t.puller){
+    const v=g.vehicles[t.puller]
+    if(v?.tow===t.id)state.vehicles[v.id]??={...v,modified:true}
+    else{
+      const parked=state.caravans[t.id]={...t,modified:true}
+      delete parked.puller
+    }
+  }
+  for(let v of Object.values(state.vehicles)){
+    // The passenger has no driver in a solo file. Preserve the local
+    // driver's journey, but settle other occupied cars on a deep copy
+    // since stopping a rollover also updates its nested body state.
+    if(v.id!==g.driving&&(v.id===g.passenger||g.driverOf?.(v.id))){
+      v=state.vehicles[v.id]=structuredClone(v)
+      parkCar(v)
+    }
+    if(!v.tow)continue
+    const t=g.caravans[v.tow]
+    if(t?.puller===v.id)state.caravans[t.id]??={...t,modified:true}
+    else{
+      const car=state.vehicles[v.id]={...v}
+      delete car.tow
+    }
+  }
+}
 
 // The simulation and the checkpoint reader share the same scalar and collection fields.
-export const fields=('seed nonce mode slot postcard nightfall testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder walkView crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics exchangePapers parcelOrders tradeskills trailPack finishedShelves prepared finds keepsakes shopping prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit floorSupply order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
+export const fields=('seed nonce mode slot runStart postcard nightfall militaryStart testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder walkView crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics exchangePapers parcelOrders tradeskills trailPack finishedShelves prepared finds keepsakes localStories trailBoxes postRun shopping prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit floorSupply order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker roadReturn tickets vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
 
 export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   if(g.trainTrip)return g.trainTrip.checkpoint
@@ -14,6 +46,8 @@ export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   if(g.metroClears.length)state.metroClears=g.metroClears.slice()
   if(g.dna)state.dna=g.dna
   if(g.wardrobe)state.wardrobe=g.wardrobe
+  if(g.occupationBook)state.occupationBook=g.occupationBook
+  if(g.occupationRewards)state.occupationRewards=g.occupationRewards
   for(const k of fields)if(g[k]!==undefined)state[k]=g[k]
   if(g.serverReplica){
     // A distant stash, or a drop outside the sender's stock budget,
@@ -29,6 +63,9 @@ export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   const trip=currentJourney(g)
   if(trip&&(trip.mode==='indoor'||trip.cursor<trip.legs.length-1))delete state.route
   const intent=routeIntent(g)
+  // A gathering walk keeps its ordinary waypoint only. The chosen pick
+  // and approach must be checked against the new day, pack and terrain.
+  if(intent?.ground||intent?.meeting||g.routePlan?.ground==='gather'&&g.routePlan.p===g.route)delete state.route
   if(intent)state.navigation=intent
   if(g.rules)state.rules={...g.rules}
   if(state.round?.travellers)state.round={...state.round,travellers:state.round.travellers.map(infectedSnapshot)}
@@ -48,14 +85,23 @@ export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
     (state.lures??=[]).push({p:e.p.slice(),y:e.y,until:Math.min(e.until,g.time+8)})
   }
   if(g.serverReplica)state.lures?.sort((a,b)=>a.until-b.until)
-  const home=g.space.room(g.p)
+  const passenger=g.serverReplica&&g.passenger&&g.vehicles[g.passenger]
+  if(passenger)state.p=releasePosition(g,passenger,true)
+  const home=g.space.room(state.p)
   if(!g.flight&&!g.pilot&&!g.helm&&home?.stairs)state.floor={id:home.id,above:g.y-home.y}
   if(!g.flight&&!g.pilot&&!g.helm){
-    const floor=g.space.publicFloor(g.p,g.y)
+    const floor=g.space.publicFloor(state.p,g.y)
     if(floor)state.floor={id:floor.id,y:floor.y}
   }
   // Mid-animation saves resume on solid ground, clear of the obstacle.
-  if(g.vault)state.p=(g.vault.progress>.56?g.vault.land:g.vault.start).slice()
+  if(g.vault?.kind==='ladder'){
+    // Until both feet have cleared the lip, restoration uses the checked
+    // wet approach. Never restore inside a wall or a deck above the canal.
+    const dry=g.vault.progress>=.84&&!g.vault.returning
+    state.p=(dry?g.vault.land:g.vault.start).slice()
+    delete state.floor
+    if(!dry)state.swimming=true
+  }else if(g.vault)state.p=(g.vault.progress>.56?g.vault.land:g.vault.start).slice()
   // A swimmer can have a street address under a bridge. A future map copy
   // must not mistake that address for a missing road beneath their feet.
   if(g.swimming&&!g.driving&&!g.pilot&&!g.helm&&!g.flight&&!g.support)state.swimming=true
@@ -70,14 +116,16 @@ export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   const raids=g.raids.snapshot()
   if(raids)state.raids=raids
   if(g.traffic.active&&(g.traffic.net.patches.size||g.traffic.sim.serial))state.roadLife=g.traffic.snapshot()
-  state.vehicles=Object.fromEntries(Object.entries(g.vehicles).filter(([id,v])=>v.modified||!v.generated||id===g.driving))
-  // A lift is transient. Resume a paused pickup on foot, at a spot
-  // clear of the bike, with the machine resting on its original side.
+  state.vehicles=Object.fromEntries(Object.entries(g.vehicles).filter(([id,v])=>v.modified||!v.generated||id===g.driving||v===passenger))
+  if(g.serverReplica)replicaVehicles(g,state)
+  // An out-of-range car may be absent from a dedicated replica's export.
+  // Never invent the remote vehicle to keep a personal waypoint alive.
+  if(state.roadReturn&&!Object.hasOwn(state.vehicles,state.roadReturn.id))delete state.roadReturn
+  // The snapshot owns the released machine. Keep the live grip intact.
   const b=g.board
   if(b?.pickup&&state.vehicles[b.id]){
-    const v=state.vehicles[b.id]={...state.vehicles[b.id],tip:b.pickup.tip}
-    delete v.ride;delete v.bank
-    state.p=b.p.slice()
+    const v=state.vehicles[b.id]={...state.vehicles[b.id]}
+    if(parkPickup(b,v))state.p=b.p.slice()
   }
   return state
 }

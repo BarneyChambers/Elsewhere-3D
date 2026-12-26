@@ -6,6 +6,7 @@ import {preparePanel} from './panel-focus.js'
 import {stamp} from './inventory-art.js'
 import {studyButton} from './item-study.js'
 import {shoppingPlan} from './shopping.js'
+import {fieldLink} from './gather-guide.js'
 import {preferNear,stopPlanner,pinStop} from './stock/errands.js'
 import {trackSet,trackControls,shoppingPage} from './shopping-panel.js'
 import {chancePanel,setUpChances} from './stock/chance-panel.js'
@@ -96,6 +97,7 @@ function detail(g,row,leads,state,parcels,offers){
   const pair=item.packet||item.sows
   const actions=`<div class="supplyActions">
     ${trackControls(g,'item',id)}
+    ${fieldLink(g,id)}
     ${pair?`<button class="invButton" data-piece="${pair}">${icon('tree',17)} ${esc(items[pair].name)}</button>`:''}
     ${makes?`<button class="invButton" data-do="supplyRecipe:${makes.key??id}">${icon('craft',17)} How to make</button>`:''}
     ${uses?`<button class="invButton" data-do="supplyUses:${id}">Used in ${uses} ${uses===1?'recipe':'recipes'}</button>`:''}
@@ -144,10 +146,25 @@ export function supplyGuide(app){
   for(const switcher of root.querySelectorAll('[data-switch-list]'))switcher.onclick=()=>{
     state.list=!state.list
     supplyGuide(app)
-    if(state.list)host.querySelector('.shoppingBody button')?.focus()
-    else host.querySelector('input')?.focus()
+    if(state.list){
+      const view=host.querySelector('.shoppingViews [aria-pressed=true]')
+      const next=view?.getClientRects().length?view:host.querySelector('.listTargets button')
+      next?.focus()
+    }else host.querySelector('input')?.focus()
   }
   if(state.list){
+    const body=$('.shoppingBody')
+    const views=root.querySelectorAll('.shoppingViews button')
+    function selectSide(side){
+      state.listSide=body.dataset.side=side
+      for(const b of views)b.setAttribute('aria-pressed',String(b.dataset.side===side))
+    }
+    for(const b of views)b.onclick=()=>selectSide(b.dataset.side)
+    // If the window narrows, keep the side the player was using.
+    body.addEventListener('focusin',e=>{
+      const pane=e.target.closest('.invPane')
+      if(pane)selectSide(pane.id==='listMaterials'?'materials':'targets')
+    })
     const redraw=(focus,changed=false)=>{
       state.updated=changed
       supplyGuide(app)

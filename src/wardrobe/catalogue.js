@@ -331,6 +331,13 @@ amend('eodHelmet',{name:'Bomb disposal helmet'})
 amend('scbaMask',{name:'Breathing apparatus mask'})
 amend('scbaPack',{name:'Compressed air pack'})
 amend('nvgHelmet',{name:'Night vision helmet'})
+// Keep the original style IDs in saves and equipment slots. This is
+// passive blast protection, with an air supply and a quick-release plate.
+amend('powerHelmet',{name:'Ballistic face shield helmet'})
+amend('powerSuit',{name:'Blast protection suit'})
+amend('poweredChest',{name:'Ceramic chest plate'})
+amend('powerShoulder',{name:'Ballistic shoulder guards'})
+amend('powerPack',{name:'Twin air cylinders'})
 
 // An occupied slot blocks an actual item in that slot, not a second claim
 // on an empty one. A helmet can seal to a suit that excludes hats too.
@@ -442,7 +449,7 @@ look(56,'Military dress officer','officerCap dressShirt dressJacket tie slacks m
 look(57,'Private military contractor','contractorCap shades polo plateCarrier cargos binoculars tacticalBoots holster',{polo:tan,plateCarrier:black})
 look(58,'CBRN specialist','combatHelmet gasMask hazmatSuit rubberGloves deconPack wellies',{hazmatSuit:olive,deconPack:olive,rubberGloves:black},{hazmatSuit:'woodland'})
 look(59,'United Nations peacekeeper','beret uniformShirt flakVest combatPants radio combatBoots',{beret:0x4eafde,uniformShirt:olive,flakVest:sky},{combatPants:'woodland'})
-look(60,'Experimental supersoldier','powerHelmet powerSuit poweredChest powerShoulder powerPack tacticalGloves tacticalBoots')
+look(60,'Armoured combat engineer','powerHelmet powerSuit poweredChest powerShoulder powerPack tacticalGloves tacticalBoots')
 
 look(61,'Day-one survivor','tee hoodie jeans daypack slingBag trainers',{}, {},{dusty:.3})
 look(62,'Veteran survivor','aviators flannel fieldJacket cargos expeditionPack torch workBoots',{}, {},{patched:.5,worn:.62})

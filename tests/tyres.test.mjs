@@ -2,8 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {flat,world} from './fixture.mjs'
 import {dist,facing} from '../src/geo.js'
-import {vehicleFit} from '../src/vehicle-surface.js'
+import {vehicleFit,runningGear} from '../src/vehicle-surface.js'
+import {coachPlan} from '../src/coach/plan.js'
+import {columns,writeState} from '../src/coach/finish.js'
+import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
 import {contactLoads,wheelSteer,rollWheels} from '../src/tyres.js'
+import {clipWheel,flatCount,restoreTyre,rollFlat,worstTyre} from '../src/tyre-condition.js'
 import {roadSamples} from '../src/road-grip.js'
 
 function verge(model,side,speed=22){
@@ -115,4 +119,73 @@ test('only the exposed side cakes up and a clean wet road gradually washes it of
   g.packSnow=0
   go(18)
   assert.ok(v.dirt[3]<snow)
+})
+
+test('steering at the hubs and rolling tread follow the fitted wheelbase and each axle radius',()=>{
+  for(const key of ['hotrod','dragster','citybus','monster','trike']){
+    const v={...orderVehicle(buildOrder('Ridge',key,2)),wheelAngle:0,spin:0,lateral:0}
+    const plan=coachPlan(v),fit=runningGear(v)
+    rollWheels(v,fit,.4,false,0,.5,1/60)
+    const rear=plan.rearRadius??(key==='hotrod'?plan.radius*1.115:plan.radius)
+    const front=plan.frontRadius??plan.radius
+    assert.ok(Math.abs(v.wheelPhases[0]*rear-.4)<1e-9)
+    assert.ok(Math.abs(v.wheelPhases[3]*front-.4)<1e-9)
+    v.wheelAngle=.42
+    const data=new Float32Array(columns*4)
+    writeState(data,0,plan,v,{running:true})
+    assert.equal(data[20],Math.fround(wheelSteer(v.wheelAngle,fit,-1)))
+    assert.equal(data[21],Math.fround(wheelSteer(v.wheelAngle,fit,1)))
+    if(key==='trike'){
+      assert.equal(data[21],Math.fround(v.wheelAngle))
+      const {g}=verge(9,1)
+      Object.assign(v,{u:[0,-1],p:[0,0],y:0})
+      const road=roadSamples(g,v,fit)
+      assert.deepEqual(road.xy[2],road.xy[3])
+      assert.equal(road.xy[2][0],0)
+    }else{
+      const span=fit.axle[1]-fit.axle[0]
+      assert.ok(Math.abs(span*(1/Math.tan(data[20])-1/Math.tan(data[21]))-2*plan.track)<1e-5)
+    }
+  }
+})
+
+test('a broadside slide covers ground without spinning the free wheels at full road speed',()=>{
+  const {g,v}=verge(0,0,0)
+  v.lateral=16
+  g.motor({},1/120)
+  assert.ok(g.stats.driven>.12)
+  assert.ok(v.wheelPhases.every(n=>Math.abs(n)<.01))
+})
+
+test('one centre tyre takes a direct puncture, holds one load and needs one repair on a three-wheeler',()=>{
+  const {g,v}=verge(9,0)
+  Object.assign(v,orderVehicle(buildOrder('Ridge','trike',2)),{frontLoad:.54,sideLoad:.63,flex:[0,0,0,0]})
+  const fit=runningGear(v),plan=coachPlan(v),front=fit.axle[1]
+  for(const side of [-1,1])assert.equal(clipWheel(v,fit,front,side*plan.track,30),-1)
+  assert.equal(flatCount(v),0)
+  const intact=roadSamples(g,v,fit)
+  assert.equal(clipWheel(v,fit,front,0,20),3)
+  assert.equal(flatCount(v),1)
+  const loss=v.flats[3]
+  for(const old of [false,true]){
+    if(old)v.flats=[0,0,loss,0]
+    const road=roadSamples(g,v,fit)
+    assert.ok(road.frontGrip<intact.frontGrip*.6)
+    assert.equal(road.height[2],road.height[3])
+    const crossfall=(bank,pitch)=>Math.tan(bank)/Math.cos(pitch)
+    assert.ok(Math.abs(crossfall(road.rideBank,road.ridePitch)-crossfall(road.bank,road.pitch))<1e-9)
+    contactLoads(v,road)
+    assert.equal(v.supported[2],v.supported[3])
+    assert.equal(road.splitGrip,0)
+    assert.equal(road.splitDrag,0)
+    const data=new Float32Array(columns*4)
+    writeState(data,0,plan,v,{running:true})
+    assert.equal(data[19],Math.fround(loss))
+    rollFlat(g,v,.01,1/60,fit)
+    assert.equal(worstTyre(v),3)
+    assert.equal(flatCount(v),1)
+    assert.ok(restoreTyre(v,3))
+    assert.equal(v.flats,undefined)
+    assert.equal(roadSamples(g,v,fit).frontGrip,intact.frontGrip)
+  }
 })

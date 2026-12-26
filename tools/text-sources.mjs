@@ -86,6 +86,9 @@ function roleFor(ctx,file,scope,source){
   if(file==='src/postcards.js'&&(scope==='collections'||scope==='postcards'&&
     (['hint','title','body'].includes(property)||ctx.returns)))return 'postcard'
   if(file==='src/mission-rules.js'&&(scope==='lines'||['name','request','label','blocked'].includes(property)))return 'dialogue'
+  if(file==='src/first-light-story.js'&&['carts','lightVoices'].includes(scope))return 'dialogue'
+  if(file==='src/crew/ticket-story.js'&&(scope==='ticketVoices'||scope==='requests'&&property!=='driver'||scope==='ticketEndings'&&property==='title'))return 'dialogue'
+  if(file==='src/crew/meet-story.js'&&scope==='meetVoices')return 'dialogue'
   if(file==='src/round-stories.js'&&(position!=null||
     ['meet','guiding','waiting','down','hurt','recovered','travel','settled','search','choice'].includes(property)||
     ['radio','relief'].includes(property)&&source.includes(' ')))return 'dialogue'

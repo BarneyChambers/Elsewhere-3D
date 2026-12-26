@@ -1,7 +1,12 @@
 import {advanceStride,contact as reachContact} from './infected-motion.js'
-import {Soundscape,listen,remember,notice,orient,searchNearby} from './infected-perception.js'
-import {signalPursuit} from './pursuit-cues.js'
-import {steerPursuit,pursuitStep} from './infected-steering.js'
+import {Soundscape,emittedReport,hearClue,heardPoint,heardStride,seenSource,followsMotor,activeSound,dueToListen,soundBearing,listeningTime,hearsCall} from './infected-hearing.js'
+import {companion as activeCompanion,inView,subjectInSight,remember,feelImpact,notice,orient,searchNearby} from './infected-perception.js'
+import {litSubject,recognises,observedMotion} from './infected-attention.js'
+import {canSwing,swingTurn,turnStride,swipeRate,plantAt,recoverAt,closingStride,runningReach,swingStride} from './infected-commitment.js'
+import {canSweep,searchStreet,clueRoute,wanderStreet,lostAtDoor} from './infected-search.js'
+import {signalPursuit,warnLunge} from './pursuit-cues.js'
+import {steerPursuit,pursuitStep,throughDoor,roundBarrier,alongBank,slideRail} from './infected-steering.js'
+import {clearDetour,hordeDetour} from './horde-detour.js'
 import {infectedInView,applyInjury,rememberImpact,contactProfile} from './infected-hit.js'
 import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
 import {animalsInView} from './cattle.js'
@@ -9,16 +14,21 @@ import {humansInView,hitHuman,throughCabin} from './raider-hit.js'
 import {incoming} from './raider-cover.js'
 import {nearbyRaider,spotRaider,vehicleImpacts} from './raid-contact.js'
 import {guns} from './field-kit.js'
-import {fieldRay,handling,shotPower,startShot} from './fire-control.js'
+import {fieldRay,handling,muzzleHeight,shotPower,startShot} from './fire-control.js'
+import {shotImpact} from './impact-noise.js'
 import {processShots,sendShot} from './shot-network.js'
 import {gunSight} from './weapon-design.js'
 import {frontRow} from './siege.js'
-import {populateAt,lastVisible,spawnExposed,rememberInjury,withInjury} from './population.js'
+import {openingColumn} from './military-horde.js'
+import {callHorde,formation} from './horde-series.js'
+import {MAX_INFECTED,waveLimit,missingPursuers,remainingWave} from './horde-rules.js'
+import {populateAt,lastVisible,spawnExposed,roamingGround,rememberInjury,withInjury} from './population.js'
 import {coveringLight} from './camp-light.js'
 import {metroVolume} from './underworld-space.js'
 import {UndergroundFlow,stationRouteBudget} from './underworld-navigation.js'
 import {infectedGear} from './infected-gear.js'
 import {infectedSnapshot} from './infected-save.js'
+import {resumeKnockdown} from './ragdoll-save.js'
 import {rollInfectedBody} from './infected-identity.js'
 import {outfits,profession} from './professions.js'
 import {restoredAttire,spawnAttire,unpackAttire} from './wardrobe/encounters.js'
@@ -27,11 +37,13 @@ import {gearFabric,recoveredGarments} from './wardrobe/population.js'
 import {costumeFor} from './wardrobe/costume-loot.js'
 import {spendField} from './field-state.js'
 import {PURSUIT_SPEED,pursuitSpeed} from './pace.js'
-import {nightWatch,NIGHT_AGGRESSION,NIGHT_POPULATION,pursuitLimit} from './night-watch.js'
-import {dayCapacity,nightArrivals,nightPrefix,nightVisitor,retiring,streetWatched,surfaceSites} from './night-population.js'
+import {nightWatch,NIGHT_AGGRESSION,NIGHT_POPULATION,pursuitLimit,nightSprintDistance} from './night-watch.js'
+import {dayCapacity,nightArrivals,nightPrefix,nightRoster,nightVisitor,retiring,streetWatched,surfaceSites} from './night-population.js'
+import {roadSites,roadView} from './road-population.js'
 import {recoilDistance} from './combat.js'
+import {swipeReaches} from './swipe-contact.js'
 import {VehicleContacts,infectedWear} from './vehicle-contact.js'
-import {Climbers,clearClimb} from './pursuit-climb.js'
+import {Climbers,clearClimb,roofAtClue} from './pursuit-climb.js'
 import {deckFloor,deckMove} from './mantle.js'
 import {wound} from './partner.js'
 import {seekWindow,approachWindow,enterWindow,interruptEntry} from './window-entry.js'
@@ -42,18 +54,21 @@ import {dist,dist2,add,dir,sub,unit,normal,turn,heading,facing,dot,lerp,nearest,
 // A single reverse flood supplies short paths for the entire horde. Static
 // walls are rasterised only when crossing a 12 m boundary or changing a door.
 // The last metre uses exact capsule sweeps against the original geometry.
-export const MAX_INFECTED=250
+export {MAX_INFECTED}
 const N=213, HALF=(N-1)/2, AREA=N*N, INF=65535
 const offsets=[1,-1,N,-N,N+1,N-1,-N+1,-N-1]
+const rejoinOffsets=[0,...[4,8,12,16,22].flatMap(d=>offsets.map(i=>i*d))]
 
 // Exact distance to the segment is the final rule for both grids. Cull
 // against the destination before sampling the terrain under the start.
-function stamp(a,n,border,ox,oz,s,space){
+function stamp(a,n,border,ox,oz,s,space,vehicle=false){
   const ax=s.a[0]-ox,bx=s.b[0]-ox,az=s.a[1]-oz,bz=s.b[1]-oz
   const r=.545+s.r
   const x0=Math.max(border,Math.ceil(Math.min(ax,bx)-r)),x1=Math.min(n-1-border,Math.floor(Math.max(ax,bx)+r))
   const z0=Math.max(border,Math.ceil(Math.min(az,bz)-r)),z1=Math.min(n-1-border,Math.floor(Math.max(az,bz)+r))
-  if(x1<x0||z1<z0||space&&s.y>space.height(s.a)+1.86)return
+  if(x1<x0||z1<z0)return
+  const ground=space.height(s.a)
+  if(vehicle?!(s.y<ground+2.04):s.y>ground+1.86)return
   const dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz||1
   for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
     const t=clamp(((x-ax)*dx+(z-az)*dz)/len)
@@ -61,10 +76,16 @@ function stamp(a,n,border,ox,oz,s,space){
   }
 }
 
-// The shared field can cross a fence. The local controller still requires
-// physical clearance along the actual climbing route.
-function blocksRoute(s){
-  if(s.metro||s.fence||s.h<.57)return false
+// Route across climbable fences only. On sloping terrain an entire
+// garden hedge can sit too high for even the first step of a vault.
+// Actual climbs still check both sides, the landing and clearance.
+function blocksRoute(s,space){
+  if(s.metro)return false
+  if(s.fence){
+    const ground=space.height(lerp(s.a,s.b,.5)),top=s.y+s.h-ground
+    return s.y-ground>.18||top>2.31||top<.47
+  }
+  if(s.h<.57)return false
   return s.door||s.entity||s.shape||!(s.h<=1.215&&s.r<=.26)
 }
 
@@ -88,11 +109,14 @@ function localWalls(space,d){
   const walls=new Uint8Array(SIZE*SIZE),live=[]
   const x=d.origin[0]-SECTOR_HALF,z=d.origin[1]-SECTOR_HALF
   for(const s of d.solids){
-    if(!blocksRoute(s))continue
+    if(!s.fence&&!blocksRoute(s,space))continue
     const r=.545+s.r
-    if(s.door||s.tree||s.lamp||s.loose||s.span||s.snapped||
-      Math.min(s.a[0],s.b[0])-r<x||Math.min(s.a[1],s.b[1])-r<z||
-      Math.max(s.a[0],s.b[0])+r>=x+SIZE||Math.max(s.a[1],s.b[1])+r>=z+SIZE){
+    const edge=Math.min(s.a[0],s.b[0])-r<x||Math.min(s.a[1],s.b[1])-r<z||
+      Math.max(s.a[0],s.b[0])+r>=x+SIZE||Math.max(s.a[1],s.b[1])+r>=z+SIZE
+    // A fence spanning two sectors can change its effective height
+    // when the neighbouring ground arrives. Sample it on the live pass.
+    if(s.fence&&!edge&&!blocksRoute(s,space))continue
+    if(edge||s.door||s.tree||s.lamp||s.loose||s.span||s.snapped){
       live.push(s)
       continue
     }
@@ -116,6 +140,7 @@ export class Flow{
     this.queue=new Int32Array(AREA)
     this.ox=Infinity;this.oz=Infinity
     this.updated=0;this.version=-1;this.target=-1
+    this.nextDetour=0
   }
   index(p){
     const x=Math.round(p[0])-this.ox,z=Math.round(p[1])-this.oz
@@ -187,7 +212,7 @@ export class Flow{
     }
     // Paint after the row copies. Edge segments may cross into any sheet.
     for(const list of pending)for(const s of list){
-      if(!blocksRoute(s)||s.snapped||s.entity&&s.entity===g.support)continue
+      if(!blocksRoute(s,space)||s.snapped||s.entity&&s.entity===g.support)continue
       if(s.door&&space.open.has(s.door)&&!space.blocked.has(s.door))continue
       stamp(a,N,1,this.ox,this.oz,s,space)
     }
@@ -195,7 +220,10 @@ export class Flow{
     for(const d of space.nearby(p,'doors',146)){
       if(!d.metro&&space.open.has(d.id)&&!space.blocked.has(d.id))this.passage(d)
     }
-    for(const s of space.dynamic)if(s.entity!==g.driving&&s.entity!==g.support&&s.h>.51&&s.y<space.height(s.a)+2.04)stamp(a,N,1,this.ox,this.oz,s)
+    // The streamed fleet extends far beyond this flood grid. Reject a
+    // non-overlapping face before paying for a terrain or river sample.
+    for(const s of space.dynamic)if(s.entity!==g.driving&&s.entity!==g.support&&s.h>.51)
+      stamp(a,N,1,this.ox,this.oz,s,space,true)
     if(this.hasWater)for(let i=0;i<AREA;i++)a[i]|=this.water[i]
     this.version=g.navVersion;this.support=g.support;this.target=-1
     this.trails=[];this.nextTrail=0
@@ -217,8 +245,23 @@ export class Flow{
     const target=this.index(goalPoint||streetGoal(g))
     // Rate-limit a moving target only while its wall grid is current.
     if(target<0||(!force&&this.target>=0&&(g.time<this.updated||target===this.target)))return
-    this.updated=g.time+.17;this.target=target
+    this.updated=g.time+.17;this.target=target;this.rejoin=undefined
     this.reachable=this.flood(target,this.cost)
+  }
+  // A chase that left the simulation ring can resume on the new street.
+  // Use the centre of the 12 m district, never the survivor's hiding spot.
+  // Share one dry, connected landmark for all returning members.
+  rejoinPoint(space){
+    if(this.rejoin!==undefined)return this.rejoin
+    for(const offset of rejoinOffsets){
+      const i=HALF*(N+1)+offset
+      if(this.cost[i]===INF||this.wall[i])continue
+      const p=this.position(i)
+      if(!space.get(p)||space.water(p)||space.room(p)||space.solid(p,space.height(p),.35))continue
+      this.rejoin=p
+      return p
+    }
+    this.rejoin=null
   }
   flood(target,d){
     const a=this.wall,queue=this.queue
@@ -267,25 +310,46 @@ export class Flow{
     if(field)field.used=g.time
     return field?.cost
   }
-  toward(p,g,terrainY,d=this.cost){
+  toward(p,g,terrainY,d=this.cost,goal){
     let index=this.index(p)
     if(index<0)return null
     const a=this.wall
     const origin=index
     // A capsule may stand against a wall while rounding to the blocked
     // cell itself. Find a reachable neighbour on the SAME side of that wall.
-    const clear=q=>!this.crossesWater(p,q)&&(!g||g.space.cast(p,(terrainY??g.space.height(p))+.61,q,g.space.height(q)+.61,.276,g.driving,true)>.993)
+    // The rounded cell can be wet while both feet are on dry land.
+    // A raster check then rejects every first step, including a retreat.
+    // Probe just that short escape at the same boundary as movement.
+    const bank=this.water[origin]&&g&&!g.space.water(p)
+    const clear=(q,probe)=>{
+      if(bank){
+        for(let i=1;i<=5;i++)if(g.space.water(lerp(p,q,i/5)))return false
+      }else if(this.crossesWater(p,q))return false
+      return !g||g.space.cast(p,(terrainY??g.space.height(p))+.61,q,g.space.height(q)+.61,
+        .276,g.driving,true,false,null,null,probe)>.993
+    }
     if(a[index]){
       let score=Infinity
       for(const offset of offsets){
         const n=origin+offset
         if(a[n]||d[n]===INF)continue
+        if(goal&&this.thresholds?.size){
+          const door=this.thresholds.get(n)?.door
+          if(door&&dist2(p,door.p)<1){
+            const through=throughDoor(door,p,goal,terrainY)
+            if(through)return through
+          }
+        }
         const q=this.waypoint(n),v=d[n]+Math.sqrt(dist2(p,q))*.78
         if(v<score&&clear(q)){index=n;score=v}
       }
       if(index===origin)return null
-      return unit(sub(this.waypoint(index),p))
     }
+    if(goal&&d[index]!==INF&&this.thresholds?.size){
+      const direction=throughDoor(this.thresholds.get(index)?.door,p,goal,terrainY)
+      if(direction)return direction
+    }
+    if(index!==origin)return unit(sub(this.waypoint(index),p))
     let direction
     for(let s=0;s<3;s++){
       let best=index
@@ -303,12 +367,17 @@ export class Flow{
     const q=this.waypoint(index)
     // Centre on the clear cell before turning a corner. Taking the diagonal
     // directly can leave the capsule on the wrong side of the obstruction.
-    if(clear(q))return unit(sub(q,p))
+    const probe=goal?{}:null
+    if(clear(q,index===origin+direction?probe:null))return unit(sub(q,p))
     // A three-cell lookahead can clip a jamb despite a clear next
     // stride. Returning to the current centre each time strands the
     // pursuer in a short oscillation, never triggering the bash timer.
     const next=this.waypoint(origin+direction)
-    if(index!==origin+direction&&clear(next))return unit(sub(next,p))
+    if(index!==origin+direction&&clear(next,probe))return unit(sub(next,p))
+    // A low rail may obstruct the waist ray while the flood deliberately
+    // crosses it. Continue to the local clearance and climbing probe, or
+    // two shoulders can face each other trying to return to the centre.
+    if(probe?.wall&&!blocksRoute(probe.wall,g.space))return unit(sub(next,p))
     const door=this.thresholds?.get(origin+direction)?.door
     if(door){
       // Approach sideways on our own side before trying to cross a
@@ -326,13 +395,17 @@ export class Flow{
 // first acquired gear, saw the player or joined a group. JSON omits unused
 // fields, so apply the same defaults on resume without re-rolling any state.
 function liveActor(z){
-  return {gear:undefined,attire:undefined,i:undefined,j:undefined,group:undefined,radius:undefined,
-    memory:undefined,memoryY:undefined,seenVelocity:undefined,rally:undefined,rallyY:undefined,search:undefined,searchUntil:undefined,
-    reroute:undefined,decoy:undefined,press:undefined,onFriend:undefined,notice:undefined,...z}
+  return {gear:undefined,attire:undefined,i:undefined,j:undefined,runX:0,runZ:0,group:undefined,radius:undefined,
+    memory:undefined,memoryY:undefined,seenVelocity:undefined,observedAt:undefined,strideClue:undefined,doorClue:undefined,
+    paneSight:undefined,runMetres:undefined,
+    rally:undefined,rallyY:undefined,search:undefined,searchUntil:undefined,peek:undefined,
+    reroute:undefined,decoy:undefined,press:undefined,onFriend:undefined,swingSpeed:undefined,notice:undefined,focus:undefined,...z}
 }
 export {infectedSnapshot}
 export function infectedState(saved){
-  return liveActor(infectedSnapshot(saved))
+  const z=liveActor(infectedSnapshot(saved))
+  if(saved.knockdown)resumeKnockdown(z,saved.knockdown)
+  return z
 }
 export function infected(id,p,seed,aggressive=false,outfit=profession(id,seed)){
   const r=random(hash(id,seed))
@@ -343,7 +416,7 @@ export function infected(id,p,seed,aggressive=false,outfit=profession(id,seed)){
 }
 function areaInfected(g,d,f,q,group){
   const z=infected(f.id,q,g.seedInt,false,profession(f.id,g.seedInt,d,f.p,group?.site))
-  z.attire=spawnAttire(g,d,z.id,f.p,z.outfit,group?.site,q)
+  z.attire=spawnAttire(g,d,z.id,f.p,z.outfit,group?.site,q,f)
   z.outfit=dutyRole(z.outfit,z.attire)
   if(group)z.group=group.id
   if(f.metro){
@@ -365,6 +438,10 @@ function dropBelongings(g,z){
   const costume=z.attire&&costumeFor(unpackAttire(z.attire).preset)
   const pieces=costume?undefined:recoveredGarments(g,z)
   const drop=g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support,z.gear,z.outfit,costume,pieces)
+  if(drop&&z.ragdoll&&!drop.support){
+    z.ragdoll.loot=drop
+    drop.y=z.ragdoll.origin.y+.12
+  }
   const fabric=drop?.gear&&!costume&&gearFabric(g,z)
   if(fabric)(g.storedFabrics[drop.id]??={})[drop.gear]=fabric
 }
@@ -403,7 +480,17 @@ function metroExposed(g,p,y){
 // A pose may change every frame. A swing belongs to one survivor, car,
 // companion or guest session until it ends. Keep those references out of
 // saves, just like the dedicated seat assignment.
-const swings=new WeakMap(),onFoot=Symbol('on foot')
+const swings=new WeakMap(),others=new WeakMap(),onFoot=Symbol('on foot')
+// Let the development tracer identify an observation without exposing a
+// live target or adding actor references to a checkpoint.
+export function sightSubject(g,z){
+  if(z.decoy)return
+  const t=others.get(z)
+  if(t&&t===g.partner)return 'partner'
+  if(t&&t===g.coopWorld?.visitor)return 'visitor'
+  if(t?.seatId)return 'peer'
+  if(nearbyRaider(g,t))return 'guard'
+}
 export function exposedSurvivor(g){
   return !g.dead&&g.health>0&&!g.helm&&!g.pilot&&!g.flight&&!g.passenger&&!g.driving
 }
@@ -418,6 +505,8 @@ function assignTarget(z,seat){
     if(z.attack>0){z.attack=0;z.wait=Math.max(z.wait,.24)}
     z.sight=0
     z.see=false
+    z.paneSight=undefined
+    others.delete(z)
   }
   z.targetSeat=seat
 }
@@ -561,12 +650,18 @@ export class Horde{
     this.sounds.last=event
     if(!event){this.sounds.events.length=0;this.sounds.step=null;this.sounds.nextStep=0}
   }
-  hear(p,r,seconds=1,decoy=false,y=this.g.y,squad){
-    const sound=this.sounds.emit(this.g,p,r,seconds,decoy,y)
+  hear(p,r,seconds=1,decoy=false,y=this.g.y,squad,vehicle){
+    const sound=this.sounds.emit(this.g,p,r,seconds,decoy,y,vehicle)
     if(squad)sound.squad=squad
     // Wildlife and instrument panels still consume the last explicit cue.
-    if(this.noise?.decoy&&!decoy&&this.noise.until>this.g.time&&r<26)return
-    this.noise=sound
+    if(!(this.noise?.decoy&&!decoy&&this.noise.until>this.g.time&&r<26))this.noise=sound
+    return sound
+  }
+  report(p,r,seconds,{source=this.g,y=this.g.y,height,ground,squad,vehicle}={}){
+    const event=this.hear(p,r,seconds,false,y,squad,vehicle)
+    if(!vehicle&&source!==this.g)event.vehicle=undefined
+    if(event.vehicle)event.seat=this.g.seatId
+    return emittedReport(event,source,height,ground)
   }
   get hearing(){
     const g=this.g
@@ -658,7 +753,6 @@ export class Horde{
   seedArea(sector){
     const g=this.g
     if(g.mode!=='survival'||g.rules?.population===0||g.coopWorld?.following)return
-    const sectors=sector?[sector]:g.space.sectors.values()
     const floor=g.space.metro?.(g.p,g.y),underground=!!floor
     // Backing away from a fight still approaches the next group. Only
     // look one way at a time. The exposure check uses the actual camera.
@@ -667,7 +761,8 @@ export class Horde{
     // A crowded intersection can already fill every slot before descent.
     // Keep the inactive layer for the return trip, outside this layer's budget.
     const limit=dayCapacity(g),prefix=underground?'':nightPrefix(nightWatch(g))
-    let daylight=limit,visitors=prefix?limit*(NIGHT_POPULATION-1):0
+    const road=!underground&&roadView(g,limit),reserveAhead=road?.reserve||0
+    let daylight=limit,visitors=0
     let remaining=MAX_INFECTED
     // Living metro occupants can leave interest before their home sectors
     // unload. A sector's permanent marks must not keep them from returning.
@@ -676,7 +771,7 @@ export class Horde{
     const count=z=>{
       remaining--
       if(underground)return
-      if(nightVisitor(z))visitors--
+      if(nightVisitor(z))visitors++
       else if(!z.force&&!z.id.startsWith('chase/'))daylight--
     }
     for(const z of g.enemies){
@@ -687,7 +782,7 @@ export class Horde{
     // Neighbouring seats seed in sequence before the moving grid is
     // rebuilt. Share their newly admitted bodies as well as their IDs,
     // or a second camera can double the budget at dusk and on joining.
-    if(!underground&&g.metroParty?.size>1&&(daylight>0||visitors>0)){
+    if(!underground&&g.metroParty?.size>1&&(daylight+reserveAhead>0||prefix)){
       streets=new Set(g.enemies.map(z=>z.id))
       for(const peer of g.metroParty.values()){
         if(peer===g||peer.dead)continue
@@ -796,18 +891,36 @@ export class Horde{
       if(f.metro)party?.set(f.id,resident)
       return true
     }
+    // A newly streamed sector cannot measure the whole settlement alone.
+    // At night rank the same nearby addresses regardless of delivery order.
+    const sectors=sector&&(!prefix||g.space.get(sector.origin)!==sector)?[sector]:g.space.sectors.values()
     if(!underground){
       const sites=surfaceSites(g,sectors,limit,this.groups)
+      // Let road encounters borrow from the night headroom. Keep both
+      // relay waves available, even when sunset catches a car at speed.
+      let extra=Math.min(reserveAhead,daylight+reserveAhead,daylight+limit*(NIGHT_POPULATION-1)-visitors)
+      if(extra>0){
+        const strip=Array.isArray(sectors)?sectors:g.space.sectors.values()
+        for(const {d,f,group} of roadSites(g,strip,sites,road)){
+          if(addOne(d,f,group)){daylight--;extra--}
+          if(extra<=0||!remaining)break
+        }
+      }
       for(const {d,f,group} of sites){
         if(daylight<=0||!remaining)break
         if(addOne(d,f,group))daylight--
       }
-      if(visitors>0&&remaining)for(const {d,id,p,q} of nightArrivals(g,sites,prefix,limit,streets)){
+      if(!prefix||!remaining||visitors>=limit*(NIGHT_POPULATION-1))return
+      const roster=nightRoster(g,sites,limit)
+      const vacancies=Math.min(roster.total,limit*(NIGHT_POPULATION-1)+Math.min(0,daylight))-visitors
+      if(vacancies<=0)return
+      let arrived=0
+      for(const {d,id,p,q} of nightArrivals(g,roster,prefix,streets)){
         const z=areaInfected(g,d,{id,p},q)
         z.radius=18
         g.enemies.push(z)
-        remaining--;visitors--
-        if(!remaining||!visitors)break
+        remaining--;arrived++
+        if(!remaining||arrived>=vacancies)break
       }
       return
     }
@@ -862,23 +975,69 @@ export class Horde{
     const {round,enemies}=this.g
     // If the last pursuer fell just before travel, let the next update
     // finish that round instead of replacing the defeated wave.
-    return !round.cleared&&!enemies.length&&(!round.size||round.remaining>0)
+    return !round.cleared&&!enemies.length&&!this.unplaced&&(!round.size||remainingWave(this.g)>0)
   }
-  startRound(shelter){
-    const g=this.g,{space,p,round}=g
+  canDeploy(g){
+    const {space,p}=g
     // The pursuit grid can target the nearest shore while swimming. That
     // does not make the water a playable place to start a round.
-    const clear=space.get(p)&&!space.water(p)&&!space.solid(p,g.y,.32,1.68,g.driving||g.support)
-    this.count=clear?this.wave(round.remaining||MAX_INFECTED,true,shelter,round.remaining):0
+    return space.get(p)&&!space.water(p)&&!space.metro(p,g.y)&&!space.solid(p,g.y,.32,1.68,g.driving||g.support)
+  }
+  deployRound(g,shelter){
+    if(!this.canDeploy(g))return 0
+    const {round}=g
+    // A traveller record includes kills since the last crowd tick. With
+    // no actors or travellers, preserve the score already credited. Older
+    // saves without a series still have to play their advertised wave.
+    const needed=remainingWave(g)
+    const limit=g.benchmark?MAX_INFECTED:waveLimit(round.profile,round.number)
+    return this.wave(needed||limit,true,shelter,needed,g,missingPursuers(g))
+  }
+  // A partially readable population must keep the actors still present.
+  // On a cramped street, pending identities remain in the count and can
+  // be deduced again on reload. Travel carries them like any pursuer.
+  recoverRound(){
+    const g=this.g,retry=!!this.unplaced,ids=this.unplaced??missingPursuers(g)
+    if(!ids?.length)return
+    this.unplaced=ids
+    if(g.flight||!this.canDeploy(g))return
+    const total=g.enemies.length+ids.length
+    if(this.wave(total,true,undefined,total,g,ids,retry)===total)this.unplaced=null
+  }
+  travellers(){
+    const g=this.g
+    const list=g.enemies.map(({id,outfit,hp,missing,attire})=>({id,outfit,hp,missing,attire}))
+    if(this.unplaced)for(const id of this.unplaced){
+      const {hp,outfit}=infected(id,g.p,g.seedInt,true)
+      list.push({id,hp,outfit})
+    }
+    return list
+  }
+  // Stage without touching the survivor, the existing wave, its loot or
+  // the current mount. Failure leaves the cleared checkpoint playable.
+  prepareRound(round){
+    const preview=Object.assign(Object.create(this.g),{round,enemies:[]})
+    if(this.deployRound(preview))return preview.enemies
+  }
+  startRound(shelter,prepared){
+    const g=this.g,{round}=g
+    if(!this.needsWave)return false
+    if(prepared){
+      g.enemies=prepared
+      g.wave++
+      this.count=prepared.length
+    }else this.count=this.deployRound(g,shelter)
     if(!this.count)return false
+    const fresh=!round.size
     round.size||=this.count
     round.origin??=g.wave
     delete round.remaining
     delete round.travellers
+    if(fresh&&!g.benchmark)callHorde(g)
     return true
   }
-  wave(total=MAX_INFECTED,forced=true,shelter,minimum=0){
-    const g=this.g,flow=this.flow
+  wave(total=MAX_INFECTED,forced=true,shelter,minimum=0,g=this.g,restored,retry=false){
+    const flow=this.flow
     // Seed the spawn flood from the street side of a closed building.
     // The movement flood still targets the survivor and respects the door.
     let street=shelter?.target
@@ -886,55 +1045,95 @@ export class Horde{
       const door=g.space.nearby(g.room.door,'doors',.64).find(d=>d.id===(g.room.stairs?.id||g.room.id))
       if(door)street=add(door.p,door.out,1.85)
     }
-    flow.update(g,true,street)
-    const initial=g.enemies.length,r=random(hash('wave'+g.wave,g.seedInt))
+    const target=street||streetGoal(g)
+    flow.update(g,true,target)
+    // A distant access door can fall outside the local field. Its flood
+    // was skipped, so the old costs cannot establish a connected route.
+    if(flow.index(target)<0)return g.enemies.length
+    // A torn roster may leave just one missing ID on a narrow strip of
+    // land. After a failed placement, sweep all bearings on each retry
+    // instead of testing the same 49 points for the rest of the round.
+    const salt=retry?'/'+Math.floor(g.time*10):''
+    const initial=g.enemies.length,r=random(hash('wave'+g.wave+salt,g.seedInt))
+    const column=!initial&&!shelter&&g.firstVisit&&openingColumn(g)
+    const pattern=g.mode==='horde'&&!g.benchmark&&!g.round.size&&g.round.series&&g.round.series.choice!=='standard'
     let attempts=0
     total=Math.min(MAX_INFECTED,total)
-    while(g.enemies.length<total&&attempts++<total*49){
+    const perActor=49,budget=(restored?restored.length:total)*perActor
+    while(g.enemies.length<total&&attempts++<budget){
       // Spawn on the player's connected component, outside immediate reach.
       let p
-      if(shelter&&attempts<=28)p=frontRow(shelter,attempts-1,r)
+      if(column)p=column.next(attempts)
+      else if(shelter&&attempts<=28)p=frontRow(shelter,attempts-1,r)
+      else if(pattern&&attempts<=total*5)p=formation(g,r,attempts)
       else{
         const d=r(20,60)
-        const a=g.camYaw+(r()<.66?r(-.81,.81):r(-Math.PI,Math.PI))
-        p=add(g.p,facing(a),d)
+        const offset=retry?(attempts+r())*TAU/perActor:r()<.66?r(-.81,.81):r(-Math.PI,Math.PI)
+        p=add(g.p,facing(g.camYaw+offset),d)
       }
       const i=flow.index(p)
-      if(i<0||flow.cost[i]===INF||!g.space.get(p)||g.space.room(p)||g.space.water(p)||g.space.solid(p,g.space.height(p),.43))continue
-      if(spawnExposed(g,p)||g.enemies.some(z=>dist2(z.p,p)<.91))continue
-      if(coveringLight(g,p,g.space.height(p)))continue
+      if(i<0||flow.cost[i]===INF||!g.space.get(p)||g.space.room(p)||g.space.water(p))continue
+      const y=g.space.height(p)
+      if(g.space.solid(p,y,.43))continue
+      if(retry){
+        if(streetWatched(g,p,y)||!roamingGround(g.space,p,y))continue
+      }else if(spawnExposed(g,p,y))continue
+      if(g.enemies.some(z=>dist2(z.p,p)<.91))continue
+      if(coveringLight(g,p,y)||column&&!column.visible(p))continue
       const prior=g.round.travellers?.[g.enemies.length]
-      const id=prior?.id||'wave/'+(g.wave+1)+'/'+g.enemies.length
+      const id=prior?.id||restored?.[g.enemies.length-initial]||'wave/'+(g.wave+1)+'/'+g.enemies.length
       const z=infected(id,p,g.seedInt,forced,prior?.outfit||profession(id,g.seedInt,g.space.get(p),p))
-      z.attire=restoredAttire(g,g.space.get(p),prior?.attire?prior:z,p)
-      if(!prior)z.outfit=dutyRole(z.outfit,z.attire)
+      if(column)column.equip(z,g.enemies.length)
+      else{
+        z.attire=restoredAttire(g,g.space.get(p),prior?.attire?prior:z,p)
+        if(!prior)z.outfit=dutyRole(z.outfit,z.attire)
+      }
       if(prior){z.hp=prior.hp;z.missing=prior.missing}
+      if(retry){
+        z.rally=(flow.rejoinPoint(g.space)||p).slice()
+        z.rallyY=g.space.height(z.rally)
+      }
       g.enemies.push(z)
     }
     if(street)flow.update(g,true)
     // A fresh wave may be small. A travelling survivor must keep every
     // remaining pursuer, even if it takes another street to fit them.
     if(g.enemies.length<minimum)g.enemies.length=initial
-    if(g.enemies.length>initial)g.wave++
+    if(g.enemies.length>initial&&!restored)g.wave++
     return g.enemies.length
   }
   returnPursuer(z){
     // Once a chase leaves the simulation ring, re-enter the same actor well
     // outside close view. Preserve injuries, identity and the total remaining.
     const g=this.g,flow=this.flow
+    if(flow.target<0||streetWatched(g,z.p,z.floorY))return false
     const r=random(hash(z.id,Math.floor(g.time)))
     const behind=g.aim?.axis?Math.atan2(-g.aim.axis[0],g.aim.axis[2]):g.camYaw+Math.PI
     for(let i=0;i<52;i++){
-      const angle=behind+r(-1.35,1.35)
+      // A pier may have only a narrow strip of connected land to one
+      // side. After the normal first picks, fan out towards both edges
+      // of the blind spot. Still wait if the entire strip is in view.
+      const angle=behind+(i<8?r(-1.35,1.35):(i%2?1:-1)*(Math.floor((i-8)/2)+r())*.094)
       const p=add(g.p,facing(angle),r(52,90))
       const k=flow.index(p)
-      if(k<0||flow.cost[k]===INF||!g.space.get(p)||g.space.water(p)||g.space.room(p)||g.space.solid(p,g.space.height(p),.41))continue
-      if(spawnExposed(g,p)||g.enemies.some(other=>other!==z&&dist2(other.p,p)<1.05))continue
-      delete z.floorY;delete z.flight;clearClimb(z)
-      z.p=p;z.home=p.slice();z.yaw=heading(sub(g.p,p))
-      z.rally=g.p.slice();z.rallyY=g.y
-      z.memory=z.memoryY=z.search=z.searchUntil=undefined
-      z.sight=0;z.stuck=0;z.attack=0;z.see=false;z.reroute=false;z.decoy=false
+      if(k<0||flow.cost[k]===INF||!g.space.get(p)||g.space.water(p)||g.space.room(p))continue
+      const y=g.space.height(p)
+      if(streetWatched(g,p,y)||g.space.solid(p,y,.41)||!roamingGround(g.space,p,y)||coveringLight(g,p,y))continue
+      if(g.enemies.some(other=>other!==z&&dist2(other.p,p)<1.05))continue
+      const rally=flow.rejoinPoint(g.space)||p
+      interruptEntry(z);clearClimb(z);clearDetour(z)
+      others.delete(z);swings.delete(z);g.coopWorld?.pursued?.delete(z)
+      delete z.floorY;delete z.flight;delete z.ragdoll;delete z.reaction;delete z.push
+      z.p=p;z.home=p.slice();z.rally=rally.slice();z.rallyY=g.space.height(rally)
+      if(!z.memory||!activeSound(z,g.time)||flow.index(z.memory)<0){
+        z.memory=z.memoryY=undefined
+        z.decoy=false
+      }
+      z.yaw=heading(sub(z.memory||rally,p))
+      z.search=z.searchUntil=z.peek=z.seenVelocity=z.press=z.notice=z.focus=z.onFriend=undefined
+      z.observedAt=z.strideClue=z.doorClue=z.paneSight=undefined
+      z.sight=z.stuck=z.attack=z.speed=z.stagger=0
+      z.see=z.reroute=false
       return true
     }
     return false
@@ -948,7 +1147,15 @@ export class Horde{
       const far=dist2(z.p,g.p)>(g.mode==='horde'?lastVisible+6:populateAt+10)**2
       if(z.hp>0){
         if(g.mode!=='horde'){
-          if(far)return false
+          if(far){
+            // A U-turn can keep the street's sector loaded. Release the
+            // original site only after the actor and home have both left
+            // view. Deaths and injuries belong to the run, not this mark.
+            if(!z.metro&&!z.force&&!nightVisitor(z)&&z.home&&dist2(z.home,g.p)>populateAt**2){
+              for(const d of g.space.sectors.values())if(d.spawned?.delete(z.id))break
+            }
+            return false
+          }
           if(retiring(z,prefix)&&dist2(z.p,g.p)>20**2&&!streetWatched(g,z.p,z.floorY))return false
           return true
         }
@@ -999,15 +1206,22 @@ export class Horde{
       let bucket=bins[k]
       if(!bucket){used.push(k);bins[k]=bucket=pool.pop()||[]}
       bucket.push(z);z.i=i;z.j=j
+      // Every observer gets the same pre-turn velocity, even in a
+      // shared room. Project it once per body instead of once per pair.
+      if(this.g.mode==='survival'){
+        z.runX=z.speed?z.speed*Math.sin(z.yaw):0
+        z.runZ=z.speed?-z.speed*Math.cos(z.yaw):0
+      }
     }
   }
-  separation(z){
+  separation(z,crowd){
     // Reject distant pairs before reading the neighbor's changing movement
     // state. Bucket order and live positions matter as earlier actors move.
     const px=z.p[0],py=z.p[1],row=z.i,col=z.j
     const bins=this.shared?.bins||this.bins
     const floor=z.floorY,support=z.support
-    let x=0,y=0
+    let x=0,y=0,stiffness=0,count=0
+    const reach=crowd?.reach||0,contacts=crowd?.contacts
     for(let i=row-1;i<=row+1;i++)for(let j=col-1;j<=col+1;j++){
       const b=bins[key(i,j)]
       if(!b)continue
@@ -1019,48 +1233,139 @@ export class Horde{
         if((support||v.support)&&support!==v.support)continue
         const d=Math.sqrt(d2),w=((1.02-d)**2*8.2+Math.max(0,.68-d)*16)/d
         x+=dx*w;y+=dy*w
+        stiffness+=(1.02-d)*16.4+(d<.68?16:0)
+        if(d<reach){
+          contacts[count++]=dx/d;contacts[count++]=dy/d
+          contacts[count++]=d
+        }
       }
     }
+    if(crowd){crowd.stiffness=stiffness;crowd.count=count}
     return [x,y]
   }
-  sense(z,d,g,ground=z.floorY??g.space.height(z.p),aggression=nightWatch(g)?.night?NIGHT_AGGRESSION:1){
-    let check=d<6||z.force&&d<32
-    const lit=g.torch||g.vehicles[g.driving]?.headlights
-    if(!check){
-      const visibleRange=(lit?43:aggression>1?15*aggression:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
-      check=d<visibleRange&&dot(unit(sub(g.p,z.p)),facing(z.yaw))>-.23
-    }
-    const toward=check?g.space.cast(z.p,ground+heightOf(z)+.1,g.p,g.y+1.16,.069,g.driving):0
-    const fresh=!z.see&&z.alert<=0,acquired=!z.see||z.decoy
-    z.see=toward>=.999&&!g.effects.obscured(z.p,g.p,g.y)
-    z.reroute=z.see&&!z.metro&&this.flow.crossesWater(z.p,g.p)
-    const shared=this.hearing
-    const cue=listen(g,z,ground,shared||this.sounds.events,!shared&&this.sounds.step,aggression)
-    if(!z.see)z.seenVelocity=undefined
-    if(cue?.decoy&&d>3.6){
-      if(!z.decoy&&d<=24)signalPursuit(this,z,'investigate',ground)
-      if(fresh)notice(z,cue.p,'sound')
-      remember(z,cue.p,cue.y,5.8,true)
-    }else if(z.see){
-      const answered=fresh&&!z.force&&this.warn(z)
-      if(acquired&&d<=24)signalPursuit(this,z,answered?'packCall':'spotted',ground)
-      // Seeing the survivor confirms a sound or a second-hand report.
-      // Start the pivot into pursuit at once for a torch or headlights.
-      if(fresh&&!lit)notice(z,g.p,'sight')
-      else if(z.notice&&(acquired||lit))z.notice.age=Math.max(z.notice.age,z.notice.duration)
-      z.seenVelocity=g.velocity.slice()
-      z.alert=11
-      remember(z,g.p,g.y,11)
-      if(d<12&&g.time>this.groan){
-        this.groan=g.time+1.3+roll(hash(z.id),this.tick)*1.7;g.sound('groan',z.p,1,z.floorY,z)
-      }
-    }else if(cue){
-      if(fresh&&!z.force&&d<=24)signalPursuit(this,z,'investigate',ground)
-      if(fresh)notice(z,cue.p,'sound')
-      remember(z,cue.p,cue.y,cue.motion?4.2:Math.min(13,5+cue.radius*.09))
+  // Store identity only for the duration of visual contact. Steering and
+  // searches read a detached observation, never the current pose of a
+  // companion, guest or another seat between sight checks.
+  observe(z,subject,d,ground){
+    const g=this.g,own=subject===g,lit=litSubject(subject)
+    const prior=others.get(z)
+    const fresh=!z.see&&!prior&&z.alert<=0
+    const acquired=z.decoy||(own?!z.see:prior!==subject)
+    if(own){
+      if(prior)others.delete(z)
     }else{
+      others.set(z,subject)
+      z.sight=Math.min(z.sight,.16)
+    }
+    z.see=own
+    z.reroute=own&&!z.metro&&this.flow.crossesWater(z.p,subject.p)
+    const answered=acquired&&!z.force&&this.warn(z)
+    if(acquired&&d<=24)signalPursuit(this,z,answered?'packCall':'spotted',ground)
+    if(fresh&&!lit&&!z.notice)notice(z,subject.p,'sight')
+    else if(z.search&&!lit&&d>2.6&&canSweep(g,z,ground))notice(z,subject.p,'redirect')
+    else if(z.notice&&(acquired||lit))z.notice.age=Math.max(z.notice.age,z.notice.duration)
+    z.alert=own||subject.seatId?11:nearbyRaider(g,subject)?2.7:5
+    const motion=observedMotion(z,subject,g.time,!acquired)
+    remember(z,subject.p,subject.y,z.alert)
+    seenSource(z,subject,g.time)
+    z.observedAt=g.time
+    z.seenVelocity=motion
+    if(d<12&&g.time>this.groan){
+      this.groan=g.time+1.3+roll(hash(z.id),this.tick)*1.7;g.sound('groan',z.p,1,z.floorY,z)
+    }
+  }
+  investigate(z,cue,d,ground){
+    const g=this.g,fresh=z.alert<=0
+    // A tap on this same body is consistent with the recoil. Keep the
+    // incoming direction instead of turning towards our own feet.
+    if(z.reaction&&!cue.decoy&&!cue.motion&&cue.radius<=16&&dist2(cue.p,z.p)<.66**2)return
+    // Even a quiet clink prompts a fresh look. After the eye check, keep
+    // the recent trail unless the noise is close to it or more urgent.
+    if(!cue.decoy&&!cue.vehicle&&cue.radius<13&&z.observedAt!=null&&g.time-z.observedAt<.62&&
+      z.memory&&dist2(z.memory,cue.p)>3.5**2)return
+    if(others.delete(z))g.coopWorld?.pursued?.delete(z)
+    if((cue.decoy?!z.decoy:fresh&&!z.force)&&(d<=24||g.coopWorld?.visitor))
+      signalPursuit(this,z,'investigate',ground,cue.decoy)
+    const point=soundBearing(z,cue)
+    if(fresh)notice(z,point,'sound')
+    else if(followsMotor(z,cue)&&!z.search){
+      // Keep turning with a passing engine. A new sound sample isn't
+      // another reason to plant the feet and start the glance over.
+      if(z.notice&&z.notice.age<z.notice.duration)z.notice.bearing=heading(sub(point,z.p))
+    }else if(canSweep(g,z,ground)&&(z.search||cue.decoy&&!z.decoy||
+      (!z.notice||cue.decoy)&&z.memory&&dist2(z.memory,point)>4))notice(z,point,'redirect')
+    const trail=heardStride(z,cue)
+    const location=cue.motion&&!cue.vehicle?point:cue.p
+    remember(z,location,cue.ground??cue.y,listeningTime(z,cue,location),!!cue.decoy)
+    z.strideClue=trail
+    heardPoint(z,cue)
+    if(!z.force)z.sight=Math.min(z.sight,.21)
+  }
+  sense(z,d,g,ground=z.floorY??g.space.height(z.p),aggression=nightWatch(g)?.night?NIGHT_AGGRESSION:1,heard){
+    // A second survivor stepping closer cannot pull the shoulders off
+    // a committed strike. The original still has to pass the sight ray.
+    const swing=z.attack>recoverAt&&swings.get(z)
+    const committed=swing&&(z.onFriend?(swing===g.coopWorld?.pursued?g.coopWorld.visitor:swing):g)
+    const sample=subjectInSight(g,z,d,ground,aggression,this.shared?.listeners,others.get(z),committed)
+    let subject=sample?.subject,distance=sample?.distance??Infinity,exposure=sample?.exposure
+    if(!z.metro&&g.raids?.actors.size&&committed!==g){
+      const victim=spotRaider(g,z,ground,distance,openReach,aggression)
+      if(victim&&(!committed||committed===victim)){subject=victim;distance=dist(subject.p,z.p);exposure=1}
+    }
+    // Glass can reveal a silhouette but still blocks movement and contact.
+    const glass=(!committed||committed===g)&&!subject&&!g.dead&&!g.flight&&!z.metro&&!crawling(z)&&g.room&&d<=14&&
+      !z.decoy&&inView(g,z,g,d,aggression)&&windowSense(g,z,d)&&!g.effects.obscured(z.p,g.p,g.y)
+    if(glass){subject=g;distance=d;exposure=.62}
+    const prior=z.focus
+    // The pane still blocks a strike. A continuous look through it
+    // needn't restart recognition every time the person takes a step.
+    const atPane=z.paneSight!=null&&subject===g&&g.time>=z.paneSight&&g.time-z.paneSight<.36&&
+      z.memory&&Math.abs(z.memoryY-g.y)<1.05&&dist2(z.memory,g.p)<2.7**2
+    if(z.paneSight!=null)z.paneSight=undefined
+    if(prior&&!subject)prior.interrupted=true
+    const known=subject&&(subject===g?z.see||atPane:others.get(z)===subject)
+    const identified=subject&&recognises(g,z,subject,distance,exposure,known)
+    const shared=this.hearing
+    const cue=heard||hearClue(g,z,ground,shared||this.sounds.events,!shared&&this.sounds.step,aggression,!!identified)
+    // Only a visible survivor in immediate danger can override a lure.
+    // A hidden player closer to the listener than the guest has no say.
+    const follows=identified&&(!cue?.decoy||distance<=3.6)
+    if(g.coopWorld?.visitor){
+      if(follows&&subject===g.coopWorld.visitor)g.coopWorld.pursued.add(z)
+      else g.coopWorld.pursued.delete(z)
+    }
+    if(follows&&!glass){
+      this.observe(z,subject,distance,ground)
+      return
+    }
+    if(!identified&&(z.see||others.has(z)))z.doorClue=lostAtDoor(g,z,ground,this.flow)
+    others.delete(z)
+    z.see=!!identified&&subject===g&&!glass;z.reroute=false
+    if(follows){
+      remember(z,subject.p,subject.y,3.8)
+      z.paneSight=g.time
+      return
+    }
+    if(cue?.decoy)z.focus=undefined
+    if(z.focus&&!cue&&(z.alert<=0||z.search)){
+      if(subject){
+        if(!prior)notice(z,z.focus.p,z.search?'redirect':'sight')
+        else if(z.notice)z.notice.bearing=heading(sub(z.focus.p,z.p))
+      }else if(z.alert<=0&&prior.amount>=.37&&g.time-prior.at<.44){
+        // Enough evidence to check the spot, never to call neighbours.
+        remember(z,prior.p,prior.y,3.7)
+        z.focus=undefined
+      }
+    }
+    const street=canSweep(g,z,ground)
+    if(!street)z.seenVelocity=z.peek=undefined
+    if(cue)this.investigate(z,cue,d,ground)
+    else{
+      if(z.memory&&(z.alert>0||z.force)&&!z.flight&&!z.doorClue&&!activeSound(z,g.time)){
+        if(street)searchStreet(g.space,z,ground,g.time,this.shared?.bins||this.bins,key)
+        else searchNearby(g,z,ground)
+      }
       z.decoy=false
-      if(z.memory&&(z.alert>0||z.force)&&!z.flight)searchNearby(g,z,ground)
     }
   }
   stationRoute(z,ground,p,y){
@@ -1087,10 +1392,11 @@ export class Horde{
     return field.toward(z.p,ground)
   }
   warn(z){
-    // A sighting can attract neighbours. The second group knows the last
-    // reported position only and cannot pass the report on without seeing.
+    // Only a first-hand sighting can trigger a call. Even in an open
+    // street, a listener must turn and look for the cause itself.
     const g=this.g
     const reach=z.group?11:7.7,steps=Math.ceil(reach/CELL)
+    const caller={p:z.p,y:z.floorY??g.space.height(z.p)}
     const bins=this.shared?.bins||this.bins
     let answered=false
     for(let x=z.i-steps;x<=z.i+steps;x++)for(let y=z.j-steps;y<=z.j+steps;y++){
@@ -1098,14 +1404,16 @@ export class Horde{
       if(!nearby)continue
       for(const other of nearby){
         if(other===z||!!other.metro!==!!z.metro||other.i!==x||other.j!==y||other.alert>0||other.force||dist2(other.p,z.p)>reach**2)continue
-        if(g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.3,other.p,(other.floorY??g.space.height(other.p))+1.3,.03)<.99)continue
+        if(other.hp<=0||!hearsCall(g,other,caller,reach))continue
         notice(other,z.p,'call')
-        remember(other,g.p,g.y,4.2)
+        remember(other,caller.p,caller.y,3.4)
         answered=true
       }
     }
     return answered
   }
+  // Local melee supplies its sampled contact. Relayed blows and vehicle
+  // impacts keep the boolean flag, without sending actor or pose data.
   hurt(z,power,force=1,helper=null,melee=false,blast=false,shot=null){
     const g=this.g
     if(z.hp<=0||g.seatId&&Object.hasOwn(g.killed,z.id))return
@@ -1117,7 +1425,7 @@ export class Horde{
       if(!melee&&!blast)g.sound('hit',z.p,1,z.floorY)
       return
     }
-    if(g.coopWorld?.hit(z,power,melee))return
+    if(g.coopWorld?.hit(z,power,!!melee))return
     interruptEntry(z)
     const hit=applyInjury(g,z,power,shot,blast)
     z.hp-=hit.power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0;z.press=null
@@ -1126,6 +1434,8 @@ export class Horde{
     const from=shot?.from||helper?.p||g.p
     z.push=unit(sub(z.p,from))
     z.reaction=null
+    if(z.hp>0&&g.mode==='survival'&&!z.force&&!z.ragdoll&&!blast&&!others.has(z)&&
+       (melee?.point||shot?.contact||helper&&!helper.raider&&dist2(from,z.p)<2**2))feelImpact(g,z)
     rememberImpact(g,z,hit,shot,from,blast,melee)
     if(!melee&&!blast)g.sound('hit',z.p,1,z.floorY)
     if(z.hp<=0){
@@ -1143,7 +1453,7 @@ export class Horde{
         g.stats.kills++
         if(g.driving)g.train('drive',.5)
         else if(melee)g.train('fight',2)
-        if(!blast)g.message('Infected down',1.37)
+        if(!blast&&!shot?.mounted)g.message('Infected down',1.37)
       }
       const role=outfits[z.outfit]
       if(role?.rare){
@@ -1162,7 +1472,7 @@ export class Horde{
     const projectile=id==='fw190'||style?.family==='launcher'&&id!=='fw188'
     if(!style||projectile&&g.effects.full||!spendField(g))return
     g.yaw=g.camYaw
-    const height=g.y+(g.crouch?.97:1.37)
+    const height=muzzleHeight(id,g.y,g.crouch,g.focus)
     const source=request?.aim||fieldRay(g,height)
     const {aim,fx}=startShot(g,source)
     if(g.shots)fx.serial=request?.serial??++g.shots.serial
@@ -1170,7 +1480,11 @@ export class Horde{
     const control=handling[id]
     const scoped=g.firstPerson&&!control.fan&&gunSight(g).magnification>1
     const origin=aim.p
-    const horizon=control.range?control.range+dist(g.p,origin):46
+    // Distances along the rendered ray start at the camera. Count range
+    // and the outer fan from the survivor's plane, even on a short boom.
+    const boom=(g.p[0]-origin[0])*ax+(height-aim.y)*ay+(g.p[1]-origin[1])*az
+    const horizon=(control.range||46)+boom
+    const rear=-.15*Math.hypot(ax,az)
     let depth=horizon
     const at=d=>[origin[0]+ax*d,origin[1]+az*d]
     const world=g.space
@@ -1215,16 +1529,17 @@ export class Horde{
     }
     const hits=[]
     const open=!control.range&&depth===horizon
-    animalsInView(g,aim,self,open?229:depth,canReach,hits)
-    humansInView(g,aim,scoped&&open?lastVisible:depth,scoped?lastVisible:horizon,hits,history)
-    infectedInView(g,aim,control,scoped&&open?lastVisible:depth,hits,scoped,history)
+    const reach=scoped&&open?lastVisible+boom:depth
+    animalsInView(g,aim,self,open?229+boom:depth,canReach,hits)
+    humansInView(g,aim,reach,scoped?lastVisible+boom:horizon,hits,history)
+    infectedInView(g,aim,control,reach,hits,scoped,history,boom)
     hits.sort((a,b)=>a.score-b.score)
     const clear=hit=>{
       // The chase camera can see an actor between itself and the player.
       // A contact behind the player's hands is never a forward shot.
       const p=hit.contact.p
       if(control.range&&dist2(g.p,p)+(height-hit.contact.y)**2>control.range**2)return false
-      if((p[0]-g.p[0])*ax+(p[1]-g.p[1])*az<-.15)return false
+      if((p[0]-g.p[0])*ax+(p[1]-g.p[1])*az<rear)return false
       if(hit.driver)return throughCabin(hit.vehicle,self,hit.contact)&&canReach(self,hit.contact,hit.vehicle)&&
         canReach(aim,hit.contact,hit.vehicle)
       return hit.animal||canReach(self,hit.contact)&&canReach(aim,hit.contact)
@@ -1274,7 +1589,8 @@ export class Horde{
     if(fx.surface!=='projectile')incoming(g,self,fx.point)
     g.shotFX=fx
     if(g.shots?.pending)fx.audioAt=performance.now()
-    g.sound(id);this.hear(g.p,control.noise,1.18)
+    g.sound(id);this.report(g.p,control.noise,1.18,{height})
+    shotImpact(g,fx)
     if(g.shots?.pending)sendShot(g,fx,source,started)
   }
   strike(){this.g.melee.start(this.g)}
@@ -1314,12 +1630,15 @@ export class Horde{
     if(this.cooldown<=0||g.driving&&this.lastCheck&&dist2(this.lastCheck,g.p)>10**2){
       this.cooldown=1.2;this.lastCheck=g.p.slice()
       this.prune()
+      if(this.unplaced)this.recoverRound()
       this.releaseClears()
       this.seedArea()
     }
     const vehicle=g.driving||g.rolling?.size||(!g.trafficReplica&&g.traffic?.escape)
     if(!g.enemies.length||g.simulatedCount===0&&g.otherSimulation&&!vehicle){
-      this.tangle=this.count=this.alerted=this.pressure=0;this.nearest=Infinity
+      this.tangle=this.alerted=this.pressure=0;this.nearest=Infinity
+      this.count=this.unplaced?.length||0
+      this.closest=null
       if(this.shared)Object.assign(this,this.observed)
       return
     }
@@ -1335,13 +1654,15 @@ export class Horde{
       // Only a fresh collision hands the victim to the ragdoll simulator.
       for(const z of g.enemies)if(z.targetSeat!==g.seatId&&!z.ragdoll&&this.contacts.update(this,z,dt))swept.set(z,g.time)
     }
-    const companion=g.partner?.joined&&!g.partner.ride&&!g.helm?.crew&&!g.pilot?.crew?g.partner:null
+    const companion=activeCompanion(g)
+    const shared=this.hearing,sounds=shared||this.sounds.events,step=!shared&&this.sounds.step
     const survivor=g.driving||exposedSurvivor(g)&&onFoot
     const visitor=g.coopWorld?.visitor
     const building=g.room?.stairs||g.room?.pockets?g.space.room(g.p):null
-    const waypoint=building?streetGoal(g):null
+    const currentWaypoint=building?streetGoal(g):null
+    const crowd={stiffness:0,contacts:[],count:0,reach:0,gap:0}
     const response=decay(0,1,9,dt)
-    let count=0,near=Infinity,alerted=0,pressureCount=0,contact=0
+    let count=this.unplaced?.length||0,near=Infinity,closest,alerted=0,pressureCount=0,contact=0
     const tickDt=dt
     for(const z of this.shared?this.owned:g.enemies){
       if(!this.shared&&g.otherSimulation?.has(z))continue
@@ -1355,13 +1676,15 @@ export class Horde{
       }
       const dt=this.shared?distantStep(g,z,tickDt):tickDt
       if(!dt)continue
+      if(z.runMetres&&z.speed<4.5)
+        z.runMetres=Math.max(0,z.runMetres-dt*(9-2*z.speed))||undefined
       const tumbling=this.shared&&swept.get(z)===g.time||this.contacts.update(this,z,dt)
-      if(z.notice&&(tumbling||z.ingress||z.vault||z.support||z.descent||z.hp<=0))z.notice=undefined
+      if((z.focus||z.notice)&&(tumbling||z.ingress||z.vault||z.support||z.descent||z.hp<=0))z.focus=z.notice=undefined
       if(z.ingress&&enterWindow(g,z,dt)){
         count++;alerted++
         const distance=dist(z.p,g.p)
         if(distance<5)pressureCount++
-        near=Math.min(near,distance)
+        if(distance<near){near=distance;closest=z}
         continue
       }
       if(z.vault||z.support||z.descent){
@@ -1392,17 +1715,19 @@ export class Horde{
       }
       count++
       if(tumbling)continue
-      const base=!z.metro&&!z.support&&(building||z.floorY!==undefined)?visitBuilding(g,z,building):null
+      let route=clueRoute(g,z)
+      const toward=route?route.building:building
+      const base=!z.metro&&!z.support&&(toward||z.floorY!==undefined)?visitBuilding(g,z,toward):null
       const elevated=g.support||z.support||g.vault
       const ground=z.floorY??g.space.height(z.p)
-      const dz=z.metro||base||building||elevated?g.y-ground:0
+      const dz=z.metro||base||building||elevated||g.pilot?g.y-ground:0
       const distance=Math.sqrt(dist2(z.p,g.p)+dz*dz)
       const low=crawling(z),close=disarmed(z)||low
       const contactRange=close?1.056:1.247
       const heightLimit=low?.52:1.04
       if(distance<5)pressureCount++
       if(distance<1.05&&z.see&&z.stagger<=0)contact+=1
-      near=Math.min(near,distance)
+      if(distance<near){near=distance;closest=z}
       // A wave starts with one rally point, even outside sight range.
       // Losing the player behind cover must not move that point with them.
       if(z.force&&!z.rally){z.rally=g.p.slice();z.rallyY=g.y}
@@ -1410,9 +1735,17 @@ export class Horde{
       // night. Contact, impact damage and the dodge window stay physical.
       const pressureDt=dt*aggression,alertDt=dt/aggression
       z.sight-=pressureDt
-      if(z.sight<=0){
+      // A rush into reach needs a new eye ray before following the live
+      // position. Otherwise steer to the last sample until the next one.
+      const last=z.memory||z.rally
+      const look=z.sight<=0||z.see&&!z.decoy&&(!last||distance<1.67&&dist2(last,g.p)>.16**2)
+      const heard=!look&&(sounds.length||step)&&dueToListen(g,z,sounds,step,aggression,ground)&&
+        hearClue(g,z,ground,sounds,step,aggression,false)
+      // A fresh report after the target ducked behind cover should reach
+      // us, even when the previous eye check still said "visible".
+      if(look||heard&&(z.see||others.has(z))){
         z.sight=distance<9?.106:distance<32?.26:.69
-        this.sense(z,distance,g,ground,aggression)
+        this.sense(z,distance,g,ground,aggression,heard)
         // Once a wave has swept an upper storey, backtrack through its
         // entrance. The survivor could be hiding on either side of it.
         if(z.force&&!z.see&&!z.decoy&&!z.flight&&base?.stairs&&base.door&&z.alert<9&&
@@ -1420,15 +1753,31 @@ export class Horde{
           const exit=g.space.nearby(base.door,'doors',.15).find(d=>d.id===base.id)
           if(exit)remember(z,add(exit.p,exit.out,1.4),base.y,6)
         }
-        if(visitor)g.coopWorld.sense(z,ground,distance,aggression)
-        if(!z.metro&&g.raids?.actors.size)spotRaider(g,z,ground,distance,openReach)
-        const looking=!z.metro&&!low&&windowSense(g,z,distance)
-        const opening=!z.metro&&seekWindow(g,z,distance)
-        if(looking&&!z.see&&!z.decoy&&!g.effects.obscured(z.p,g.p,g.y))remember(z,g.p,g.y,3.8)
-        else if(opening&&(z.alert>0||z.force)&&!z.decoy)z.alert=Math.max(3.8,z.alert)
+        // Once sight breaks, time the next search decision against
+        // the clue. Moving a hidden survivor across the nine-metre
+        // eye-check boundary must not speed up or slow down the search.
+        if(!z.force&&!z.see&&z.alert>0&&!others.has(z)&&z.sight>.09){
+          z.sight=z.memory&&dist2(z.p,z.memory)<9**2?.106:.21
+        }
+        if(!z.metro){
+          // Sight through glass needs the same facing and lighting as
+          // sight in the street. A remembered window can still be tried
+          // after the survivor leaves, without refreshing the alert.
+          route=clueRoute(g,z)
+          const room=route?route.room:g.room
+          const gap=route?.room?dist(z.p,route.p):distance
+          if(!low)windowSense(g,z,gap,room,false)
+          if(seekWindow(g,z,gap,room)&&z.force&&!z.decoy)z.alert=Math.max(3.8,z.alert)
+        }
+      }else if(heard){
+        this.investigate(z,heard,distance,ground)
+        route=clueRoute(g,z)
       }
       if(z.alert>0&&z.alert<=alertDt&&!z.force&&!z.flight){
-        z.search=z.searchUntil=z.memoryY=undefined
+        z.search=z.searchUntil=z.peek=z.memory=z.memoryY=z.seenVelocity=z.notice=undefined
+        z.observedAt=z.strideClue=z.doorClue=z.paneSight=undefined
+        z.see=z.decoy=false
+        others.delete(z)
         z.wander=0
       }
       z.alert=Math.max(0,z.alert-alertDt)
@@ -1441,6 +1790,14 @@ export class Horde{
       }else z.stagger=Math.max(0,z.stagger-dt)
       const chase=z.alert>0||z.force||!!z.flight
       if(chase)alerted++
+      if(z.focus){
+        if(g.time-z.focus.at>.85||g.time<z.focus.at)z.focus=undefined
+        else if(!chase&&!z.stagger&&!z.attack){
+          if(z.notice)orient(z,z.notice.bearing,0,dt)
+          z.speed=0
+          continue
+        }
+      }
       // Quiet residents idle by the furniture they used in life. Outside
       // noise or a sighting wakes them, an open door alone does not.
       if((z.resident||z.dormant)&&!chase&&!z.stagger&&!z.attack){
@@ -1449,116 +1806,204 @@ export class Horde{
       }
       const pursuit=pursuitLimit(z,night)
       const tracking=chase&&z.see&&!z.decoy
+      const pursuing=tracking||chase&&!z.decoy&&others.has(z)
       if(z.notice&&(!chase||z.force||z.flight||z.attack>0||z.stagger>0||z.missing||tracking&&distance<2.6))z.notice=undefined
       const leaving=!chase&&retiring(z,prefix)
-      if(!chase&&z.wander<=0){
+      // A distant bystander does not walk. Defer picking a route until
+      // the surrounding streets have actually streamed in.
+      const street=!z.metro&&z.floorY==null
+      if(!chase&&z.wander<=0&&(leaving||!street||distance<74)){
         const r=random(hash(z.id,Math.floor(g.time)))
         z.wander=r(4,9)
-        z.memory=leaving?add(z.p,unit(sub(z.p,g.p)),26):add(z.home,dir(r()*TAU),r(2,z.radius||9))
+        z.memory=leaving?add(z.p,unit(sub(z.p,g.p)),26):
+          street?wanderStreet(g.space,z,ground,r):add(z.home,dir(r()*TAU),r(2,z.radius||9))
       }
-      const aim=tracking&&(distance<3.6||!z.memory)?g.p:z.search||z.memory||z.rally||z.home
+      if(z.doorClue&&(g.space.open.has(z.doorClue.id)||g.space.blocked.has(z.doorClue.id)))z.doorClue=undefined
+      const aim=z.search||z.memory||z.rally||z.home
       const aimY=z.memoryY??z.rallyY??ground
       const live=aim[0]===g.p[0]&&aim[1]===g.p[1]&&Math.abs(aimY-g.y)<.36
-      let u=unit(sub(aim,z.p)),speed=0
+      let bypass,routeField,u=unit(sub(aim,z.p)),speed=0,approach=Infinity
       const listening=z.notice&&z.notice.age<z.notice.duration
-      const entry=chase&&!listening&&!z.metro&&approachWindow(g,z)
+      const room=route?route.room:g.room
+      const entry=chase&&!listening&&!z.metro&&approachWindow(g,z,room)
       if(z.ingress){z.notice=undefined;continue}
       if(!chase){
         if(leaving&&dist2(z.p,aim)>1)speed=1.08
-        else if(z.wander>1.8&&distance<72&&dist2(z.p,aim)>1)speed=.47*aggression
+        else if(z.wander>1.8&&distance<72){
+          const gap=dist2(z.p,aim)
+          // Take a shorter first and final step. Pace belongs to the
+          // individual and survives a save. A fresh cue bypasses this.
+          if(gap>1)speed=street?Math.min(
+            (.31+.052*z.pace)*aggression,z.speed+.21*aggression,
+            .09+(z.wander-1.8)*2.7,.11+(gap-1)*2.8
+          ):.47*aggression
+        }
       }else if(!listening){
-        const indoor=entry||(base?floorDestination(g,z,base,building,aim,aimY):null)
+        const destination=route?route.building:building
+        const waypoint=route?route.waypoint:currentWaypoint
+        const indoor=entry||(base?floorDestination(g,z,base,destination,aim,aimY):null)
+        const distance2=dist2(z.p,aim)
+        // A wreck can hide the rider's feet on the last approach. A
+        // ground route then points around the car and never reaches the
+        // lip where a climb can begin. Use the recorded location only.
+        const roof=!base&&!z.metro&&!z.support&&!z.search&&distance2<5**2&&
+          aimY>ground+.3&&roofAtClue(g.space,aim,aimY)
         // Use the open entrance directly when a higher floor is hiding
         // the survivor. The outdoor grid rounds door jambs to whole metres.
         // Keep the sight probe inside the .291 m movement capsule so that
         // brushing a door jamb never starts a cast inside the wall.
-        if(indoor)u=unit(sub(indoor,z.p))
+        if(z.doorClue&&!entry&&!z.flight)u=unit(sub(z.doorClue.p,z.p))
+        else if(indoor)u=unit(sub(indoor,z.p))
         else if(z.metro&&!z.search&&(!tracking||z.stuck>.32||Math.abs(dz)>1)){
           const toward=this.stationRoute(z,ground,aim,aimY)
           if(toward)u=toward
         }
-        else if(!base&&waypoint&&live&&distance<18&&!z.decoy&&
-          g.space.cast(z.p,g.space.height(z.p)+.88,waypoint,building.y+.88,.28)>.994)u=unit(sub(waypoint,z.p))
-        else if(!z.metro&&!z.support&&!(g.support&&distance<5)&&!z.search&&(!tracking||z.reroute||z.stuck>.32)){
+        else if(!base&&waypoint&&!z.search&&dist2(z.p,waypoint)<18**2&&!z.decoy&&
+          !this.flow.crossesWater(z.p,waypoint)&&
+          g.space.cast(z.p,g.space.height(z.p)+.88,waypoint,destination.y+.88,.28)>.994)u=unit(sub(waypoint,z.p))
+        // A clear last stretch to a sound needs neither the metre grid
+        // nor a prediction of a moving target.
+        else if(!pursuing&&!base&&!waypoint&&!z.force&&!z.metro&&!z.search&&!z.support&&!z.flight&&!close&&
+          z.stuck<.18&&Math.abs(ground-aimY)<.66&&distance2<11**2&&!this.flow.crossesWater(z.p,aim)&&
+          g.space.cast(z.p,ground+.61,aim,aimY+.61,.288)>.999){
+          u=steerPursuit(g,z,u,Math.sqrt(distance2),ground,this.shared?.bins||this.bins,key,true)
+        }
+        else if(!roof&&!z.metro&&!z.support&&!z.search&&(!tracking||z.reroute||z.stuck>.32)){
           if(flowPending&&live){this.flow.update(g);flowPending=false}
-          const cost=live?this.flow.cost:this.flow.trail(g,aim)
-          const steer=cost&&this.flow.toward(z.p,g,z.floorY===undefined?ground:undefined,cost)
+          const cost=live?this.flow.cost:this.flow.trail(g,waypoint||aim)
+          const steer=cost&&this.flow.toward(z.p,g,z.floorY===undefined?ground:undefined,cost,waypoint||aim)
+          routeField=cost
           if(steer)u=steer
         }
         else if(tracking&&!close&&!elevated&&!base&&!z.flight&&Math.abs(dz)<1){
-          u=steerPursuit(g,z,u,distance,ground,this.shared?.bins||this.bins,key)
+          const gap=live?distance:Math.sqrt(distance2)
+          u=steerPursuit(g,z,u,gap,ground,this.shared?.bins||this.bins,key,false,dt)
         }
+        if(g.mode==='horde'&&z.force&&!roof&&!base&&!entry&&!z.search&&!z.support&&!z.flight&&!z.metro&&!z.attack&&!z.stagger&&distance2>3**2){
+          bypass=hordeDetour(g,z,aim,ground,this.flow,routeField||(live&&this.flow.cost))
+          if(bypass){u=unit(sub(bypass,z.p));approach=dist(bypass,z.p)}
+        }
+        if(this.flow.hasWater&&z.stuck>.11&&!base&&!z.metro&&!z.support&&!entry)u=alongBank(g.space,z.p,u,ground)
         // Search a smaller area at a walk. Only direct pursuit calls for
         // the full sprint, including the swift night runners.
-        if(tracking||Math.abs(ground-aimY)>.66||dist2(z.p,aim)>(z.decoy?.9:.21)){
-          speed=z.search?Math.min(1.45,pursuit):tracking||z.force&&!z.decoy?pursuit:Math.min(pursuit,z.pace*(g.dark?1.14:1))
+        const range2=pursuing||Math.abs(ground-aimY)>.66?Infinity:distance2
+        if(range2>(z.decoy?.9:.21)){
+          speed=z.search?Math.min(1.45,pursuit):pursuing||z.force&&!z.decoy?pursuit:Math.min(pursuit,z.pace*(g.dark?1.14:1))
+          // Carry a few steps into a blind turn, then ease down to the
+          // investigation pace. Only the last observation drives this.
+          if(!pursuing&&!z.search&&z.observedAt!=null&&g.time>=z.observedAt){
+            speed+=Math.max(0,pursuit-speed)*clamp((z.observedAt+1.08-g.time)/.78)
+          }
         }
         if(entry)speed=Math.min(pursuit,dist(z.p,entry)*3.8)
         if(z.flight&&z.flight.i>=3&&z.flight.i<=6)speed=Math.min(3.06,speed)
-        if(!z.decoy&&distance<(close?.817:1.01)&&z.see)speed=0
+        if(tracking&&distance2<1.7**2){
+          const gap=live?distance:Math.sqrt(distance2+(ground-aimY)**2)
+          approach=gap-(close?.817:1.01)
+        }else if(range2<2.5&&!entry)approach=Math.sqrt(range2)-(z.decoy?.94:.45)
       }
       // Farther away, reuse the staggered sight check. Always test the
       // exact contact line again in reach of the visitor or companion.
       const ally=visitor&&g.coopWorld.pursued.has(z)?visitor:companion?.health>0?companion:null
-      const victim=g.raids?.actors.size&&!z.metro&&nearbyRaider(g,z)
+      const victim=g.raids?.actors.size&&!z.metro&&nearbyRaider(g,others.get(z))
       const friend=victim&&(!ally||dist2(z.p,victim.p)<dist2(z.p,ally.p))?victim:ally
       const friendTarget=friend&&(friend===visitor?g.coopWorld.pursued:friend)
       const range=friend?dist2(z.p,friend.p):Infinity
-      const other=friend&&(range<1.67**2?openReach(g,z,z.p,ground,friend):
-        (friend===visitor||friend===victim)&&Math.abs(friend.y-ground)<heightLimit)
-      const nearer=other&&(distance*distance>range||friend===victim&&!z.see&&!g.driving)
+      const other=friend&&range<1.67**2&&openReach(g,z,z.p,ground,friend)
+      const nearer=other&&(z.attack>recoverAt?z.onFriend:distance*distance>range||!tracking&&!g.driving)
       if(nearer){
         u=unit(sub(friend.p,z.p))
-        if(range<(close?.865:1.08)**2)speed=0
-        else if(friend===victim)speed=pursuit
+        approach=Math.sqrt(range)-(close?.865:1.08)
+        if(friend===victim)speed=pursuit
       }
+      const closing=!z.attack&&!entry&&approach<.75&&
+        (nearer?others.get(z)===friend:tracking&&!g.driving)&&closingStride(z,u,pursuit)
+      if(closing)approach=runningReach(z,approach,g.time,closing)
       if(z.attack>0){
         const swing=z.attack
         const target=z.onFriend?friendTarget:survivor
         // Older saves carry only onFriend. There is no sound way to
         // identify a particular friend after resuming such a swing.
         const same=target&&(swings.get(z)??(!z.onFriend&&survivor))===target
-        z.attack=same?Math.max(0,z.attack-dt*1.37):0
-        if(same)speed*=.16
+        z.attack=same?Math.max(0,z.attack-dt*swipeRate):0
+        if(same)speed*=z.attack>plantAt?.16:z.attack>recoverAt?0:.14
         const touch=same&&swing>1-reachContact&&z.attack<=1-reachContact
         if(touch&&z.onFriend){
-          if(other&&range<(close?1.055:1.285)**2){
+          if(other&&swipeReaches(z,ground,friend,close?1.055:1.285)){
             if(friend===visitor)g.coopWorld.bite(z.id)
             else if(friend===victim)g.raids.hurt(friend,close?12:21,{infected:true,from:z.p})
             else wound(g,friend)
           }
-        }else if(touch&&g.health>0&&distance<(g.driving?1.68:contactRange)&&this.attackWait<=0&&openReach(g,z,z.p,ground,g,g.driving)){
+        }else if(touch&&g.health>0&&distance<(g.driving?1.68:contactRange)&&this.attackWait<=0&&
+          (g.driving||swipeReaches(z,ground,g,contactRange))&&openReach(g,z,z.p,ground,g,g.driving)){
           this.attackWait=.421
-          if(g.driving)g.damageCar(infectedWear(g.vehicles[g.driving]))
+          if(g.driving)g.damageCar(infectedWear(g.vehicles[g.driving]),'carBite',z.p)
           else g.bite(z)
         }
       }else if(z.wait<=0&&z.stagger<=0){
-        const own=survivor&&g.health>0&&chase&&distance<(close?1.18:1.46)&&Math.abs(g.y-ground)<heightLimit&&(z.see||g.driving)
+        const own=survivor&&g.health>0&&chase&&distance<(close?1.18:1.46)&&Math.abs(g.y-ground)<heightLimit&&
+          (z.see||g.driving)&&openReach(g,z,z.p,ground,g,g.driving)
         if(own||other&&range<(friend===victim?(close?1.02:1.23):1.46)**2){
-          z.onFriend=!own||!!nearer
-          swings.set(z,z.onFriend?friendTarget:survivor)
-          z.attack=1;z.wait=1.32+roll(hash(z.id),this.tick)*.92
-          if((z.onFriend?friend===visitor:z.see)&&g.time>=(this.nextWarning||0)){
-            signalPursuit(this,z,'warning',ground);this.nextWarning=g.time+.381
+          const onFriend=!own||!!nearer
+          const target=onFriend?friendTarget:survivor
+          const gap=onFriend?Math.sqrt(range):distance
+          const reach=onFriend?(close?1.055:1.285):g.driving?null:contactRange
+          if(canSwing(z,onFriend?friend.p:g.p,target,this.shared?.bins||this.bins,key,swings,gap,reach)){
+            z.onFriend=onFriend
+            z.swingSpeed=closing&&onFriend===!!nearer?swingStride(z,closing,gap,reach,pursuit):undefined
+            swings.set(z,target)
+            // Count actual wind-ups. A frame counter would change the
+            // cadence at another refresh rate or after a checkpoint.
+            z.wind=(z.wind|0)+1
+            // Recover the momentum carried into a running swipe before
+            // planting again. Standing strikes keep their old cadence.
+            z.attack=1;z.wait=1.32+roll(hash(z.id),z.wind)*.92+(z.swingSpeed||0)*.075
+            if(onFriend?friend===visitor:z.see)warnLunge(this,z,ground)
           }
         }
       }
-      const brace=!z.metro&&!entry&&!other&&!close&&!listening&&leanOnWall(g,z,chase,dt)
+      if(z.swingSpeed&&!z.attack)z.swingSpeed=undefined
+      // A neighbour can jostle a resting actor just outside reach each
+      // tick. Ease out the last step instead of restarting a full sprint.
+      if(approach<.65)speed=Math.min(speed,Math.max(0,approach)*12)
+      const brace=!z.metro&&!entry&&!other&&!close&&!listening&&leanOnWall(g,z,chase,dt,room)
       if(brace?.hold){
         u=[-brace.out[0],-brace.out[1]]
         speed=0
       }else if(entry||other||close)z.press=null
+      if(!bypass&&z.tryAt>g.time&&chase&&speed>0&&!brace&&!entry&&!other&&!z.flight&&!z.support&&!z.search&&!base){
+        const around=roundBarrier(g.space,z,aim,ground,g.time,u)
+        if(around){u=around;speed=Math.min(speed,3.12)}
+      }
       if(z.notice&&(z.attack>0||z.flight||brace||entry||other))z.notice=undefined
       // Hold an idle bearing. At home the direction vector is zero and
       // atan2(0,-0) would turn every quiet street towards due south.
-      if(z.notice)speed=orient(z,heading(u),speed,pressureDt)
-      else if(chase||speed||other){
+      // A stair lane or a route around furniture can point across a
+      // visible victim even after the last step stops. Keep the feet on
+      // that route, but turn toward the sighting within striking range.
+      // The normal turn cap and the contact-time arc still allow a dodge.
+      const facingTarget=tracking&&!nearer&&!entry&&distance<1.46&&
+        Math.abs(ground-aimY)<heightLimit&&(aim[0]!==z.p[0]||aim[1]!==z.p[1])
+      const paused=!speed&&!brace&&!other&&!facingTarget&&(!(u[0]||u[1])||
+        z.search&&canSweep(g,z,ground)&&dist2(z.p,z.search)<=.21)
+      if(z.notice)speed=orient(z,paused?z.notice.bearing:heading(u),speed,dt)
+      else if(!paused&&(chase||speed||other)){
         // Most pursuit steps adjust the bearing by just a few degrees.
-        const target=brace?heading(brace.out)+Math.PI:heading(u)
+        const target=brace?heading(brace.out)+Math.PI:facingTarget?Math.atan2(aim[0]-z.p[0],z.p[1]-aim[1]):heading(u)
         const angle=target-z.yaw
         const delta=Math.abs(angle)<Math.PI?angle:turn(z.yaw,target)
-        z.yaw+=clamp(delta,-5.8*dt,5.8*dt)
+        const arc=swingTurn(z.attack,dt)
+        z.yaw+=clamp(delta,-arc,arc)
         if(!chase&&!other)speed*=clamp((1.18-Math.abs(delta))/.76)
+        else if(speed>0&&!entry&&!z.flight&&!z.support&&!brace)speed*=turnStride(delta)
+      }
+      // Carry an existing run straight through the contact key. No
+      // steering after the plant, no speed gain, and a short brake
+      // against physical contact even if the runner stops abruptly.
+      if(z.swingSpeed&&z.attack>recoverAt&&!entry&&!z.support&&!z.flight&&!brace&&!z.stagger){
+        const space=z.onFriend?Math.sqrt(range):distance
+        u=facing(z.yaw)
+        speed=z.swingSpeed*clamp((z.attack-recoverAt)/(1-reachContact-recoverAt))*clamp((space-.69)/.18)
       }
       if(z.stagger>0){
         speed=z.reaction?-recoilDistance(z.reaction,g.time,dt)/dt:-3.6*z.stagger
@@ -1568,10 +2013,42 @@ export class Horde{
       if(z.slowUntil>g.time)speed*=.18
       const factor=z.missing?mobility(z):1
       if(speed>0)speed*=factor
-      const side=this.separation(z)
-      if(z.flight){
+      const limit=dt*(speed<0?PURSUIT_SPEED:pursuit*factor)
+      // Maintain the same room for shoulders through the landing fight.
+      // Switching spacing at the final tread could shove the first row
+      // against the furniture. Never constrain a scripted entry.
+      const stairSpacing=z.flight||base?.stairs&&ground>base.y+.4&&(pursuing||z.force)&&
+        Math.abs(ground-aimY)<.47&&dist2(z.p,aim)<3.35**2
+      crowd.gap=stairSpacing?.46:.49
+      crowd.reach=speed<0||brace||entry||z.support?0:crowd.gap+limit
+      const side=this.separation(z,crowd)
+      if(stairSpacing){
         const reduction=Math.min(.628,1.07/(Math.hypot(...side)||1))
         side[0]*=reduction;side[1]*=reduction
+      }
+      // The leading foot takes the weight through the reach. Keep the
+      // hard shoulder constraint below, but don't let the soft buffer
+      // slide a planted attacker a hand's length away from contact.
+      if(z.attack>.31&&z.stagger<=0){
+        const weight=1-.89*clamp((z.attack-.31)/.14)
+        side[0]*=weight;side[1]*=weight
+      }
+      // When shoulders balance against the outside of a guard, shift
+      // weight from one foot to the other. Leave the treads themselves
+      // to the flight controller. Contact and speed caps still apply.
+      if(base?.stairs?.kind==='straight'&&!z.flight&&speed>0&&Math.abs(ground-aimY)>.47&&z.speed<1.12&&crowd.stiffness>8){
+        const sway=.63*(1-z.speed/1.12)*Math.sin(g.time*3.7+z.phase)
+        side[0]-=u[1]*sway;side[1]+=u[0]*sway
+      }
+      // At a crowded bank a blocked runner can brace against a shove
+      // into water while still shuffling along the dry edge towards a
+      // bridge. Never relax the hard shoulder or water checks below.
+      if(this.flow.hasWater&&!base&&!z.metro&&z.stuck>.28&&speed>0&&crowd.stiffness>8){
+        const q=add(z.p,side,.145)
+        if(g.space.water(q)){
+          if(g.space.water([q[0],z.p[1]]))side[0]*=.12
+          if(g.space.water([z.p[0],q[1]]))side[1]*=.12
+        }
       }
       if(other){
         const repel=(.885-dist(z.p,friend.p))*8.85
@@ -1589,7 +2066,23 @@ export class Horde{
       }
       const pressure=Math.max(0,-(u[0]*side[0]+u[1]*side[1]))
       const drive=speed>0?speed*clamp(1-pressure*.31,.12,1):speed
-      const delta=[(u[0]*drive+side[0])*dt,(u[1]*drive+side[1])*dt]
+      // On a straight run the queue can give a little under load, but a
+      // full backwards step bounces between rows on successive ticks.
+      // Keep lateral movement and the sidestep around a turning flight.
+      if(stairSpacing&&base?.stairs?.kind==='straight'&&speed>0&&pressure>drive){
+        const excess=.9*(pressure-drive)
+        side[0]+=excess*u[0];side[1]+=excess*u[1]
+      }
+      // Let a quiet walker wait beside a neighbour instead of shoving
+      // against them until the whole wandering interval expires.
+      if(!chase&&!leaving&&street&&pressure>.04&&speed>0&&drive-pressure<.08)z.wander=Math.min(z.wander,1.8)
+      // At low frame rates several compressed shoulders can reverse the
+      // entire step on alternating ticks. Limit the pressure response by
+      // the summed slope of the spacing force, leaving a free stride alone.
+      const responseSlope=speed>0&&pressure>0&&pressure<.88/.31?1+.31*speed:1
+      const stiffness=crowd.stiffness*(stairSpacing?.55:responseSlope)
+      const strideDt=crowd.reach&&stiffness*dt>1.36?1.36/stiffness:dt
+      const delta=[(u[0]*drive+side[0])*strideDt,(u[1]*drive+side[1])*strideDt]
       if(brace){
         const {out,p,hold}=brace
         const forward=dot(out,sub(p,z.p))*8.8,normal=dot(delta,out)
@@ -1599,9 +2092,20 @@ export class Horde{
           if(hold)delta[k]+=((p[k]-z.p[k])*.87)*dt
         }
       }
+      // Leave ordinary stair traffic alone. Only brace after repeated
+      // blocked attempts while pinned between a neighbour and the rail.
+      if(z.stuck>1.8&&z.flight?.i===2&&base?.stairs?.kind==='straight'&&crowd.count)
+        slideRail(base.stairs,z.p,delta)
+      // Keep a short step sideways available even when squeezed between
+      // two bodies. Opposing repulsion forces alone can cancel exactly.
+      for(let i=0;i<crowd.count;i+=3){
+        const x=crowd.contacts[i],y=crowd.contacts[i+1]
+        const gap=delta[0]*x+delta[1]*y+Math.max(0,crowd.contacts[i+2]-crowd.gap)
+        if(gap<0){delta[0]-=gap*x;delta[1]-=gap*y}
+      }
       // Resolve crowd steering inside the speed budget. Otherwise the
       // separation vector can launch the front row past a running player.
-      const travel2=delta[0]*delta[0]+delta[1]*delta[1],limit=dt*(speed<0?PURSUIT_SPEED:pursuit*factor)
+      const travel2=delta[0]*delta[0]+delta[1]*delta[1]
       if(travel2>limit*limit){
         const ratio=limit/Math.sqrt(travel2)
         delta[0]*=ratio;delta[1]*=ratio
@@ -1610,10 +2114,15 @@ export class Horde{
       // Its coarse navigation proxy refreshes only every fifth tick.
       let p=z.support?deckMove(g.space,z,delta,z.floorY,.291,1.6,sharing&&z.stagger<=0?g.p:null):
         pursuitStep(g.space,z.p,delta,ground,limit,g.speed>.21?g.driving:null)
-      if(!z.metro&&!entry&&!impaired(z)&&chase&&!base&&!z.flight&&!other&&!z.decoy&&speed>0&&distance<35&&!z.descent){
+      if(!z.metro&&!entry&&!impaired(z)&&chase&&!base&&!z.flight&&!other&&!z.search&&speed>0&&!z.descent){
         const expected=delta[0]*delta[0]+delta[1]*delta[1]
         const actual=(p[0]-z.p[0])*delta[0]+(p[1]-z.p[1])*delta[1]
-        if(actual<expected*.66&&this.climbs.try(g,z,u,aim))continue
+        if(!bypass&&actual<expected*.66){
+          // Give distant wave members a chance to cross the first fence
+          // on their route. They can use only one of the five probes.
+          const distant=g.mode==='horde'&&z.force&&this.climbs.probes===0&&(this.count<10||(hash(z.id,this.tick)&7)===0)
+          if((dist2(z.p,aim)<35**2||distant)&&this.climbs.try(g,z,u,aim,aimY,routeField))continue
+        }
       }
       if(z.metro){
         const floor=g.space.metro(p,ground)
@@ -1623,12 +2132,33 @@ export class Horde{
         const dry=[p[0],z.p[1]],along=[z.p[0],p[1]]
         p=[dry,along].find(q=>!g.space.water(q)&&!g.space.solid(q,g.space.height(q),.291))||z.p
       }
+      // The last shoulder or a stair rail can redirect an otherwise
+      // legal step into the first neighbour again. Keep a little room
+      // to slide out of a crush, without letting a second body pass
+      // through the first. A queue is not a wall to bash.
+      let yielding=false
+      if(crowd.count&&(z.flight||base?.stairs)){
+        const dx=p[0]-z.p[0],dy=p[1]-z.p[1]
+        for(let i=0;i<crowd.count;i+=3){
+          const d=crowd.contacts[i+2]
+          const x=d*crowd.contacts[i]+dx,y=d*crowd.contacts[i+1]+dy
+          // Preserve the existing clearance if already compressed.
+          // Even a tiny per-tick concession adds up over a long wait.
+          if(x*x+y*y<Math.min(.43**2,d*d)-1e-7){
+            p=z.p;yielding=true;break
+          }
+        }
+      }
       // Agents pinned by their neighbours should shuffle rather than sprint in place.
       const metres=dist(p,z.p)
       const actual=Math.min(pursuit,Math.abs(speed)+.56,metres/dt)
       z.speed=mix(z.speed,actual,dt===tickDt?response:decay(0,1,9,dt))
-      advanceStride(z,Math.min(metres,actual*dt),low)
-      if(speed>1&&dist2(p,z.p)<dt*dt*.18){
+      const travel=Math.min(metres,actual*dt)
+      if(pursuit>z.pursuit&&actual>4.5)z.runMetres=Math.min(nightSprintDistance,(z.runMetres||0)+travel)
+      advanceStride(z,travel,low)
+      // A queue can cancel the drive before any wall contact. A blocked
+      // step requires an attempted move, or neighbours can bash thin air.
+      if(!yielding&&speed>1&&travel2>dt*dt*.18&&metres*metres<dt*dt*.18){
         z.stuck+=dt
         if(!z.metro&&z.stuck>.56&&z.wait<=0&&chase){g.bash(z);z.wait=1.02}
       }else z.stuck=Math.max(0,z.stuck-2*dt)
@@ -1637,6 +2167,9 @@ export class Horde{
     }
     this.tangle=decay(this.tangle,clamp((contact-1)*.22,0,.61),8,dt)
     this.count=count;this.nearest=near;this.alerted=alerted;this.pressure=pressureCount
+    // Final pursuit and Breakout reuse the simulation's distance checks.
+    // No new crowd search, stored target or line-of-sight change.
+    this.closest=g.mode==='horde'&&!g.benchmark&&(count<=3||g.round.series?.breakout)?closest:null
     if(this.shared)Object.assign(this,this.observed)
   }
 }

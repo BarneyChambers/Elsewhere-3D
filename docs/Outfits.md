@@ -106,7 +106,7 @@ The numbers match the studio. Search by number, outfit or piece there, or expand
 
 ## Military
 
-![Military presets 041–060 from Woodland infantry to Experimental supersoldier](screens/wardrobe-military.jpg)
+![Military presets 041–060 from Woodland infantry to Armoured combat engineer](screens/wardrobe-military.jpg)
 
 <details>
 <summary>Pieces in outfits 041–060</summary>
@@ -132,7 +132,7 @@ The numbers match the studio. Search by number, outfit or piece there, or expand
 | 057 | Private military contractor | Contractor cap, Shades, Polo, Plate carrier, Cargos, Binoculars, Tactical boots, Holster |
 | 058 | CBRN specialist | Combat helmet, Gas mask, Hazmat suit, Rubber gloves, Decon pack, Wellies |
 | 059 | United Nations peacekeeper | Beret, Uniform shirt, Flak vest, Combat pants, Radio, Combat boots |
-| 060 | Experimental supersoldier | Power helmet, Power suit, Powered chest, Power shoulder, Power pack, Tactical gloves, Tactical boots |
+| 060 | Armoured combat engineer | Ballistic face shield helmet, Blast protection suit, Ceramic chest plate, Ballistic shoulder guards, Twin air cylinders, Tactical gloves, Tactical boots |
 
 </details>
 

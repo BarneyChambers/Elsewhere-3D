@@ -1,3 +1,4 @@
+import {kestrelMesh} from './kestrel-mesh.js'
 import {Batch,T,norm,STRIDE} from './mesh.js'
 import {airframes,liveries} from './airframes.js'
 import {clamp,mix,TAU} from './geo.js'
@@ -243,6 +244,7 @@ function gear(m,d,small,floats,legs=[-1,0,1]){
 }
 
 export function airframeMesh(type,paint,floats=false){
+  if(type==='kestrel')return kestrelMesh(paint)
   const m=new Batch(),d=airframes[type],tones=liveries[paint],small=type==='lark'
   fuselage(m,d,tones,small)
   wing(m,d,tones,small,type==='prism'||type==='tern')

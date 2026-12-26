@@ -12,7 +12,7 @@ const names=ids=>ids===undefined||Array.isArray(ids)&&ids.every(word)
 const fixture=f=>record(f)&&word(f.id)&&point(f.p)
 const seed=s=>word(s)&&s===s.trim()&&s.length<=80&&!/[\n\r]/.test(s)
 const resolution=n=>n===undefined||natural(n)&&n<=2048
-const tile=q=>sector(q.i)&&sector(q.j)
+const tile=q=>sector(q.i)&&sector(q.j)&&(q.mazeNonce===undefined||natural(q.mazeNonce))
 const level=n=>n===-1||n===0||n===1
 const routes=new Set(['walk','drive','cycle','wheelchair','park','transit','stepTransit','parkTransit','stepParkTransit'])
 const mode=m=>m===undefined||['survival','explore','horde'].includes(m)
@@ -51,7 +51,9 @@ export function validWorldRequest(q,terrain=false){
         Object.keys(f).every(k=>k==='startLevel'||k==='endLevel')
     }
     case 'airport':return point(q.p)&&(q.terminal===undefined||typeof q.terminal==='boolean')&&names(q.departed)
-    case 'garage':case 'details':case 'classifieds':case 'directory':return point(q.p)
+    case 'garage':return point(q.p)&&(q.excluded===undefined||Array.isArray(q.excluded)&&
+      q.excluded.length<=128&&q.excluded.every(id=>word(id)&&id.length<=256))
+    case 'details':case 'classifieds':case 'directory':case 'commands':return point(q.p)
     case 'save':{
       // The full restore checks run in the game. Here check what the file
       // writer uses without importing the simulation into the generator.
@@ -141,6 +143,8 @@ export function validWorldResult(task,d,terrain=false){
     case 'route':return d===null||record(d)&&Array.isArray(d.p)&&d.p.every(point)&&
       (d.roadbook===undefined||validRoadbook(task,d))
     case 'garage':case 'airport':return d===null||fixture(d)
+    case 'commands':return Array.isArray(d)&&d.length<=12&&point(task.p)&&d.every(site=>
+      fixture(site)&&word(site.name)&&site.name.length<=512&&site.p.every(n=>n%SIZE===0)&&roadSpan(site.p,task.p)<=80000)
     case 'classifieds':case 'directory':return Array.isArray(d)&&d.every(fixture)
     case 'details':return record(d)&&point(d.p)&&seed(d.seed)
     case 'save':return word(d)

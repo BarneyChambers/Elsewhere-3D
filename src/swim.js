@@ -1,5 +1,6 @@
 import {add,clamp,dir,TAU,decay} from './geo.js'
 import {currentAt} from './water-current.js'
+import {splash} from './action-noise.js'
 import {riverDepth} from './riverbed.js'
 import {bankDepthAt,surveyBand,surveyedColumn} from './waterscapes.js'
 
@@ -47,13 +48,17 @@ export function immersion(g,dt){
   const enter=g.swimming
   const depth=depthAt(g.space,g.p,g.y)
   g.swimming=depth>0
+  const level=g.space.ground(g.p,g.y)
   if(g.swimming){
     g.crouch=false;g.sprint=false;g.focus=false
-    if(!enter&&dt)g.sound('splash')
+    if(!enter){
+      g.foot=0
+      if(dt&&!g.air)splash(g,level,8+Math.min(10,(g.speed||0)*1.8))
+    }
   }
   g.immersion=dt?decay(g.immersion,depth,23,dt):depth
   g.damp=Math.max(depth*1.6,decay(g.damp,0,.071,dt||0))
   g.damp=Math.min(1,g.damp)
   if(!g.swimming&&g.immersion<.002)g.immersion=0
-  return g.space.ground(g.p,g.y)-g.immersion*.89
+  return level-g.immersion*.89
 }

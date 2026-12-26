@@ -235,7 +235,7 @@ export class PeerView{
       }
     }
     const chair=!!passenger&&(!bikeType(passenger)||hasSidecar(passenger))
-    if(!a||a.passenger&&!chair){
+    if(!a||a.passenger&&!chair||g.aircrew?.has(a.role)){
       if(!a&&this.outfit)this.reset()
       else this.hide()
       return null
@@ -375,7 +375,7 @@ export class PeerPlayers{
       if(v.actor?.root.visible||v.pending){
         budget--;v.idle=0
       }else if(v.actor&&(v.idle+=dt)>1)v.reset()
-      if(!v.actor?.root.visible&&!a.helm&&!a.car&&!a.passenger&&v.distance<120**2&&
+      if(!v.actor?.root.visible&&!a.helm&&!a.car&&!a.passenger&&!g.aircrew?.has(a.role)&&v.distance<120**2&&
          g.space.get(a.p)&&!(g.photo?.hide&&g.photo.subject==='free'))distant.push(v)
       // A sample can be drawn twice (for instance on a context restore).
       // Never replay the same audio, impact or explosion.

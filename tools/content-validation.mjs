@@ -37,7 +37,7 @@ import {textiles} from '../src/wardrobe/textiles.js'
 import {dyes,transfers} from '../src/wardrobe/dyestuff.js'
 import {patterns} from '../src/wardrobe/catalogue.js'
 
-export const contentFormat='elsewhere3d.content/16'
+export const contentFormat='elsewhere3d.content/19'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -742,9 +742,121 @@ function checkRound(items,r){
   }
 }
 
+function checkFirstLight(items,skills,f){
+  const path='missions.firstLight'
+  fields(f,path,['unlock','carts','rules','voices','endings'])
+  need(f.unlock==='lastRound',path+'.unlock','requires a completed shelter round')
+  fields(f.rules,path+'.rules',['radius','angle','window','seconds'])
+  for(const [k,n] of Object.entries(f.rules))units(n,path+'.rules.'+k)
+  need(f.rules.seconds>5,path+'.rules.seconds','the mechanic and shelter can save five seconds')
+  need(f.rules.angle<90,path+'.rules.angle','a bearing must require a turn')
+  const names=new Set()
+  for(const [i,cart] of list(f.carts,path+'.carts',3).entries()){
+    const root=path+'.carts['+i+']'
+    fields(cart,root,['name','load','lamp','radio','reply'])
+    unique(names,cart.name,root+'.name')
+    for(const [field,line] of Object.entries(cart))need(compatible('',line),root+'.'+field,'expected plain text')
+  }
+  const offers={lamps:'markerLamp',radioHome:'lantern',mixed:'parts'}
+  fields(f.endings,path+'.endings',Object.keys(offers))
+  for(const [id,ending] of Object.entries(f.endings)){
+    const root=path+'.endings.'+id
+    fields(ending,root,['title','supply','skill','training'])
+    text(ending.title,root+'.title')
+    ref(items,ending.supply,root+'.supply')
+    need(ending.supply===offers[id],root+'.supply','match the journal offer')
+    ref(skills,ending.skill,root+'.skill')
+    need(skills[ending.skill]===ending.training,root+'.training','match the skill name')
+  }
+  fields(f.voices,path+'.voices',Object.keys(outfits))
+  for(const [id,voice] of Object.entries(f.voices)){
+    const root=path+'.voices.'+id
+    fields(voice,root,['gift','lamp','radio','waiting','next',...Object.keys(offers)])
+    for(const [k,line] of Object.entries(voice)){
+      const template=k==='radio'?'{bearing} {driver}':k==='waiting'?'{driver}':''
+      for(const phrase of k==='next'?list(line,root+'.next',2):[line])
+        need(compatible(template,phrase),root+'.'+k,'check words, driver and bearing')
+    }
+  }
+}
+
+function checkReturnTicket(skills,chapter,prior){
+  const path='missions.returnTicket'
+  fields(chapter,path,['unlock','rules','requests','voices','endings'])
+  need(chapter.unlock==='firstLight',path+'.unlock','requires the three completed crossings')
+  const {rules,voices,requests,endings}=chapter
+  fields(rules,path+'.rules',['seconds','radius','noise','angle','saving'])
+  for(const [k,n] of Object.entries(rules))units(n,path+'.rules.'+k)
+  need(rules.angle>prior.rules.angle&&rules.angle<90,path+'.rules.angle','the brace gives a wider aiming arc')
+  need(rules.saving<=30,path+'.rules.saving','a shorter crossing must be feasible')
+  const variants=(row,key,named,plain)=>{
+    fields(row,key,[...Object.keys(named),...plain])
+    for(const [k,v] of Object.entries(row))
+      need(compatible(named[k]||'',v),key+'.'+k,'check words and named fields')
+  }
+  const titles=new Set()
+  for(const [i,request] of list(requests,path+'.requests',prior.carts.length).entries()){
+    const key=path+'.requests['+i+']'
+    variants(request,key,{lamp:'{place}',radio:'{place}',ride:'{place}',local:'{place}'},
+      ['driver','title','request','late','reply'])
+    need(request.driver===prior.carts[i].name,key+'.driver','match the signed crossing')
+    unique(titles,request.title,key+'.title')
+  }
+  fields(voices,path+'.voices',Object.keys(outfits))
+  for(const [id,voice] of Object.entries(voices))variants(voice,path+'.voices.'+id,
+    {watch:'{place}',back:'{place}',gift:'{item}',ride:'{service} {stop}',change:'{service} {stop}',
+      familiar:'{stop}',late:'{driver}',issue:'{driver}',waiting:'{driver}',arrive:'{stop}',
+      listening:'{place}',ready:'{driver}',rideEnd:'{place}',localEnd:'{place}'},['rescued','favour','help','tomorrow'])
+  fields(endings,path+'.endings',['ride','local'])
+  for(const [id,ending] of Object.entries(endings)){
+    const key=path+'.endings.'+id
+    fields(ending,key,['title','skill','points'])
+    unique(titles,ending.title,key+'.title')
+    ref(skills,ending.skill,key+'.skill')
+    units(ending.points,key+'.points')
+  }
+  need(endings.ride.skill!==endings.local.skill,path+'.endings','use distinct rewards')
+}
+
+function checkCrewMeeting(items,chapter){
+  const path='missions.crewMeeting',roles=Object.keys(outfits)
+  fields(chapter,path,['unlock','rules','campChoices','voices'])
+  need(chapter.unlock==='lostPack',path+'.unlock','requires a joined companion')
+  const {rules,campChoices,voices}=chapter
+  fields(rules,path+'.rules',['range','pace','reach','history'])
+  for(const [id,n] of Object.entries(rules))number(n,path+'.rules.'+id)
+  need(rules.range<=100,path+'.rules.range','stay inside the simulation radius')
+  need(rules.pace<=4,path+'.rules.pace','walking pace')
+  need(rules.reach<=3.27,path+'.rules.reach','stay in speaking distance')
+  need(rules.history===2,path+'.rules.history','keep two previous reunions')
+  fields(campChoices,path+'.campChoices',roles)
+  const choices=['bedroll','fire','stash','collector','light'],leads=new Set()
+  for(const choice of choices)if(choice!=='light')ref(items,choice,path+'.campChoices')
+  fields(voices,path+'.voices',roles)
+  const places=['half','camp','moving','post','pack','round','radio','lamp','ticket','again','walk','hold']
+  const plain=['before','paused','station','distance','gate','stairs','water','blocked']
+  const lines=new Set()
+  for(const id of roles){
+    const key=path+'.campChoices.'+id
+    const priority=list(campChoices[id],key,choices.length)
+    need(choices.every(item=>priority.includes(item)),key,'rank each landmark once')
+    unique(leads,priority[0],key)
+    const root=path+'.voices.'+id
+    fields(voices[id],root,[...places,...plain,'watch'])
+    for(const [part,line] of Object.entries(voices[id])){
+      const template=places.includes(part)?'{place}':part==='watch'?'{origin}':''
+      need(compatible(template,line),root+'.'+part,'check the wording and place name')
+      unique(lines,line,root+'.'+part)
+    }
+  }
+}
+
 function checkMissions({items,skills,missions,encounters,supply}){
-  fields(missions,'missions',['relay','lostPack','lastRound'])
+  fields(missions,'missions',['relay','lostPack','lastRound','firstLight','returnTicket','crewMeeting'])
   checkRound(items,missions.lastRound)
+  checkFirstLight(items,skills,missions.firstLight)
+  checkReturnTicket(skills,missions.returnTicket,missions.firstLight)
+  checkCrewMeeting(items,missions.crewMeeting)
   const {relay:r,lostPack:t}=missions
   fields(r,'missions.relay',['stages','parts','radioRange','fallback','weapon','ammunition','rounds','encounter','reward'])
   // These numbers are persisted in surviving characters and old replays.

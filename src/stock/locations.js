@@ -3,6 +3,7 @@ import {hasRegrown} from '../fieldwork.js'
 import {gatheringFor} from './gathering.js'
 import {homeSafe,safePistols} from './home-safe.js'
 import {issue,implementUse,implementsByUse} from './equipment.js'
+import {militaryCases,militaryLine} from './military.js'
 
 // The index is inverted from the supply lists. One entry can have several
 // sources. Text describes a route to try, never a promise about a seeded draw.
@@ -35,6 +36,11 @@ for(const table of [issue,implementsByUse])for(const [group,ids] of Object.entri
   for(const id of ids)hint(id,sources[group])
 }
 for(const id of [...safePistols,'ammo'])hint(id,'Gun safes inside some homes')
+const commandArms=[...militaryCases.command.draws[0],'ammo']
+for(const id of militaryCases.arms.ids)hint(id,'Military armouries on the surface')
+for(const id of commandArms)hint(id,'Military command reserves on the surface')
+hint('fw172','Military hangars at Command, Airlift and Motor Pool')
+hint('fw174','Military armouries at the Airlift hangar and Field Hospital helipad')
 hint('warden','Marked relay supplies')
 hint('sword','Underground expedition chests')
 hint('grenade','Sealed armoury cases and military supply reserves')
@@ -50,6 +56,12 @@ const publicIssue={
 }
 export function surfaceEquipment(f){
   if(f.metro||f.pickup||f.stall||f.storage||f.post)return
+  if(f.military){
+    const line=militaryLine(f)
+    if(f.military==='arms')return line?.ids
+    if(line===militaryCases.command)return commandArms
+    return
+  }
   if(f.fitting==='shelf'&&Object.hasOwn(publicIssue,f.issue))return publicIssue[f.issue]
   return implementsByUse[implementUse(f)]
 }

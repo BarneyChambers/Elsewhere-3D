@@ -195,3 +195,29 @@ test('export shows the selected saved world and import labels are isolated from 
     assert.doesNotMatch(element.innerHTML,/private|<img>/)
   }
 })
+
+test('a failed follow-up still identifies the pending save that really committed',async()=>{
+  for(const cause of ['validation','storage']){
+    const app=player(),g=app.game,queued=Promise.withResolvers()
+    app.store.put=async info=>{
+      if(info.clock===701)return queued.promise
+      throw Error('Quota')
+    }
+    g.clock=701
+    const writing=saveLocal(app,g)
+    g.clock=746
+    app.storage.full=true
+    if(cause==='validation')g.snapshot=()=>({seed:'damaged'})
+    const followup=saveLocal(app,g)
+    assert.deepEqual(app.status,[])
+    queued.resolve()
+    assert.equal(await writing,false)
+    assert.equal(await followup,false)
+    assert.equal(app.status.length,1)
+    assert.equal(app.saved?.clock,701)
+    assert.ok(app.saveWarning)
+    assert.match(app.saveProblem,/Last confirmed/)
+    assert.ok(app.saveProblem.includes(checkpointName(app.saved)))
+    assert.doesNotMatch(app.status[0],/Saved on this device/)
+  }
+})

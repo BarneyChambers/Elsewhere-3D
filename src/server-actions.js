@@ -4,37 +4,46 @@ import {unpick} from './wardrobe/unpick.js'
 import {applyPrint} from './wardrobe/printing.js'
 import {selectDye,withDye} from './wardrobe/fabric-stack.js'
 import {recoverSurvivor} from './recovery.js'
-import {isCampItem} from './camp-plan.js'
+import {isCampItem,moveCamp} from './camp-plan.js'
+import {campWork} from './camp/work.js'
 import {actionKeys,bindable,bindAction,useAction,quickAid} from './action-bar.js'
 import {aircraftKey} from './aircraft.js'
 import {helmKey} from './boats/controls.js'
 import {FlightYoke} from './air-input.js'
 import {campSource} from './caravan.js'
 import {canTalk,speak} from './company.js'
-import {maxBatch} from './craft-plan.js'
+import {stationWait} from './reunion.js'
+import {crewMeet} from './crew/meet-order.js'
+import {confirmRecipe} from './recipe-quote.js'
 import {confirmCraft} from './assembly.js'
 import {editList} from './shopping.js'
 import {confirmReclaim} from './reclaim.js'
 import {spawnCar} from './exploration-cars.js'
+import {claimRoadCar,markRoadCar,startRoadWork} from './road-recovery.js'
 import {guns,switchGun} from './field-kit.js'
 import {opticChoices,weaponFit} from './weapon-design.js'
 import {reloadField,selectGun} from './field-state.js'
 import {queueShot} from './shot-network.js'
+import {armedVehicle} from './mount-core.js'
+import {mountButtons} from './mount-wire.js'
 import {listen} from './field-log.js'
 import {changeFlightSpeed,recall,toggleFlight} from './flight.js'
 import {garmentAction} from './garment-care.js'
 import {readAppearance,wearOutfit} from './wardrobe/gameplay.js'
 import {atPump,coats,fitHandling,garageVisit,liveries,serviceBay} from './garage.js'
-import {dist2} from './geo.js'
+import {collectParts} from './forecourt/exchange.js'
+import {dist2,turn} from './geo.js'
 import {shiftGear} from './gearbox.js'
 import {powerFridge} from './household.js'
 import {herdAction} from './husbandry.js'
-import {items,recipeFor} from './items.js'
+import {items} from './items.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {stackSize} from './packing.js'
 import {deckCommand} from './recordings.js'
 import {recoverVehicle} from './rollover.js'
 import {shelterAction} from './shelter-care.js'
+import {postAction} from './relief/work.js'
+import {boxAction} from './letterbox/play.js'
 import {couple} from './tow.js'
 import {checkout} from './stock/checkout.js'
 import {exchange} from './trade.js'
@@ -43,7 +52,7 @@ import {changeLevel} from './transit.js'
 import {validSetup} from './tuning.js'
 import {finishHome} from './unfinished.js'
 import {indicate} from './vehicle-electrics.js'
-import {collectNearby,takeNearby,vicinity,wearSet,withinReach} from './vicinity.js'
+import {canSearch,collectNearby,takeNearby,vicinity,wearSet,withinReach} from './vicinity.js'
 import {personalAction} from './wellbeing.js'
 
 const flags='w a s d run slow rise sink jump hit tap primary shove looking focus firstPerson'.split(' ')
@@ -61,6 +70,11 @@ export function controls(g,i,paused){
   const input={}
   if(!paused&&!g.passenger&&!(g.helmSeat>0)){
     for(const k of flags)if(k==='focus'||k==='firstPerson'?g[k]:i[k])input[k]=true
+    if(armedVehicle(g)){
+      // Sight and tracking toggle off explicitly. Triggers are held
+      // states and the remaining buttons are one-tick edges.
+      for(const k of mountButtons)if(i[k]||k==='mountSight'||k==='mountAuto')input[k]=!!i[k]
+    }
     // Firearms use one reliable request per locally executed shot. A held
     // bit cannot keep spending ammunition after a connection stalls.
     if(g.shots&&g.equip.gun){
@@ -83,7 +97,7 @@ export function readControls(payload){
      !camera(payload.camYaw,payload.pitch))return null
   const {input:i,paused,camYaw,pitch}=payload,input={}
   for(const k of Object.keys(i)){
-    if(flags.includes(k)){
+    if(flags.includes(k)||mountButtons.includes(k)){
       if(typeof i[k]!=='boolean')return null
       input[k]=i[k]
     }else if(k==='pad'&&record(i.pad)){
@@ -102,19 +116,25 @@ export function readControls(payload){
 const keys=new Set([...actionKeys,'KeyC','KeyE','KeyF','KeyO','KeyP','KeyQ','KeyR','KeyT','KeyU',
   'KeyV','KeyX','Backspace','BracketLeft','BracketRight','Home','NumpadAdd','NumpadSubtract','Comma','Period'])
 const menu=new Set(['drop','use','make','batch','assemble','reclaim','shopping','take','stow','all','dress','contactAction','buy','sell','buyList',
-  'trade','garment','printCloth','unpick','shelter','herd',
-  'camp','carSleep','finishHome','powerFridge','salvageWheel','service','bay','deck','personal','listen'])
+  'trade','garment','printCloth','unpick','shelter','herd','postWork','campWork','letterbox',
+  'camp','carSleep','finishHome','powerFridge','salvageWheel','service','roadWork','bay','counterParts','deck','personal','listen'])
 const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all','outfit','bind','selectGun','shade','copies'])
 export function keyAction(key,shift=false,choice){
   return keys.has(key)?{cmd:'key',k:key,shift:!!shift,...(key==='KeyE'&&choice!==undefined?{choice}:{})}:null
 }
 export function menuAction(cmd,k,data,count,dye){
+  if(cmd==='crewWait'){
+    const trip=data?.selected
+    return k==='confirm'&&[trip?.id,trip?.line,data?.leaveCrew,data?.fixture?.id].every(id=>id&&safe(id))?
+      {cmd,k:data.leaveCrew,source:data.fixture.id,...(data.leaveAt!==undefined&&{leaveAt:data.leaveAt})}:null
+  }
   if(cmd==='motors'&&k==='spawn'&&data?.catalog)return {cmd:'spawnCar',model:data.model,scheme:data.preview?.scheme,...data.code&&{code:data.code},...data.stance&&{stance:data.stance}}
   if(cmd==='lift')return {cmd,k,source:data?.fixture?.id}
   if(cmd==='setup'&&k==='fit'&&data?.tuning)
     return {cmd,source:data.pump?.id,k:data.tuning.id,steps:data.tuning.draft}
   if(!menu.has(cmd))return null
   const message={cmd,k}
+  if(cmd==='counterParts')return {...message,source:data?.pump?.id}
   if(cmd==='sell'&&dye!==undefined)message.dye=dye
   if((cmd==='take'||cmd==='stow')&&count!==undefined){
     if(!validAmount(count))return null
@@ -152,11 +172,22 @@ function interactions(g){
 // Resolve every withdrawal against the live objects, including objects
 // removed by the other player while this player has the inventory open.
 export function openSource(g){
-  const f=sessions.get(g)?.open
-  if(!f||!Object.hasOwn(g.cache,f.id))return
+  return liveSource(g,sessions.get(g)?.open)
+}
+export function liveSource(g,f){
+  if(!f||!canSearch(g,f.release&&f.vehicle)||!Object.hasOwn(g.cache,f.id))return
   if(f.vehicle){
     const boot=g.bootSource()
     if(boot?.id===f.id)return boot
+    // A stationary driver can open the boot before the exit finishes.
+    // Revalidate that same source after release. A new aim or position,
+    // another driver or a moving car invalidates this narrow fallback.
+    if(!f.release||g.board||g.driving)return
+    const a=f.release,v=g.vehicles[f.vehicle]
+    if(!v?.parked||g.prompt?.action==='car'&&g.prompt.item!==v||
+      dist2(a.p,g.p)>.15**2||dist2(a.car,v.p)>.12**2||Math.abs(turn(a.yaw,g.camYaw))>.31)return
+    const original=g.bootSource(v)
+    if(original?.id===f.id)return original
     return
   }
   if(f.caravan){
@@ -164,6 +195,7 @@ export function openSource(g){
     return camp?.id===f.id?camp:undefined
   }
   if(f.companion)return g.partner?.id===f.id&&canTalk(g,g.partner)?f:undefined
+  if(g.driving||g.vault||g.descent)return
   if(f.type==='stash'&&!g.structures.includes(f))return
   if(f.id.startsWith('drop/')&&!g.drops.includes(f))return
   if(withinReach(g,f)||g.prompt?.item===f&&dist2(g.p,f.p)<3.5**2&&
@@ -247,7 +279,11 @@ function inventory(g,{kind,k,source,one,count,index,dye}){
     const amount=kind==='drop'?1:Math.min(count??stackSize(k),stackSize(k),g.bag[k]||0)
     return !!g.drop(k,amount)
   }
-  if((kind==='take'||kind==='deposit')&&count!==undefined&&!one){
+  if((kind==='pocket'||kind==='wear')&&count!==undefined)return false
+  if((kind==='take'||kind==='deposit')&&count!==undefined){
+    // Older Shift-drags can explicitly encode one. A larger exact
+    // quantity must never turn into an implicit single-item request.
+    if(one&&count!==1)return false
     const f=vicinity(g).find(s=>s.f.id===source)?.f
     if(!f||kind==='deposit'&&!f.storage)return false
     g.reveal(f)
@@ -296,8 +332,11 @@ export function action(g,m){
   // cannot steer, use storage, place a structure or interact through doors.
   if(cmd==='rideAlong')return !!g.rideAlong?.(source)
   if(g.passenger)return false
+  if(cmd==='crewWait')return stationWait(g,k,source,m.leaveAt)
+  if(cmd==='crewMeet')return crewMeet(g,m)
   if(cmd==='recover')return recoverSurvivor(g)
   if(cmd==='place')return isCampItem(k)&&!!g.use(k,{placement:m})
+  if(cmd==='moveCamp')return moveCamp(g,m)
   if(cmd==='key')return keyboard(g,k,shift,m.choice)
   if(cmd==='interact')return g.interact(false,m.choice)!==false
   if(cmd==='evade'&&['KeyW','KeyS','KeyA','KeyD'].includes(k)){g.evade(k);return true}
@@ -316,6 +355,7 @@ export function action(g,m){
       return false
     }
     const result=spawnCar(g,m.model,m.scheme,m.code,m.stance)
+    if(result.v)claimRoadCar(g,result.v,true)
     if(result.error)g.message(result.error)
     return !!result.v
   }
@@ -331,22 +371,23 @@ export function action(g,m){
   if(cmd==='assemble')return confirmCraft(g,k)
   if(cmd==='shopping')return editList(g,k)
   if(cmd==='reclaim')return confirmReclaim(g,k)
-  if(cmd==='make'||cmd==='batch'){
-    const recipe=recipeFor(k,g)
-    return !!recipe&&g.craft(k,cmd==='batch'?maxBatch(g,recipe):1)
-  }
+  if(cmd==='make'||cmd==='batch')return confirmRecipe(g,cmd,k)
   if(cmd==='trade')return !!k&&tradeAction(g,k)
   if(cmd==='unpick')return unpick(g,k)
   if(cmd==='printCloth')return applyPrint(g,k)
   if(cmd==='garment')return !!k&&garmentAction(g,k)
   if(cmd==='shelter')return !!k&&shelterAction(g,k)
+  if(cmd==='campWork')return campWork(g,k)
+  if(cmd==='postWork')return !!k&&postAction(g,k)
+  if(cmd==='letterbox')return boxAction(g,k)
   if(cmd==='herd')return !!k&&herdAction(g,k)
-  if(cmd==='contactAction')return !!speak(g,k)
+  if(cmd==='contactAction')return (source===g.partner?.id||source===undefined&&!k?.startsWith('meet'))&&!!speak(g,k)
   if(cmd==='listen')return !!listen(g)
   if(cmd==='deck')return !!k&&!!deckCommand(g,k)
   if(cmd==='personal')return !!k&&!!personalAction(g,k)
   if(cmd==='camp')return k==='rest'&&!!campSource(g)&&!!g.sleep(240)
   if(cmd==='carSleep')return !!g.sleepInCar()
+  if(cmd==='counterParts')return collectParts(g,source,k)
   if(cmd==='bay'){
     const pump=atPump(g)||g.space.nearby(g.p,'fixtures',6.6).find(f=>f.type==='garage'&&f.id===source)
     const {finish,livery}=m
@@ -355,16 +396,20 @@ export function action(g,m){
     return !!serviceBay(g,pump,k,finish,livery)
   }
   if(cmd==='take'||cmd==='stow'||cmd==='all'||cmd==='dress'||cmd==='powerFridge'||cmd==='finishHome'||
-     cmd==='salvageWheel'||cmd==='service'){
+     cmd==='salvageWheel'||cmd==='service'||cmd==='roadWork'){
     const f=openSource(g)
     if(!f||f.id!==source)return false
+    if(cmd==='roadWork')return k==='mark'?markRoadCar(g,f):startRoadWork(g,f,k)
     if(cmd==='dress')return m.count===undefined&&!!putOnSet(g,f,k)
     if(cmd==='finishHome')return !!finishHome(g,f)
     if(cmd==='powerFridge')return !!powerFridge(g,f,k)
     if(cmd==='salvageWheel')return !!salvageWheel(g,f.id)
     if(cmd==='service')return !!f.vehicle&&Object.hasOwn(items,k)&&!!g.serviceVehicle(k,f)
     let moved=0
-    if(cmd==='all')moved=takeContainer(g,f,k)
+    if(cmd==='all'){
+      if(m.count!==undefined)return false
+      moved=takeContainer(g,f,k)
+    }
     else if(Object.hasOwn(items,k))moved=moveAmount(g,f,k,m.count===undefined?1:m.count,cmd==='stow')
     g.cleanDrop(f)
     return !!moved

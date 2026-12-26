@@ -4,28 +4,40 @@ import {visiblePickup} from './stock/displays.js'
 import {venueDoor} from './venues/doors.js'
 import {farmLeaf} from './venues/farm-front.js'
 import {linkedPrograms} from './graphics-recovery.js'
-import {survivorMaterial} from './wardrobe/live.js'
+import {survivorMaterial,surfaceWater} from './wardrobe/live.js'
 import {isLamp} from './camp-light.js'
 import {buildLantern,lanternSource} from './watch-lantern.js'
 import {campDistance} from './camp-plan.js'
 import {CampPreview} from './camp-preview.js'
+import {campAppearance,drawCamp} from './camp/models.js'
+import {cargoMark,discardPlaced,syncCargo} from './camp/cargo.js'
+import {rackMark,rackBatch} from './camp/rack-model.js'
 import {openStreet} from './underworld-cut.js'
 import {portalIndices} from './mountain-pass.js'
 import * as THREE from 'three'
 import {T,Batch,STRIDE} from './mesh.js'
 import {syncShower,clearShower} from './shower-water.js'
 import {StairShade} from './stair-shade.js'
+import {RoomDaylight} from './daylight/view.js'
 import {drawBerries} from './food/picking.js'
+import {drawWildPatch,wildObjects} from './wild-sign-mesh.js'
+import {drawPost,postObjects} from './relief/pennant.js'
+import {boxObjects,drawBox} from './letterbox/mesh.js'
 import {buildPlot} from './garden-props.js'
 import {shelterObjects} from './shelter-care.js'
 import {visibleWear} from './facade-age.js'
 import {inWell,stairCamera} from './stairs.js'
+import {sampleTransfer,transferTilt,transferYaw} from './boarding.js'
 import {riverCamera} from './river-bridges.js'
-import {mirrorCamera,mirrorDatum,reusableMirror} from './water-mirror.js'
+import {mirrorCamera,mirrorDatum,reusableMirror,forwardMirror} from './water-mirror.js'
 import {quayHeight} from './levels.js'
 import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch,roomStock,upperRoom} from './interior.js'
+import {householdState} from './household/packing.js'
+import {bakeState} from './bakery/stock.js'
 import {movePockets} from './pocket-panels.js'
+import {syncViewerModel} from './door-view/hardware.js'
+import {viewerCamera,restoreCamera} from './door-view/camera.js'
 import {geometry} from './actors.js'
 import {onObservationDeck} from './levels.js'
 import {sectorGeometry,installSectorCulling} from './sector-culling.js'
@@ -52,10 +64,14 @@ import {GRID,SIZE,HALF,TAU,tile,inShape,at,add,sub,unit,dist,dist2,clamp,facing,
 import {Meadow,patchBounds} from './meadow.js'
 import {coverSize} from './ground-cover.js'
 import {Cockpit,atWheel,driverEye} from './cockpit.js'
-import {lampPower} from './vehicle-electrics.js'
+import {seatDrop} from './seating.js'
+import {vehicleLampUniforms,writeVehicleLamps,placeBeamCamera} from './vehicle-lights.js'
+import {airborneLight} from './lamp-field.js'
 import {towFraming} from './caravan.js'
 import {Fleet} from './vehicles.js'
 import {BoatView,helmCamera} from './boats/view.js'
+import {gunCamera} from './mount-camera.js'
+import {roomReach,lensClearance,settleSight} from './room-orbit.js'
 import {AircraftView,aircraftCamera} from './aircraft-view.js'
 import {roofCamera} from './vehicle-surface.js'
 import {hasSidecar,isBike} from './cycles/catalogue.js'
@@ -68,11 +84,13 @@ import {entranceLeaf} from './aat-entrance.js'
 import {districtLeaf,gateLeaf} from './neighbourhood-doors.js'
 import {doorSwing,openAmount} from './interaction.js'
 import {shutter,shutterWidth} from './garages.js'
+import {islandViews,releaseIslands,syncIslands} from './forecourt/view.js'
 import {shutterHeight} from './garage-space.js'
 import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
 import {LampPool,fixtureLights} from './local-lights.js'
 import {Awnings,runoff} from './awning.js'
+import {writeCabin} from './weather-cover-view.js'
 import {litRain,shopPower} from './shop-light.js'
 import {burning,circuitMask,poweredFloor,switchedOff,unitAt} from './room-power.js'
 import {stairLight} from './stair-landing.js'
@@ -86,7 +104,8 @@ import {Gear} from './gear.js'
 import * as GLSL from './shaders.js'
 import {Spray} from './spray.js'
 import {Wake,wakeUniforms} from './wake.js'
-import {joinWater,vertexColumns,waterTag,wetVertex} from './water-columns.js'
+import {currentTag,joinWater,vertexColumns,waterTag,wetVertex} from './water-columns.js'
+import {bankRates} from './water-current.js'
 import {Underwater} from './underwater.js'
 import {waveCount,writeWavePhases} from './waves.js'
 import {weatherUniforms,applyWeather,LampHalos,shelterMask} from './weather.js'
@@ -122,6 +141,36 @@ export function walkView(g){
     !g.equip.gun&&!g.equip.blade)
 }
 
+// Occluders can cover the crosshair OR the player on either shoulder.
+// Project the strip between the two into the companion's depth plane.
+// Keep people beside or ahead of the player, or on another floor, solid.
+export function companionFade(eye,axis,player,body){
+  const dx=body.x-eye.x,dz=body.z-eye.z
+  if(dx*dx+dz*dz>22)return 0
+  const length=Math.hypot(axis.x,axis.z)
+  if(length<.01)return 0
+  const x=axis.x/length,z=axis.z/length
+  const px=player.x-eye.x,pz=player.z-eye.z
+  const reach=px*x+pz*z,depth=dx*x+dz*z
+  const lane=(pz*x-px*z)*clamp(depth/Math.max(.01,reach))
+  const side=dz*x-dx*z
+  const gap=Math.max(0,side-Math.max(lane,0),Math.min(lane,0)-side)
+  const h=eye.y-body.y+axis.y*Math.max(0,depth)/length
+  const shoulder=clamp(Math.min((reach-depth-.17)/.68,(.81-gap)/.43,(2.36-depth)/.92))
+  const lens=clamp((.78-Math.hypot(dx,dz))/.32)
+  const fade=clamp(Math.min(Math.max(shoulder,lens),(2.29-h)/.42,(h+.33)/.48))
+  return fade*fade*(3-2*fade)
+}
+
+function clearSight(view,g,actor,riding){
+  const uniform=actor?.outfitMaterial?.uniforms.sightFade
+  if(!uniform)return
+  const eligible=actor.root.visible&&!riding&&!g.talking&&!g.dead&&!g.photo&&!g.helm&&!g.driving&&
+    !g.passenger&&!g.pilot&&!g.flight&&!g.trainTrip&&!g.gunner&&!g.glasses&&!g.board&&view.lensPower>=0
+  uniform.value=eligible?companionFade(view.cam.position,view.uniforms.lampAxis.value,
+    view.player.root.position,actor.root.position):0
+}
+
 // Smooth the framing preference before casting against the room. The
 // collision limit itself must close immediately when the doorway is tight.
 export function followRoom(state,room,stair,dt,motion,placing=false){
@@ -132,6 +181,51 @@ export function followRoom(state,room,stair,dt,motion,placing=false){
   state.placing=snap?+placing:decay(state.placing??0,+placing,12,dt)
   if(state.placing<.001)state.placing=0
 }
+
+// A shortened orbit sees only part of the upper body. Keep the crown
+// inside the vertical field and leave the centre free on either shoulder.
+// Feed it the unobscured part of the current frame's orbit. Using the
+// previous eye height to test clearance can oscillate across a shelf.
+function headroom(distance,pitch,fov,crouch){
+  const half=Math.tan(fov*Math.PI/360)*.83
+  const clearance=(Math.max(.8,distance)-.11)*half/Math.max(.36,Math.cos(pitch)+half*Math.sin(pitch))
+  return clamp((crouch?.47:.64)-clearance,0,crouch?.221:.34)
+}
+// From a tall cab the boom may see over a nearby roof, then meet it
+// as the driver steps down. And once on foot, the vehicle we've just
+// left must be solid again. Look a fraction of a second along the real
+// exit path so the boom is already short enough at either crossing.
+function exitClearance(g,b,v,trailer,bound,shot){
+  const {reach,previous,dt,smoothY,footY,footLength,offset,footSide,pitch}=shot
+  const remaining=b.duration+b.travel-b.elapsed
+  if(remaining<=0)return bound
+  const pose={...b}
+  const ahead=trailer&&sub(trailer.focus,v.p)
+  for(let i=1;i<=12;i++){
+    const lead=Math.min(remaining,i/60+i*(i-1)*.0025),allowance=lead*12.5
+    if(allowance>=reach*bound)break
+    sampleTransfer(pose,v,b.elapsed+lead)
+    const done=lead===remaining
+    const c=done?g.p:ahead?add(pose.target,ahead,pose.cam):pose.target
+    const k=b.cam>0?pose.cam/b.cam:0
+    const height=mix(footY,smoothY,k),length=mix(footLength,reach,k)
+    const yaw=transferYaw(pose,g.camYaw),angle=mix(g.pitch,pitch,k)
+    const aim=add(c,right(yaw),mix(footSide,offset,k))
+    const end=add(aim,facing(yaw),-length*Math.cos(angle))
+    const high=length*Math.sin(angle)
+    const trim=shot.shop?shopCamera(g.space,c,height,end,high):1
+    const limit=Math.min(trim,g.space.cast(c,height,end,height+high,.21,
+      done?undefined:v.id,false,false,done?undefined:trailer?.t.id))
+    // Only the forecast can ease in. A new wall in the current sight
+    // line must always shorten the orbit immediately.
+    const distance=limit*length
+    const retreat=Math.max(12.5,(previous-distance)/lead)
+    bound=Math.min(bound,Math.max(distance+allowance,previous-retreat*dt)/reach)
+    if(done)break
+  }
+  return bound
+}
+
 const rgb=a=>new V3((a>>16)/255,((a>>8)&255)/255,(a&255)/255)
 
 // Only the TERRAIN shader reads the planar mirror. Raised decks, glass
@@ -269,7 +363,10 @@ export function ground(d){
     if(seafloor?.[k]<0)data[off+8]=T.grass+Math.min(.99,Math.log2(1-seafloor[k])/16)
     if(columns){
       const column=wetVertex(columns,k)
-      if(column)data[off+8]=waterTag(column)
+      if(column){
+        data[off+8]=waterTag(column)
+        if(d.waterCurrent)data[off+9]=currentTag(d,i,j,column,data[off+9])
+      }
     }
     // In the terrain-only vertex shader a fractional material tag carries
     // signed height above the river. Flag the underside of a bridge so the
@@ -314,6 +411,7 @@ function disposeRoom({mesh}){
   mesh.geometry.dispose()
   for(const pane of mesh.children)pane.geometry.dispose()
 }
+const equipmentMesh=(batch,mat)=>visibleMesh(geometry(batch),mat)
 function visibleMesh(geo,material,casts=true){
   const mesh=new THREE.Mesh(geo,material)
   if(casts)mesh.layers.enable(1)
@@ -400,25 +498,18 @@ function makeBulkhead(w){
 function makeDoor(store,wood){
   return geometry(doorLeaf(store,wood))
 }
-function objectGeometry(obj){
+function placedModel(view,obj,look){
+  return look!=='ash'&&view.gear.object(obj.type)||visibleMesh(objectGeometry(obj,look),view.mat)
+}
+function objectGeometry(obj,look){
   const m=new Batch(),p=[0,0],u=[1,0]
   if(obj.type==='tower')tower(m,p,0,29,u,true)
-  if(obj.type==='wall'){
-    for(let j=0;j<7;j++)m.box(p,.017+j*.235,2.31,.21,.14,0x865f3d,T.wood,u,true)
-    for(const x of [-1,1])m.box([x,.09],0,.14,1.85,.19,0x543e2b,T.wood)
-  }
-  if(obj.type==='bedroll'){
-    m.box(p,.02,1.94,.11,.83,0x655b3c,T.cloth,u,true)
-    m.box([.69,0],.126,.42,.097,.6,0xbaad96,T.cloth,u)
-    m.box([-.27,0],.135,1.37,.036,.86,0x926f52,T.plaid,u,true)
-  }
-  if(obj.type==='collector'){
-    m.pole(p,0,.89,.39,0x385453,T.metal,13,.414)
-    m.pole(p,.906,.025,.377,0x68868a,T.water,13)
-    for(let y of [.07,.48,.89])m.pole(p,y,.05,.42,0x68645e,T.metal,13)
-  }
+  drawCamp(m,obj,look)
   if(obj.type==='plot')buildPlot(m,obj)
   if(obj.type==='fruit')drawBerries(m,obj)
+  if(obj.type==='wildPatch')drawWildPatch(m,obj)
+  if(obj.type==='reliefPost')drawPost(m,obj)
+  if(obj.type==='trailBox')drawBox(m,obj)
   if(isLamp(obj.type))buildLantern(m,obj.type)
   if(obj.type==='cinders'){
     // Low, irregular layers of soot and flaked timber follow the top of
@@ -443,12 +534,6 @@ function objectGeometry(obj){
     }
     for(const side of [-1,1])for(const end of [-1,1])
       m.box([end*(w*.5-.218),side*.083],.046,.105,h-.092,.052,0x5a3925,T.wood,u,true)
-  }
-  if(obj.type==='board'){
-    for(let j=0;j<4;j++)m.box([0,.131],.46+j*.39,1.86,.267,.07,0x895d38,T.wood,u,true)
-  }
-  if(obj.type==='snare'){
-    for(let j=0;j<6;j++)m.box([-.5+.2*j,0],0,.15,.14,1.21,0x85603f,T.wood)
   }
   return geometry(m.bake())
 }
@@ -487,19 +572,23 @@ export class View {
     this.wake=new Wake()
     this.bowSpray=new Spray()
     this.stairShade=new StairShade()
+    this.daylight=new RoomDaylight()
     this.awnings=new Awnings()
     this.uniforms={
       shopPower:U(0),
       ...this.stairShade.uniforms,
+      ...this.daylight.uniforms,
       ...weatherUniforms(),
+      ...this.awnings.uniforms,
       ...wakeUniforms(),
       immersion:U(new V4(0,0,0,0)),
       trains:U(Array.from({length:waveCount},()=>new V4())),
+      bankRate:U(new V2()),
       book:U(null),poses:U(null),cloud:U(noiseTexture()),flight:U(0),loadedSectors:U(0),time:U(0),dialTime:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
-      waterStage:U(new V2()),sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
-      roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.emptyShadow),
+      waterStage:U(new V2()),sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),terrainPhase:U(new V2()),
+      roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomSpan:U(new V4()),roomDepth:U(this.emptyShadow),
       lightMatrix:U(new M4()),shadowDepth:U(this.emptyShadow),shadowStep:U(new V2(1/2048,1/2048)),
-      rearLamps:U(new V4()),beams:U(new V4()),beamDirection:U(new V3()),blastLight:U(new V4()),
+      ...vehicleLampUniforms(),blastLight:U(new V4()),
       lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),burial:U(0),quality:U(1),inPack:U(0),signs:U(null),drawLimit:U(230),
       inWater:U(0),actorDepth:U(null),actorColor:U(null),reveal:U(new V3()),
       mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),
@@ -607,7 +696,9 @@ export class View {
     // Observe every rejection immediately. On failure, finish independent
     // installations before prepareView can start a replacement session.
     const jobs=[
-      ()=>this.uniforms.book.value||loadTextures(),
+      // The array survives quality changes and subsequent sessions.
+      // Size it at first load, never during adaptive or live resizing.
+      ()=>this.uniforms.book.value||loadTextures(this.settings.quality===0?512:768),
       ()=>traffic&&!this.citizens?Promise.all(library.map(loadRig)):null,
       ()=>this.crowd.init(this),()=>this.fleet.init(this),()=>this.gear.init(this),
       ()=>this.scenery.init(this),()=>this.initActors(name,companion)
@@ -808,7 +899,7 @@ export class View {
     }
     g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3))
     g.setAttribute('drop',new THREE.Float32BufferAttribute(meta,3))
-    const m=new THREE.ShaderMaterial({uniforms:{...this.uniforms,...this.awnings.uniforms},transparent:true,depthWrite:false,
+    const m=new THREE.ShaderMaterial({uniforms:this.uniforms,transparent:true,depthWrite:false,
       vertexShader:`
       uniform float time,rain,snow,day,flash,storm,flight;
       uniform vec2 shift,windVelocity,windOffset;
@@ -816,6 +907,7 @@ export class View {
       attribute vec3 drop;
       varying vec4 color;
       ${litRain}
+      ${airborneLight}
       ${runoff}
       void main(){
         float h=drop.x,a=drop.y;
@@ -833,7 +925,7 @@ export class View {
         vec3 cell=localRain?vec3(16.,8.,16.):vec3(32.,16.,32.);
         p=mod(p-cameraPosition,cell)-cell*vec3(.5,.3125,.5)+cameraPosition;
         float outside=exposed(p);
-        if(edgeCount>0&&!leaf&&sheltered(p))outside=0.;
+        if(canopyCount>0&&!leaf&&sheltered(p))outside=0.;
         float len=leaf?.047:localRain?.136+.094*h:.28+.125*h;
         p.y+=a*len;
         p.xz-=a*windVelocity*(leaf?.008:len*.036);
@@ -843,7 +935,7 @@ export class View {
         float lit=.515+.485*day+.43*flash;
         color=leaf?vec4(vec3(1.,.69,.31)*lit,near*.75*(1.-rain)*step(flight,.1)):
           vec4(vec3(.796,.882,.953)*lit,(.566+.14*storm)*(.687+.41*h)*(1.-.64*a)*near*max(.0,rain-snow));
-        if(!leaf&&day<.92&&color.a>.0)color.rgb+=litRain(p);
+        if(!leaf&&day<.92&&color.a>.0)color.rgb+=litRain(p)+vehicleScatter(p);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,fragmentShader:`varying vec4 color;void main(){gl_FragColor=color;}`})
     const particles=new THREE.LineSegments(g,m);particles.frustumCulled=false
@@ -881,7 +973,7 @@ export class View {
     }
     this.scene.add(group)
     d.base=null;d.near=null;d.glass=null
-    this.tiles.set(d.key,{group,d,signs,mat,base,near,floor,doors,texture,glass})
+    this.tiles.set(d.key,{group,d,signs,mat,base,near,floor,doors,texture,glass,islands:islandViews(d)})
     joinWater(this.tiles,d,this.underwater)
     this.sectorBytes+=meshBytes(base)+meshBytes(near)+meshBytes(glass)
     this.maskBytes+=d.mask.byteLength
@@ -918,6 +1010,7 @@ export class View {
     const t=this.tiles.get(key)
     if(!t)return
     this.underwater?.drop(t.d)
+    if(t.islands)this.sectorBytes-=releaseIslands(t)
     t.grass?.dispose()
     this.sectorBytes-=meshBytes(t.base)+meshBytes(t.near)+meshBytes(t.glass)
     this.maskBytes-=t.texture.image.data.byteLength
@@ -973,17 +1066,19 @@ export class View {
     this.friend?.reset()
     this.peerView.reset()
     this.citizens?.reset?.()
+    this.crowd?.fittings?.reset()
     this.teamRig?.dispose()
     this.teamRig=this.teamRequest=null
     for(const entry of this.interiors.values())disposeRoom(entry)
     this.interiors.clear()
     this.ticketSheet?.reset()
     this.stairShade.reset()
+    this.daylight?.reset()
     clearShower(this)
     this.flightFloors=new WeakMap()
     for(const k of [...this.tiles.keys()])this.removeTile(k)
     for(const a of this.people.values())a.dispose()
-    for(const a of this.objects.values()){a.removeFromParent();a.geometry.dispose()}
+    for(const a of this.objects.values())discardPlaced(a)
     this.people.clear();this.objects.clear()
     for(const train of this.trains.values())for(const car of train.cars)car.removeFromParent()
     this.trains.clear()
@@ -1024,9 +1119,11 @@ export class View {
       const glazing=g.glassChanges.get(room.stairs?.id||room.id)
       const wear=visibleWear(g,room)
       const stock=roomStock(room,g.cache,t?.stock)
+      const household=coarse?undefined:householdState(g,room,t?.household,this.quality===0)
+      const bakery=room.workplace?.bakehouse&&bakeState(g,room,t?.bakery,coarse||this.quality===0)
       const dark=switchedOff(g,room),off=!!room.zones&&!poweredFloor(g,room.id)
       const circuits=circuitMask(g,room)
-      if(!t||t.coarse!==coarse||t.shown!==shown||t.glazing!==glazing||t.wear!==wear||t.stock!==stock||t.dark!==dark||t.off!==off||t.circuits!==circuits){
+      if(!t||t.coarse!==coarse||t.shown!==shown||t.glazing!==glazing||t.wear!==wear||t.stock!==stock||t.household!==household||t.bakery!==bakery||t.dark!==dark||t.off!==off||t.circuits!==circuits){
         if(t)disposeRoom(t)
         const motion=room.pockets?[]:null
         const d=room.stairs?.design
@@ -1037,14 +1134,14 @@ export class View {
         const lettering=this.ticketSheet?.lettering(room,
           room.marketRegion?null:this.tiles.get(room.owner)?.d,coarse)
         const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,wear,stock,
-          {dark,outage:off,coarse,circuitMask:circuits,motion,panes,stairRange,shown,...lettering})),this.mat,true)
+          {dark,outage:off,coarse,circuitMask:circuits,motion,panes,stairRange,shown,household,bakery,viewers:true,...lettering})),this.mat,true)
         if(panes?.n){
           const sheets=visibleMesh(geometry(panes.bake()),this.stairMat,false)
           sheets.renderOrder=1
           mesh.add(sheets)
         }
         this.scene.add(mesh)
-        near.set(room,t={mesh,shown,glazing,wear,stock,dark,off,coarse,circuits,motion,stairRange})
+        near.set(room,t={mesh,shown,glazing,wear,stock,household,bakery,dark,off,coarse,circuits,motion,stairRange})
       }
       if(t.motion&&t.frame!==this.count)movePockets(t.motion,t.mesh.geometry.attributes.position.data,g)
       t.seen=g.time;t.frame=this.count
@@ -1052,9 +1149,11 @@ export class View {
     const flight=g.flight
     let active=flight?null:g.room
     const indoor=(room,p,kind='room',height=2.32)=>lights.push({
-      p,y:room.y+height,kind,bounds:room.box,floor:room.y,cold:room.finish?.cold
+      p,y:room.y+height,kind,bounds:room.box,floor:room.y,cold:room.finish?.cold,
+      supply:room.zones?room.id:null,circuit:room.id
     })
     const strips=room=>{
+      if(switchedOff(g,room))return
       for(let i=0;i<room.lamps.length;i++){
         const p=room.lamps[i]
         if(i%3&&dist2(p,g.p)<126)indoor(room,p,'strip',2.64)
@@ -1075,7 +1174,8 @@ export class View {
       for(const i of [index,index-1]){
         if(i<0||i>=s.levels-1)continue
         const floor=i===index?active:flight?this.flightLevel(base,i):g.space.level(base,i)
-        if(floor&&!switchedOff(g,floor))lights.push({...stairLight(s,i),bounds:active.box,floor:s.y+i*s.rise})
+        if(floor&&!switchedOff(g,floor))lights.push({...stairLight(s,i),bounds:active.box,floor:s.y+i*s.rise,
+          supply:floor.zones?floor.id:null,circuit:floor.id})
       }
     }
     show(active)
@@ -1125,7 +1225,19 @@ export class View {
         continue
       }
       t.mesh.visible=t.frame===this.count
-      if(t.mesh.visible)this.pos(room.center,0,t.mesh.position)
+      if(t.mesh.visible){
+        this.pos(room.center,0,t.mesh.position)
+        if(room!==active)this.daylight?.offer(g,active,room)
+      }
+    }
+    // Through the open door, replace the distant proxy with the same
+    // installed fittings the visitor sees after crossing the sill.
+    const entry=!active&&this.daylight?.entrance(g)
+    if(entry){
+      const amount=this.daylight.approachLight
+      for(const light of lights)if(light.kind==='room'&&light.bounds===entry.box&&light.floor===entry.y)
+        light.entryWeight=1-amount
+      fixtureLights(lights,g,entry,amount)
     }
     return active
   }
@@ -1164,6 +1276,10 @@ export class View {
   syncTiles(g,lights){
     const {origin,quality:q,uniforms:u}=this,p=g.p
     const doorReach=selectedQuality(this)===0?34:doorRadius
+    // Rooms and underground platforms occlude much of the terrain.
+    // Let their opaque depth reject covered fragments. Strict comparison
+    // preserves the old winner on ties with a floor slab or a decal.
+    const enclosed=g.room||u.burial?.value>0
     this.openLeaves.length=0
     const held=raidDoors(g,this.heldHouses??=new Set())
     if(held.size)this.makeWarningSign??=()=>visibleMesh(this.signGeometry??=geometry(signBatch()),this.mat,false)
@@ -1184,8 +1300,11 @@ export class View {
       if(t.near)t.near.visible=d2<nearRange[q]**2
       else if(d.detailLayout?.[0]&&d2<nearRange[q]**2)this.detailLate++
       if(!t.group.visible)continue
+      t.floor.renderOrder=enclosed?1:-2
+      t.floor.material.depthFunc=enclosed?THREE.LessDepth:THREE.LessEqualDepth
       syncGlass(t,g)
       syncBreaks(t)
+      if(t.islands)this.sectorBytes+=syncIslands(t,g,p,q===0,equipmentMesh)
       if(d.struck)bendLamps(t,g.time)
       if(d.felled)bendTrees(t,g.time)
       if(d2<35**2)lights.push(...d.lights)
@@ -1200,13 +1319,19 @@ export class View {
           continue
         }
         const mesh=door.mesh||makeDoorMesh(this,t,door)
+        if(f.kind==='home')syncViewerModel(this,t.d,door,distance,g.photo,geometry)
         if(held.size||door.sign)syncWarningSign(door,held,g.seedInt,this.makeWarningSign)
         if(!mesh.parent){
           t.group.add(mesh)
           mesh.matrixWorldNeedsUpdate=true
         }
         mesh.visible=true
-        if(f.porch&&distance<100&&u.day.value<.98&&!g.room)lights.push(f.porch)
+        if(f.porch&&distance<26**2&&u.day.value<.98&&t.near?.visible&&(!g.room||g.room.id===f.id)){
+          // Porticos record the actual glass. Older threshold lights
+          // record a point in front of the bracket to light the wall.
+          door.porch??=f.porch.out?f.porch:{...f.porch,p:add(f.porch.p,f.out,-.312),out:f.out}
+          lights.push(door.porch)
+        }
         if(f.shopLamp&&u.shopPower.value>0&&distance<32**2&&t.near?.visible&&(!g.room||g.room.id===f.id))
           lights.push(f.shopLamp)
         if(f.awning&&this.awnings.limit&&t.near?.visible)this.awnings.offer(f,p)
@@ -1268,6 +1393,7 @@ export class View {
   sync(g,dt){
     const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
     applyWeather(u,g,origin,this.settings)
+    bankRates(g.clock,u.bankRate.value)
     writeWavePhases(g,origin,u.trains.value)
     this.wake.update(g,origin,u,q)
     const deck=!g.flight&&g.space.metro?.(g.p,g.y)
@@ -1283,11 +1409,12 @@ export class View {
     const showers=Math.max(0,u.rain.value-u.snow.value)
     u.shopPower.value=shopPower(g,u.day.value,cover)
     const lines=Math.ceil(showers*[953,2185,3240][q])
-    this.awnings.begin(lines,q)
+    this.awnings.begin(lines,q,u.rain.value>.01||u.wet.value>.42||u.powder.value>.023,this.settings.motion!==false)
     this.particles.geometry.setDrawRange(0,2*(216+lines))
     this.syncSkyline(g.flight||g.pilot?.airborne||onObservationDeck(g),dt)
     u.loadedSectors.value=0
     u.shift.value.set(origin[0]%1024,origin[1]%1024)
+    u.terrainPhase.value.set(origin[0]%8192,origin[1]%8192)
     const lights=this.sources
     lights.length=0
     this.syncTiles(g,lights)
@@ -1302,6 +1429,7 @@ export class View {
         this.pos(state.p,h,root.position)
         actor.pose(state,g.time,dt)
       }
+      surfaceWater(actor,g,state,showers)
       if(n<10&&show&&!state.helm)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
     const rides=this.peerView.sync(this,g,dt,u.soles.value)
@@ -1311,6 +1439,7 @@ export class View {
     this.boatView.sync(this,g)
     const transfer=g.rideBoard,vehicle=g.passenger||transfer?.id
     const passenger=vehicle&&(rides.find(v=>v.source===vehicle)||g.vehicles[vehicle])
+    writeCabin(u,passenger||g.driving&&g.vehicles[g.driving],origin)
     if(g.helm){
       body(this.player,g,g.y,!g.photo?.hide)
     }else if(passenger&&(!isBike(passenger)||hasSidecar(passenger))){
@@ -1342,6 +1471,9 @@ export class View {
     this.debris.sync(g,origin)
     keep.clear()
     const placed=g.renderObjects()
+    wildObjects(g,placed)
+    if(g.postRun)postObjects(g,placed)
+    if(g.trailBoxes)boxObjects(g,placed)
     detailDrops(placed,p)
     if(g.shelter)placed.push(...shelterObjects(g))
     for(const o of placed){
@@ -1350,11 +1482,13 @@ export class View {
       let a=this.objects.get(o.id)
       const crop=o.pear?'pear':o.crop
       const fabric=o.loose&&looseFabric(g,o)
-      if(!a||a.userData.loose!==o.loose||a.userData.dye!==fabric?.color||a.userData.print!==fabric?.pattern||
+      const look=campAppearance(g,o)
+      if(!a||a.userData.campLook!==look||a.userData.loose!==o.loose||a.userData.dye!==fabric?.color||a.userData.print!==fabric?.pattern||
           a.userData.ripe!==o.ripe||a.userData.crop!==crop||a.userData.watered!==o.watered){
-        if(a){a.removeFromParent();a.geometry.dispose()}
+        if(a)discardPlaced(a)
         const drop=o.loose&&looseGeometry(o.loose,this.player.mesh.skeleton,fabric)
-        a=drop?visibleMesh(drop,looseMaterial(o.loose,this)):this.gear.object(o.type)||visibleMesh(objectGeometry(o),this.mat)
+        a=drop?visibleMesh(drop,looseMaterial(o.loose,this)):placedModel(this,o,look)
+        a.userData.campLook=look
         a.userData.ripe=o.ripe;a.userData.loose=o.loose
         a.userData.dye=fabric?.color;a.userData.print=fabric?.pattern
         if(o.type==='cinders')a.add(this.gear.plume.clone())
@@ -1364,7 +1498,9 @@ export class View {
       this.pos(o.p,o.y,a.position)
       a.rotation.y=-Math.atan2(o.u[1],o.u[0])
       if(isLamp(o.type)&&dist2(o.p,p)<58**2)lights.push(lanternSource(g,o))
-      if(o.type==='fire')a.children[0].visible=o.until>g.clock&&dist2(o.p,p)<62**2
+      if(o.type==='fire'&&look!=='ash')a.children[0].visible=dist2(o.p,p)<62**2
+      if(o.type==='fire'&&(o.rack||a.cargo))syncCargo(a,rackMark(g,o),this.makeLid??=data=>visibleMesh(geometry(data),this.mat),rackBatch)
+      if(o.type==='stash')syncCargo(a,cargoMark(g,o),this.makeLid??=data=>visibleMesh(geometry(data),this.mat))
       if(o.type==='cinders'){
         a.children[0].visible=o.lit
         if(o.glow)lights.push({p:o.p,y:o.y+.45,kind:'fire'})
@@ -1372,17 +1508,23 @@ export class View {
       if((o.type==='fire'&&o.until>g.clock)||o.type==='tower')lights.push({...o,y:o.y+(o.type==='fire'?.58:1.26),kind:o.type==='fire'?'fire':'beacon'})
     }
     for(const [id,a] of this.objects)if(!keep.has(id)){
-      a.removeFromParent();a.geometry.dispose();this.objects.delete(id)
+      discardPlaced(a);this.objects.delete(id)
     }
     const room=this.roomDetails(g,lights)
     this.scenery.sync(this,g)
-    this.lamps.write(u,lights,g,origin)
+    this.lamps.write(u,lights,g,origin,room||this.daylight?.entrance(g))
     this.halos.sync(this.tiles,p,origin,this.lamps)
     return room
   }
   camera(g,dt){
+    const sight=this.player?.outfitMaterial?.uniforms?.sightFade
+    if(sight)sight.value=0
+    const priorOrbit=this.orbit
+    this.orbit=null
     this.lensPower=0
+    writeVehicleLamps(this,g)
     if(g.helm&&!g.photo)return helmCamera(this,g)
+    if(g.gunner?.sight&&gunCamera(this,g))return
     if(g.pilot)return aircraftCamera(this,g)
     if(g.flight||g.glasses||g.trainTrip){
       const cab=g.trainTrip?.camera
@@ -1420,7 +1562,7 @@ export class View {
     const fall=g.dead&&this.settings.motion!==false?clamp((g.time-g.deathTime)/1.55):0
     let pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch)+(response?.pitch||0)+(breath?.pitch||0),-1.2,1.27)
     const stair=room?.stairs&&inWell(room.stairs,g.p,.56)
-    let transfer=g.photo?null:g.board
+    let transfer=g.photo?null:g.board||g.rideBoard
     // Leave the tyre line in view through the rebound. Moving on or
     // looking away releases this framing without turning the player's head.
     const released=g.releasedBike
@@ -1442,7 +1584,8 @@ export class View {
     }
     const carMix=transfer?transfer.cam:driving?1:0
     const ride=!g.photo&&driving&&!transfer?g.vehicles[vehicleId]:null
-    const trailer=ride&&towFraming(g,ride)
+    const framed=ride||transfer&&g.vehicles[transfer.id]
+    const trailer=framed&&carMix>0&&!transfer?.pickup?towFraming(g,framed):null
     const towing=trailer?.amount||0
     const pace=ride&&this.settings.motion!==false?clamp(g.speed/39):0
     const movingCamera=ride&&this.settings.motion
@@ -1454,16 +1597,25 @@ export class View {
     if(transfer?.pickup){
       // Stay outside the frame until both feet have cleared the ground.
       const v=g.vehicles[transfer.id]
-      const pan=this.settings.motion===false?0:transfer.side*.895
+      const pan=this.settings.motion===false?0:transfer.side*(transfer.hand?-.733:.895)
       // Follow one continuous arc, including when the bike faces away.
       h=transfer.camYaw+turn(transfer.camYaw,v.yaw+pan)*((pan?transfer.frame:0)+carMix)-pan*carMix
+      // Walking a bike can last beyond a single mount. Keep the rider's
+      // boots and both wheels in view and let them look around a bend.
+      if(transfer.hand)h+=turn(transfer.camYaw,g.camYaw)
       pitch=mix(mix(pitch,.29,pan?transfer.frame:0),.189,carMix)
-    }else if(transfer&&!transfer.exit)h+=turn(h,transfer.camYaw)*(1-carMix)
-    if(ride){
-      if(g.rearView)h=ride.yaw+Math.PI
-      const incline=Math.cos(h-ride.yaw)*(ride.pitch||0)
-      pitch=clamp((g.rearView?.192:pitch)-incline*.69+.019*pace-.062*kick,-.33,.97)
-      if(towing)pitch=mix(pitch,clamp(.219+pitch,.238,.97),towing)
+    }else if(transfer){
+      h=transferYaw(transfer,h)
+      if(transfer.bike&&Number.isFinite(transfer.tilt))
+        pitch=clamp(pitch+transferTilt(transfer,g.pitch)*((transfer.exit?0:1)-carMix),-1.2,1.27)
+    }
+    if(framed&&!transfer?.pickup){
+      const rear=ride&&g.rearView
+      if(rear)h=ride.yaw+Math.PI
+      const incline=Math.cos(h-framed.yaw)*(framed.pitch||0)
+      let angle=clamp((rear?.192:pitch)-incline*.69+.019*pace-.062*kick,-.33,.97)
+      if(towing)angle=mix(angle,clamp(.219+angle,.238,.97),towing)
+      pitch=transfer?mix(pitch,angle,carMix):angle
     }
     const s=facing(h)
     const framing=this.framing??={}
@@ -1472,26 +1624,46 @@ export class View {
     const building=!!g.placement&&g.placement.type!=='board'
     followRoom(framing,room,stair,dt,this.settings.motion&&!g.photo&&!driving,building)
     const placing=g.photo||front||driving||g.focus||g.board||g.dead||g.placement?.type==='board'?0:framing.placing
-    const side=framing.side+(room?0:focus*.135)+placing*(room?.66:1.02)
-    const offset=g.photo?0:g.shoulder*side*(1-carMix)
+    const onShoulder=!front&&!g.photo&&!driving&&(!transfer||transfer.exit)&&!g.talking&&!g.dead&&!g.seat&&
+      !g.swimming&&!g.vault&&!g.placement&&!g.support&&!dropping
+    const span=onShoulder?clamp((3.38-framing.length)/1.42)*clamp(this.cam.aspect/1.46,.58,1):0
+    const shift=span*Math.max(0,.277*Math.min(framing.length,2.18)-framing.side)
+    const side=framing.side+(room?0:focus*.135)+placing*(room?.66:1.02)+shift*(1-focus)
+    // Look past the aiming shields. Shorten this offset along with the
+    // ordinary camera boom when a wall or a hangar bay is behind the car.
+    // Carry the vehicle's framing through the approach. Dropping a long
+    // coach's extra boom on the first exit frame cuts metres off the view.
+    const gunBoom=framed?.mount&&!g.rearView&&!framed.tumble&&!g.cockpit?carMix:0
+    const offset=g.photo?0:g.shoulder*side*(1-carMix)+gunBoom*.93
     pitch+=placing*clamp(.232-.28*pitch,0,.32)
     const framingLift=this.settings.motion===false?0:transfer?.frame||0
     const seated=g.seat?.weight||0
-    const onFoot=mix(g.crouch?.91:1.23+.19*focus,g.crouch?1.072:1.569,front)
-    const carPlan=transfer?.bike?coachPlan(g.vehicles[transfer.id]):ride&&coachPlan(ride)
-    const roof=ride?carPlan.payload.top:0
+    const sit=seated&&!g.photo?seatDrop(g.seat.seat,g.y)*seated:0
+    const service=walking&&this.settings.motion!==false?this.player.service:null
+    const kneel=service?.drop||0
+    const onFoot=mix(g.crouch?.91:1.23+.19*focus,(g.crouch?1.072:1.569)-Math.min(kneel,g.crouch?.266:.763),front)
+    const carPlan=framed&&coachPlan(framed)
+    const roof=framed?carPlan.payload.top:0
     const riding=carPlan?.cycle
-    const liftCar=riding?carMix*(carPlan.seat-.984+(ride?.ride||0)*.74):ride?.tumble ? .194 : ride?Math.max(-.13,ride.ride||0)*.73+Math.max(roof-1.69,roof>=1.7?.319:.071):0
+    const liftCar=carMix*(riding?carPlan.seat-.984+(framed.ride||0)*.74:framed?.tumble ? .194 :
+      framed?Math.max(-.13,framed.ride||0)*.73+Math.max(roof-1.69,roof>=1.7?.319:.071):0)
     const lower=framingLift?framingLift*(.411+.169*transfer.bend*(1-transfer.rise)):0
-    const y=g.y+mix(onFoot,1.56+.068*towing,carMix)-lower-.363*follow-.69*fall-.337*seated+liftCar+.13*pace
+    const floor=transfer&&!transfer.pickup&&framed?mix(transfer.y,framed.y,carMix):g.y
+    const y=floor+mix(onFoot,1.56+.068*towing,carMix)+gunBoom*.27-lower-.363*follow-.69*fall-sit+liftCar+.13*pace
     const smoothY=this.lastHeight=g.photo?g.photo.base+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
-    const extra=ride?Math.max(0,carPlan.L-4.55)*.72:0
-    const normalLength=mix(framing.length+(room?0:.72*lift),riding?4.19+pace*.837+(carPlan.L-2)*.24:6.22+extra+5.468*towing+pace*1.47,carMix)
-    const liftDistance=framingLift?3.55+.33*Math.max(0,carPlan.L-2.036):3.55
+    // Keep the troop canopy and rear wheels above the instruments. Cast
+    // the extended boom as usual so walls can still push the camera in.
+    const fleet=framed?.military?Math.max(0,roof-1.72)*1.82:0
+    const extra=framed?Math.max(0,carPlan.L-4.55)*.72+fleet:0
+    const footLength=framing.length+(room?0:.72*lift)
+    const normalLength=mix(footLength,riding?4.19+pace*.837+(carPlan.L-2)*.24:6.22+extra+5.468*towing+pace*1.47,carMix)
+    const liftDistance=framingLift?(transfer.hand?3.993:3.55)+.33*Math.max(0,carPlan.L-2.036):3.55
     const length=g.photo?g.photo.distance:mix(normalLength,liftDistance,framingLift)
-    let reach=length*(1-.53*focus)
+    const arm=length*(1-.53*focus)
+    let reach=arm
     let high=Math.sin(pitch)*reach
     let center=transfer?.target||trailer?.focus||g.p
+    if(transfer?.target&&trailer)center=add(center,sub(trailer.focus,framed.p),carMix)
     if(follow)center=lerp(center,dropping.p,follow*.587)
     const target=g.photo?.center||(!seated?center:g.seat.seat.stand?
       lerp(g.p,add(g.seat.seat.p,g.seat.seat.front,.105),seated):
@@ -1507,6 +1679,9 @@ export class View {
       const ignore=vehicleId||transfer?.id||(follow?dropping.id:undefined)
       const trim=driving||room||front?1:shopCamera(g.space,center,smoothY,desired,high)
       let bound=Math.min(trim,g.space.cast(center,smoothY,desired,smoothY+high,.21,ignore,false,false,trailer?.t.id))
+      if(transfer?.exit&&framed&&!transfer.pickup&&!dropping&&transfer.elapsed>0&&reach*bound>.21)
+        bound=exitClearance(g,transfer,framed,trailer,bound,{reach,previous:this.camDistance,dt,shop:trim<1,
+          smoothY,footY:transfer.y+onFoot,footLength,offset,footSide:g.shoulder*side,pitch})
       if(!driving)for(const {f} of this.openLeaves)bound=porchCamera(f,center,smoothY,desired,high,bound)
       if(g.support||g.vault?.support)bound=roofCamera(g,center,smoothY,desired,high,bound)
       if(g.swimming)bound=riverCamera(g.space,center,smoothY,desired,high,bound)
@@ -1517,26 +1692,78 @@ export class View {
       if(high>0){
         if(room)reach=Math.min(reach,((stair?g.y:room.y)+2.71-smoothY)/Math.sin(pitch))
         const floor=g.space.publicFloor(center,g.y)
-        if(floor&&floor.kind!=='viaduct'&&floor.kind!=='roof'&&floor.kind!=='observation')reach=Math.min(reach,(floor.y+3.06-smoothY)/Math.sin(pitch))
+        if(floor&&floor.kind!=='viaduct'&&floor.kind!=='roof'&&floor.kind!=='observation'){
+          const ceiling=ride?.military&&floor.kind==='metro'?floor.clearance-.43:3.06
+          reach=Math.min(reach,(floor.y+ceiling-smoothY)/Math.sin(pitch))
+        }
       }
       reach=Math.max(.036,reach)
     }
+    if(room&&onShoulder&&!transfer&&!g.focus&&!g.interaction){
+      this.orbit=priorOrbit||{}
+      reach=roomReach(g.space,this.orbit,room,{center,smoothY,desired,high,arm,h,pitch,offset},reach,this.camDistance,dt)
+    }
     this.camDistance=g.photo?reach:Math.min(reach,decay(this.camDistance,reach,9,dt))
     const k=this.camDistance/length/(1-.53*focus)*(1-front)
-    const loc=walking?target:lerp(g.photo?.center||center,desired,k)
+    let loc=walking?target:lerp(g.photo?.center||center,desired,k)
+    // Let the eye follow the small shift onto the rear knee. Leave yaw,
+    // pitch and FOV to the player and check headroom on every live frame.
+    if(service?.back||this.serviceBack){
+      const d=this.serviceBack=service?decay(this.serviceBack||0,service.back||0,22,dt):0
+      if(service?.back)this.serviceYaw=service.mark.yaw
+      if(d>.001){
+        const eye=add(target,facing(this.serviceYaw),-d)
+        let limit=g.space.cast(target,smoothY,eye,smoothY,.089)
+        for(const {f} of this.openLeaves)limit=porchCamera(f,target,smoothY,eye,smoothY,limit)
+        loc=lerp(target,eye,limit)
+      }else if(!service?.back)this.serviceBack=0
+    }
+    const bob=!g.photo&&!g.holdingBreath&&this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
+    const cam=this.cam
+    let eye=smoothY+high*k+bob*(1-.714*front)
+    if(onShoulder&&room&&this.camDistance<2.31){
+      const lift=headroom(this.camDistance,pitch,this.settings.fov,g.crouch)*(1-focus)*(1-carMix)
+      const raised=Math.min(eye+lift,(stair?g.y:room.y)+2.71)
+      if(raised>eye+.001){
+        let pass=g.space.cast(center,smoothY,loc,raised,.21)
+        for(const {f} of this.openLeaves)pass=porchCamera(f,center,smoothY,loc,raised-smoothY,pass)
+        pass=stairCamera(room.stairs,center,smoothY,loc,raised-smoothY,g.y,pass)
+        // The upper part of the door frame can be slightly proud of
+        // the jamb. Stop on its near side without feeding that small
+        // correction back into the boom on the next frame.
+        if(pass>=.97){
+          if(pass<1)loc=lerp(center,loc,pass)
+          eye=mix(smoothY,raised,pass)
+        }
+      }
+    }
+    let distance=this.camDistance
+    if(this.orbit&&g.space.each){
+      // Ease away from a grazing rail at the ordinary boom speed,
+      // keeping the final lens correction independent of headroom.
+      const last=this.orbit.distance
+      const end=this.orbit.active&&last<distance&&dt>=0&&dt<=.1?
+        Math.min(1,decay(last,reach,9,dt)/distance):1
+      const pass=lensClearance(g.space,center,smoothY,loc,eye,cam,this.settings.fov,end)
+      if(pass<1){
+        distance*=pass
+        loc=lerp(center,loc,pass)
+        eye=mix(smoothY,eye,pass)
+      }
+    }
+    if(sight&&this.orbit)sight.value=settleSight(this.orbit,this.player,g,distance,dt)
     let hiddenDoors
     for(const door of this.openLeaves)if(doorInView(door,g.p,loc)){
       door.mesh.visible=false
       hiddenDoors??=new Set()
       hiddenDoors.add(door.f)
     }
-    const bob=!g.photo&&!g.holdingBreath&&this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
-    const cam=this.cam
-    this.pos(loc,smoothY+high*k+bob*(1-.714*front),cam.position)
+    this.pos(loc,eye,cam.position)
     const roll=movingCamera?clamp((ride.corner||0)*.00181,-.028,.028)+.045*kick*Math.sign(impact?.z||1):0
     // Converge on the actual preview, including when a wall shortens
     // the shoulder offset. Never change the survivor's stored heading.
-    const converge=placing?placing*Math.atan2(offset*k,campDistance+this.camDistance*Math.cos(pitch)):0
+    const converge=placing?placing*Math.atan2(offset*k,campDistance+this.camDistance*Math.cos(pitch)):
+      gunBoom?Math.atan2(offset*k,31+this.camDistance*Math.cos(pitch)):0
     cam.rotation.set(-pitch,-h+converge,(response?.roll||0)+roll,'YXZ')
     if(this.settings.motion){contactKick(g,cam);blastKick(g,cam)}
     const angle=this.settings.fov
@@ -1574,28 +1801,12 @@ export class View {
       loc[0]=cam.position.x+this.origin[0];loc[1]=cam.position.z+this.origin[1]
     }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
-    this.player.root.visible=!g.talking&&!g.photo?.hide&&this.camDistance*(1-front)>(g.equip.gun&&g.focus?.632:.8)
-    if(!g.talking&&!g.photo&&this.friend?.root.visible&&!g.partner?.ride){
-      const r=this.friend.root.position
-      const gap=Math.hypot(cam.position.x-r.x,cam.position.z-r.z)
-      if(gap<.586&&cam.position.y<r.y+2.04)this.friend.root.visible=false
-    }
+    this.player.root.visible=!g.talking&&!g.photo?.hide&&
+      (distance*(1-front)>(g.equip.gun&&g.focus?.632:.8)||!!this.orbit?.leaving)
     this.uniforms.lampOrigin.value.copy(cam.position)
     const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
     g.aim={p:loc,y:cam.position.y,hiddenDoors,axis:axis.toArray(),fov:cam.fov,aspect:cam.aspect}
     this.uniforms.lightOn.value=g.torch&&!g.driving&&!g.photo?.hide?1:0
-    const vehicle=g.vehicles[g.driving],beams=this.uniforms.beams.value
-    beams.w=0
-    const rear=this.uniforms.rearLamps.value
-    rear.set(0,0,0,0)
-    if(vehicle){
-      lampPower(vehicle,g.time,rear,!flashesAllowed(this.settings))
-      const plan=coachPlan(vehicle)
-      const reach=plan.F+.135,y=plan.cycle?plan.barY-.112:plan.nose-.145
-      beams.set(vehicle.p[0]-this.origin[0]+reach*vehicle.u[0],vehicle.y+(vehicle.ride||0)+y+reach*vehicle.pitch,
-        vehicle.p[1]-this.origin[1]+reach*vehicle.u[1],vehicle.headlights?(vehicle.highBeam?2:1):0)
-      this.uniforms.beamDirection.value.set(vehicle.u[0],Math.tan(vehicle.pitch)-(vehicle.highBeam?.018:.057),vehicle.u[1]).normalize()
-    }
     this.particles.visible=(this.uniforms.burial?.value??0)<.36&&(!room||this.uniforms.rain.value-this.uniforms.snow.value>.033)
   }
   atmosphere(g){
@@ -1606,12 +1817,19 @@ export class View {
       this.screen.sunScreen.value.set(sun.x*.5+.5,sun.y*.5+.5)
     }
     this.screen.sunFacing.value=visibility
-    this.screen.lensPower.value=this.eyeView.scoped?this.lensPower:0
+    this.screen.lensPower.value=this.lensPower<0||this.eyeView.scoped?this.lensPower:0
     this.screen.boost.value=this.settings.brightness
     this.screen.damage.value=flashesAllowed(this.settings)?g.damage||0:0
     this.screen.lowLife.value=clamp(1-g.health/39)
   }
-  drawMirror(g){
+  drawLocalDepth(camera){
+    const {gl,scene}=this
+    gl.setRenderTarget(this.roomDepth)
+    scene.overrideMaterial=this.depthMat
+    try{gl.render(scene,camera)}
+    finally{scene.overrideMaterial=null}
+  }
+  drawMirror(g,dt){
     const {gl,cam,uniforms:u,origin}=this
     this.mirrorCalls=this.mirrorTriangles=0
     const enabled=this.quality===2&&!g.room&&!g.flight&&!u.burial?.value&&!u.immersion?.value.x
@@ -1624,17 +1842,30 @@ export class View {
     // Photograph every frame, then discard the still camera's view.
     const c=this.refCam,stats=gl.info.render
     const level=g.helm?.waterY??mirrorDatum(g.space,g.p,u.wet.value),sailing=!!g.helm
-    if(!g.photo&&u.mirrorOn.value&&this.lastMirror===this.count-1&&
+    const age=this.lastMirror==null?0:this.count-this.lastMirror,elapsed=(this.mirrorSeconds||0)+dt
+    const flash=u.flash?.value||0
+    // One extra reuse only on stable land views. Refresh on lightning
+    // boundaries and fast changes. Allow one reuse on the slow tail.
+    const extend=age===2&&!flash&&!sailing&&elapsed<=.035&&!g.driving&&!g.pilot
+    // Two 120 Hz frames or one 60 Hz frame of smooth road motion. Keep
+    // the projection tied to its original capture, even across a bump.
+    const road=g.driving&&!g.cockpit&&!g.rearView&&!g.gunner&&!g.board&&!sailing&&!g.pilot&&!flash&&u.wet.value>0
+    if(!g.photo&&u.mirrorOn.value&&!!flash===!!this.mirrorFlash&&
+      Math.abs(flash-this.mirrorFlash)<.1&&
       this.mirrorX===origin[0]&&this.mirrorZ===origin[1]&&
-      this.mirrorSailing===sailing&&reusableMirror(c,cam,level)){
+      this.mirrorSailing===sailing&&((age===1||extend)&&reusableMirror(c,cam,level,extend)||
+      road&&this.mirrorRoad===g.driving&&age>=1&&age<=2&&elapsed<=.021&&forwardMirror(c,cam,level))){
+      this.mirrorSeconds=elapsed
       this.mirrorPass='reused'
       return
     }
-    this.mirrorSailing=sailing
+    this.mirrorFlash=flash;this.mirrorSeconds=0
+    this.mirrorSailing=sailing;this.mirrorRoad=road?g.driving:null
     mirrorCamera(c,cam,level,sailing)
     u.mirrorPV.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
     const calls=stats.calls,triangles=stats.triangles
-    gl.setRenderTarget(this.reflect);gl.render(this.scene,c)
+    gl.setRenderTarget(this.reflect)
+    this.crowd.drawSecondary(this,c,g.photo)
     this.mirrorPass='drawn'
     this.mirrorCalls=stats.calls-calls
     this.mirrorTriangles=stats.triangles-triangles
@@ -1644,16 +1875,26 @@ export class View {
   }
   draw(g,dt){
     if(this.lastQ!==this.settings.quality)this.resize()
-    const gl=this.gl,cam=this.cam,u=this.uniforms,q=this.sceneQuality(g)
+    const q=this.sceneQuality(g)
     if(q!==this.quality)this.applyQuality(q)
-    this.count++;gl.info.reset()
+    this.count++;this.gl.info.reset()
     const room=this.sync(g,dt)
     this.stairShade.sync(room,this.interiors,this.origin,q)
     this.camera(g,dt)
+    const glass=viewerCamera(this,g,doorInView)
+    if(!glass)return this.drawScene(g,dt,q,room)
+    try{this.drawScene(g,dt,q,room)}
+    finally{restoreCamera(this,glass)}
+  }
+  drawScene(g,dt,q,room){
+    const {gl,cam,uniforms:u}=this
+    if(this.friend)clearSight(this,g,this.friend,g.partner?.ride||g.partner?.board)
+    if(this.teamRig)clearSight(this,g,this.teamRig)
     this.underwater?.update(this,g)
     this.bowSpray?.update(this,g)
     this.crowd.sync(this,g)
     this.eyeView.sync(this,g,dt)
+    if(this.lensPower<0)this.player.root.visible=false
     this.cockpit.sync(this,g)
     this.gear.sync(this,g)
     this.props.update(this,g)
@@ -1670,47 +1911,53 @@ export class View {
       const l=this.lightCam
       placeSun(l,anchor,this.origin,u.sun.value,this.depth.width)
       u.lightMatrix.value.multiplyMatrices(l.projectionMatrix,l.matrixWorldInverse)
-      this.scene.overrideMaterial=this.depthMat
       gl.setRenderTarget(this.depth)
+      this.scene.overrideMaterial=this.depthMat
       const before=gl.info.render.triangles
-      gl.render(this.scene,l)
+      try{this.crowd.drawSecondary(this,l,g.photo)}
+      finally{this.scene.overrideMaterial=null}
       this.sunTriangles=gl.info.render.triangles-before
       u.shadowDepth.value=this.depth.depthTexture
-      this.scene.overrideMaterial=null
     }
     u.roomLamp.value.w=0
-    const unit=unitAt(room,g.p)
-    if(room?.center&&room.fittings&&(unit?poweredFloor(g,room.id)&&!g.unlit?.[unit.unit]:!switchedOff(g,room))){
-      const l=this.roomLight,b=room.box
-      this.pos(unit?.p||room.primary?.p||room.center,room.y+2.33,l.position)
-      u.roomLamp.value.set(l.position.x,l.position.y,l.position.z,room.finish?.cold?2:1)
+    // Preview only the diffuse return and partition mask from outside.
+    // The depth target stays available for headlights until we enter.
+    const lit=room||(!u.beams.value.w&&!u.burial?.value&&this.daylight?.entrance(g))
+    const unit=unitAt(lit,g.p)
+    let primary
+    if(lit?.center&&lit.fittings&&(unit?poweredFloor(g,lit.id)&&!g.unlit?.[unit.unit]:!switchedOff(g,lit))){
+      const l=this.roomLight,b=lit.box
+      // A subdivided flat's living-room rose is often off-centre.
+      // Place the origin just below the emitting face of the fitting.
+      const ceiling=lit.stairs?.ceiling||2.92
+      const h=unit?ceiling-.219:lit.primary?lit.primary.h-.103:2.33
+      primary=unit?.living||unit?.p||lit.primary?.p||lit.center
+      this.pos(primary,lit.y+h,l.position)
+      l.userData.roomFloor=lit.y
+      u.roomSpan.value.set(lit.y,ceiling,room?1:this.daylight.approachLight,room&&q>0?1:0)
+      u.roomLamp.value.set(l.position.x,l.position.y,l.position.z,lit.finish?.cold?2:1)
       u.roomExtent.value.set(b[0]-this.origin[0],b[1]-this.origin[1],b[2]-this.origin[0],b[3]-this.origin[1])
-      if(q>0){
+      if(room&&q>0){
         l.updateMatrixWorld()
         u.roomMatrix.value.multiplyMatrices(l.projectionMatrix,l.matrixWorldInverse)
-        this.scene.overrideMaterial=this.depthMat
         const before=gl.info.render.triangles
-        gl.setRenderTarget(this.roomDepth);gl.render(this.scene,l)
+        this.drawLocalDepth(l)
         this.roomTriangles=gl.info.render.triangles-before
         u.roomDepth.value=this.roomDepth.depthTexture
-        this.scene.overrideMaterial=null
       }
     }
+    this.daylight?.sync(room,g,this.origin,u.burial?.value>0,this.lamps.slots,primary)
     // No cabin and interior light cast at the same time. Reuse the
     // local shadow map for headlamps without adding a depth target.
     if(q>0&&u.beams.value.w>0&&!u.roomLamp.value.w){
-      const l=this.beamCam,b=u.beams.value
-      l.position.set(b.x,b.y,b.z)
-      l.lookAt(l.position.clone().add(u.beamDirection.value))
-      l.updateMatrixWorld()
+      const l=this.beamCam
+      placeBeamCamera(l,u)
       u.roomMatrix.value.multiplyMatrices(l.projectionMatrix,l.matrixWorldInverse)
-      this.scene.overrideMaterial=this.depthMat
-      gl.setRenderTarget(this.roomDepth);gl.render(this.scene,l)
+      this.drawLocalDepth(l)
       u.roomDepth.value=this.roomDepth.depthTexture
-      this.scene.overrideMaterial=null
     }
     u.reveal.value.z=u.inWater.value=0
-    this.drawMirror(g)
+    this.drawMirror(g,dt)
     this.eyeView.hideBody(this)
     this.cockpit.sit(this,g)
     // Reuse the same reduced-resolution silhouette and depth for crowd
@@ -1731,9 +1978,14 @@ export class View {
     this.crowd.colourPass()
     gl.setRenderTarget(this.frame)
     if(g.placement?.plan?.p&&!g.photo){
-      const preview=this.campPreview??=new CampPreview(this.scene,plan=>
-        this.gear.object(plan.type)||new THREE.Mesh(objectGeometry(plan),this.mat))
-      preview.show(this,g.placement.plan)
+      const preview=this.campPreview??=new CampPreview(this.scene,(plan,look,mark)=>{
+        const sample=placedModel(this,plan,look)
+        if(mark)syncCargo(sample,mark,data=>new THREE.Mesh(geometry(data),this.mat))
+        return sample
+      })
+      const plan=g.placement.plan
+      const look=plan.kit==='coldFire'?'ash':plan.from&&campAppearance(g,plan.from)
+      preview.show(this,plan,look,cargoMark(g,plan.from))
       try{gl.render(this.scene,cam)}finally{preview.hide()}
     }else gl.render(this.scene,cam)
     this.eyeView.draw(gl)

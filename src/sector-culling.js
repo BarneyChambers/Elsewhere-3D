@@ -69,7 +69,7 @@ function updateCut(slot,source,bounds,planes,owner,step=blockIndices,limit=sourc
     if(keep)count+=Math.min(step,indices.length-i*step)
   }
   slot.count=count
-  if(!changed||!count||count>=limit)return
+  if(!changed||!count||count>=limit)return 0
   const capacity=slot.part?.index.count||0
   if(count>capacity){
     releasePart(slot,owner)
@@ -98,6 +98,7 @@ function updateCut(slot,source,bounds,planes,owner,step=blockIndices,limit=sourc
   index.addUpdateRange(0,n)
   index.needsUpdate=true
   part.setDrawRange(0,n)
+  return count>capacity?index.count:n
 }
 
 function sameSurvey(previous,current){
@@ -121,6 +122,9 @@ class SectorCuts{
     // Reserve the local lamp/beam path for RoomShadow. Do not evict the
     // sun's index when a car turns its headlights on.
     this.active=this.layer===1||this.layer===4||this.layer===2&&camera.isOrthographicCamera
+    // Check up to four times as many block tables when a pass skips
+    // most of the source. Bound index uploads separately from the scan.
+    this.scan=196608*4
     this.budget=196608
     // The sun changes slowly. In a moving view, only upload a replacement
     // if it can eliminate a substantial fraction of a sector.
@@ -204,8 +208,8 @@ class SectorCuts{
     if(!slot||!reusable(slot.planes,planes,source.boundingBox)){
       // A turn can uncover many sectors at once. Fall back to the complete
       // source until we can afford a replacement, never a stale view.
-      if(this.budget<=0)return true
-      this.budget-=source.index.count
+      if(this.budget<=0||this.scan<=0)return true
+      this.scan-=source.index.count
       if(!slot){
         slot=batch.cuts[this.layer]={planes:new Float64Array(24),selected:new Uint8Array(batch.bounds.length/6)}
         if(!batch.owner){
@@ -217,7 +221,7 @@ class SectorCuts{
           })
         }
       }
-      updateCut(slot,source,batch.bounds,planes,this)
+      this.budget-=updateCut(slot,source,batch.bounds,planes,this)
     }
     if(!slot.count)return false
     if(slot.count>=source.index.count*this.fullFraction)return true
@@ -270,7 +274,16 @@ export function installSectorCulling(scene,tiles,scenery,lamp,roomExtent){
     mesh.visible=false
     hidden.push(mesh)
   }
+  function restorePass(){
+    if(local)room.end()
+    cuts.end()
+    for(const mesh of hidden)mesh.visible=true
+    hidden.length=0
+  }
   scene.onBeforeRender=(_renderer,_scene,camera)=>{
+    // A failed draw can skip Three's onAfterRender. Never cull the next
+    // camera against a previous camera's temporary index or visibility.
+    if(hidden.length||cuts.restore.length||room.restore.length)restorePass()
     local=room.begin(camera)
     mask=camera.layers.mask
     if(!(mask&7))return
@@ -297,11 +310,6 @@ export function installSectorCulling(scene,tiles,scenery,lamp,roomExtent){
       test(t.base,p,!t.d.breakage);test(t.near,p,!t.d.breakage)
     }
   }
-  scene.onAfterRender=()=>{
-    if(local)room.end()
-    cuts.end()
-    for(const mesh of hidden)mesh.visible=true
-    hidden.length=0
-  }
+  scene.onAfterRender=cuts.restorePass=restorePass
   return cuts
 }

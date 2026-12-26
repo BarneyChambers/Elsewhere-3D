@@ -206,3 +206,26 @@ test('twenty pursuers can turn a landing and return through the same open door',
   assert(g.enemies.every(z=>z.floorY===undefined&&!z.flight))
 })
 
+
+test('an upstairs report keeps its own entrance and flight when the survivor is outside',()=>{
+  const {g,base,s}=create()
+  enter(g,s,1)
+  const source=g.p.slice(),y=g.y
+  const door=g.space.nearby(base.door,'doors',.12)[0]
+  g.space.open.add(door.id);g.navVersion++
+  const z=Object.assign(infected('heard',add(door.p,door.out,1.45),g.seedInt),
+    {dormant:true,sight:0,pace:3,pursuit:3,yaw:heading(sub(source,door.p))})
+  g.enemies=[z];g.clock=720;g.volume=0;g.horde.cooldown=20
+  g.p=add(door.p,door.out,48);g.y=s.y;g.room=null
+  g.horde.hear(source,92,1,false,y)
+  let climbing=false,reached=false
+  for(let i=0;i<360;i++){
+    g.time+=1/30;g.horde.update(1/30)
+    assert.ok(!z.see)
+    assert.deepEqual(z.memory,source)
+    assert.equal(z.memoryY,y)
+    if(z.flight)climbing=true
+    if(!z.flight&&Math.abs(z.floorY-y)<.2&&dist(z.p,source)<1.5){reached=true;break}
+  }
+  assert.ok(climbing&&reached)
+})

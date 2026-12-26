@@ -15,7 +15,7 @@ export function experimentHTML(game){
   const times=[['Dawn',Math.round(sunrise)],['Noon',720],['Sunset',Math.round(sunset)],['Midnight',0]]
   const options=['Auto',...skies]
   return `<div class="skyTools">
-    <button class="button" id="skyToggle" aria-controls="skyForm" aria-expanded="false">${icon('clear',19)}<span>Time &amp; weather</span></button>
+    <button class="button" id="skyToggle" aria-label="Time and weather" aria-controls="skyForm" aria-expanded="false">${icon('clear',19)}<span>Time &amp; weather</span></button>
     <section id="skyForm" class="skyForm" aria-label="Time and weather" hidden>
       <div class="split"><output id="lightReading" for="sunClock"></output><button class="square" id="skyReset" aria-label="Restore live lighting" title="Restore live lighting">${icon('back',18)}</button></div>
       <div class="skyOptions">
@@ -55,8 +55,20 @@ export class SkyControls{
     this.photo.change()
   }
   show(on){
+    if(on)this.photo.desk?.show(false)
     this.panel.hidden=!on
     this.toggle.setAttribute('aria-expanded',String(on))
+  }
+  preview(){
+    const scene=this.photo.scene
+    return {rate:this.rate?.value,edit:Object.hasOwn(scene,'climateControl')?
+      {minute:scene.clock%1440,sky:scene.climateControl.sky||'Auto'}:null}
+  }
+  restore({edit,rate}){
+    restoreLight(this.photo.scene)
+    if(edit)setWeather(this.photo.scene,edit)
+    if(this.rate)this.rate.value=rate
+    this.sync()
   }
   dismiss(){
     if(this.panel.hidden)return false

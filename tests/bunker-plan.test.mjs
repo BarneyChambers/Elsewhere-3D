@@ -6,7 +6,8 @@ import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 import {FieldMap} from '../src/map.js'
 import {bindFloor,bunkerPlan} from '../src/bunker-plan.js'
-import {metroLocation,metroPlan} from '../src/minimap.js'
+import {drawLiftGuide,liftGuides,metroLocation,metroPlan} from '../src/minimap.js'
+import {mazePoint,mazeRoute} from '../src/military-maze-plan.js'
 import {branchFrame} from '../src/underworld-branch.js'
 import {buildingVisits} from '../src/venues/visits.js'
 
@@ -163,6 +164,69 @@ test('the surface and bunker remember independent camera positions and expose on
   assert.deepEqual(map.center,[-1132,395])
   assert.equal(map.zoom,.91)
   assert.equal(nodes.mapStep.value,'100')
+  map.floorView=binding
+  map.leave(null)
+  app.data=map.returning()
   binding.dispose()
   assert.equal(nodes.viewFloor.onclick,null)
+  const back=app.map=new FieldMap(app)
+  back.draw=()=>{}
+  const restored=bindFloor(back,canvas,app.data.mapView.floor)
+  assert.equal(back.onFloor,false)
+  assert.deepEqual(back.center,[-1132,395])
+  assert.equal(back.zoom,.91)
+  nodes.viewFloor.onclick()
+  assert.deepEqual(back.center,back.bunker.centre)
+  assert.equal(back.zoom,1)
+  assert.equal(nodes.mapStep.value,'5')
+  assert.doesNotMatch(attributes['aria-keyshortcuts'],/Enter|Delete/)
+  nodes.viewSurface.onclick()
+  assert.equal(nodes.mapStep.value,'100')
+  assert.equal(attributes['aria-keyshortcuts'],'Enter Home Delete')
+  restored.dispose()
+})
+
+test('the Command floor tracks painted grid squares and searched rooms without revealing the concealed cache',()=>{
+  const d=new Land(new World('Halcyon')).generate(-170,-90,0,'survival','full',67)
+  const space=new Space()
+  space.add(d)
+  const {maze,branch}=d.underground.find(f=>f.maze)
+  const g={space,p:maze.p,y:maze.y,cache:{},camYaw:0}
+  const atLift=bunkerPlan(g)
+  assert.equal(atLift.here.label,'B-40 · K-02')
+  assert.equal(atLift.width,maze.cols*maze.step)
+  assert.equal(atLift.height,maze.rows*maze.step)
+  assert.notEqual(atLift.width,atLift.height)
+  assert.equal(atLift.here.depth,40)
+  assert.equal(atLift.here.room,'Lift')
+  assert.deepEqual(names(atLift),['Lift','Clinic','Generator','Quartermaster','Vault'])
+  assert.equal(atLift.rooms.at(-1).state,'0/2')
+  const map=new FieldMap({game:g})
+  assert.equal(map.title,'B-40 bunker')
+  assert.match(map.html(),/Show lift route/)
+  assert.ok(map.html().includes(maze.layout+' · '+(maze.rooms.length+maze.suites.length)+' rooms'))
+  assert.doesNotMatch(map.html(),/secret|concealed|below rail/i)
+  assert.ok(atLift.plan.walls.length&&atLift.plan.walls.every(w=>w.branch===branch&&w.h>=3.9))
+  for(const room of [...maze.suites,...maze.halls]){
+    g.p=mazePoint(maze,room.cells.at(-1))
+    assert.equal(metroLocation(g).room,room.name)
+  }
+  g.p=mazePoint(maze,maze.vault)
+  g.cache[branch+'/vault/reserve/arsenal']={}
+  g.cache[branch+'/secret/reserve/relic']={}
+  const atVault=bunkerPlan(g)
+  assert.equal(atVault.here.room,'Vault')
+  assert.equal(atVault.rooms.at(-1).state,'1/2')
+  assert.deepEqual(atVault.rooms.slice(0,-1),atLift.rooms.slice(0,-1))
+  assert.equal(liftGuides.has(maze),false)
+  // Plot exactly the sequence of blue arrows, including the final lift.
+  const steps=[],canvas={save(){},beginPath(){},moveTo(...p){steps.push(p)},lineTo(...p){steps.push(p)},
+    stroke(){},setLineDash(){},restore(){}}
+  drawLiftGuide(canvas,maze,atVault.here.cell,p=>p)
+  assert.deepEqual(steps,mazeRoute(maze,maze.vault,maze.entry).map(i=>mazePoint(maze,i)))
+  g.p=mazePoint(maze,maze.cells.indexOf(0))
+  assert.equal(bunkerPlan(g),undefined)
+  g.p=maze.p
+  g.y=space.height(g.p)
+  assert.equal(bunkerPlan(g),undefined)
 })

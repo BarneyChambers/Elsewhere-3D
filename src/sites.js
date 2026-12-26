@@ -1,3 +1,4 @@
+import {militarySite} from './military-site.js'
 import {harbourLight} from './harbour-light.js'
 import {fieldHarvest} from './stock/gathering.js'
 import {fieldCode} from './furrows.js'
@@ -15,10 +16,10 @@ import {fountain} from './fountains.js'
 import {waterfall} from './falls.js'
 import {terminal} from './terminus.js'
 import {T} from './mesh.js'
-import {at,add,sub,dir,dist,dist2,unit,normal,scale,clamp,hash,random,TAU,centroid,rect,inside,inShape,segments,segDist2,width,water,street,lane,basis,pad,centerBox,lerp} from './geo.js'
+import {at,add,sub,dir,dist,dist2,unit,normal,scale,clamp,hash,random,TAU,centroid,rect,inside,inShape,segDist2,width,water,street,lane,basis,pad,centerBox,lerp} from './geo.js'
 import {tree,bush,rock,cropSpace,onApron} from './flora.js'
 import {streetFixtures} from './street-fixtures.js'
-import {align,lamp,bench,stop,crate,barrier,placeCar} from './streets.js'
+import {align,lamp,bench,stop,crate,placeCar} from './streets.js'
 
 export function tower(m,p,y,h,u=[1,0],radio=false){
   const q=basis(p,u),count=radio?10:23
@@ -186,17 +187,7 @@ export function siteFeature(tile,f){
   const t=f.tags,m=tile.base,id=f.id
   if(f.kind==='line'||f.p.length<3)return
   const p=centroid(f.p),u=unit(sub(f.p[1],f.p[0])),r=random(hash(id,tile.seed))
-  if(t.landuse==='military'){
-    const ring={...f,p:[...f.p,f.p[0]]}
-    segments(ring,pad(tile.box,6),(a,b,u,v,s,e)=>{
-      for(let k=Math.ceil(s/6)*6;k<e;k+=6){
-        const x=add(a,u,k)
-        if(!tile.owns(x))continue
-        m.pole(x,tile.h(x),2.4,.094,0x575b4c,T.metal)
-        if(k%54===0)barrier(tile,x,u,id)
-      }
-    })
-  }
+  if(t.landuse==='military')return militarySite(tile,f)
   if(t.landuse==='farmland'||t.landuse==='vineyard'||t.landuse==='orchard'||t.landuse==='allotments'){
     const d=t.landuse==='orchard'?10:5
     const grain=t.landuse==='farmland'&&fieldCode(f,tile.seed)<120

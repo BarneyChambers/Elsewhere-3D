@@ -177,6 +177,24 @@ test('only the thrower receives an authoritative repeating marker and an exporta
   assert(!client.snapshot().lures)
 })
 
+test('a local flood samples only intersecting vehicle faces, including long sides from neighbouring sectors',()=>{
+  const g=world(),flow=new Flow()
+  const face=(x,z,length,y=0,entity='wall')=>({a:[x,z],b:[x+length,z],entity,r:.05,h:1.6,y})
+  const fleet=g.space.dynamic=[]
+  for(let i=0;i<2000;i++)fleet.push(face(200+i,-30,5))
+  fleet.push(face(-134,4,142),face(2,12,5,2.039),face(2,15,5,2.04),face(2,19,5,0,'car'))
+  g.driving='car'
+  let heights=0
+  g.space.height=()=>{heights++;return 0}
+  flow.raster(g)
+  assert.equal(heights,3)
+  const wall=z=>flow.wall[flow.index([4,z])]
+  assert.equal(wall(4),1)
+  assert.equal(wall(12),1)
+  assert.equal(wall(15),0)
+  assert.equal(wall(19),0)
+})
+
 test('one terrain request yields isolated wall, prop, spawner and water state for overlapping seats',async()=>{
   const wall=(x,z)=>({a:[x,z],b:[x,z+2],r:.06,y:0,h:2})
   const solids=Array.from({length:132},(_,i)=>wall(i%24+10,3*Math.floor(i/24)))
@@ -332,9 +350,8 @@ test('a dedicated player predicts steady aim while the server alone spends energ
   assert(server.breathLeft>0&&server.breathLeft<8)
   assert.deepEqual(aimBreath(client),sight)
   assert.deepEqual(aimBreath(server),sight)
-  // Subtract the ordinary Survival drain measured during the unheld .2 s.
-  const ambient=(rested-initial)*5
-  assert(Math.abs(initial-server.energy-ambient-.5)<1e-6)
+  assert.equal(rested,initial)
+  assert(Math.abs(initial-server.energy-.5)<1e-6)
   assert(!server.sprint)
   for(let i=0;i<80&&server.holdingBreath;i++)engine.step(.1,seats)
   sync()
@@ -347,6 +364,15 @@ test('a dedicated player predicts steady aim while the server alone spends energ
   engine.step(.1,seats)
   sync()
   assert(!client.holdingBreath&&!client.breathLock)
+  client.focus=client.firstPerson=false
+  seats.set('host',readControls(controls(client,input,false)))
+  const spent=client.energy
+  client.update(.1,input)
+  assert.equal(client.energy,spent)
+  engine.step(.1,seats)
+  sync()
+  assert.equal(client.energy,server.energy)
+  assert(server.energy>spent)
 })
 
 test('an overlapping actor and a collector receive one simulation step across two seats',async t=>{

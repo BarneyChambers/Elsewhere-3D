@@ -45,6 +45,14 @@ function tune(gun){
 }
 export const handling=Object.fromEntries(Object.entries(guns).map(([id,gun])=>[id,tune(gun)]))
 
+// A settled shoulder hold clears a low sill. The private host can
+// recover this height from an accepted stance and weapon, without
+// trusting a camera position. Tubes retain their lower launch point.
+export function muzzleHeight(id,y,crouch,focus){
+  const raised=focus&&guns[id].family!=='launcher'&&id!=='fw190'
+  return y+(crouch?(raised?1:.97):raised?1.43:1.37)
+}
+
 // Recover by elapsed simulation time, with no per-frame updates or
 // persistent save fields. Stowing, switching and reloading clear the burst.
 function remaining(g,id){

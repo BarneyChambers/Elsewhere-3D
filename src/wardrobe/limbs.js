@@ -4,6 +4,9 @@ import {muscle} from './physique.js'
 import {underwearRows} from './underwear.js'
 import {panels} from './panels.js'
 import {printPanel} from './fabric.js'
+import {refineCut,sleeveCut,trouserCut} from './field-cut.js'
+import {fieldSleeve,safetyTrim} from './shell-seams.js'
+import {winterCuff,winterLayers} from './winter-shell.js'
 
 // Bind-frame stations in mm. Independent front/back depths keep the
 // Achilles, patella, upper calf and quad distinct in profile. Width is
@@ -115,6 +118,14 @@ function deltoid(b,j,s,i,base,rim,y,u,back,cloth){
   p.set(mix(rawX,p.x,blend),mix(rawY,p.y,blend),mix(rawZ,p.z,blend))
   const joint=t===1?b.rig.slice(4*rim,4*rim+4):
     b.bone(j,'Spine',smooth(fade(t,.015+.14*u,.86+.12*u)))
+  if(b.infectedRig&&t<1){
+    // A hunched shoulder rolls well forward under its sleeve. Bring
+    // the crown with it and keep the back from forming a pointed cap.
+    const arc=(q*.68+w)*bulge
+    p.y+=arc*(16*side+15*crest)
+    p.z+=arc*(back?51:10)*crest
+    joint[2]=mix(joint[2],t,.74)
+  }
   for(let k=0;k<4;k++)b.rig[4*i+k]=joint[k]
 }
 
@@ -125,18 +136,38 @@ function relaxShoulder({points},rows,ys){
   for(let col=0;col<rows[0].length;col++)soften(points,rows,start,col,.54)
 }
 
+// Millimetres along the arm, ease over the forearm and value of the
+// turned cloth. Start on the inside of the fold. The last millimetre
+// of the roll tucks into the elbow and returns to the sleeve print.
+const rolled=[[0,0,.49],[3,8,.73],[8,12,1.17],[15,11,1.07],[30,10,1.15],
+  [35,12,1.21],[39,9,.77],[40,6,.61]]
+const buttoned=[[0,0,.44],[4,9,.71],[9,11,1.06],[42,10,1]]
+
 export function armPanels(b,g,j,s,skin,hem,covered,ease,hole){
   const p=b.person.physique
-  const top=covered?Math.min(1463,1460-546*covered):1463
+  const inner=covered&&b.turned?.s===s?b.turned:null
+  const top=inner?inner.top:covered?Math.min(1463,1460-546*covered):1463
   if(hem>=top)return
   const setIn=!skin&&!covered&&b.sleeveTop===g.id&&b.sleeveSides?.includes(s)
   const rows=[hem]
   const fitted=hem===b.glove?.hem
-  if(!skin&&b.close&&hem+20<top){
+  const roll=setIn&&!fitted&&g.id==='rolledShirt'&&hem>930&&hem<1220
+  const winter=b.hero&&setIn&&winterLayers.has(g.id)&&!hole
+  const wrist=setIn&&!b.glove&&hem<=865&&(g.id==='fieldJacket'||g.id==='raincoat'||g.id==='dressShirt'||winter)
+  const turn=roll?rolled:wrist?buttoned:null
+  if(turn){
+    for(let k=1;k<turn.length;k++)rows.push(hem+turn[k][0])
+  }else if(!skin&&b.close&&hem+20<top){
     rows.push(hem+7)
     if(!fitted)rows.push(hem+15)
   }
-  rows.push(...armRows[b.lod].filter(y=>y>hem+(skin?5:20)&&y<top-7&&(!setIn||y!==1442)),top)
+  const end=turn?rows.at(-1)+9:hem+(skin?5:20)
+  const loaded=b.layeredPack
+  rows.push(...armRows[b.lod].filter(y=>y>end&&y<top-7&&(!setIn||y!==1442)&&(!turn||y!==1456)&&
+    (!loaded||y!==995&&y!==1217)),top)
+  const field=(b.hero||b.performance)&&setIn&&g.id==='fieldJacket'&&!hole&&wrist
+  const work=(b.hero||b.performance)&&!hole&&(roll||wrist&&g.id==='raincoat'||winter)
+  if(b.hero&&(field||work))refineCut(rows,loaded?'loadedArm':winter?'parkaArm':'arm',end)
   const seed=b.offset*6.28+s*.9,T=hole&&/Shoulder/.test(g.zone)?1368:1110
   const skip=hole?(a,d,u,back)=>{
     const y=(a+d)*.5
@@ -163,29 +194,68 @@ export function armPanels(b,g,j,s,skin,hem,covered,ease,hole){
     const tendons=definition*(1-stiff)*(
       (back?3:5)*peak*muscle(side+.11,.55)+4*forearm*muscle(side-.36,.44)+
       4*cap*muscle(side-.28,.54)-3*elbow*muscle(side+.15,.67))
-    const roll=skin?0:Math.max(4,8+ease)*fade(y,1464,1431)
+    const fold=turn?.[r]
+    const allowance=fold?fold[1]:skin?0:Math.max(4,8+ease)*fade(y,1464,1431)
     const cuff=!skin&&b.close&&r<3
-    const crease=skin||!b.close?0:(1.3+stiff*2.1)*Math.sin(y*.136+side*3+seed+back*out)*
+    const crease=skin||!b.close||fold?0:(1.3+stiff*(turn?.73:2.1))*Math.sin(y*.136+side*3+seed+back*out)*
       (elbow+.31+muscle(y-hem-57,60))+(cuff?(r===1?1:3):0)
-    const radius=width+roll+crease
-    const depth=(back?rear:front)+roll+crease+tendons
+    const fit=(field||work)&&!fold?sleeveCut(y,side,out,back,s,g.id):null
+    const material=fit?allowance+crease*.45+fit.offset:allowance+crease
+    const radius=width+material
+    const depth=(back?rear:front)+material+tendons
     const centre=y>=1110?195+93*fade(y,1405,1110):288+74*fade(y,1110,860)
     const z=y>=1110?-30*fade(y,1405,1110):-30+50*fade(y,1110,860)
     const inward=(skin?35:41)*fade(y,1334,1463)**2
     const x=s*(centre+side*radius+3*forearm-inward)
-    const shade=(cuff&&r===0?.65:1)*(1-.29*cap*muscle(side+1,.92)-.13*elbow*(back?0:1)+
+    const shade=(fold?fold[2]:cuff&&r===0?.65:1)*(1-.29*cap*muscle(side+1,.92)-.13*elbow*(back?0:1)+
       .05*peak-.08*muscle(y-1300,35)*muscle(side-.26,.51))
-    const i=b.add(j,c,x,y,z+face(back)*out*depth,shade)
+    const i=b.add(j,c,x,y,z+face(back)*out*depth,shade*(fit?.shade??1))
+    if(wrist&&r<3){
+      // Carry the inner edge with the palm as the hand turns up.
+      b.rig[4*i+2]=.82-.11*r
+      if(!r)b.points[i].y+=6
+    }
     if(seam&&y===1297)base[back][k]=i
     if(seam&&y>1297)deltoid(b,j,s,i,base[back][k],seam[back][k],y,u,back,setIn)
     if(skin)b.skinPrint(i,s*(155+u*168),y,back,radial(u))
-    else{
+    else if(turn){
+      // Leave a dart behind the elbow. Hold the grain at the outside
+      // seam but release a little more cloth across the upper arm.
+      const cut=fade(y,1220,1463)
+      const a=back?.96-.43*u:.044+.486*u
+      if(winter&&fold&&(g.id==='hoodie'||g.id==='fleece')){
+        b.paint(c,(r<=1?.63:.89)*shade)
+        b.print(i,1318+38*a+9*r/3,967-14*a+13*r)
+      }else if(roll&&fold&&r<turn.length-1){
+        const t=1-(y-hem)/39
+        b.print(i,1314+47*a+8*t,967-14*a+33*t)
+      }else{
+        const tx=mix(.064+.86*u,.08+.77*u,cut)
+        const dart=back*out*muscle(y-1109,224)
+        printPanel(b,i,'sleeve',tx-.118*dart,((1463-y)+cut*(48+94*(1-u))-58*dart)/610)
+      }
+    }else{
       const cut=setIn?fade(y,1220,1463):0
       const tx=.13*u+.87*radial(u)
       printPanel(b,i,'sleeve',mix(tx,.08+.78*u,cut),((1463-y)+cut*(48+94*(1-u)))/610)
     }
     return i
-  },{orientation:s,skip,relax:seam?relaxShoulder:null,cap:(seam?0:2)|(fitted?0:1)})
+  },{orientation:s,skip,relax:seam?relaxShoulder:null,cap:(seam||inner?0:2)|(fitted||turn?0:1)})
+  if(roll)b.turned={s,top:hem+7,grid}
+  if(inner){
+    // Pick up the actual skin edge, or the longer sleeve worn beneath.
+    // The two sides need separate UVs but identical moving positions.
+    for(let q=0;q<2;q++)for(let k=0;k<=n;k++){
+      const i=inner.grid[q][0][k],d=grid[q].at(-1)[k]
+      b.points[i].copy(b.points[d])
+      for(let h=0;h<4;h++)b.rig[4*i+h]=b.rig[4*d+h]
+    }
+    b.turned=null
+  }
+  if(turn)grid.cuff=roll?'rolled':'buttoned'
+  if(b.hero&&field)fieldSleeve(b,grid,c,s)
+  if(b.hero&&work&&wrist&&!winter&&g.pattern!=='reflective')safetyTrim(b,grid,c)
+  if(winter&&hem<995&&g.pattern!=='reflective'&&(g.id==='parka'||g.id==='skiJacket'))winterCuff(b,grid,c)
   if(seam){
     for(let face=0;face<2;face++)for(let k=0;k<=n;k++){
       const i=grid[face].at(-1)[k],d=seam[face][k]
@@ -218,15 +288,25 @@ export function bareWidth(y){
   return section(shin,y)[0]
 }
 export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
-  const n=b.count(8,5,3)
+  const cargo=(b.hero||b.performance)&&!skin&&!hole&&(g.id==='cargos'||g.id==='workPants')&&hem<285&&top>808
+  const n=b.hero&&cargo?10:b.count(8,5,3)
   const p=b.person.physique
   const seam=b.cuff?.item===g
   const baseRows=[hem]
   if(skin&&b.bareAnkle&&b.close)baseRows.push(62,80,101,128)
   if(!skin&&b.close&&hem+17<top)baseRows.push(hem+7,hem+14)
-  baseRows.push(...legRows[b.lod].filter(y=>y>hem+20&&y<top-6),top)
+  const last=!skin&&!sock&&b.outer?.coversWaist?Math.min(920,top-6):top-6
+  // Keep a continuous seat and inseam underneath a long closed storm
+  // flap. Its extra two intermediate courses are concealed by the coat.
+  const loaded=b.layeredPack
+  const long=last<top-6&&b.outer.ys[0]<(loaded?750:700)
+  // On fully loaded cargo pants use longer courses up the straight
+  // shin and thigh. Retain the boot seam, knee and moving groin.
+  baseRows.push(...legRows[b.lod].filter(y=>y>hem+20&&y<last&&(!long||y!==813&&y!==862)&&
+    (!loaded||!cargo||y!==298&&y!==641&&y!==745)),top)
   const string=skin&&b.stringBottom
   const rows=string?underwearRows(baseRows,false):baseRows
+  if(b.hero&&cargo)refineCut(rows,loaded?'loadedLeg':'leg')
   const denim=jeans.has(g.id),fitted=stretch.has(g.id)||sock
   const seed=b.offset*6.28+s*.77
   const skip=hole?(a,d,u,back)=>{
@@ -258,15 +338,17 @@ export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
     const head=muscle(y-568,80)*muscle(side+.47,.37)
     const detail=back?5.5*calf*muscle(side+.31,.51)+3.4*thigh:
       5*head+4.4*thigh*muscle(side-.39,.56)+5*muscle(y-512,31)*muscle(side,.59)
-    const depth=(back?rear:front)+ease+fold+detail*muscleTone
+    const fit=cargo?trouserCut(y,side,out,back,s,hem,g.fit||1):null
+    const crease=fit?fold*.25:fold
+    const depth=(back?rear:front)+ease+crease+detail*muscleTone+(fit?.depth||0)
     const base=y>=517?98-4*fade(y,517,938):98+fade(y,517,94)
     const axis=16*limit(1-Math.abs(y-517)/421)
-    const x=s*(base+side*(width+fold)+3.6*thigh-3*calf)
+    const x=s*(base+side*(width+crease+(fit?.width||0))+3.6*thigh-3*calf)
     const z=axis+out*depth*face(back)
-    let shade=1-.093*calf*Math.max(0,-side)-.17*muscle(y-802,104)*muscle(u,.34)
+    let shade=1-.093*calf*Math.max(0,-side)-(fit?.085:.17)*muscle(y-802,104)*muscle(u,.34)
     if(!skin&&cuff&&r===0)shade*=.72
     const edge=!skin&&top-y<24&&!sock
-    const i=b.add(j,edge?edgeDye:g.color,x,y,z,shade)
+    const i=b.add(j,edge?edgeDye:g.color,x,y,z,shade*(fit?.shade??1))
     if(skin&&b.bareAnkle&&y<114){
       // Without boot cuffs, tuck the last ring into the moving heel.
       const ankle=b.fit(s>0?'LeftFoot':'RightFoot',s*(99+27*side),y,-11+out*31*face(back))
@@ -280,13 +362,17 @@ export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
       const easeSeat=skin?-11:Math.max(-3.3,Math.min(ease-9,9))
       const add=mix(easeSeat,string?2:skin?-11:b.waistband?5:0,smooth(fade(y,914,986)))
       const bulge=muscle(y-839,86)
-      const seam=muscle(u,.22)
-      const crease=wrinkled?Math.min(3.3,ease*.28)*Math.sin(y*.129+u*7+seed)*muscle(y-815,91):0
-      const q=fade(y,788,857)
+      const seam=muscle(u,fit?.33:.22)
+      const crease=wrinkled?Math.min(3.3,ease*.28)*Math.sin(y*.129+u*7+seed)*muscle(y-815,91)*
+        (fit?1-seam:1):0
+      const q=fit&&!back?fade(y,775,867):fade(y,788,857)
+      // A fly facing spreads the front fold over a wider, shallower
+      // arc. Remove the per-side wrinkle along the shared inner edge.
+      const close=fit&&!back?q*(2-q):smooth(q)
       const breadth=w+add+crease
       const hx=s*breadth*Math.sin(half)
       const hz=(back?-d:f)+face(back)*(add+crease)
-      const seat=hz*Math.cos(half)*(1-(1-smooth(q))*seam)+(back?18:0)*bulge*seam*(string?smooth(q):1)
+      const seat=hz*Math.cos(half)*(1-(1-close)*seam)+(back?18:0)*bulge*seam*(string?smooth(q):1)
       const a=b.fit('Hips',hx,y,seat)
       const weight=smooth(fade(y,696,788+68*u))
       const height=mix(b.points[i].y,a.y,smooth(fade(y,696,821)))

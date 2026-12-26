@@ -6,6 +6,9 @@ import {selectGun} from '../src/field-state.js'
 import {action,controls} from '../src/server-actions.js'
 import {applyFrame,makeFrame} from '../src/server-frame.js'
 import {attachShooting} from '../src/shot-network.js'
+import {firstSwipe} from '../src/swipe-contact.js'
+import {head} from '../src/injury.js'
+import {regionHit} from '../src/infected-hit.js'
 import {parkedShell} from '../src/parking.js'
 import {paneKey} from '../src/windows.js'
 
@@ -64,6 +67,48 @@ test('the dedicated shot uses the rendered off-axis camera and the moving target
   assert.equal(client.bag.ammo,ammo-1)
   assert.deepEqual(sounds.filter(k=>k==='courier'),['courier'])
   assert.equal(client.effects.impacts.length,1)
+})
+
+test('the host samples the reaching head on a fractional view without altering a live attacker or shot packet',()=>{
+  const {server,client,z,out,frame,accept}=range()
+  const side=firstSwipe(z)
+  z.attack=.46
+  server.time=.1
+  accept(frame())
+  const history=server.shots.history
+  assert.equal(history.at(-1).poses.get(z).swipe,side)
+  client.shots.view=1.5
+  client.pitch=0
+  client.aim={p:[.66-side*.255,3.4],y:1.29,axis:[0,0,-1]}
+  assert.equal(regionHit(client.enemies[0],client.aim,0).part,head)
+  assert.notEqual(regionHit({...z,attack:0},client.aim,0).part,head)
+  client.horde.shoot()
+  assert.equal(client.shotFX.down,1)
+  assert(!Object.hasOwn(out[0],'swipe')&&!Object.hasOwn(out[0],'attack'))
+  server.time=.2
+  z.attack=0
+  z.p[0]+=.3
+  const current=frame()
+  assert(action(server,out[0]))
+  assert(z.hp<=0)
+  assert.equal(z.attack,0)
+  assert.equal(z.p[0],.66+.3)
+  assert(!Object.hasOwn(z,'swipe'))
+  accept(current)
+  accept(frame())
+  assert.equal(client.shots.trace.at(-1).rewindMs,150)
+})
+
+test('a second wind-up alternates the private strike sample only when a new swing starts',()=>{
+  const {server,z,frame}=range()
+  const first=firstSwipe(z)
+  for(const [attack,expected] of [[.99,first],[.46,first],[0,first],[.86,-first],[.46,-first]]){
+    server.time+=.05
+    z.attack=attack
+    frame()
+    assert.equal(server.shots.history.at(-1).poses.get(z).swipe,expected)
+  }
+  assert(!Object.hasOwn(z,'swipe'))
 })
 
 test('an obstructed shot spends once and clears only the incorrect predicted contact',()=>{

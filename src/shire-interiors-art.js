@@ -1,7 +1,8 @@
 import {T} from './surfaces.js'
 import {hash,random,scale,TAU} from './geo.js'
 import {fittingFrame} from './fitting-tools.js'
-import {lettering,pictureSpots} from './interior-art.js'
+import {lettering,pictureSpots,markedPicture} from './interior-art.js'
+import {goldCorner} from './neighbourhood/plates.js'
 
 const gold=0xbd9254,paper=0xf2e3c9
 const menus={
@@ -112,11 +113,16 @@ function darts(g,s,w){
 
 export function shirePictures(m,room,s){
   const kind=room.finish.shire,r=random(hash('village frames',room.salt))
-  for(const [i,spot] of pictureSpots(room).entries()){
+  const spots=pictureSpots(room),plate=markedPicture(room,spots)
+  for(const [i,spot] of spots.entries()){
     const panel=fittingFrame(m,spot,room.y+1.741)
     if(kind==='pub'&&i===0)darts(panel,s,spot.w)
     else if(i===(kind==='pub'?1:0)&&kind!=='home')chalk(panel,s,spot.w,kind)
     else if(i===1)hangingClock(panel,s,spot.w)
     else pastoral(panel,s,spot.w,r)
+    if(i===plate?.index){
+      const home=kind==='home',w=home?spot.w:Math.min(.73,spot.w)
+      goldCorner(m,spot,w,home?w*.696:Math.min(.851,w*1.316),plate.y)
+    }
   }
 }

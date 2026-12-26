@@ -1,5 +1,8 @@
 import {bareHand,gloveFinger} from './hands.js'
+import {heroHand} from './hero-hands.js'
+import {softVest} from './load-vest.js'
 import {onChest} from './panels.js'
+import {fitNecklace} from './necklace.js'
 import {lastMesh,pump,barefoot,sandal,heelRim,fittedShaft} from './footwear.js'
 import {bone,onSide,sides} from './patterns.js'
 import {tint} from './tailor.js'
@@ -106,6 +109,7 @@ function joinCuff(b,palm,color){
 
 export function hand(b,g,s,skin=false){
   const j=bone(s)+'Hand',c=g.color,id=g.id
+  if(b.hero&&(skin||b.glove?.rim))return heroHand(b,g,s,j,!skin)
   if(skin&&b.close)return bareHand(b,g,s,j)
   const [w,h,d]=skin?[26,9,35]:gloves[id],big=id==='boxingGloves'
   const loss=skin&&b.person?.loss
@@ -174,16 +178,27 @@ export const plates={plateCarrier:[173,1030,145],heavyPlate:[205,943,184],vest:[
   lamellar:[189,891,169],poweredChest:[210,1016,199]}
 function armour(b,g){
   const {id,color:c}=g,[w,y,d]=plates[id],dark=tint(c,.63)
-  const medieval=id==='cuirass',powered=id==='poweredChest'
-  b.loft(chest,c,[[y,w-9,d-13],[y+55,w,d],[1302,w+32,d+19],[1382,w+17,d+5],[1415,w-34,d-8]],12,medieval?.91:.52)
+  if(b.softVest)return softVest(b,c)
+  const medieval=id==='cuirass',ceramic=id==='poweredChest'
+  // Follow the bend of a soft vest at the two spinal weights. Colour
+  // the binding and lower adjustment band on the shell itself. No extra
+  // material, decal or draw. Retain the simpler shape at a distance.
+  if(id==='vest'&&b.close){
+    b.loft(chest,c,[[y,w-4,d-8,0,0,dark],[y+12,w+2,d-1],[y+55,w+4,d+3],
+      [1094,w+1,d,0,0,dark],[1103,w,d+2,0,0,dark],[1111,w+1,d+4],
+      [1240,w+22,d+16],[1302,w+32,d+19],[1382,w+17,d+5],[1415,w-34,d-8,0,0,dark]],12,.52)
+  }else b.loft(chest,c,[[y,w-9,d-13],[y+55,w,d],[1302,w+32,d+19],[1382,w+17,d+5],[1415,w-34,d-8]],12,medieval?.91:.52)
   for(const s of sides){
     b.tube(chest,dark,[[s*112,1350,d],[s*137,1442,75],[s*122,1457,-85],[s*117,1318,-d]],34)
     if(id==='footballPads')b.ball(bone(s)+'Arm',c,223*s,1412,0,132,104,135)
   }
-  if(medieval||powered){
+  if(medieval||ceramic){
     for(const s of sides)b.patch(chest,tint(c,1+s*.1),[[0,1420,119],[s*176,1376,d+2],[s*199,1265,d],[0,1158,d+53],[0,1301,d+70]])
     for(let i=0;i<3;i++)b.loft(chest,tint(c,.85+i*.11),[[y+i*49,w+13,d+24],[y+52+i*49,w+6,d+9]],12,.64)
-    if(powered)b.ball(chest,0x59e2fb,0,1303,d+69,50,50,22)
+    if(ceramic){
+      b.box(chest,black,0,1303,d+68,92,57,19)
+      b.box(chest,0xb58144,0,1303,d+79,54,21,8)
+    }
   }else if(id==='lamellar'){
     for(let k=0;k<8;k++)b.loft(chest,k%2?c:dark,[[y+k*57,w+41,d+35],[y+k*57+51,w+26,d+19]],12,.5)
     for(const s of [-3,-1,1,3])b.tube(chest,gold,[[s*43,929,d+33],[s*42,1339,d+39]],6)
@@ -282,20 +297,22 @@ function neck(b,g){
   }else{
     b.flex=.05
     const y=id==='pearls'?1366:id==='lanyard'?1167:1314
-    const line=Array.from({length:21},(_,i)=>{
-      const t=(i-10)/10
-      return onChest(b,66*t,y+(1469-y)*Math.abs(t)**1.47,4)
-    })
-    // The back of a chain is visible when the wearer lunges or turns.
-    // Return over the collar and keep the same cervical weights as the
-    // skin. Use the actual neck breadth for the two points by the ear.
-    const steps=b.close?10:6
-    const radius=74+9*(b.person.physique.neck-1)
-    for(let i=0;i<=steps;i++){
-      const a=(Math.PI+.44)*i/steps-.22
-      line.push([radius*Math.cos(a),1477-1.8*Math.sin(a),-7-66*Math.sin(a)])
+    if(b.close&&b.base&&b.neckRim&&!b.crowd&&!b.person.loss)fitNecklace(b,g,y)
+    else{
+      const line=Array.from({length:21},(_,i)=>{
+        const t=(i-10)/10
+        return onChest(b,66*t,y+(1469-y)*Math.abs(t)**1.47,4)
+      })
+      // Return behind the neck on coarser and detached garments too.
+      const steps=b.close?10:6
+      const radius=74+9*(b.person.physique.neck-1)
+      for(let i=0;i<=steps;i++){
+        const a=(Math.PI+.44)*i/steps-.22
+        line.push([radius*Math.cos(a),1477-1.8*Math.sin(a),-7-66*Math.sin(a)])
+      }
+      cord(id==='silverChain'?2.3:3,...line,line[0])
+      if(id==='pearls')for(const point of line)b.ball(chest,c,...point,5,5,5,5)
     }
-    cord(id==='silverChain'?2.3:3,...line,line[0])
     if(id==='cross'){
       b.box(chest,c,...onChest(b,0,y-29,6),7,61,7)
       b.box(chest,c,...onChest(b,0,y-22,6),33,7,7)
@@ -304,7 +321,6 @@ function neck(b,g){
       b.box(chest,cream,...onChest(b,0,y-48,11),69,95,7)
       b.box(chest,c,...onChest(b,0,y-25,16),51,33,8)
     }
-    if(id==='pearls')for(const point of line)b.ball(chest,c,...point,5,5,5,5)
   }
   b.flex=0
 }

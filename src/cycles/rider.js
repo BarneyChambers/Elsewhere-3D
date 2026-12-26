@@ -1,9 +1,9 @@
 import {Vector3 as V,Quaternion as Q,Euler} from 'three'
-import {clamp,decay,turn,mix} from '../geo.js'
+import {clamp,decay,turn,mix,normal,dot,sub} from '../geo.js'
 import {reach} from '../grip.js'
 import {footPoint,gripPoint} from './rig.js'
 import {position,rotation,forward,orient,smooth,bootHeights,reachShoulders} from './limbs.js'
-import {liftRider} from './lifting.js'
+import {liftRider,groundApproach} from './lifting.js'
 
 function approach(actor,g,q,b){
   const {root}=actor
@@ -42,26 +42,58 @@ function stepAcross(b,p,side,goal,point,height){
 function rideSidecar(actor,g,v,p,q,point){
   const {root,hips,lowerBack,head}=actor
   const x=p.seatX+.061,z=p.sideZ
+  const b=g.board?.sidecar&&g.board
+  if(b&&!b.progress)return approach(actor,g,q,b)
+  const f=b?b.progress:1
+  const seat=b?b.seated:1
+  const brace=b?b.hold*(1-smooth((f-.362)/.32)):0
+  const outside=b&&dot(sub(b.goal,v.p),normal(v.u))
+  const deck=b&&root.position.y+g.space.ground(b.goal,v.y)-g.y
+  let walk
+  if(b&&f<.102){
+    approach(actor,g,q,b)
+    walk=capture(actor)
+  }
   root.quaternion.copy(q).multiply(forward)
+  if(b)root.rotateY((1-seat)*.39+brace*.451)
   root.updateMatrixWorld(true)
   const hip=point([x,.679,z])
+  if(b){
+    // Stand at the rail and transfer weight over it before sitting. The
+    // passenger leads with the inside boot and keeps the other planted.
+    const height=actor.name==='hiker'?.967:actor.name==='fisherman'?.885:.899
+    const y=hip.y
+    hip.lerp(point([x+.144,0,outside-.138*brace]),1-seat)
+    hip.y=mix(deck+height,y,smooth((f-.501)/.4))-.109*brace+
+      .121*Math.sin(Math.PI*smooth((f-.264)/.536))
+  }
   root.position.add(hip.sub(position(hips)))
-  lowerBack.rotateX(.073)
-  head.rotateY(-clamp(turn(v.yaw,g.camYaw),-1,1)*.69)
+  lowerBack.rotateX(.073*seat+.458*brace)
+  head.rotateY(-clamp(turn(v.yaw,g.camYaw),-1,1)*.69*seat)
   root.updateMatrixWorld(true)
   for(const [i,{boot,upper,lower}] of actor.feet.legs.entries()){
     const side=i?1:-1
     const rot=rotation(boot)
     const foot=point([x+.429,.464,z+side*.116])
+    if(b){
+      const t=smooth((f-(i?.326:.107))/.529)
+      const target=foot.y
+      foot.lerp(point([x+.173-side*.052,0,outside+side*.116]),1-smooth((t-.183)/.612))
+      const heel=bootHeights[actor.name]
+      const lip=point([x+.267,.778+heel,z+.314]).y
+      foot.y=t<.5?mix(deck+heel,lip,smooth(t*2.71)):mix(lip,target,smooth((t-.583)/.417))
+    }
     reach(upper,lower,boot,foot,new V(.23,.34,side*.071).applyQuaternion(q))
     orient(boot,rot)
   }
   for(const {side,upper,wrist,hand,palm} of actor.driver.arms){
     const rot=rotation(hand)
     const goal=point([x+.165,.654,z+side*.266]).sub(palm.clone().applyQuaternion(rot))
+    if(b)goal.lerp(position(hand),1-(side===1?b.hold:smooth((f-.351)/.336)))
     reach(upper,wrist,hand,goal,new V(-.215,-.19,side*.14).applyQuaternion(q))
     orient(hand,rot)
   }
+  walk?.(1-smooth(f/.102))
 }
 
 // Only the two brief handovers need two poses. Blend the solved limbs
@@ -93,11 +125,13 @@ export function fitRider(driver,actor,g,v,p,q,dt){
   const level=board&&(board.pickup||board.exit)?new Q().setFromAxisAngle(new V(0,1,0),-Math.atan2(v.u[1],v.u[0])):q
   if(board&&!board.progress){
     approach(actor,g,level,board)
+    const blend=board.hand?.381:.453
     if(board.pickup&&board.approach===1){
-      const walk=board.bend<.453?capture(actor):null
+      const walk=board.bend<blend?capture(actor):null
       liftRider(actor,g,v,p,board,level,point)
-      walk?.(1-smooth(board.bend/.453))
+      walk?.(board.hand?(1-board.bend/blend)**2:1-smooth(board.bend/blend))
     }
+    if(board.hand&&board.bend<blend)groundApproach(actor,g,v,board,origin,blend)
     return
   }
   const f=board?.progress??1,seated=board?.seated??1

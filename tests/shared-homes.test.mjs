@@ -52,6 +52,14 @@ test('new private wings have actual windows, clear openings, connected furniture
         const across=Math.abs(dot(parts.find(f=>f.type==='bed').u,z.u))<.01
         plans.add((across?'side':'end')+(has('desk')?'Study':'Lounge'))
         assert(z.switch&&grid.approach(z.switch),name+' local switch')
+        const reach=grid.approach(z.switch)
+        assert.equal(unitAt(r,reach),z,name+' switch reachable on the private side')
+        const offset=Math.abs(dot(sub(z.switch.p,z.door),z.u))
+        assert(offset>z.opening/2-.16,name+' clear the walking line')
+        if(offset<z.opening/2&&!z.switch.pull){
+          assert(Math.abs(dot(normal(z.switch.u),z.u)+1)<1e-6,name+' face into the flat')
+          assert(Math.abs(offset-z.opening/2)<.05,name+' mounted on the return')
+        }
         assert(z.unit&&z.glazing>0,name+' unit')
         assert(has('bed')&&(has('kitchenette')||has('kitchen'))&&has('bath')&&has('armchair'),name)
         const wet=r.zones.find(b=>b.role==='bathroom'&&b.unit===z.unit)

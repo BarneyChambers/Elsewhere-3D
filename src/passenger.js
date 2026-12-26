@@ -2,73 +2,44 @@ import {add,dist,dot,facing,heading,normal,sub,turn,unit,clamp} from './geo.js'
 import {hasSidecar} from './cycles/catalogue.js'
 import {dismount} from './cycles/access.js'
 import {boarding,tickBoard,updateBoard} from './boarding.js'
-import {together} from './company.js'
-import {coachPlan,driverMount} from './coach/plan.js'
+import {resetCompanionMotion,together} from './company.js'
+import {coachPlan} from './coach/plan.js'
+import {emergencyPoint,entryRoute,exitRoute} from './vehicle-access.js'
 
-function doorRoute(g,a,v){
-  const route=(x,z)=>add(add(v.p,v.u,x),normal(v.u),z)
-  const {doorB,w,L,seatX,sidecar}=coachPlan(v)
-  const sign=sidecar?1:-1
-  const goal=route(sidecar?seatX:doorB-.129,sign*Math.max(1.49,w+.62))
-  if(g.space.water(goal)||g.space.solid(goal,g.space.ground(goal),.36))return
-  const options=[[goal]]
-  const end=Math.max(2.81,L*.5+.58)
-  for(const x of [-end,end]){
-    const far=route(x,sign*Math.max(1.62,w+.7)),near=route(x,-sign*Math.max(1.59,w+.69))
-    options.push([near,far,goal],[far,goal])
-  }
-  let path,best=Infinity
-  for(const points of options){
-    let p=a.p,cost=0
-    for(const q of points){
-      if(g.space.cast(p,g.space.ground(p)+.54,q,g.space.ground(q)+.54,.323)<.995||
-        g.space.cast(p,g.space.ground(p)+1.21,q,g.space.ground(q)+1.21,.323)<.995){cost=Infinity;break}
-      cost+=dist(p,q);p=q
-    }
-    if(cost<best){path=points;best=cost}
-  }
-  return path
-}
-function begin(g,a,v,exit){
-  if(hasSidecar(v))return null
+function begin(g,a,v,exit,route){
   const proxy={...a,space:g.space,speed:0,camYaw:v.yaw,horde:g.horde}
-  return boarding(proxy,v,exit)
+  return boarding(proxy,v,exit,route??entryRoute(g,v,a,true),true)
 }
 
-// Use the same collision-tested passenger route as the companion. Reserve
-// the actual seat immediately, then let the visible rider walk round the
-// car and work the left door. A blocked route keeps the ordinary seat snap.
-export function passengerBoard(g,v,exit=false,driverBoard){
-  if(!v||v.tumble||hasSidecar(v)||g.horde.pressure>1)return null
-  if(exit){
-    const b=boarding(g,v,true)
-    return b?.side===-1?b:null
-  }
-  const path=doorRoute(g,g,v)
-  if(!path)return null
-  const goal=path.at(-1)
-  const b=boarding({p:goal,y:g.space.ground(goal),speed:0,yaw:g.yaw,camYaw:g.camYaw,space:g.space,horde:g.horde},v)
-  if(!b)return null
-  b.p=g.p.slice();b.y=g.y;b.distance=0
-  const steps=[]
-  let p=b.p
-  for(const q of path){
-    const length=dist(p,q)
-    if(length>.001){
-      steps.push({a:p,b:q,from:b.distance,length,yaw:heading(sub(q,p))})
-      b.distance+=length
-    }
-    p=q
-  }
-  if(steps.length>1)b.path=steps
-  b.travel=Math.max(.161,b.distance/2.57)
-  if(driverBoard?.side===-1)b.elapsed=Math.min(0,driverBoard.elapsed-driverBoard.duration-driverBoard.travel)
+// Keep seat authority immediate. If both need the same door, wait for
+// the other person to clear it before starting the approach.
+export function passengerBoard(g,v,exit=false,driverBoard,route){
+  if(!v||v.tumble||g.horde.pressure>1)return null
+  const door=route?.goal?route:entryRoute(g,v,g,true)
+  const b=boarding(g,v,exit,door,true)
+  if(!b||exit||driverBoard?.side!==b.side)return b
+  b.elapsed=Math.min(0,driverBoard.elapsed-driverBoard.duration-driverBoard.travel)
   updateBoard(b,v)
   return b
 }
+
+// Release in the same simulation turn as the driver. A save taken before
+// the companion tick must not retain a phantom passenger on a parked car.
+export function leavePartnerSeat(g,v,door){
+  const a=g.partner
+  if(!a||a.ride!==v.id)return
+  const walking=!!a.approach
+  a.ride=a.approach=a.board=null
+  a.velocity=[0,0];a.trail=[];a.speed=0
+  if(walking&&!g.space.solid(a.p,a.y,.31,1.72)&&dist(a.p,g.p)>.76)return
+  const bike=hasSidecar(v)
+  a.p=door?.p??(bike?dismount(g,v,true,null,g.p):null)??emergencyPoint(g,v,true,g.p)
+  a.y=g.space.ground(a.p,v.y)
+  if(door&&!bike&&!v.tumble)a.board=begin(g,a,v,true,door)
+}
 function tick(g,a,v,dt){
-  const proxy={board:a.board,vehicles:g.vehicles,sound:g.sound}
-  tickBoard(proxy,{},dt)
+  const proxy={board:a.board,vehicles:g.vehicles,sound:g.sound,space:g.space}
+  tickBoard(proxy,{},dt,g)
   a.board=proxy.board
   if(!a.board&&!a.ride)a.yaw=v.yaw-Math.PI*.5
 }
@@ -81,13 +52,8 @@ export function boardingPartner(g,a,dt){
   if(!v){
     if(a.ride){
       const car=g.vehicles[a.ride]
-      const seat=car&&driverMount(car)[0]
-      const near=car?add(add(car.p,normal(car.u),-1.76),car.u,seat-.361):a.p
-      a.p=hasSidecar(car)?dismount(g,car,true)||g.p.slice():g.space.safeSpot(near,.39,true,5)||g.p.slice()
-      a.y=g.space.ground(a.p);a.ride=null;a.trail=[];a.speed=0
-      a.velocity=[0,0];a.approach=null
-      const free=car&&!car.tumble&&dot(sub(a.p,car.p),normal(car.u))<-1.19
-      a.board=free?begin(g,a,car,true):null
+      if(car)leavePartnerSeat(g,car,hasSidecar(car)?null:exitRoute(g,car,{rider:true}))
+      else{a.ride=a.board=a.approach=null;a.trail=[]}
     }
     if(a.board){
       const car=g.vehicles[a.board.id]
@@ -96,30 +62,45 @@ export function boardingPartner(g,a,dt){
     }
     return false
   }
+  const moving=Math.hypot(v.v||0,v.lateral||0)>.54||Math.abs(v.spin||0)>.46
   if(!a.ride){
+    // The motor runs before the follower. Preserve the first departure
+    // tick from rest, even if pressure skipped the driver's door pose.
+    // Passing somebody at speed isn't a fresh boarding opportunity.
+    const leaving=g.board?.id===v.id&&!g.board.exit||g.roadClock?.v===v&&g.roadClock.speed<.15
+    if(moving&&!leaving||a.vault||a.descent||a.air||a.stagger>0||a.immersion>.34)return false
     if(v.tumble||coachPlan(v).single||g.passengerOf?.(v.id))return false
     if(!together(g,9.4)||Math.abs(a.y-v.y)>1.61||g.space.cast(a.p,a.y+1,v.p,v.y+1,.129,v.id)<.985)return false
-    a.ride=v.id;a.trail=[];a.attack=0;a.vault=a.support=a.descent=null;a.air=false;a.foe=null;a.board=null
-    // A blocked door has no walking route. Keep this saved field JSON-safe.
-    a.approach=(g.horde.pressure<2&&doorRoute(g,a,v))||null
+    const door=entryRoute(g,v,a,true)
+    if(!door)return false
+    resetCompanionMotion(a)
+    a.ride=v.id
+    a.approach=g.horde.pressure>=2||door.inside?null:door.path??[door.goal]
   }
-  if(Math.abs(v.v)>.54){a.approach=null;a.board=null}
+  if(moving){a.approach=null;a.board=null}
   if(a.approach){
     const to=a.approach[0],d=dist(a.p,to)
+    const side=Math.sign(dot(sub(to,v.p),normal(v.u)))
+    if(a.approach.length===1&&d<1.08&&g.board?.side===side&&!hasSidecar(v)){
+      a.speed=0;a.velocity=[0,0];return true
+    }
     if(d>.047){
       const pace=Math.min(3.06,d/dt)
       const delta=add([0,0],unit(sub(to,a.p)),pace*dt)
-      a.p=add(a.p,delta);a.velocity=delta.map(n=>n/dt)
-      a.speed=pace;a.y=g.space.ground(a.p)
+      const next=add(a.p,delta),y=g.space.ground(next,v.y)
+      // Traffic and shutters can close the aisle after it was selected.
+      // Give the seat back and let the ordinary follower find another way.
+      if(!g.space.get(next)||g.space.water(next,y)||Math.abs(y-a.y)>.35||g.space.solid(next,y,.29,1.72)){
+        a.ride=a.approach=null;a.speed=0;a.velocity=[0,0];return false
+      }
+      a.p=next;a.velocity=delta.map(n=>n/dt)
+      a.speed=pace;a.y=y
       a.yaw+=clamp(turn(a.yaw,heading(delta)),-dt*10,dt*10)
       return true
     }
     a.approach.shift()
     if(a.approach.length)return true
-    if(!hasSidecar(v)&&g.board?.side===-1){
-      a.approach.push(to);a.speed=0;a.velocity=[0,0];return true
-    }
-    a.approach=null;a.yaw=heading(facing(v.yaw+1.56))
+    a.approach=null;a.yaw=heading(facing(v.yaw-side*1.56))
     a.board=begin(g,a,v,false)
   }
   if(a.board)tick(g,a,v,dt)

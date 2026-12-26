@@ -1,6 +1,7 @@
 import {isLamp} from './camp-light.js'
 import {keyName} from './key-bindings.js'
 import {dist2} from './geo.js'
+import {rackLeft} from './camp/rack-time.js'
 
 // All distances here are metres. A mat contacts feet, a barricade takes a
 // chest-height blow and a fire needs an unobstructed path to the player.
@@ -25,6 +26,7 @@ export function campContact(g,s,actor=g,effect='use'){
 }
 
 export function packingReason(g,s){
+  if(s.rack)return 'Empty the drying rack first'
   if(s.type==='stash'&&Object.keys(g.cache[s.id]||{}).length)return 'Empty the storage crate first'
   if(s.type==='fire'&&s.until>g.clock)return 'Wait for the fire to burn out before packing'
   if(s.type==='plot')return 'Garden plots stay in the ground'
@@ -36,7 +38,11 @@ export function packingReason(g,s){
 export function campHint(g,s){
   if(isLamp(s.type)||['wall','board','snare'].includes(s.type))return ''
   if(s.type==='plot')return ' · Fixed plot'
-  if(s.type==='fire'&&s.until>g.clock)return ' · Pack when cold'
+  if(s.rack){
+    const left=rackLeft(g,s)
+    return ' · '+(left?s.until>g.clock?'Drying · '+Math.ceil(left)+' min':'Drying paused':'Collect at Camp workbench')
+  }
+  if(s.type==='fire')return s.until>g.clock?' · Pack when cold':' · '+keyName('ride')+' pack cold ring'
   if(s.type==='collector'&&s.litres>=1||s.type==='stash'&&Object.keys(g.cache[s.id]||{}).length)return ' · Empty to pack'
   if(s.type==='bedroll'&&g.shelter?.some(site=>site.id===s.id))return ' · Fixed shelter'
   return s.type==='collector'&&s.litres>0?' · '+keyName('ride')+' drain & pack':' · '+keyName('ride')+' pack'
@@ -48,6 +54,6 @@ export function triggerSnare(g,s){
     z.slowUntil=g.time+4
     s.hp-=23
     // A mat that wore out on this creature cannot slow the rest of the wave.
-    if(s.hp<=0){g.removeBuild(s,false);break}
+    if(s.hp<=0){g.removeBuild(s,false,z.id);break}
   }
 }

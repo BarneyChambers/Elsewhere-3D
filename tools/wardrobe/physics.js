@@ -3,9 +3,9 @@ import {lowPosture} from '../../src/injured-motion.js'
 import {Ragdoll} from '../../src/ragdoll.js'
 import {RagdollAtlas} from '../../src/ragdoll-pose.js'
 
-// A flat, unoccupied patch of ground. The solver's missing-tile
-// fallback is its launch elevation, here the studio floor at y = 0.
-const studio={space:{each:()=>{},get:()=>false}}
+// The studio has no streamed tiles. Its launch floor and every
+// neighbouring sample of the contact plane are at the same elevation.
+const studio={space:{each:()=>{},get:()=>false,height:()=>0}}
 const seconds=2,ticks=72
 
 // RagdollAtlas reads bind-relative skin matrices and writes the very
@@ -24,7 +24,13 @@ export function physicsFrames(action,sk,frames,matrices,model=0){
   const atlas=new RagdollAtlas({image:{data:matrices}},rigs,0,new Map())
   const source=atlas.capture(z,true)
   if(action==='crawl'){
-    for(let i=0;i<frames;i++)atlas.storePose(source,lowPosture(source.points,i/frames*2*Math.PI),i)
+    // The live contact cycle starts with the left palm planted. The
+    // studio scrubber starts with the left arm recovering. Keep those
+    // poses half a turn apart and sample the same physical stroke.
+    for(let i=0;i<frames;i++){
+      const phase=(i+frames/2)%frames/frames*2*Math.PI
+      atlas.storePose(source,lowPosture(source.points,phase),i)
+    }
     matrices.copyWithin(frames*stride,0,stride)
     return 1.65
   }

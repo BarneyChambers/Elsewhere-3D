@@ -2,6 +2,9 @@ import * as THREE from 'three'
 import {frostField,buriedAt} from './frost.js'
 import {coverSize} from './ground-cover.js'
 import {fieldProfile} from './furrows.js'
+import {lampField} from './lamp-field.js'
+import {fasciaBeam} from './shop-light.js'
+import {airPath} from './sky.js'
 import {GRID,HALF,SIZE,clamp} from './geo.js'
 
 // A draw submits runs of eight adjacent blade cells. Only a whole block
@@ -99,7 +102,7 @@ class GrassRuns{
 
 const vertex=fieldProfile+`
 uniform sampler2D splat,heights,cloud,weatherField,habitat;
-varying vec3 bladeKey,bladeLight;
+varying vec3 bladeKey,bladeLight,bladeAir;
 uniform vec4 patchGrid;
 attribute vec2 rowStart;
 uniform vec3 observer,bladeFade;
@@ -108,12 +111,16 @@ uniform vec2 windVelocity,deck;
 uniform vec4 cloudUV;
 uniform float flash,skyCover,directSun;
 uniform float time,rain,day,stepWeight,powder,lightOn;
-uniform vec4 pools[6],paintLight[6],beams;
-uniform vec3 lampOrigin,lampAxis,beamDirection;
+uniform vec4 pools[6],paintLight[6],lampBounds[6];
+uniform vec3 lampOrigin,lampAxis;
+${lampField}
 uniform vec2 shift;
 ${frostField}
 uniform mat4 lightMatrix;
-uniform vec3 sun,tintSun;
+uniform vec3 sun,tintSun,groundFill,skyFill,horizon;
+uniform float moonlight,twilight,fog,flight,mistLevel;
+${airPath}
+${fasciaBeam}
 varying vec3 blade;
 varying vec2 leaf;
 varying float keepTint;
@@ -139,9 +146,12 @@ float ground(vec2 p){
 vec3 localLight(vec3 p){
  vec3 glow=vec3(0.);
  for(int j=0;j<6;j++){
+   if(pools[j].w<=.0||paintLight[j].w<.0)continue;
    vec3 v=pools[j].xyz-p;
    float fall=max(0.,1.-dot(v,v)*.0094);
-   if(paintLight[j].w>=0.)glow+=paintLight[j].rgb*(fall*fall*pools[j].w*.684);
+   if(fall==.0)continue;
+   float beam=paintLight[j].w>3.?1.19*fasciaBeam(v,lampBounds[j]):.684*fall;
+   glow+=paintLight[j].rgb*(fall*beam*pools[j].w);
  }
  if(lightOn>0.){
    vec3 v=p-lampOrigin;
@@ -152,17 +162,23 @@ vec3 localLight(vec3 p){
  if(beams.w>.5){
    vec3 v=p-beams.xyz;
    float ahead=dot(v,beamDirection);
-   if(ahead>.031){
-     float side=abs(dot(v.xz,vec2(-beamDirection.z,beamDirection.x)));
-     vec2 spread=vec2((side-.68)/(.33+ahead*.41),(v.y-ahead*beamDirection.y)/(.18+ahead*.24));
+   if(ahead>.031&&ahead<beamReach()){
+     vec2 spread=beamProfile(v,ahead);
      float cone=1.-smoothstep(.031,1.15,dot(spread,spread));
      glow+=vec3(1.,.923,.715)*(cone*smoothstep(.0,1.45,ahead)*(.43+.144*beams.w)*(1.-day*.51));
    }
  }
+ if(sideLamp.w>.5){
+   vec3 off=p-sideLamp.xyz;
+   if(dot(off,off)<33.)glow+=markerWash(off,vec3(.41),vec3(0.),0.);
+ }
+ if(any(greaterThan(rearLamps,vec4(.0)))){
+   glow+=rearWash(p,vec3(.41),vec3(0.),0.);
+ }
  return glow;
 }
 void main(){
- bladeKey=bladeLight=blade=vec3(0.);leaf=vec2(0.);keepTint=0.;
+ bladeKey=bladeLight=blade=bladeAir=vec3(0.);leaf=vec2(0.);keepTint=0.;
  vec2 cell=rowStart+vec2(gl_InstanceID%${block},0);
  gl_Position=vec4(2.,2.,2.,1.);
  if(cell.x<patchGrid.x||cell.x>=patchGrid.z)return;
@@ -250,7 +266,16 @@ void main(){
  if(kind==17&&r.x>.74&&h>.81)dye=vec3(.71,.48,.16);
  dye=mix(dye,vec3(.73,.807,.881),ice*.96);
  float ao=mix(.683,1.109,h)*cover.g*1.29;
- vec3 ambient=mix(vec3(.137,.186,.25),vec3(.76,.776,.707),day);
+ // Leaf tips face the sky. The lower stalk picks up more light from
+ // wet soil or snow. Preserve the warmer midday colour of dry grass.
+ vec3 ambient=mix(groundFill,skyFill,.61+.19*h);
+ ambient*=mix(vec3(1.),vec3(1.225,1.145,.922),day);
+ ambient+=vec3(.083,.126,.191)*moonlight*(.38+.62*h);
+ vec3 ray=p-cameraPosition;
+ float distance3D=length(ray);
+ float visibility=worldVisibility(length(ray.xz),distance3D,ray.y);
+ bladeAir=airColor(ray/max(.001,distance3D))*(1.-visibility);
+ ao*=visibility;
  float scatter=.47+.14*dot(across,sun.xz)+h*.16;
  blade=dye*ao*(ambient+localLight(p)+vec3(.264,.398,.579)*flash);
  bladeKey=dye*ao*tintSun*directSun*scatter*light*.93;
@@ -259,7 +284,8 @@ void main(){
 `
 const fragment=`uniform highp sampler2DArray book;
 uniform highp sampler2DShadow shadowDepth;
-varying vec3 bladeKey,bladeLight;
+uniform float directSun;
+varying vec3 bladeKey,bladeLight,bladeAir;
 varying vec3 blade;
 varying vec2 leaf;
 varying float keepTint;
@@ -269,8 +295,10 @@ void main(){
  float bunch=fract(floor(leaf.x*99.)*.1031);
  float end=.208*fract((bunch+33.33)*bunch*3.9);
  if(tuft.a<.33||leaf.y<end)discard;
- vec3 color=(blade+bladeKey*texture(shadowDepth,bladeLight))*(.72+.54*tuft.g);
- gl_FragColor=vec4(mix(color.g*vec3(.806,.91,.703),color,max(keepTint,smoothstep(.0,.25,leaf.y))),1.);
+ vec3 color=blade;
+ if(directSun>.012)color+=bladeKey*texture(shadowDepth,bladeLight);
+ color*=.72+.54*tuft.g;
+ gl_FragColor=vec4(bladeAir+mix(color.g*vec3(.806,.91,.703),color,max(keepTint,smoothstep(.0,.25,leaf.y))),1.);
 }`
 
 export function patchBounds(x,z,quality,powder=0){

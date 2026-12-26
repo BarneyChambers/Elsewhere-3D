@@ -287,11 +287,12 @@ test('transaction success waits for commit, while abort and stalls cannot report
   const store=Object.create(RunStore.prototype)
   let tx
   store.db=Promise.resolve({transaction(){
-    return tx={objectStore:()=>({put(){}}),abort(){tx.onabort()}}
+    return tx={objectStore:()=>({get(){return tx.read={}},put(){},delete(){}}),abort(){tx.onabort()}}
   }})
   const records=new Records(store,null)
   const first=records.put(state())
   await Promise.resolve()
+  tx.read.onsuccess()
   tx.oncomplete()
   assert.ok((await first).saved)
   const second=records.put(state())

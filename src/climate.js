@@ -1,5 +1,7 @@
+import {closedRide,streetCover} from './weather-cover.js'
 import {clamp,mix,noise,roll,TAU,decay,SIZE,tileKey,prevailingWind} from './geo.js'
 import {garmentFit} from './garment-care.js'
+import {exerting} from './condition-guide.js'
 import {issued} from './wardrobe/ratings.js'
 
 export const skies=['Clear','Cloudy','Mist','Rain','Storm','Snow']
@@ -256,16 +258,20 @@ export function insulation(g){
 
 // A skip may end partway through a weather slice. Read the rates without
 // charging for heat until the actual elapsed time is known.
-export function exposureRates(g,running=g.speed>3){
-  const {degrees,wind}=climateAt(g)
-  if(g.room||g.atFire)return {warmth:.27,thirst:0}
+export function exposureRates(g,running=exerting(g),activity,heated){
+  // Paid travel runs before relocation. Do not inherit the departure
+  // platform's fire, immersion, wind or heat for the entire journey.
+  if(activity==='travel')return {warmth:.068,thirst:0}
+  if(g.room||(heated??g.atFire))return {warmth:.27,thirst:0}
+  const {degrees,wind,sector}=climateAt(g)
   if(g.swimming)return {warmth:degrees<5?-.86:-.51,thirst:0}
-  if(g.driving)return {warmth:.068,thirst:0}
-  const heat=insulation(g)+(running?3:0)
+  if(closedRide(g))return {warmth:.068,thirst:0}
+  const heat=insulation(g)+(running&&!g.driving&&!g.passenger?3:0)
   const cold=clamp((10-degrees-heat)/21)
   const exposed=1-rainProtection(g)
   const chill=exposed*clamp((Math.hypot(...wind)-5)*.094)*cold*.113
-  const damp=exposed*(g.rain*.104+g.snow*.056)
+  const rain=exposed*(g.rain*.104+g.snow*.056)
+  const damp=rain&&streetCover(g,g.p,g.y,sector)?0:rain
   return {warmth:.102-cold*.36-damp-chill,thirst:Math.max(0,degrees-26)*.00038}
 }
 export function exposure(g,awakeMinutes,running){

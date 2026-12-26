@@ -2,6 +2,8 @@ import {keyText} from './control-labels.js'
 import {coachPlan} from './coach/plan.js'
 import {isBike} from './cycles/catalogue.js'
 import {benchPanel} from './workshop.js'
+import {exchangeSheet,portableButton} from './forecourt/sheet.js'
+import {publicPump,confirmedStock} from './forecourt/stock.js'
 import {linked,camperName} from './caravan.js'
 import {companies} from './companies.js'
 import {carSpec} from './range.js'
@@ -40,9 +42,11 @@ export function garagePanel(app){
       '<span>'+esc(label)+'<small>'+esc(price||hint)+'</small></span><b>'+esc(error||(kind==='paint'?coats[data.finish]?.[0]:'↗'))+'</b></button>'
   }
   const credit=(g.bag.coins||0)+(boot.coins||0)
-  const header='<div class="bayHead">'+gauge('Pump reserve',stock.fuel>=.5?tankCount(stock.fuel):'Dry','')+
-    gauge('Repairs',stock.repairs,' left')+gauge('Coins',credit,'')+'</div>'
+  const exchange=publicPump(visit.pump),unknown=exchange&&!confirmedStock(g,visit.pump.station)
+  const header='<div class="bayHead">'+gauge('Pump reserve',unknown?'—':stock.fuel>=.5?tankCount(stock.fuel):'Dry','')+
+    gauge('Repairs',unknown?'—':stock.repairs,unknown?'':' left')+gauge('Coins',credit,'')+'</div>'
   const can=job('can','44% of a tank · goes in your pack','fuel')
+  if(exchange&&(!v||data.partsOpen))return header+exchangeSheet(app,visit,can,close)
   if(!v)return header+'<div class="emptyBay">'+icon('car',56)+'<h3>Bay available</h3>'+
     '<p>Park between the pumps to refuel, make repairs or fit upgrades. On foot you can fill a can for the road.</p></div>'+
     can+'<div class="actions">'+close+'</div>'
@@ -63,7 +67,8 @@ export function garagePanel(app){
     const service=bike.pedal?'':bike.electric?job('charge','Full recharge','bolt'):job('fill',petrolSpec(v).mpg+' UK mpg rated','fuel')
     const readout=energy+gauge('Condition',Math.ceil(v.hp),'%')+gauge('Luggage',weight(boot).toFixed(1),' / '+bike.capacity+' kg')
     return '<div class="bayTop">'+header+'</div><div class="bayColumns"><section>'+bay+'<div class="bayReadout">'+readout+
-      '</div>'+paintJob(data,job,g,v)+'</section><section class="workOrder">'+service+job('repair','Service your bike','craft')+can+
+      '</div>'+paintJob(data,job,g,v)+'</section><section class="workOrder">'+service+job('repair','Service your bike','craft')+
+      job('wash','Clear mud and packed snow · Free','drop')+can+portableButton(visit.pump)+
       '</section></div><div class="bayFoot"><span>Parts come from your luggage first, then your pack.</span>'+close+'</div>'
   }
   if(tune)return benchPanel(data.tuning,v,bay,tabs,close)
@@ -71,6 +76,7 @@ export function garagePanel(app){
     gauge('Cargo',weight(boot).toFixed(1),' / '+luggageLimit(v)+' kg')+'</div>'
   return '<div class="bayTop">'+tabs+header+'</div><div class="bayColumns"><section>'+bay+info+paintJob(data,job,g,v)+'</section><section class="workOrder">'+
     job('fill',petrolSpec(v).mpg+' UK mpg rated','fuel')+can+job('repair','Service the car','craft')+
+    portableButton(visit.pump)+
     job('rack','Adds '+luggageGain(v)+' kg of storage','pack')+
     job('tyres',v.trail?'Recover speed on asphalt':'Extra grip on dirt and snow','car')+
     job('wash','Clear mud and packed snow','drop')+

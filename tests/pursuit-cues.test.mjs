@@ -34,13 +34,18 @@ function scene(walls=[],distance=10){
 test('stationary sightings depend on actual range, daylight, torch, crouch, rain and masonry',()=>{
   for(const [distance,options,seen] of [
     [20,{},true],[20,{clock:0},true],[20,{crouch:true},false],[20,{clock:0,crouch:true},false],
-    [37,{},false],[37,{clock:0},true],[37,{clock:0,rain:1},false],
+    [37,{},false],[37,{clock:0},false],[37,{clock:0,rain:1},false],
+    [23,{clock:0},false],[20,{clock:0,rain:1},false],
     [40,{clock:0},false],[40,{clock:0,torch:true},true],
     [28,{},true],[28,{rain:1},false],[28,{rain:1,torch:true},true]
   ]){
-    const {g,run,calls}=scene([],distance)
+    const {g,z,run,calls}=scene([],distance)
     Object.assign(g,options)
-    const row=run()
+    let row=run()
+    if(seen&&!options.torch){
+      assert.ok(z.focus&&!row.visible&&!z.alert&&!calls.length)
+      for(let i=0;i<50&&!row.visible;i++)row=run()
+    }
     assert.equal(row.clear,true)
     assert.equal(row.visible,seen,JSON.stringify(options))
     assert.equal(row.target.kind,seen?'sight':'idle')
@@ -105,7 +110,8 @@ test('a pack call requires a real listener and does not spread through a sightle
   run()
   const [near,far]=others
   assert.ok(!near.see&&near.alert>0&&near.alert<=4.2)
-  assert.deepEqual(near.memory,g.p)
+  assert.deepEqual(near.memory,[0,0])
+  assert.notDeepEqual(near.memory,g.p)
   assert.ok(!far.see&&!far.alert)
   assert.deepEqual(calls.map(c=>c.name),['packCall'])
 })

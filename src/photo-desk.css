@@ -1,0 +1,174 @@
+/* The guide and split print sit under the controls and never receive a
+   pointer. Dragging still orbits the live camera on either side. */
+#photo{container:photo / size}
+#photo.quiet>*{display:none!important}
+#photoWipe,#photoGuide{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#photoGuide{display:grid;place-items:center;--grid:33.333%;--line:#fff9e3b8}
+#photoGuide.gold{--grid:38.197%}
+#photoGuide>div{position:relative;width:100%;height:100%}
+#photoGuide:is(.square,.vertical,.scope,.saved)>div{
+ width:min(100cqw,calc(var(--gate)*100cqh));height:auto;aspect-ratio:var(--gate);
+ box-shadow:0 0 0 150vmax #03151e99;outline:1px solid var(--line)
+}
+#photoGuide.square{--gate:1}
+#photoGuide.vertical{--gate:.8}
+#photoGuide.scope{--gate:2.39}
+#photoGuide.saved>div{
+ position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);aspect-ratio:auto;
+ height:var(--picture-h);width:var(--picture-w)
+}
+#photoGuide i,#photoGuide b{position:absolute;border:0 solid var(--line);filter:drop-shadow(0 0 1px #091515)}
+#photoGuide i:first-child{inset:0 var(--grid);border-inline-width:1px}
+#photoGuide i+i{inset:var(--grid) 0;border-block-width:1px}
+#photoGuide b{top:50%;left:50%;width:24px;height:1px;background:var(--line);transform:translate(-50%,-50%)}
+#photoGuide b::before{content:"";position:absolute;left:50%;width:1px;height:24px;top:-12px;background:var(--line)}
+#photoWipe{--split:50%}
+#photoPlate{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#photoReference{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--picture-w);height:var(--picture-h)}
+#photoCut{
+ position:absolute;top:50%;left:var(--split);height:var(--picture-h);width:24px;transform:translate(-50%,-50%);
+ cursor:ew-resize;pointer-events:auto;touch-action:none
+}
+#photoCut::before{content:"";position:absolute;inset:0 11px;background:#ffda85;box-shadow:0 0 4px #08151e}
+#photoWipe span{position:absolute;top:22%;background:#051c29ea;padding:3px 8px;color:#fff7d6;font-weight:600;font-size:15px;pointer-events:none}
+#photoWipe span:first-child{right:13px}
+#photoWipe span+span{left:13px}
+.photoLead{
+ position:absolute;top:3%;left:2.5%;width:47%;max-height:62%;display:flex;flex-direction:column;
+ align-items:flex-start;gap:12px;pointer-events:none
+}
+#photo .photoLead .photoTitle{position:static;max-width:100%;overflow-wrap:anywhere}
+.photoDeck{display:flex;flex-direction:column;gap:6px;min-height:0;max-width:100%;cursor:auto}
+.photoDeckBar{display:flex;gap:7px;flex-wrap:wrap}
+.photoDeck .button,#photoDesk{pointer-events:auto}
+.photoDeck .button{background:#061e2be8;border:1px solid #f6b65098;color:#ffedcf;min-height:36px;padding:7px 11px;font-size:16px}
+.photoDeck .button:is([aria-expanded=true],[aria-pressed=true],:hover){color:#13252e;background:#ffcd76}
+#photoDesk{
+ display:grid;grid-template-columns:minmax(0,1fr);width:291px;max-width:100%;min-height:0;overflow:auto;
+ background:#061e2bf5;border:1px solid #f6b650a6;padding:12px;gap:9px;
+ overscroll-behavior:contain;color:#ffeac0;font-size:16px;touch-action:pan-y
+}
+#photoDesk label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;font-weight:600}
+#photoDesk :is(input,select){min-width:0;width:100%;margin:0;font:500 16px Barlow,Arial,sans-serif}
+#photoDesk input[type=text],#photoDesk select{background:#07141d;color:#fff4d4;border:1px solid #fff5c96e;padding:6px}
+#photoDesk input[type=text]{user-select:text}
+#photoDesk input::placeholder{color:#bbcad0}
+#photoDesk .button{justify-content:center;background-color:#163746}
+#photoDesk .button:is(:hover,[aria-pressed=true]){background:#ffcd76;color:#13252e}
+#photoDesk small,#photoHint{font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+#photoDesk small{color:#dbe5e4}
+#photoDesk>small:last-child{color:#ffd989;padding-top:7px;border-top:1px solid #f6b6505c}
+#photoSaved,#photoComposition,#photoPrints{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#photoDesk:has(#photoToolsChoice:not([hidden])){gap:6px;padding:9px}
+#photoDesk #photoToolsChoice .button{min-height:31px;padding:5px}
+#photoDesk #photoCaption{color:#d3dfd8}
+#photoSaved>div,.photoPair{display:flex;gap:6px;flex-wrap:wrap}
+#photoSaved .button,.photoPair .button{flex:auto;padding-inline:6px}
+#photoHint{width:fit-content;background:#061e2be8;padding:5px 8px;color:#fff3c9}
+#photoHint:empty{display:none}
+#photo .photoTools{touch-action:pan-y;overscroll-behavior:contain}
+#photo .photoFocus select{min-width:0;max-width:185px;text-overflow:ellipsis}
+.fieldPrint .printTitle{overflow-wrap:anywhere;font:700 21px/1.12 Barlow,Arial,sans-serif;color:#193540}
+.fieldPrint .printAngle{color:#214752}
+.fieldPrint:has([data-do^="reframe:"]) .button{font-size:16px;padding:8px}
+.fieldPrint [data-do^="reframe:"]{background:#0d5854}
+:root[data-contrast=high] :is(#photoDesk,.photoDeck .button:not(:hover,[aria-pressed=true],[aria-expanded=true]),#photoHint){color:white;background:#03121a;border-color:#ffd681}
+:root[data-contrast=high] #photoGuide{--line:#fff}
+@container photo (max-width:840px){
+ .photoLead{gap:7px;max-height:calc(61% - 65px)}
+ #photo .photoTitle>span{display:none}
+}
+@container photo (max-width:665px){
+ .photoLead{width:95%}
+ #photo .photoLead .photoTitle{max-width:48%}
+ #photo:has(#skyForm:not([hidden])) .photoLead{visibility:hidden}
+ #photo .photoFocus select{max-width:49cqw}
+ #photo .photoFocus input{width:26cqw}
+ #photo .photoFocus label{font-size:14px}
+}
+@container photo (max-width:480px){
+ #photo .photoLead .photoTitle{max-width:80%}
+ #photo .photoLead .photoTitle b{font-size:21px}
+ #photo .photoTitle .tiny{font-size:12px}
+ #photo #skyToggle{min-width:36px;min-height:36px;padding:8px}
+ #photo #skyToggle span{display:none}
+ #photo .photoTools{gap:7px}
+ #photo .photoTools label{font-size:14px;padding-right:2px}
+ #photo .photoTools .button{padding-inline:8px}
+}
+@container photo (max-width:330px){
+ #photo .photoTitle .tiny{display:none}
+ #photo .photoFocus{padding:5px;gap:5px}
+ #photo .photoFocus select{padding:5px;font-size:15px}
+ #photo .photoFocus label{font-size:13px}
+ #photoDesk{padding:9px}
+ #photoDesk label{gap:5px;font-size:14px}
+ .photoDeck .button{padding:6px 8px;font-size:15px}
+}
+@container photo (max-height:480px){
+ #photo .photoLead .photoTitle{display:none}
+ .photoLead{gap:5px}
+ #photo .photoDeckBar{max-width:calc(100cqw - 62px)}
+}
+@container photo (max-height:360px){
+ #photo:has(#photoDesk:not([hidden])) .photoLead{max-height:62%}
+ #photo:has(#photoDesk:not([hidden])) .photoFocus{visibility:hidden}
+ #photoDesk{padding:8px;gap:6px}
+}
+/* Keep the shutter and the export together. On small displays only the
+   additional lens controls fold away. Large text uses the same layout. */
+.photoRail,#photoSettings{display:contents}
+#photoAdjust{display:none}
+#photo .photoDeckBar{width:fit-content}
+#photo .photoDeck small{font:500 15px/1.23 Barlow,Arial,sans-serif;text-transform:none;letter-spacing:normal}
+#photo .photoFocus select{width:min(200px,23cqw);max-width:200px}
+#photo .photoTools{max-height:32%;overflow:auto}
+@container photo (max-width:840px) or (max-height:530px){
+ #photo .photoRail{
+   position:absolute;left:2%;bottom:2%;width:96%;display:flex;flex-direction:column;align-items:center;gap:3px;
+   pointer-events:none;max-height:42%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y
+ }
+ #photo .photoRail :is(.photoFocus,.photoTools){
+   position:static;pointer-events:auto;flex:none;max-height:none;max-width:100%;width:fit-content;transform:none;
+   margin:0;padding:6px;gap:6px;overflow:visible;justify-content:center
+ }
+ #photo .photoRail .photoFocus select{min-width:0;width:min(189px,52cqw);font-size:15px;padding:7px}
+ #photo .photoRail .photoFocus label{font-size:13px;gap:2px}
+ #photo .photoRail .photoFocus input{width:min(135px,27cqw)}
+ #photo .photoRail .photoTools label{padding-right:0;font-size:14px;gap:2px}
+ #photo .photoRail .photoTools input[type=range]{max-width:125px;width:24cqw}
+ #photo .photoRail .photoTools :is(.button,.square){font-size:16px;gap:5px;min-height:34px;padding:6px 8px}
+ #photo .photoRail .photoTools .square{height:34px;width:34px}
+ #photo .photoRail .photoTools .photoStatus{max-width:100%;font:500 14px/1.25 Barlow,Arial,sans-serif}
+ #photoAdjust{display:inline-flex}
+ #photoAdjust[aria-expanded=true]{background:#ffcd76;color:#14262c}
+ #photoAdjust[aria-expanded=false]~:is(#photoSettings,#photoReset){display:none}
+ #photoAdjust[aria-expanded=true]~#photoSettings{order:2;display:flex;align-items:center;justify-content:center;width:100%;gap:6px;flex-wrap:wrap}
+ #photo .skyTools{top:3%;right:2.5%}
+ #photo .photoLead{max-height:52%}
+ #photo:has(#skyForm:not([hidden])) :is(.photoLead,.photoRail){display:none}
+ #photo:has(#skyForm:not([hidden])) #skyForm{max-height:calc(93cqh - 52px)}
+}
+@container photo (max-width:480px){
+ #photo #skyToggle{width:38px;min-width:38px;justify-content:center}
+ #photo .photoRail #print span,#photo .photoRail #photoDownload span{display:none}
+ #photo .photoRail #print::after{content:attr(data-short)}
+ #photo .photoRail #photoDownload::after{content:'JPEG'}
+}
+@container photo (max-width:335px){
+ #photo .photoRail .photoTools :is(.button,.square){font-size:15px;padding-inline:6px}
+ #photo .photoDeckBar{max-width:calc(95cqw - 44px);gap:5px}
+ #photo .photoDeck .button{font-size:15px;padding:6px}
+ #photo .photoDeckBar svg{display:none}
+ #photo .photoRail .photoFocus select{padding:6px 4px;width:49cqw}
+}
+@container photo (max-width:270px){
+ #photo .photoRail .photoTools :is(#photoDownload,#print) svg{display:none}
+ #photo .photoRail .photoTools{gap:4px;padding:5px 3px}
+ #photo #photoAdjust{letter-spacing:normal}
+}
+@container photo (max-height:360px){
+ #photo:has(#photoDesk:not([hidden])) .photoRail .photoFocus{display:none}
+ #photo:has(#photoAdjust[aria-expanded=true]) .photoRail{max-height:70%}
+ #photo:has(#photoAdjust[aria-expanded=true]) .photoRail .photoFocus{display:none}
+}

@@ -16,7 +16,8 @@ export class GraphicsProbe{
     this.skipped=0
     this.disjoint=0
     this.failures=0
-    this.stride=4
+    // An even stride can measure only redraws or only reused mirrors.
+    this.stride=5
     try{this.ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')}catch{this.ext=null}
     this.fences=typeof gl.fenceSync==='function'&&typeof gl.clientWaitSync==='function'
   }

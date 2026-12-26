@@ -161,7 +161,74 @@
 .bootSheet header{margin-bottom:11px}
 .bootSheet .vehicleService{margin-bottom:10px;gap:5px}
 .bootSheet .vehicleService .button{font-size:16px;padding:6px 10px}
-.bootSheet .vehicleService+.columns .list{max-height:clamp(112px,calc(91vh - 418px),380px)}
+.bootSheet :is(.vehicleService,.roadPanel)+.columns .list{max-height:clamp(112px,calc(91vh - 418px),380px)}
+.roadPanel{border-left:3px solid #eca24f;padding:6px 11px;background:#ab65231c;color:#f7e0bb;margin-bottom:10px;font-size:15px;overflow-wrap:anywhere}
+.roadPanel summary{cursor:pointer;line-height:1.4}
+.roadPanel summary strong{font-weight:700;color:#ffca7a;margin-right:5px}
+.roadPanel summary span{white-space:nowrap;display:inline-block;margin-left:10px;color:#c2dad6}
+.roadPanel p{font-size:14px;margin:5px 0 0;line-height:1.35}
+.roadPanel .roadRisk{font-weight:700;color:#ffb899}
+.roadJobs,.roadLinks{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;align-items:stretch}
+.roadJobs .roadJob{text-align:left;line-height:1.35;color:#ffeac5;background:#1d272a;border:1px solid #ac8961;padding:6px 11px;cursor:pointer;flex:1 1 212px}
+.roadJob strong,.roadJob small,.roadJob em{display:block}
+.roadJob strong{font-size:17px}
+.roadJob small,.roadJob em{font-size:14px}
+.roadJob em{font-style:normal;color:#fcbd84}
+.roadJobs .roadJob:disabled{opacity:1;color:#cbbfac;border-color:#715b47;background:#211e1bb3;cursor:default}
+.roadJobs .roadJob:hover:enabled,.roadJob:focus-visible{background:#35403e;outline:2px solid #f2cd8a}
+.roadPanel .button,.button.roadBack{font-size:15px;padding:6px 9px;min-height:34px;white-space:normal}
+.roadPanel .roadBack,.rescueTrip{margin-top:6px}
+.rescueBook{padding-top:3px;padding-bottom:9px}
+.rescueTrip{background:#0f242ecf;border:1px solid #5a8282;padding:9px;line-height:1.3}
+.rescueTrip:focus-visible{outline:2px solid #f5ca80}
+.rescueTrip header{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap;justify-content:space-between}
+.rescueTrip header strong{font:20px/1.15 var(--credit);text-transform:uppercase;letter-spacing:.04em;color:#ffd680}
+.rescueTrip header span{font:600 14px/1.2 monospace;color:#aecfce}
+.rescueTrip p[role=status]{color:#ffd39e}
+.rescueTrace{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:8px 0}
+.rescueMap{flex:1 1 170px;max-width:min(100%,235px);margin:auto;background-color:#081e29;background-image:linear-gradient(#84baad18 1px,transparent 1px),linear-gradient(90deg,#84baad18 1px,transparent 1px);background-size:22px 22px;font:700 14px/1 Barlow}
+.rescueTrace ol{display:grid;gap:5px;padding:0;margin:0;list-style:none;flex:3 1 305px;color:#fff1d6}
+.rescueTrace li{display:flex;gap:8px}
+.rescueTrace b{border-radius:50%;color:#112433;background:#ffce76;flex:0 0 20px;text-align:center;height:20px;line-height:20px}
+.rescueTrace li:nth-child(2) b{background:#7ad9cb}
+.rescueTrace li:nth-child(3) b{background:#cbbbf9}
+.rescueTrace small{display:block;color:#b5d8d9;font:500 14px/1.3 Barlow;letter-spacing:normal;text-transform:none}
+.rescueTrace li kbd{background:#264957;color:#ffefb7;border:1px solid #85a8ab;border-radius:3px;padding:0 4px;font:700 13px/1.35 monospace;margin:0 2px}
+.rescueTrip .roadLinks{margin-top:7px}
+.rescueTrip .button.primary{color:#1c211e;background:#ffca73}
+.pacePanel{margin:9px 0 2px;border-top:1px solid #dcb58361;padding-top:7px}
+.pacePanel header{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.pacePanel header strong{font:20px/1 var(--credit);letter-spacing:.032em;color:#ffd482;text-transform:uppercase}
+.pacePanel header span{color:#c8e6de;font-size:14px}
+.pacePanel [role=group]{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+.pacePanel button{flex:1 1 83px;color:#e3f8f4;background:#183845;border:1px solid #7daca8;padding:5px 7px;min-height:34px;font:600 16px/1.05 Barlow}
+.pacePanel [aria-pressed=true]{background:#f5c477;color:#201809;border-color:#fff2c3}
+.pacePanel button:hover,.pacePanel button:focus-visible{outline:2px solid #ffe6a8;outline-offset:1px}
+.pacePanel .paceArrival{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:6px 0;font-size:15px}
+.paceArrival button{display:inline-flex;align-items:center;gap:5px;flex:0 1 auto}
+.paceArrival button:disabled{opacity:.73;cursor:default}
+.paceArrival span{flex:1 1 171px}
+.roadPanel .paceTrip{color:#a0ecde;font-weight:700}
+.paceBand{position:absolute;left:50%;transform:translateX(-50%);bottom:100%;display:flex;align-items:center;gap:10px;background:#061a25ed;color:#f8f1de;font:600 15px/1.15 Barlow;white-space:nowrap;padding:4px 10px 5px 0;border-top:1px solid #94d9cc82;font-variant-numeric:tabular-nums}
+.paceBand em{align-self:stretch;margin:-4px 0 -5px;padding:4px 9px;color:#041c22;background:#9bdbce;font-style:normal;font-weight:700;text-transform:uppercase;letter-spacing:.04em;text-shadow:none}
+.paceBand em svg{vertical-align:-2px;margin-left:4px}
+.paceBand.lift em{background:#ffd27c}
+.paceBand.brake em{background:#ffa77c;color:#281009}
+.paceBand.brake em+span{color:#ffbd93;font-weight:700}
+.paceBand .paceRange{color:#bde1dc;border-left:1px solid #9dd2d88c;padding-left:10px}
+.paceBand .low,.roadPanel .paceTrip.low{color:#ffbd93}
+#hotbar .dash:has(.paceBand){margin-top:28px}
+#hotbar .dash:has(.lapTime+.paceBand){margin-top:57px}
+.dash .lapTime+.paceBand{bottom:calc(100% + 29px)}
+@media(max-width:545px){
+ .paceBand{font-size:14px;gap:7px}
+ .paceBand .paceRange{display:none}
+ .pacePanel [role=group] button{flex-basis:40%}
+ .pacePanel .paceArrival button{flex-basis:100%;justify-content:center}
+}
+:root[data-contrast=high] .paceBand{background:#041319;border:1px solid #fff}
+.button.roadBack{border-color:#91cdbe;color:#b9f2e5}
+.garage>.roadBack{margin-bottom:7px}
 .bootSheet .item{padding-block:6px}
 .bootSheet .list .painted{width:30px;height:30px}
 .bootSheet .actions{margin-top:14px}
@@ -173,13 +240,17 @@
 .motorParts button:hover{background:#82522b;color:#fff}
 .motorParts small{display:block;color:#ffbe68;letter-spacing:.05em;margin-top:2px;font-size:13px}
 .motorParts i.painted{width:34px;height:34px;flex:none}
-#wheelLoad:not(:empty){position:absolute;bottom:calc(4vh + 100px);left:2.8vw;padding:9px 12px 10px;width:244px;color:#fff2ce;font:var(--mono);line-height:1.1;background:linear-gradient(102deg,#071d25e8,#071924ac);border-left:3px solid #ffb049;text-shadow:1px 1px 1px #080e10;letter-spacing:.03em;text-transform:uppercase}
+#wheelLoad:empty{display:none}
+#wheelLoad:not(:empty){grid-area:chart;justify-self:end;align-self:end;padding:9px 12px 10px;width:244px;color:#fff2ce;font:var(--mono);line-height:1.1;background:linear-gradient(102deg,#071d25e8,#071924d9);border-left:3px solid #ffb049;text-shadow:1px 1px 1px #080e10;letter-spacing:.03em;text-transform:uppercase}
 #wheelLoad header,#wheelLoad footer{display:flex;justify-content:space-between;align-items:baseline}
 #wheelLoad header{font:21px/1 var(--credit);letter-spacing:.05em;color:#ffca74}
 #wheelLoad header small{font:var(--mono);letter-spacing:.01em;color:#e4ded1}
 #wheelLoad footer{padding-top:6px;border-top:1px solid #b6b18870}
 #wheelLoad article{display:grid;grid-template-columns:1fr 1fr;gap:8px 80px;position:relative;margin:9px 0}
 #wheelLoad svg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+#wheelLoad .trike{row-gap:12px}
+#wheelLoad .trike .patchReadout:first-child{grid-column:1/-1;justify-self:center;width:68px}
+#wheelLoad .trike svg{top:76%;width:49px;height:49px}
 .patchReadout{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:1px}
 .patchReadout strong{color:#f8c584;font:16px/1 var(--credit)}
 .patchReadout i{width:100%;height:4px;background:#e5f6ff38;margin:1px 0 2px}
@@ -188,21 +259,16 @@
 #wheelLoad .soft,#wheelLoad .soft strong{color:#ff915a}
 #wheelLoad .soft em{background:#f76b3a}
 @media(max-width:780px),(max-height:500px){
- #wheelLoad:not(:empty){bottom:23%;transform:scale(.79);transform-origin:left bottom}
  .motorParts button{flex:auto}
  .dash .flatLight,.dash .winterGear{font-size:14px}
 }
 
-/* Keep the small ride computer beside the live map. In a narrow view the
-   computer takes the map's place, as it does for car instruments. */
-@media(min-width:861px) and (min-height:561px){
-  #hud:has(#minimap:not([hidden])) #wheelLoad:has(.bikeMeasurements){
-    left:calc(2.8vw + clamp(145px,min(19vh,15vw),222px) + 14px);
-    bottom:calc(4.2vh + clamp(78px,4.8vw,95px) + 29px)
-  }
-}
-@media(max-width:860px),(max-height:560px){
-  #hud:has(.bikeMeasurements) #minimap{display:none}
+/* The ride computer shares the map row when there is room for both.
+   Keep the warning beside a long road name, never inside the label. */
+#context:has(.bikeMeasurements){display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.dash:not(.aircraftDash) section{min-width:max-content}
+@media(min-width:1176px) and (min-height:626px){
+  #bottom #hotbar:has(.dash:not(.aircraftDash)){position:relative;left:auto;transform:none;margin-inline:auto}
 }
 #wheelLoad .bikeMeasurements{gap:9px 84px}
 .bikeMeasurements>div:nth-child(even){text-align:right}
@@ -223,4 +289,147 @@
 @media(max-width:780px){
  .runList button{grid-template-columns:20px 1fr auto 20px}
  .runList span{grid-row:2;grid-column:2/5}
+}
+
+/* The workshop camera and timeline use the same space as the model guide. */
+.cutLink,.cutTitle,.cutTitle>div,.cutTools,.cutTime,.cutTime label,.cutCounter,.cutCard dl>div{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.cutLink{width:100%;gap:6px 12px;margin:0 0 14px;border:1px solid #c68e47aa;border-left:4px solid #ffbe60;padding:8px 14px;background:#382d22}
+.cutLink strong,.cutTitle b{font:400 21px/1.15 Anton,sans-serif;color:#ffcf86;text-transform:uppercase;letter-spacing:.043em}
+.cutLink span,.cutLink b,.cutRoom small,.cutTools span,.cutRoom .cutCounter,.cutScale,.cutCard dl,.cutRack span{font:var(--mono);font-size:.71em}
+.cutLink span{overflow-wrap:anywhere}
+.cutLink b{margin-left:auto;text-transform:uppercase;color:#ffd98f}
+.cutLink:hover{background:#543c26}
+.cutLinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,387px),1fr));gap:10px;margin:0 0 12px}
+.cutLinks .cutLink{margin:0}
+.cutLinks .cutLink span{flex:1 1 180px;text-transform:none}
+.cutLink.cutTest{background:#1a3439;border-color:#75cbb778;border-left-color:#7de5dd}
+.cutTest strong,.cutTest b{color:#a8ebe1}
+.cutLink.cutTest:hover{background:#244a4a}
+.cutSetup{display:grid;grid-template-columns:1fr 1.15fr repeat(5,.96fr) auto auto;align-items:end;gap:7px;margin:0 0 12px}
+.cutSetup label{display:grid;gap:4px;text-transform:uppercase;color:#c2ded8;font:var(--mono);min-width:0}
+.cutRoom .cutSetup :is(button,select){min-width:0;width:100%;height:38px;font:600 15px/1.16 Barlow,sans-serif;color:#fff6d6;background:#192f36;border:1px solid var(--line);padding:5px}
+.cutRoom .cutSetup button{background:#284748;text-align:center;padding:5px 9px;height:auto;min-height:38px}
+.cutRoom .cutSetup button[data-do="motors:test"]{color:#0e272a;background:#9adecf}
+.cutSetup.cutMatch{grid-template-columns:1fr .86fr 1.25fr 1.26fr auto}
+.cutRoom .cutMatch button{background:#9adecf;color:#0e272a}
+.cutDelta{display:flex;align-items:center;flex-wrap:wrap;gap:5px 18px;padding:9px 12px;border-left:3px solid #e2b4ff;background:#252636;color:#ecdff0;font-size:.86em}
+.cutDelta b{color:#f3cbff;font-size:1.1em}
+.cutDelta span:last-child{margin-left:auto}
+@media(max-width:850px){
+ .cutSetup.cutMatch{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cutSetup.cutMatch button{grid-column:1/-1}
+ .cutDelta span:last-child{margin-left:0}
+}
+.cutFail{grid-column:1/-1;color:#ffd491}
+@media(max-width:1130px){.cutSetup{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:660px){
+ .cutSetup{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cutSetup button[data-do="motors:three"]{grid-column:1/-1}
+}
+.motorBook.cutRoom{display:block;min-width:0;overflow-wrap:anywhere;color:#ffefd0}
+.cutTitle{justify-content:space-between;margin:0 0 9px}
+.cutTitle>div{gap:6px 15px}
+.cutTitle small,.cutRoom>p{color:#d1d9cc}
+.cutTitle .button{min-height:33px;padding:5px 10px}
+.cutGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(215px,26%);gap:14px}
+.cutMain{min-width:0;display:flex;flex-direction:column;gap:6px}
+.cutView{position:relative;isolation:isolate;overflow:hidden;border:1px solid #98c5bf6b;background:radial-gradient(ellipse at 53% 46%,#415656,#243c40 56%,#102229 100%);flex:1;min-height:clamp(252px,35vh,415px)}
+.cutView:focus-within{outline:2px solid var(--warm);outline-offset:2px}
+#cutModel{position:absolute;inset:0;width:100%;height:100%;touch-action:none;transform:scaleY(-1);cursor:grab}
+#cutModel:active{cursor:grabbing}
+.cutCounter,.cutScale,.cutMessage{position:absolute;pointer-events:none;color:#fff5dc;text-align:center;text-transform:uppercase}
+.cutCounter{top:9px;left:9px;padding:4px 8px;background:#091f24e6}
+.cutCounter b{color:#ffc26a}
+.cutScale{bottom:10px;left:12px;border:2px solid currentColor;border-top:0;white-space:nowrap;line-height:1;text-shadow:0 1px 3px #000;min-height:15px}
+.cutMessage{inset:35% 12% auto;background:#0c282b;padding:16px}
+.cutTools button,.cutTime button,.cutTime select,.cutRack button{padding:6px 10px;font-size:.86em;min-height:33px;line-height:1.22;background:#183337;border:1px solid #b9d1b44d;color:#fef5df}
+.cutTime button,.cutRoom button[aria-pressed=true]{border-color:#ffbf58;background:#ffca7d;color:#16242a}
+.cutRoom button:not([disabled]):is(:hover,:focus-visible){background:#fff1ce;color:#10242a}
+.cutTools button[data-cut=reset]{margin-left:auto}
+.cutCard{display:flex;flex-direction:column;gap:7px}
+.cutRoom:not(.cutGroup) :is(.cutTags,.cutLive),.cutRoom.cutGroup .cutSolo{display:none}
+.cutRoom:not(.cutPile) :is(.cutChain,.cutLegend,.cutPins),.cutRoom.cutPile .cutSolo,.cutPins button[hidden]{display:none}
+.cutPins{position:absolute;inset:0;pointer-events:none}
+.cutRoom .cutPins button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;background:#0b2029;border-radius:50%;color:#bdd0d3;border:1px solid;width:24px;height:24px;min-height:0;min-width:0;display:grid;place-items:center;padding:0;font:700 14px/1 monospace;box-shadow:0 1px 4px #021419a3}
+.cutRoom .cutPins .hit{color:var(--trail);border-width:2px}
+.cutRoom .cutPins button:is(:hover,:focus-visible,[aria-pressed=true]){background:var(--trail);color:#10242d;border-color:#0a2027;outline:2px solid var(--trail);outline-offset:1px;z-index:1}
+.cutChain{display:grid;gap:4px;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));order:1}
+.cutRoom .cutChain button{background:#112a31;display:grid;align-content:center;gap:3px;text-align:left;padding:8px 12px;min-height:60px;border:1px solid #a2c6ce40;border-left:3px solid var(--trail);color:#bcd2cf}
+.cutChain b{font-size:.94em;line-height:1.08;overflow-wrap:anywhere}
+.cutChain .hit b{color:var(--trail)}
+.cutChain span,.cutChain small{font:var(--mono);font-size:.68em;line-height:1.18}
+.cutChain .hit span{color:#fff2d6}
+.cutRoom .cutChain button:is(:hover,[aria-pressed=true]){background:#203c42;border-color:var(--trail);color:#fff3d5}
+.cutRoom .cutTools [data-camera=Pile-up]:not([aria-pressed=true]){border-color:var(--warm);color:#ffcb77}
+.cutLegend{order:2}
+.cutTags{display:flex;position:absolute;inset:0 0 7px;pointer-events:none;align-items:flex-end;justify-content:space-around}
+.cutRow:first-child,.cutTags>span:first-child{color:#ffbf59}
+.cutRow:nth-child(2),.cutTags>span:nth-child(2){color:#8ae5de}
+.cutRow:nth-child(3),.cutTags>span:nth-child(3){color:#e2b4ff}
+.cutTags>span{background:#0b232af2;font:var(--mono);padding:3px 7px}
+.cutStack .cutTags{flex-direction:column;align-items:flex-start;left:7px}
+.cutStack .cutTags>span>span{display:none}
+.cutPaths #cutModel{cursor:ew-resize}
+.cutPaths .cutTags{top:30px;bottom:21px;left:5px;justify-content:space-around}
+.cutPaths .cutTags>span{font-size:0;padding:4px 6px}
+.cutPaths .cutTags>span::before{font:var(--mono);font-size:13px;content:counter(path)}
+.cutPaths .cutTags{counter-reset:path}
+.cutPaths .cutTags>span{counter-increment:path}
+.cutPaths .cutScale{bottom:2px;font-size:12px}
+.cutRoom.cutPaths.cutGroup .cutView{min-height:clamp(285px,36vh,437px)}
+.cutRoom .cutTools button[hidden]{display:none}
+.cutRoom.cutStack.cutGroup .cutView{min-height:clamp(296px,46vh,475px);scroll-margin-top:5em}
+.cutLive .cutRow{font-size:.91em}
+.cutLive [data-travel],.cutLive [data-speed]{font:var(--mono);color:#fff3d1}
+.cutLive [data-speed]{color:#c8d8cd}
+.cutBar{background:#081e26;height:5px;display:block;margin:2px 0}
+.cutBar i{display:block;height:100%;transform-origin:left;background:currentColor}
+.cutTools [data-camera=Together]{border-style:dashed}
+.cutCard>div{flex:1;background:#152b30;border-left:3px solid;padding:9px 12px;display:grid;align-content:center;gap:3px}
+.cutRoom small{display:block;text-transform:uppercase;letter-spacing:.05em}
+.cutCar{color:#8ae5de}
+.cutBike{color:#ffbf59}
+.cutCard b{color:#fff6dc;line-height:1.07}
+.cutCard dl{margin:4px 0 0;color:#f6f3e7}
+.cutCard dl>div{justify-content:space-between;gap:0 6px}
+.cutCard dd{margin:0}
+.cutCard dt,.cutResult span{color:#c6d5ca}
+.cutResult{color:#ffebbb}
+.cutResult span,.cutRoom>p{font-size:.8em;line-height:1.28}
+.cutTime{margin:11px 0 8px;gap:9px}
+.cutTime label{font-size:.86em}
+.cutTime select{font-size:1em;padding-inline:6px}
+.cutRoom .cutTime select{width:auto;min-width:54px}
+.cutTime button{min-width:78px;text-align:center;font-weight:700}
+.cutTime input{margin:0;flex:1;height:34px;min-width:80px;width:100%;cursor:ew-resize;accent-color:#ffbd58}
+.cutTools span{margin-left:auto;color:#d4e1d9}
+.cutRack{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(223px,100%),1fr));gap:7px;margin:10px 0}
+.cutRack button{display:grid;gap:3px}
+.cutRoom>p{margin:11px 0 0}
+.cutRoom:has(.cutSetup) .cutView{min-height:clamp(218px,29vh,363px)}
+.cutRoom:has(.cutSetup) .cutCard>div{padding:6px 11px}
+.cutRoom:has(.cutSetup) .cutCard dl{margin:0}
+.cutRoom:has(.cutSetup) .cutCard{gap:5px}
+@media(max-width:790px){
+ .cutGrid{grid-template-columns:1fr}
+ .cutCard{flex-flow:row wrap}
+ .cutCard>div{flex:1 1 160px}
+ .cutView{min-height:clamp(206px,35vh,360px)}
+ .cutTools{gap:5px}
+ .cutTools button{flex:auto;text-align:center;padding:5px 7px}
+ .cutTools span{margin:4px 0 0}
+}
+@media(max-width:550px){
+ .cutMain{display:contents}
+ .cutGrid{display:contents}
+ .cutRoom.motorBook{display:flex;flex-direction:column;gap:8px}
+ .cutRoom .cutLive{order:1}
+ .cutLive .cutRow{flex-basis:125px}
+ .cutRoom :is(.cutTime,.cutTitle){margin:0}
+ .cutRoom .cutSetup{order:2;margin:3px 0}
+ .cutCard{order:1}
+ .cutRack{order:3}
+ .cutRoom>p{order:4}
+ .cutTime input{flex:1 1 100%;order:1}
+ .cutCounter{top:5px;left:5px}
 }

@@ -51,15 +51,17 @@ group('Movement and view',foot,[
   ...['Left','Right','Up','Down'].map(d=>['look'+d,'Look '+d.toLowerCase(),'Arrow'+d,free+' glass place photo'])
 ])
 group('Field actions',ground,[
+  ['shiftList','Shift shortcut list','Insert',ground+' boat flight place '+pack+' loot'],
   ['use','Interact or board','KeyE',foot],['before','Previous nearby target','BracketLeft',foot],
   ['after','Next nearby target','BracketRight',foot],['torch','Torch','KeyF',foot+' flight'],
   ['lantern','Place or craft a watch lantern','Shift+KeyF',foot],
   ['call','Call out','KeyQ',foot],['boot','Vehicle storage','KeyO',ground+' loot'],
   ['glasses','Raise field glasses','Shift+KeyB',foot],
+  ['peephole','Look through a door viewer','Shift+KeyL',foot],
   ['pack','Backpack','KeyI',ground+' glass loot '+pack],['quickPack','Backpack shortcut','Tab',ground+' glass'],
   ['takeAll','Take all','KeyF',pack+' loot'],
   ['craft','Craft or build','KeyB',ground+' craft '+pack],
-  ['journal','Journal','KeyJ',ground+' glass '+pack+' '+journal],
+  ['journal','Journal','KeyJ',ground+' glass place '+pack+' '+journal],
   ['inspect','Inspect location','KeyL',ordinary+' inspect'],
   ['map','Local map','KeyM',free+' passenger glass map mapFocus'],
   ['atlas','World atlas','KeyN',free+' passenger atlas'],
@@ -87,17 +89,23 @@ group('Driving and riding','car',[
   ['steerLeft','Steer left','KeyA'],['steerRight','Steer right','KeyD'],
   ['handbrake','Handbrake','Space'],['burnout','Burnout','Backquote'],['creep','Creep','KeyZ'],
   ['pedal','Sprint on a bicycle','ShiftLeft'],['rear','Look back','KeyC'],['cockpit','Driver or chase view','KeyV'],
-  ['exit','Get out or dismount','KeyE'],['stand','Park bike upright','Shift+KeyE'],
+  ['exit','Get out or dismount','KeyE'],['stand','Use left door or park bike upright','Shift+KeyE'],
   ['sleep','Sleep in a stopped car','Shift+KeyO','car loot'],['horn','Horn or bell','KeyQ'],
   ['lights','Headlights','KeyF'],['beam','High beams','Shift+KeyF'],
   ['hazards','Hazard lights','KeyG'],['signalLeft','Signal left','Comma'],['signalRight','Signal right','Period'],
   ['gearbox','Manual or automatic','KeyX'],['downshift','Shift down','BracketLeft'],['upshift','Shift up','BracketRight'],
+  ['pace','Road pace on or off','Shift+KeyX'],
   ['workshop','Workshop at a pump or hitch at rest','KeyT','car '+garage],
   ['hitch','Hitch or unhitch at a pump','Shift+KeyT'],['detach','Detach trailer at rest','Backspace'],
   ['recover','Recover vehicle or use first aid','KeyR'],['loads','Wheel loads','Shift+KeyP']
 ])
+group('Mounted weapons','car plane',[
+  ['mountSight','Gunner sight','KeyY'],['mountFire','Fire mounted gun','Enter'],
+  ['mountHeavy','Launch grenade or rocket','Backslash'],['mountLock','Track next infected','Home'],
+  ['mountZoom','Change sight magnification','PageUp'],['mountLoad','Rearm while stopped','End']
+])
 group('Co-op and trains','train',[
-  ['ride','Pack camp gear or ride with a driver','Shift+KeyE',foot],['leave','Leave passenger seat','KeyE','passenger'],
+  ['ride','Wheel a bike, pack gear or ride with a driver','Shift+KeyE',foot],['leave','Leave passenger seat','KeyE','passenger'],
   ['monitor','Connection monitor','F8',all],
   ['finish','Finish trip','Space'],['tripView','Change train view','KeyV'],['tripRate','Change journey speed','KeyR']
 ])
@@ -111,11 +119,11 @@ group('Boats','boat',[
   ['leaveHelm','Leave boat at rest','KeyE']
 ])
 group('Aircraft','plane',[
-  ['thrust','Full power','KeyW'],['brake','Brake or slow down','KeyS'],['taxiReverse','Reverse on the ground','KeyZ'],
-  ['bankLeft','Steer or bank left','KeyA'],['bankRight','Steer or bank right','KeyD'],
-  ['climb','Pitch up','Space'],['descend','Pitch down','KeyC'],
+  ['thrust','Full power or fly forward','KeyW'],['brake','Brake or fly backward','KeyS'],['taxiReverse','Reverse or hold hover','KeyZ'],
+  ['bankLeft','Steer, bank or yaw left','KeyA'],['bankRight','Steer, bank or yaw right','KeyD'],
+  ['climb','Pitch up or rise','Space'],['descend','Pitch down or descend','KeyC'],
   ['powerUp','Raise cruise power','Equal','plane','NumpadAdd'],['powerDown','Lower cruise power','Minus','plane','NumpadSubtract'],
-  ['taxi','Start, pause or resume taxi','KeyT'],['centre','Centre controls','KeyR'],
+  ['taxi','Taxi assist or helicopter landing','KeyT'],['centre','Centre controls','KeyR'],
   ['nose','Nose or chase view','KeyV'],['disembark','Exit aircraft','KeyE']
 ])
 group('Noclip flight','flight',[

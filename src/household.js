@@ -1,5 +1,7 @@
 import {coolExpiry,firstExpiry} from './food/freshness.js'
-import {dist} from './geo.js'
+import {dist2} from './geo.js'
+import {campContact} from './camp-contact.js'
+import {phrase} from './message-format.js'
 import {withinReach,reachRadius} from './vicinity.js'
 import {standardRules} from './world-rules.js'
 
@@ -51,11 +53,42 @@ export function tapLabel(g,f){
   return n===Infinity?f.name:n?'Fill bottle · '+n+' in reserve':'Sink empty'
 }
 
+// The pack, centre ray and nearby choices must all reach the same spout.
+// Ignore the sink's own unit, never the last stretch of wall behind it.
+export function tapReach(g,f,room=g.room){
+  if(f.room!==room?.id||g.driving||g.passenger||g.board||g.flight||g.pilot||g.helm||g.trainTrip||
+    g.support||g.vault||g.descent||g.air||g.seat||Math.abs(f.y-g.y-.85)>1.2||dist2(g.p,f.p)>3.61**2)return false
+  return f.site?g.canUseService(f):g.space.cast(g.p,g.y+1.2,f.p,f.y+.26,.025,f.id)>.985
+}
+
+function fillBarrel(g,s){
+  if(!g.structures.includes(s)||!campContact(g,s)||g.swimming||g.air||g.seat||g.vault||g.descent||g.support)return false
+  if(s.litres<1)g.message(s.catchment==='covered'?
+    phrase('camp.rain.move','Move the barrel out from under cover'):'Waiting for rain')
+  else if(!g.bag.empty)g.message(g.water<100?
+    phrase('camp.rain.noBottle','Bring an empty bottle or drink here at the camp workbench'):'Bring an empty bottle')
+  else if(!g.exchange({empty:-1,water:1}))g.message('Backpack full')
+  else{
+    s.litres--
+    g.gesture={name:'Interact',length:.76}
+    g.message('Filled a water bottle')
+    g.sound('pour')
+    return true
+  }
+  return false
+}
+
 export function fillBottle(g,source){
-  const taps=g.space.nearby(g.p,'fixtures',3.61,g.room).filter(f=>
-    f.type==='water'&&(!source||source===f)&&(!f.room||f.room===g.room?.id)&&(!f.site||g.canUseService(f))&&
-    g.space.cast(g.p,g.y+1.2,f.p,f.y+.26,.025)>1-.71/Math.max(.8,dist(g.p,f.p)))
+  if(source?.type==='collector')return fillBarrel(g,source)
+  if(!source&&g.prompt?.action==='build'&&g.prompt.item?.type==='collector')return fillBarrel(g,g.prompt.item)
+  const room=g.space.room(g.p,g.y)
+  const taps=g.space.nearby(g.p,'fixtures',3.61,room).filter(f=>
+    f.type==='water'&&(!source||source===f)&&tapReach(g,f,room))
   const tap=taps.find(f=>remaining(g,f)>0)
+  if(!source&&!tap){
+    const barrel=g.structures.find(b=>b.type==='collector'&&b.litres>=1&&campContact(g,b))
+    if(barrel)return fillBarrel(g,barrel)
+  }
   if(!tap&&(source||!g.nearWater())){
     g.message(taps.length?'Sink empty · Try a rain barrel or another sink':'Move closer to water')
     return false
@@ -121,17 +154,24 @@ function poweredUntil(g,key){
   return Math.max(utilityCutoff(g,'power'),unit?.backup||0,unit?.station||0)
 }
 
+// Read-only preview for provisions in a known fridge. Only elapsed
+// cooling counts, never future hours on a battery or a new station.
+export function coolingCredit(g,key){
+  const unit=g.fridges?.[key]
+  return unit?Math.max(0,Math.min(g.clock,poweredUntil(g,key))-unit.checked)*.75:0
+}
+
 // Dates stay in ordinary minutes so every transfer retains the actual
 // freshness left. Apply only elapsed cooling, including on unloaded tiles.
 // Check the old interval before starting a battery so gaps stay warm.
 export function settleFridge(g,key){
   const unit=g.fridges[key]
   if(!unit||unit.checked>=g.clock)return
-  const cold=Math.min(g.clock,poweredUntil(g,key))-unit.checked
+  const credit=coolingCredit(g,key)
   unit.checked=g.clock
-  if(cold<=0)return
+  if(!credit)return
   const times=g.storedExpiry[key]
-  for(const id in times)times[id]=coolExpiry(times[id],cold*.75)
+  for(const id in times)times[id]=coolExpiry(times[id],credit)
 }
 
 export function fridgeStatus(g,key){
@@ -142,7 +182,7 @@ export function fridgeStatus(g,key){
 }
 
 export function freshnessHours(g,key,expiry){
-  const left=Math.max(0,firstExpiry(expiry)-g.clock)
+  const left=Math.max(0,firstExpiry(expiry)+(key?coolingCredit(g,key):0)-g.clock)
   const cold=key?Math.max(0,poweredUntil(g,key)-g.clock):0
   return Math.ceil((left+Math.min(left*3,cold*.75))/60)
 }

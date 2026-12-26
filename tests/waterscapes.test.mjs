@@ -127,6 +127,49 @@ test('open channels stay wet and the shingle, dune and tombolo stay dry across s
   }
 })
 
+test('the two banks agree on every shoreline corner across a worker seam',()=>{
+  let wet=0,tidal=0,land=0
+  for(const [id,axis,water] of [['estuary',0,5],['braids',0,3],['fjord',1,1]]){
+    const origin=save(id).p.map(v=>tile(v)*SIZE)
+    const next=origin.slice()
+    next[axis]+=SIZE
+    const [left,right]=[origin,next].map(p=>{
+      const box=centerBox(p,HALF),d=surveyBanks({box,waterscapes:w.waterscapesIn(box)})
+      const data=new Uint8Array(SIZE*SIZE*4)
+      paintBanks(data,SIZE,d)
+      return {bands:d.bands,data}
+    })
+    const stride=axis?1:SIZE,step=axis?SIZE:1
+    for(let j=1;j<SIZE;j++){
+      const a=j*stride+(SIZE-1)*step,b=j*stride
+      const cells=[[left,a-stride],[right,b-stride],[left,a],[right,b]]
+      const bands=cells.map(([tile,k])=>tile.bands[k]||1)
+      if(bands.every(code=>code===bands[0]))continue
+      for(const [i,[tile,k]] of cells.entries()){
+        const code=bands[i],index=4*k,data=tile.data
+        const slot=(axis?[3,1,2,0]:[3,2,1,0])[i]
+        const packed=(data[index+1]&127)|((data[index+2]&1)<<7)
+        const foreign=bands.filter(c=>c!==code).length
+        assert.equal((packed>>(slot*2))&3,foreign,id+' '+j+' '+i)
+        assert.equal(data[index+2]>=126,bands.includes(2))
+        if(code===2){
+          wet++
+          assert.equal(data[index]>>3,5)
+          assert.equal(data[index]&7,water)
+          assert.ok(data[index+3]>=211&&data[index+3]<=254)
+        }else if(code>2){
+          tidal++
+          assert.equal(data[index+3],code)
+        }else{
+          land++
+          assert.equal(data[index+3],255)
+        }
+      }
+    }
+  }
+  assert.ok(wet&&tidal&&land)
+})
+
 test('flight vertices carry matching tide and flood thresholds',()=>{
   for(const i of [2,7]){
     const {position,colour,origin}=panorama(land,panoramaOrigin(visits[i].p))

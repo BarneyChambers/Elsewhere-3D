@@ -8,23 +8,53 @@ export const dirtLevel=v=>v?.dirt?Math.max(...v.dirt):0
 export function roadDirt(g,v,road,metres,dt){
   const sealed=v.wax>0
   if(sealed)v.wax=Math.max(0,v.wax-metres)
-  if(!v.dirt&&(!metres||v.airborne||road.patch.every(s=>s.name==='asphalt')))return
+  const bike=!!road.rear
+  if(!v.dirt){
+    if(!metres||v.airborne)return
+    if(bike?road.rear.name==='asphalt'&&road.front.name==='asphalt'&&(!road.outer||road.outer.name==='asphalt'):
+      road.patch.every(s=>s.name==='asphalt'))return
+  }
   const dirt=v.dirt??=[0,0,0,0]
   const rinse=clamp((g.rain||0)-(g.snow||0))
   const melt=clamp(((g.degrees??8)-1)/13)
-  const kick=.36+clamp(Math.abs(v.v)/15)*.64+v.slip*.61
+  const kick=.36+clamp(Math.abs(v.v)/15)*.64+(v.slip||0)*.61
   const scuff=v.airborne?0:metres*kick*(sealed?.112:1)
   for(let side=0;side<2;side++){
-    const back=road.patch[side].name,front=road.patch[side+2].name
+    // A bicycle or motorbike throws off both sides of its narrow tread.
+    // On an outfit, most of the chair side sees its own outboard wheel.
+    const chair=bike&&side&&road.outer
+    const rearLane=bike?chair||road.rear:road.patch[side]
+    const frontLane=bike?chair?road.rear:road.front:road.patch[side+2]
+    const back=rearLane.name,front=frontLane.name
     const w=v.supported
-    const a=clamp(w[side]*4)*.61,b=clamp(w[side+2]*4)*.39
+    const a=bike?chair?.76:.61:clamp(w[side]*4)*.61,b=bike?1-a:clamp(w[side+2]*4)*.39
+    const rain=rinse*((rearLane.covered?0:.61)+(frontLane.covered?0:.39))
+    const pool=(back==='asphalt'&&rearLane.pool||0)*a+(front==='asphalt'&&frontLane.pool||0)*b
     const splatter=scuff*(a*deposit[back]+b*deposit[front])
     const pack=scuff*((back==='snow'?a:0)+(front==='snow'?b:0))*.031
     const hard=(back==='asphalt'?a:0)+(front==='asphalt'?b:0)
-    const wash=rinse*dt*.013+scuff*hard*(.00038+.0067*rinse)+pack*.24
-    const thaw=dt*(.019*melt+.074*rinse)+scuff*(.00064+.0048*melt)+splatter*.19
+    const flush=v.airborne?0:pool*(.094*dt+.073*metres)
+    const wash=rain*dt*.013+scuff*hard*(.00038+.0067*rain)+pack*.24+flush
+    const thaw=dt*(.019*melt+.074*rain)+scuff*(.00064+.0048*melt)+splatter*.19+flush
     dirt[side]=clamp(dirt[side]+splatter*(1-dirt[side])-wash*dirt[side])
     dirt[side+2]=clamp(dirt[side+2]+pack*(1-dirt[side+2])-thaw*dirt[side+2])
+  }
+}
+
+// The grounded flank of an unattended bike ploughs through soft ground.
+// Only the side in contact with the road collects material. Walking up
+// to the fallen frame, righting it or reloading it adds nothing.
+export function slideDirt(v,lane,metres){
+  const ice=lane.name==='snow',rate=ice?.081:deposit[lane.name]*2.37
+  if(!rate&&(!lane.pool||!v.dirt))return
+  const side=v.tip>0?1:0
+  const dirt=v.dirt??=[0,0,0,0]
+  const amount=clamp(rate*metres*(v.wax>0?.112:1))
+  const index=side+(ice?2:0)
+  dirt[index]+=amount*(1-dirt[index])
+  if(lane.pool){
+    const rinse=1-clamp(lane.pool*.15*metres)
+    dirt[side]*=rinse;dirt[side+2]*=rinse
   }
 }
 

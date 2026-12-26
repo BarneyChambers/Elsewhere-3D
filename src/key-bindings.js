@@ -18,7 +18,7 @@ const variants={
   de:{KeyY:'Z',KeyZ:'Y',Backquote:'^',Minus:'ß',Equal:'´',BracketLeft:'Ü',BracketRight:'+',Backslash:'#',
     Semicolon:'Ö',Quote:'Ä',Slash:'−',IntlBackslash:'<'}
 }
-const specials=new Set(['Space','Tab','Enter','Home','End','Insert','Delete','Backspace','F2','F4','F6','F7','F8','F9','F10'])
+const specials=new Set(['Space','Tab','Enter','Home','End','Insert','Delete','Backspace','F2','F4','F6','F7','F8','F9','F10','Pause'])
 const supported=key=>Object.hasOwn(marks,key)||specials.has(key)||/^(?:Key[A-Z]|Digit[0-9]|Numpad[0-9])$/.test(key)
 const physical=shortcut=>shortcut.startsWith('Shift+')?shortcut.slice(6):shortcut
 export function shortcutOf(event){
@@ -42,6 +42,7 @@ function problem(action,shortcut){
   if(!supported(code)||code==='ShiftLeft'&&shortcut!==code)
     return 'Use a letter, number, punctuation or navigation key. Shift combinations work too.'
   if(code==='Escape'&&(shortcut!=='Escape'||action.id!=='back'))return 'Escape always goes back or cancels.'
+  if(action.id==='shiftList'&&shortcut!==code)return 'Choose a single key so the list works without holding Shift.'
   if(code==='ShiftLeft'&&!['sprint','steady','pedal','fast','walk','slow'].includes(action.id))
     return 'Shift alone is for movement and steady aim. Combine it with another key.'
   if(action.contexts.some(k=>menuContexts.has(k))){
@@ -76,6 +77,39 @@ function replace(map,id,slot,key){
   map.set(id,keys)
 }
 
+// A new Shift chord can shadow either an explicit assignment or a
+// remapped plain key during a sprint. Only move the new default. Keep
+// earlier assignments and let the editor show the resulting shortcut.
+function fitNewActions(map,overrides){
+  const fresh=['shiftList','peephole','pace'].filter(id=>map.has(id)&&!Object.hasOwn(overrides,id))
+  if(!fresh.length)return
+  const previous=new Map(map)
+  for(const id of fresh)previous.delete(id)
+  const index=indexByContext(previous)
+  if(!index)return
+  const keys=Array.from('HPNMOQYTIUCZLXFBERGJKV',letter=>'Shift+Key'+letter)
+  const reserve=[...Array.from({length:10},(_,i)=>'Shift+Numpad'+i),
+    ...Object.keys(marks).filter(k=>k!=='ShiftLeft'&&k!=='Escape').map(k=>'Shift+'+k),...specials]
+  for(const id of fresh){
+    const action=controlActions.get(id)
+    // Keep the list reachable with one key even when an earlier layout
+    // already used Insert. Pause was unavailable to earlier layouts, so
+    // even a completely occupied keyboard can migrate without a reset.
+    const options=id==='shiftList'?['Insert','Delete','F9','F2','F4','F6','F7','F10',
+      ...Array.from({length:10},(_,i)=>'Numpad'+i),...Object.keys(marks),...keys.map(physical),'Pause']:
+      [map.get(id)[0],...keys,...reserve]
+    const free=code=>!problem(action,code)&&action.contexts.every(context=>!index.get(context)?.has(code))
+    const key=options.find(code=>free(code)&&action.contexts.every(context=>{
+      const base=index.get(context)?.get(physical(code))
+      return !base||base.shortcuts.includes(physical(code))&&
+        !['forward','backward','left','right','gas','reverse','steerLeft','steerRight'].includes(base.id)
+    }))||options.find(free)
+    if(!key)return
+    map.set(id,[key])
+    for(const context of action.contexts)index.get(context)?.set(key,action)
+  }
+}
+
 export class KeyBindings{
   constructor(saved){
     this.load(saved)
@@ -89,6 +123,7 @@ export class KeyBindings{
     }
     // Restore complete swaps atomically, including those across several
     // contexts. An old or broken file must never leave an action unreachable.
+    if(saved?.overrides)fitNewActions(map,saved.overrides)
     this.recovered=!this.commit(map)
     if(this.recovered)this.commit(defaults())
   }

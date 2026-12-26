@@ -94,6 +94,22 @@ function expand(g,fields){
   return true
 }
 
+// Preview exactly the list that will replace the current one. Other jobs
+// share components, so quoting this recipe in isolation can underprice it.
+export function planOrder(g,id,n){
+  if(!Number.isInteger(n)||n<1||n>targetLimit('recipe'))return
+  const rows=(g.shopping??[]).slice()
+  const index=rows.findIndex(row=>match(row,'recipe',id)),prior=rows[index]
+  const row={kind:'recipe',id,n}
+  if(canExpand(row,g.mode))row.expand=true
+  if(prior)rows[index]=row
+  else rows.push(row)
+  if(!validList(rows,g.mode))return
+  const token=prior?.n===n&&prior.expand===row.expand?null:
+    ['order',id,prior?.n??0,Number(!!prior?.expand),n].join('~')
+  return {token,rows,prior,row}
+}
+
 // Include the old count so that a delayed double click cannot remove a
 // newly tracked batch or restore one already completed at the bench.
 export function editList(g,code){
@@ -101,6 +117,12 @@ export function editList(g,code){
   const fields=code.split('~')
   if(fields[0]==='night')return addNight(g,code)
   if(fields[0]==='expand')return expand(g,fields)
+  if(fields[0]==='order'){
+    const order=planOrder(g,fields[1],Number(fields[4]))
+    if(order?.token!==code)return false
+    g.shopping=order.rows
+    return true
+  }
   if(fields[0]==='set'&&fields.length===2)return addSet(g,fields[1])
   const [kind,id,old,n]=fields
   if(fields.length!==4||!/^(0|[1-9]\d?)$/.test(n)||old===n||
@@ -112,22 +134,26 @@ export function madeForList(g,recipe,count){
   if(n)replace(g,'recipe',id,Math.max(0,n-count))
 }
 
-export function shoppingPlan(g){
+export function shoppingPlan(g,rows=g.shopping??[]){
   const need=new Map()
-  const rows=g.shopping??[]
+  // An equipped piece already counts towards a keep-on-hand target. With
+  // no such target it still needs protecting when another recipe uses it.
+  const worn=new Set(Object.values(g.equip??{}))
+  for(const row of rows)if(row.kind==='item')worn.delete(row.id)
   function add(id,n){
-    const entry=need.get(id)??{id,held:g.bag[id]||0,wanted:0}
+    const entry=need.get(id)??{id,held:g.bag[id]||0,wanted:Number(worn.has(id))}
     entry.wanted+=n
     need.set(id,entry)
   }
-  let expanded=false
+  let making=false
   for(const {kind,id,n,expand} of rows){
-    if(expand){expanded=true;continue}
+    if(expand||kind==='recipe')making=true
+    if(expand)continue
     if(kind==='item')add(id,n)
     else for(const [key,cost] of Object.entries(recipeFor(id).cost))add(key,n*cost)
   }
   const shortcuts=new Set()
-  const steps=expanded?materialPlan(g,rows,need,add,shortcuts):[]
+  const steps=making?materialPlan(g,rows,need,add,shortcuts,worn):[]
   let missing=0
   for(const entry of need.values()){
     entry.left=Math.max(0,entry.wanted-entry.held)

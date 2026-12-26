@@ -153,12 +153,31 @@ export function infectionStage(key,days){
   const age=(days+.7*roll(key,71))*(.68+.93*roll(key,72))
   return age<.45?0:age<1.4?1:age<4?2:age<11?3:age<30?4:5
 }
-export function spawnAttire(g,d,id,p,occupation,source,placed=p){
+// Branch guards are tied to their own underground deck. A street over
+// Signals Command must never supply military dress to a civilian.
+function signalsGuard(d,id,slot){
+  if(!slot?.metro||!slot.military||slot.id!==id||!id.startsWith(slot.metro+'/'))return false
+  return d?.underground?.some(f=>f.military&&f.branch===slot.metro)
+}
+function signalsUniform(id,branch){
+  const post=id.slice(branch.length+1)
+  if(post==='black6')return 60
+  if(post==='detail5'||post==='red1')return 49
+  if(post==='watch4'||post==='works7'||post==='detail1'||post==='red3')return 48
+  return [41,41,45,46,50,57][hash(id)%6]
+}
+export function spawnAttire(g,d,id,p,occupation,source,placed=p,slot){
   const c=d?clothingContext(d,id,p,source):{}
   // Resolve a gathering's identity at the original site, but enforce the
   // military boundary at the final walkable position after collision tests.
   const destination=g.space?.get(placed)??d
   if(placed!==p||destination!==d)c.militaryZone=inMilitaryZone(destination,placed)
+  if(occupation&&signalsGuard(d,id,slot)){
+    c.militaryZone=true
+    c.preset=signalsUniform(id,slot.metro)
+  }else if(occupation&&slot?.preset&&c.militaryZone&&militaryPreset(slot.preset)){
+    c.preset=slot.preset
+  }
   const seed=g.seedInt
   // An infected resident still wears what they had at outbreak. Returning
   // after a storm must not see them change into a different profession.
@@ -174,5 +193,22 @@ export function restoredAttire(g,d,z,p,source){
   // A new deployment may be in a different town. Only an out-of-place
   // military uniform needs replacing. Active movement never calls this.
   if(z.attire&&(!militaryPreset(z.attire&1023)||!d||inMilitaryZone(d,p)))return z.attire
-  return spawnAttire(g,d,z.id,p,z.outfit,source)
+  const slot=z.metro&&d?.spawns?.find(s=>s.id===z.id&&(z.metro===true||s.metro===z.metro))
+  if(z.attire&&signalsGuard(d,z.id,slot))return z.attire
+  // A guest can first see a pursuer across a boundary. Confirm the
+  // original duty post by stable ID before keeping the uniform in solo
+  // play. Redeploying a wave still uses its new location.
+  if(z.attire&&g.mode==='survival'&&z.home&&dist2(p,z.home)<.01&&g.space?.sectors){
+    if(z.metro){
+      for(const sector of g.space.sectors.values()){
+        const post=sector.spawns?.find(s=>s.id===z.id&&(z.metro===true||s.metro===z.metro))
+        if(signalsGuard(sector,z.id,post))return z.attire
+      }
+    }else if(z.id.startsWith('group/')){
+      const owner=g.space.sectors.get(z.id.split('/')[1])
+      const post=owner?.garrison&&owner.cluster?.spots.find(s=>s.id===z.id)
+      if(post&&inMilitaryZone(owner,post.p))return z.attire
+    }
+  }
+  return spawnAttire(g,d,z.id,p,z.outfit,source,p,slot)
 }

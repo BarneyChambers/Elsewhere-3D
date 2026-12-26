@@ -1,15 +1,21 @@
-import {firstPortion} from './food/freshness.js'
+import {firstPortion,packAt} from './food/freshness.js'
+import {equipmentComparison} from './equipment-comparison.js'
 import {groundName} from './stock/loose.js'
 import {defaultCombatKit} from './field-kit.js'
 import {departureProblem,separation} from './reunion.js'
+import {passengerPanel,departureLabels} from './passenger/panel.js'
+import {journeyCheck} from './passenger/check.js'
 import {soundingsChart} from '../Elsewhere/app/soundings.js'
 import {helpPanel} from './player-help.js'
+import {trailSurvey} from './letterbox/book.js'
+import {footingPanel} from './shore/panel.js'
 import {phrase} from './message-format.js'
 import {displayScales,effectStatus,qualityNames} from './display-options.js'
 import {controlGuide,bindControlSearch} from './control-guide.js'
+import {bindShortcutPractice,practiceMarkup} from './shortcut-practice.js'
 import {cap,keyName,keyText} from './control-labels.js'
 import {preparePanel,watchOverflow} from './panel-focus.js'
-import {roomFor,slotLimit,usedSlots} from './packing.js'
+import {incomingSpace,slotLimit,usedSlots} from './packing.js'
 import {wrenchGain} from './skills.js'
 import {symptoms} from './runtime.js'
 import {sceneTools,bindSceneTools} from './scene-tools.js'
@@ -17,7 +23,8 @@ import {metroMap} from './underworld-map.js'
 import {coachPlan} from './coach/plan.js'
 import {isBike} from './cycles/catalogue.js'
 import {bindFieldNotes,fieldLog} from './field-log.js'
-import {shelterPanel} from './shelter-care.js'
+import {campPanel,hasCamp} from './camp/panel.js'
+import {postPanel} from './relief/panel.js'
 import {herdPanel} from './husbandry.js'
 import {garmentPanel} from './garment-care.js'
 import {closetPanel} from './wardrobe/closet.js'
@@ -28,32 +35,44 @@ import {rulesPanel} from './world-rules.js'
 import {galleryHTML,savedTrip,revealFormation} from './postcards.js'
 import {lobby,roomPause,leaveWorldPrompt} from './coop-menu.js'
 import {wildlifePanel} from './wildlife-panel.js'
+import {occupationGuide} from './infected-guide.js'
 import {conditionPanel,practicePanel,skillPanel} from './wellbeing-panel.js'
+import {impactReview} from './impact-review.js'
+import {outlookPanel} from './outlook/panel.js'
 import {pocketOdds} from './stock/pocket-guide.js'
 import {jobPanel} from './unfinished.js'
+import {pressReading} from './household/reading.js'
+import {bakeReading} from './bakery/panel.js'
+import {wardrobeNote} from './household/comparison.js'
+import {swapButton} from './household/swap.js'
 import {fieldRows} from '../Elsewhere/app/field-survey.js'
 import {fishingStock} from './fieldwork.js'
 import {range as carRange} from './range.js'
 import {gearStrip,wreckStrip,conditionTag} from './motor-dash.js'
+import {roadPanel,roadReturnButton,spentSpare} from './road-recovery-panel.js'
+import {rescueTools} from './road-rescue-panel.js'
 import {fridgeStatus,needsBattery,freshnessHours} from './household.js'
 import {motorPanel} from './motor-panel.js'
 import {deckPanel,shelf} from './tapes-panel.js'
 import {directoryPanel} from './directory-panel.js'
 import {keepsakePanel} from './keepsake-panel.js'
 import {findsPanel,bindFinds,storyProgress,album,alarmPanel} from './journal-panel.js'
+import {cornerHeading} from './neighbourhood/archive.js'
 import {bindBench} from './workshop.js'
 import {garagePanel} from './garage-panel.js'
 import {showGarageStage} from './garage-stage.js'
+import {bindReplay} from './crash/controls.js'
 import {boatBook} from './boats/book.js'
 import {showBoatStage,hideBoatStage} from './boats/preview.js'
 import {counterPanel} from './trade-panel.js'
-import {relayNote,remoteSignal} from './relay.js'
+import {relayNote,journalSignal} from './relay.js'
 import {dressButton,inventory} from './inventory.js'
-import {lootCounts,neededItems,listedUnits} from './transfer-plan.js'
+import {lootCounts,neededItems,listedUnits,transferPlan} from './transfer-plan.js'
 import {appraise,priceContext,itemMass} from './appraisal.js'
 import {packStamp} from './inventory-art.js'
 import {stackNote} from './wardrobe/recovery.js'
 import {conversation,crewTab} from './contact.js'
+import {ticketPreview} from './crew/ticket-panel.js'
 import {profile} from './company.js'
 import {icon,button,esc,identifier} from './icons.js'
 import {$,square} from './hud.js'
@@ -67,22 +86,34 @@ import {plannedLift,plannedTicket} from './itinerary.js'
 import {FieldMap,atlasPosition,coordinates,localWaterStage,mapReference,villageHere} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {selectedMetro} from './underworld-visits.js'
-import {encounters,needsPursuit,shelterSeconds} from './encounter-visits.js'
+import {encounters,postings,roundPostings,postingLabels,needsPursuit,shelterSeconds} from './encounter-visits.js'
+import {assaultSize} from './military-encounters.js'
+import {roundSeat} from './military-horde.js'
+import {MAX_INFECTED} from './horde.js'
+import {stage,seriesLength} from './horde-series.js'
+import {hordeResults,hordePause,hordeSettings} from './horde-panel.js'
+import {roundLabel} from './horde-rules.js'
+import {deathReport,signalReport} from './after-action-panel.js'
 import {outfits} from './survivor.js'
 import {modes,settingTerms,glossaryPanel,bindGlossary} from './play-glossary.js'
-import {bankChoice,checkpointName,worldTime} from './save-status.js'
+import {bankChoice,checkpointDifference,checkpointName,worldTime} from './save-status.js'
+import {saveKey} from './saves.js'
 export {modes}
 const hr='<hr class="rule">'
 const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
+const endingSave=app=>app.online||!app.records||app.game.benchmark?'':'<p class="note" role="status" id="saveStatus">'+
+  esc(app.game.checkpointReceipt||'Saving…')+'</p>'
 const row=(k,v)=>`<div class="setting"><span>${esc(k)}</span>${v}</div>`
 const range=(key,a,b,step,val,note,status='')=>`<span class="row"><b id="n-${key}" aria-hidden="true">${val}</b><input type="range" data-option="${key}" min="${a}" max="${b}" value="${val}" step="${step}"${note?' aria-describedby="'+note+'"':''}>${status}</span>`
 const check=(k,val,disabled=false)=>`<input type="checkbox" data-option="${k}" ${disabled?'disabled ':''}${val?'checked':''}>`
 const groupTabs=(group,values,signal)=>'<div class="tabs">'+values.map(n=>
-  `<button class="${n===group?'active':''}" data-do="group:${n}"${n===group?' aria-current="page"':''}${n===signal?' aria-description="Companion request"':''}>${n}`+
+  `<button class="${n===group?'active':''}" data-do="group:${n}"${n===group?' aria-current="page"':''}${n===signal?' aria-description="'+(n==='Posts'?'Dispatch in progress':'Companion request')+'"':''}>${n}`+
   (n===signal?'<span class="crewSignal" aria-hidden="true">●</span>':'')+'</button>').join('')+'</div>'
 const close=button('close','Back','back')
 function displayBag(g,bag,code,context,f){
   const source=code==='take'?f:null
+  const contents=source?bag:g.cache[f.id]
+  const budget=source?{incoming:incomingSpace(g)}:{storageLoad:f.capacity&&contents?weight(contents):0}
   const dates=source?g.storedExpiry[source.id]:g.perishable
   const fridge=source?.fitting==='fridge'&&source.id
   return Object.keys(bag).filter(k=>items[k]).map(k=>{
@@ -90,14 +121,21 @@ function displayBag(g,bag,code,context,f){
     const first=Array.isArray(dates?.[k])?firstPortion(dates[k],bag[k])+' of '+bag[k]+' · ':''
     const freshness=dates?.[k]!=null?first+freshnessHours(g,fridge,dates[k])+' h left':''
     const wear=source&&autoWear(g,k,source)
-    const blocked=source&&roomFor(g,{[k]:1},wear?{...g.equip,[items[k].slot]:k}:g.equip)
-    const note=[wear?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
+    const comparison=source&&equipmentComparison(g,k,'source')
+    const {max,reason}=transferPlan(g,f,contents,k,!source,budget)
+    const blocked=!max
+    const limit=max&&reason?phrase('inventory.partial','{max} fit · {reason}',{max,reason}):reason
+    const note=[wear?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:''].filter(Boolean).join(' · ')
     const stack=stackNote(g,f,k,code==='stow')
+    const clothes=source?.fitting==='wardrobe'&&wardrobeNote(g,source,k)
     return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}"${blocked?' disabled':''}>${source?'':packStamp(g,k)}
-      <span>${esc(items[k].name)}<small>${esc(note)}</small>${source&&tracking?'<small class="trackedFind">★ '+esc(tracking)+'</small>':''}${stack?'<small class="stackNote">'+esc(stack)+'</small>':''}
-      ${blocked?'<small class="packLimit">'+esc(blocked)+'</small>':''}</span><b>× ${bag[k]}</b>${blocked?'':icon(code==='stow'?'back':'arrow',17)}</button>
+      <span>${esc(items[k].name)}<small>${esc(note)} · <span class="lootMass">${itemMass(items[k].weight)}</span></small>${source&&tracking?'<small class="trackedFind">★ '+esc(tracking)+'</small>':''}${stack?'<small class="stackNote">'+esc(stack)+'</small>':''}
+      ${clothes?'<small class="stackNote" dir="auto">'+esc(clothes)+'</small>':''}
+      ${comparison?'<small class="gearCompare">'+esc(comparison)+'</small>':''}
+      ${limit?'<small class="packLimit">'+esc(limit)+'</small>':''}</span><b>× ${bag[k]}</b>${blocked?'':icon(code==='stow'?'back':'arrow',17)}</button>
       ${source?studyButton(g,k,source):''}
-      ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}"${blocked?' disabled':''}>Qty</button>`:''}</div>`
+      ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}"${blocked?' disabled':''}>Qty</button>`:''}</div>`+
+      (source?.fitting==='wardrobe'?swapButton(g,source,k):'')
   }).join('')||'<p class="note">Empty</p>'
 }
 export function settingsContent(s,warning=''){
@@ -113,6 +151,7 @@ export function settingsContent(s,warning=''){
     '<p class="note">HUD size changes the in-game readouts, prompts and action bar.</p>'+
     '<h3 class="settingTitle">Graphics and controls</h3>'+button('keyboard',terms.keyboard.name,'settings')+
     row('quality',`<select data-option="quality" aria-label="Graphics">${qualityNames.map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${esc(label)}</option>`).join('')}</select>`)+
+    '<p class="note">Start in Performance to load smaller textures. Reopen the game to change texture size.</p>'+
     row('adaptive',check('adaptive',s.adaptive))+
     row('adaptiveEffects',check('adaptiveEffects',s.adaptiveEffects,!s.adaptive))+
     row('fov',range('fov',44,86,1,s.fov))+
@@ -120,20 +159,28 @@ export function settingsContent(s,warning=''){
     row('captureMouse',check('captureMouse',s.captureMouse!==false))+
     `<p class="note" id="dragHint">If the pointer stays free, drag on the scene to look around. Use ${keyText('lookLeft')} ${keyText('lookRight')} to turn without a mouse.</p>`+
     '<details class="audioMix effort"><summary>Hold and toggle controls</summary>'+
+    row('shortcutMode',select('shortcutMode','Assigned key · '+keyName('shiftList'),'Also right Shift','Also left Shift','Off'))+
+    `<p class="note">With the list on, press ${keyText('shiftList')} then a listed key. You can dedicate one Shift key to the list and use the other for movement or steady aim.</p>`+
     row('aimMode',select('aimMode','Tap or hold','Toggle shoulder','Toggle first person','Hold for shoulder'))+
     row('aimTiming',select('aimTiming','192 ms','350 ms','600 ms'))+
     row('guardMode',select('guardMode','Toggle '+keyName('guard')+', hold mouse','Toggle','Hold'))+
     row('dodgeTiming',select('dodgeTiming','245 ms','400 ms','600 ms','Off'))+
-    `<p class="note">On foot, press ${keyText('dodge')} to dodge or ${keyText('shove')} to shove. ${keyText('sight')} toggles first person and ${keyText('shoulderAim')} toggles shoulder aim. No timed tap needed.</p>`+
+    row('dodgeMode',select('dodgeMode','Held direction or back','Last movement','Choose after pressing'))+
+    `<p class="note">Use ${keyText('dodge')} on foot. Choose after pressing lets you release it before choosing a movement key. Holding a direction still dodges immediately. ${keyText('shove')} shoves. ${keyText('sight')} toggles first person and ${keyText('shoulderAim')} toggles shoulder aim.</p>`+
     row('toggleForward',check('toggleForward',s.toggleForward))+
     row('toggleSprint',check('toggleSprint',s.toggleSprint))+row('toggleWalk',check('toggleWalk',s.toggleWalk))+
     row('toggleBreath',check('toggleBreath',s.toggleBreath))+row('toggleBrake',check('toggleBrake',s.toggleBrake))+
     row('toggleRear',check('toggleRear',s.toggleRear))+
-    '<p class="note">Press again to release a toggle. Back or jump also releases forward. A vehicle can keep rolling. Opening a menu clears the toggles.</p></details>'+
+    '<p class="note">Press again to release a toggle. Back or jump also releases forward. A vehicle can keep rolling. Opening a menu clears the toggles.</p>'+
+    row('helmMode',select('helmMode','Hold','Match movement toggles','Toggle all four'))+
+    '<p class="note">At the helm, use your forward, slow walk, handbrake and rear view settings for ahead, harbour speed, brake and rear view. Hold to steer or go astern.</p>'+
+    practiceMarkup()+'</details>'+
     row('flightMouse',`<select data-option="flightMouse" aria-label="Aircraft controls">${[[1,'Mouse up to climb'],[-1,'Pull back to climb'],[0,'Keyboard only']].map(([n,label])=>`<option value="${n}" ${n===s.flightMouse?'selected':''}>${esc(label)}</option>`).join('')}</select>`)+
     row('motionMode',select('motionMode','Match system'))+row('flashMode',select('flashMode','Match motion'))+
     `<p class="note" role="status" id="effectStatus">${effectStatus(s)}</p>`+
     '<p class="note">Reduced motion steadies the camera and stops menu animations. Reduced flashes soften impacts and keep warning lights steady.</p>'+
+    row('impactMode',select('impactMode','Arcs and text','Text only','Off'))+
+    '<p class="note">Arcs turn with your view. Sound direction also controls hit labels. Hidden removes bearings and arcs. Review the last hit for 45 seconds in Journal → Condition.</p>'+
     row('blood',check('blood',s.blood!==false))+row('hints',check('hints',s.hints))+row('fps',check('fps',s.fps))+
     row('fadeControls',check('fadeControls',s.fadeControls!==false))+row('minimap',check('minimap',s.minimap!==false))+
     '<h3 class="settingTitle">Sound</h3>'+row('volume',range('volume',0,1,.01,s.volume))+
@@ -153,17 +200,22 @@ export function settingsContent(s,warning=''){
 }
 function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
-  const tabs=groupTabs(group,['Condition','Skills','Field',...(g.mode==='survival'?['Shelter']:[]),
-    ...(g.mode!=='horde'?['Herd','Trades',...(!app.online?['Team','Add-ons']:[])]:[]),...(g.partner?['Crew']:[]),'Finds','Keepsakes','Shops','Cars','Boats','Tapes','Wildlife','Album','Log','Statistics'],obj.journal)
-  return tabs+'<div class="journalPage">'+journalPage(app,g,group,obj)+'</div>'
+  const sections=['Condition','Skills','Field',...(g.mode==='survival'?['Shelter','Posts']:hasCamp(g)||group==='Camp'?['Camp']:[]),
+    ...(g.mode!=='horde'?['Herd','Trades',...(!app.online?['Team','Add-ons']:[])]:[]),...(g.partner?['Crew']:[]),'Finds','Keepsakes','Shops','Cars','Boats','Tapes','Wildlife',
+    ...(g.mode!=='explore'?['Infected']:[]),'Album','Log','Statistics']
+  const tabs=groupTabs(group,sections,obj.journal)
+  const jump='<select id="journalSection" aria-label="Journal section">'+sections.map(n=>
+    '<option value="'+n+'"'+(n===group?' selected':'')+'>'+n+(n===obj.journal?' •':'')+'</option>').join('')+'</select>'
+  return tabs+jump+'<div class="journalPage">'+journalPage(app,g,group,obj)+'</div>'
 }
 function journalPage(app,g,group,obj){
-  if(group==='Trades')return tradePanel(g)
+  if(group==='Trades')return tradePanel(g,app.data?.gather)
   if(group==='Add-ons')return trailPanel(g)
-  if(group==='Shelter')return shelterPanel(g)
+  if(group==='Shelter'||group==='Camp')return campPanel(app,g)
+  if(group==='Posts')return postPanel(g,app.data?.postView,app.data?.postPlan)
   if(group==='Herd')return herdPanel(g)
   if(group==='Team')return expeditionPanel(g)
-  if(group==='Field')return fieldLog(g,app.selected)
+  if(group==='Field')return fieldLog(g,app.selected,app.data?.preview)
   if(group==='Finds')return findsPanel(g,app.data,app.letterView??{})
   if(group==='Keepsakes')return keepsakePanel(g,app.selected??app.data?.keepsake)
   if(group==='Shops')return directoryPanel(app,g)
@@ -171,12 +223,17 @@ function journalPage(app,g,group,obj){
   if(group==='Boats')return boatBook(app,g)
   if(group==='Tapes')return deckPanel(app,g)
   if(group==='Wildlife')return wildlifePanel(app,g)
+  if(group==='Infected')return occupationGuide(app,g)
   if(group==='Album')return album(g,app.selected,!!app.online)
   let html
   if(group==='Condition'){
+    if(app.data?.shift&&g.mode==='survival')return outlookPanel(g,app.data.shift)
     const stats=['health','stamina','food','water','energy','warmth','mood','bleed','infection','illness','pain']
     const meters='<div class="statGrid">'+stats.map(k=>`<div><div class="split"><span>${k==='bleed'?'Bleeding':k[0].toUpperCase()+k.slice(1)}</span><small>${Math.round(g[k])}</small></div><span class="track"><i style="width:${k==='bleed'?g[k]*25:g[k]}%"></i></span></div>`).join('')+'</div>'
-    html=conditionPanel(g,meters,app.treated)+closetPanel(g)+garmentPanel(g)
+    const ahead=g.mode==='survival'&&!g.flight&&!g.trainTrip&&!g.benchmark?
+      '<div class="shiftLink">'+button('planShift:here','Plan the next 12 hours','clock')+'</div>':''
+    const footing=footingPanel(app,g)
+    html=(g.swimming?footing:'')+impactReview(g,app.settings)+conditionPanel(g,meters+ahead+(g.swimming?'':footing),app.treated)+closetPanel(g)+garmentPanel(g)
   }else if(group==='Skills')html=skillPanel(g)+practicePanel(g,app.selected,app.circuitResult)
   else if(group==='Crew'&&g.partner)html=crewTab(g)
   else if(group==='Log')html='<div class="list">'+[...g.records].reverse().map(e=>`<p><small class="orange">Day ${e.day} / ${esc(e.time)}</small> &nbsp; ${esc(e.text)}</p>`).join('')+'</div>'
@@ -186,7 +243,7 @@ function journalPage(app,g,group,obj){
     Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),
     Cycled:readableDistance(g.stats.cycled||0),'By motorbike':readableDistance(g.stats.motorcycled||0),
     'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,'Exchanges':g.stats.traded||0,'Different products made':Object.keys(g.prepared||{}).length,'Parcels found':(g.stats.archivedParcels||0)+g.finds.filter(n=>n.found).length,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+(a==='Seed'?identifier(b):esc(b))+'</span>')).join('')
-  const remote=remoteSignal(g)
+  const remote=journalSignal(g)
   const note=remote?(remote.p?'Your current signal is '+readableDistance(dist(g.p,remote.p))+' away. ':'')+
     (remote.retune?'A local signal replaces the old destination. You keep your pack. Searched supplies and mast spares stay behind.':'The relay is already online. Open the atlas to return to it.'):relayNote(g)||obj.hint
   return html+hr+
@@ -258,12 +315,14 @@ function survey(a,g){
       fact('Floors',t['building:levels'])+fact('Building',String(t.building||'').replaceAll('_',' '))+
       fact('Walls',t['building:material'])+fact('Roof',[t['roof:shape'],t['roof:material']].filter(Boolean).join(' · ')):''
     return '<details'+(index===0?' open':'')+'><summary>'+esc(shop?.address||f.name)+' <small>'+readableDistance(f.d)+'</small></summary>'+
-      info+(f.arrival?fact(f.arrival.label,readableDistance(f.arrival.distance))+
+      info+(f.post?fact('Station',f.post.station)+fact('Facilities',f.post.buildings):'')+
+      (f.arrival?fact(f.arrival.label,readableDistance(f.arrival.distance))+
         button('markEntrance:'+i,'Mark '+f.arrival.label.toLowerCase(),'pin'):'')+
-      (building?'<details class="technical"><summary>Technical details</summary>'+raw+'</details>':raw)+'</details>'
+      (building||f.post?'<details class="technical"><summary>Technical details</summary>'+raw+'</details>':raw)+'</details>'
   }).join('')
   return '<div class="survey"><div>'+islandPanel(a.isle,clock,fact)+waterReport(a.waterscape,clock,fact)+'<h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
+    trailSurvey(g,a)+
     fact('Surface elevation',Number((a.earthwork?.height??a.hillside?.elevation??t.elevation).toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
     (water?.drainage?fact('Lake survey',water.drainage.replaceAll('-',' '))+
       fact('Outlet reach',water.drainsTo)+(water.sillDistance==null?'':fact('To the sill',readableDistance(water.sillDistance))):'')+
@@ -368,9 +427,12 @@ function survivorHeading(e,town=esc){
   const trip=savedTrip(e)
   return (trip?esc(trip.title)+' · ':'')+town(e.town)+' · '+esc(modes[e.mode]?.[0])
 }
-function survivorDetails(e){
+function survivorDetails(e,showSeed=true){
+  const status=e.mode==='horde'&&(e.round?roundLabel(e):typeof e.roundStatus==='string'&&e.roundStatus)
   return '<strong>'+survivorHeading(e,identifier)+'</strong><small><b class="save-clock">'+worldTime(e)+'</b> · '+esc(outfits[e.outfit]||'Hiker')+
-    ' · '+Math.round(e.health)+' HP · '+esc(e.kills??e.stats?.kills)+' down</small><small>'+identifier(e.seed)+' / <bdi dir="ltr" translate="no">'+esc(checkpointName(e))+'</bdi></small>'
+    ' · '+Math.round(e.health)+' HP · '+esc(e.stats?.kills??e.kills)+' down</small>'+
+    (status?'<small>'+esc(status)+'</small>':'')+
+    '<small>'+(showSeed?identifier(e.seed)+' / ':'')+'<bdi dir="ltr" translate="no">'+esc(checkpointName(e))+'</bdi></small>'
 }
 
 // Scroll one viewport at a time without moving focus to a different survivor.
@@ -414,21 +476,34 @@ export function panel(app){
       body=galleryHTML(app.data,GAME_FILES.trips,GAME_FILES.formations,GAME_FILES.buildings,GAME_FILES.districts)
       break
     case 'runCopy':{
-      const {saved,locked,seed,problem}=app.data
-      title=app.data.changed?'Map version changed':app.data.degraded?'Check saved progress':locked?'Survivor in use':saved?'Import survivor':'Open world'
-      tag=seed
+      const {saved,locked,seed,problem,recovery,choices,choice=0,source}=app.data
+      title=choices?'Choose a checkpoint':recovery?'Recover a survivor':app.data.changed?'Map version changed':app.data.degraded?'Check saved progress':locked?'Survivor in use':saved?'Import survivor':'Open world'
+      tag=seed??saved?.seed
+      const recoveryNote=choices?'These saves have the same date but different progress. Originals stay intact.':
+        app.data.stopped?'If the last save stops play again, try this earlier checkpoint in a separate copy.':
+        app.data.at<app.data.latest?'The newest checkpoint could not be opened. This earlier checkpoint passed the save checks.':
+        'One local record needs attention. This checkpoint passed the save checks.'
+      const location=source==='catalogue'?'Saved games database':source==='previous'?'Earlier database checkpoint':
+        source===saveKey?'Legacy browser checkpoint':source?'Browser checkpoint':'Local checkpoint'
+      const difference=choices&&checkpointDifference(choices,choice,items)
       const note=app.data.changed?'Roads and buildings may have moved. Play a separate copy on this map or cancel and use the original game version.':
+        choices?'':recovery?'Opening a copy keeps the original records intact.':
         app.data.degraded?'One save location is unavailable. This copy may be older. Retry later or open it separately to protect the original.':locked?'This tab could not get exclusive access. Continue in the original tab or play a separate copy here.':
         problem?problem+' You can still explore the map with a new character.':
         saved?'Open a separate copy of this survivor or explore the map with a new character. Existing saves stay intact.':
         'This file contains a world without a survivor. Start a new Exploration run at the saved location.'
-      body=(saved?'<h3>'+identifier(saved.town)+' · '+esc(modes[saved.mode][0])+' · '+worldTime(saved)+'</h3>':'')+
+      body=(recovery?'<p role="status">'+recoveryNote+'</p>':'')+
+        (locked?'<p class="note">'+(choices?(choice+1)+' of '+choices.length+' · ':'')+location+'</p>':'')+
+        (saved?'<div class="save-review">'+survivorDetails(saved,false)+(difference?'<small>'+esc(difference)+'</small>':'')+'</div>':'')+
         (app.data.name?'<p class="note save-file">'+identifier(app.data.name)+'</p>':'')+
-        '<p>'+esc(note)+'</p>'+
+        (note?'<p>'+esc(note)+'</p>':'')+
         (app.data.changed&&bankChoice(saved)?
           '<label class="testKit"><input id="findBank" type="checkbox" checked> Find a dry bank if my old road is now underwater</label>':'')+
         (app.data.omittedTrail?'<p>The trail pack and its progress stay in the original save. The new copy opens without them.</p>':'')+
-        actions(button('close','Cancel','back'),locked?'':button('worldOnly','Explore world only','globe',saved?'':'primary'),
+        (locked?exportStatus:'')+
+        actions(button('close','Cancel','back'),choices?button('otherCheckpoint','Compare next checkpoint','arrow'):'',
+          recovery&&!app.data.changed?button('export','Export this checkpoint','load'):'',
+          locked?'':button('worldOnly','Explore world only','globe',saved?'':'primary'),
           saved?button('copyRun','Open as a copy','play','primary'):'')
       break
     }
@@ -439,7 +514,7 @@ export function panel(app){
       break
     case 'exportReview':
       title='Export latest save?'
-      tag='Saved survivor'
+      tag='Local checkpoint'
       body='<div class="save-review">'+survivorDetails(app.data.saved)+'</div>'+hr+
         '<p>This backup uses the saved world above. Editing the New game seed only changes your next start.</p>'+
         '<p class="note">The file includes your location, notes, inventory and progress.</p>'+exportStatus+
@@ -490,7 +565,7 @@ export function panel(app){
       const {entry,index}=app.data
       title='Delete this survivor?';tag=phrase('saves.number','Saved game {number}',{number:index+1})
       body='<div class="save-review">'+survivorDetails(entry)+'</div>'+hr+
-        '<p>This permanently removes the local save. Only an exported file can restore it. Other survivors and downloaded files stay intact.</p>'+
+        '<p>This permanently removes the local save and its recovery checkpoint. Only an exported file can restore it. Other survivors and downloaded files stay intact.</p>'+
         actions(button('close','Cancel','back'),button('deleteRun','Delete survivor','trash','danger'))
       break
     }
@@ -500,8 +575,10 @@ export function panel(app){
       const entries=app.data.map((e,k)=>{
         const name='save '+(k+1)+' · '+survivorHeading(e)+' · '+worldTime(e)+' · '+esc(checkpointName(e))
         return '<div class="save-row"><button class="choice" data-do="loadRun:'+k+'">'+icon(modes[e.mode]?.[2]||'camp',27)+
-          '<div>'+survivorDetails(e)+'</div></button>'+
-          square('archive:'+k,'load','Export '+name)+square('removeRun:'+k,'trash','Delete '+name)+'</div>'
+          '<div>'+survivorDetails(e)+(e.damaged?'<small>Check this save before playing</small>':
+            e.source&&!e.others?.some(o=>o.at===e.at)?'<small>One current copy · Export a backup</small>':'')+'</div></button>'+
+          square('archive:'+k,'load','Export '+name)+square('removeRun:'+k,'trash','Delete '+name)+'</div>'+
+          (e.stopped?button('earlierRun:'+k,'Review earlier checkpoint','back'):'')
       }).join('')
       body='<p class="note">Saves stay in this browser profile for this site or file. Export a backup before moving the game or clearing data. Backups include your seed, location, notes and progress. Death ends Survival and Horde runs.</p>'+
         (app.saveNotice?'<p role="status">'+esc(app.saveNotice)+'</p>':'')+exportStatus+hr+
@@ -512,14 +589,21 @@ export function panel(app){
     case 'new':{
       const encounter=encounters.selected(app),visit=encounter||selectedMetro(app)
       const blocked=needsPursuit(visit?.visit,app.rules)
-      title='New game';tag=encounter?'Survival encounter':visit?'Metro visit':app.link?.point&&app.point===app.link.point?'Open a shared location':'Choose a world';size='creation'
+      const seat=roundSeat(encounter?.visit)
+      title='New game';tag=seat?'Military horde':encounter?'Survival encounter':visit?'Metro visit':app.link?.point&&app.point===app.link.point?'Open a shared location':'Choose a world';size='creation'
       if(app.motorRequest&&app.mode==='explore')tag='Motor Pool / '+esc(app.motorRequest)+' ready in the Motor Book'
       const nightfall=encounter?.visit==='nightfall'
-      const danger=blocked&&nightfall?'Nightfall needs infected. Set Infected presence above 0% to start.':
+      const assault=seat?MAX_INFECTED:assaultSize(encounter?.visit,app.rules),heli=(seat||encounter?.visit)==='gunship'
+      const danger=blocked&&postings.includes(encounter?.visit)?'Set Infected presence above 0% to face the horde.':
+        blocked&&nightfall?'Nightfall needs infected. Set Infected presence above 0% to start.':
         blocked?'Getaway needs a pursuing horde. Set Infected presence above 0% to start.':
+        assault?`${heli?'Hover over the helipad':'Start at the wheel of the MX-4'} as ${assault} infected charge across the apron. Press ${cap('mountSight')} to track a target. Hold the left mouse button or ${cap('mountFire')} to fire. Press ${cap('mountHeavy')} for ${heli?'rockets':'grenades'}.`:
         nightfall?`You have ${shelterSeconds} seconds before the sunset bell draws infected to the street. Get inside, shut the door and set down your lantern with ${cap('lantern')} then ${cap('use')}. Door boards are in your backpack.`:
         encounter?.visit==='raiders'?`Guards warn you to leave. Press ${cap('call')} to draw a scout outside. Crouch with your torch off to slip past.`:
         encounter?.visit==='getaway'?`A horde is chasing the car. When it slows, press ${cap('use')} beside the driver’s door to take it.`:
+        encounter?.visit==='military'?'Enter bunker 00. Gear up at the black case, then take the right-hand lift to B-40. The vault is in the logistics wing. Heavy guards withstand 5× damage.':
+        encounter?.visit==='airlift'?`Stand beside the Kestrel. Press ${cap('use')} to board and hold ${cap('climb')} to lift off. Press ${cap('taxi')} for landing assist.`:
+        encounter?.visit==='motorpool'?`Press ${cap('use')} at the cab to drive. The motor pool has two truck types, armoured carriers and a forklift.`:
         app.rules?.population===0?'Infected presence is set to 0%.':
         visit?.visit==='metro-infested'?'Infected are on the tracks. Be ready to move.':'Infected may be close by.'
       const starts=!app.game&&!app.online&&(app.mode==='survival'||app.mode==='explore')?
@@ -528,20 +612,32 @@ export function panel(app){
           ${button('encounter:nightfall','Nightfall','camp')}
           ${button('encounter:raiders','Raider house','crew')}
           ${button('encounter:getaway','Getaway','car')}
+          ${button('encounter:military','Military base','camp')}
           ${button('metroStart','Start in the U12 tunnel','torch')}
         </div>`:''
-      const glyph=nightfall?'camp':encounter?encounter.visit==='getaway'?'car':'crew':visit&&modes[visit.mode][2]
+      const roundOptions=app.mode==='horde'&&!app.online&&!app.game&&!app.point
+      const posts=roundOptions||seat?roundPostings:postings.includes(encounter?.visit)?postings:null
+      const choices=posts?
+        '<div class="survivalStarts militaryStarts" role="group" aria-label="Base entry point">'+
+        (roundOptions?`<strong class="tiny">Glenfield · ${MAX_INFECTED} infected</strong>`:'')+
+        posts.map(id=>{
+          const [glyph,label]=roundSeat(id)==='gunship'?['plane','Kestrel gunship']:roundSeat(id)?['car','MX-4 Sentinel']:postingLabels[id]
+          return `<button class="button" type="button" data-do="encounter:${id}" aria-pressed="${id===encounter?.visit}">${icon(glyph,18)}<span>${label}</span></button>`
+        }).join('')+
+        '</div>':''
+      const roundHint=seat?`Clear every infected to win. ${danger} ${heli?'Fly back':'Reverse'} with ${cap(heli?'brake':'reverse')} if they crowd below the gun.`:''
+      const glyph=seat?heli?'plane':'car':nightfall?'camp':encounter?encounter.visit==='getaway'?'car':'crew':visit&&modes[visit.mode][2]
       const destination=visit?`<div class="choice selected" id="spawnNote" tabindex="-1" aria-describedby="visitHint">
           ${icon(glyph,25)}<div><strong>${esc(visit.destination)}</strong>
           <small>${esc(modes[visit.mode][0])} · ${identifier(visit.seed)}</small></div></div>
-        <p class="note" id="visitHint" role="status">${visit.mode==='survival'?danger+' Death ends this run.':'Explore without infected or lethal needs.'} Start game creates a separate survivor.</p>
+        ${choices}<p class="note" id="visitHint" role="status">${roundHint||(visit.mode==='survival'?danger+(posts&&!blocked&&app.rules?.population===0?' Infected presence is set to 0%.':'')+' Death ends this run.':'Explore without infected or lethal needs.')} Start game creates a separate survivor.</p>
         <button type="button" data-do="unpin" class="unpin">Choose another location or mode</button>${hr}`:
         `<div class="stack" role="group" aria-label="Game mode">${Object.entries(modes).map(([k,[name,desc,ico]])=>{
           const selected=app.mode===k
           return `<button class="choice ${selected?'selected':''}" data-do="mode:${k}" aria-pressed="${selected}">
             ${icon(ico,25)}<div><strong>${name}${selected?icon('check'):''}</strong><small>${desc}</small></div></button>`
         }).join('')}</div>
-        ${starts}
+        ${starts}${app.mode==='horde'?hordeSettings(app.hordeProfile):''}${choices}
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" aria-describedby="spawnNote" translate="no" dir="auto" spellcheck="false" autocapitalize="off" maxlength="2048" placeholder="Random seed" value="${esc(app.unconfirmedLink||app.seed)}">${square('roll','dice','Roll a new seed')}</div>
         ${app.mode==='explore'&&!app.online?'<p class="note"><button type="button" data-do="startSkiff" class="unpin">Start a sea trial</button> &nbsp; Reed Skiff in Claymoor · Separate trip</p>':''}
@@ -549,7 +645,8 @@ export function panel(app){
         <p class="note">A seed repeats the world. A link requests a position. Start game creates a separate survivor. Use Saved games to resume.${app.mode==='explore'?'':' Death ends this run.'}</p>`
       body=`<div class="createGrid">${fittingHTML(app)}<div class="worldPick">${destination}
         ${app.mode==='survival'?rulesPanel(app.rules,blocked||app.rulesOpen):''}
-        ${app.mode==='horde'?`<label class="testKit"><input id="siege" type="checkbox" ${app.siege?'checked':''}> Start inside at a window if available <span>Siege</span></label>`:''}
+        ${app.mode==='horde'?'<p class="note">Play in sets of ten. After each clear, call another horde or try a challenge for double points.</p>'+(visit?hordeSettings(app.hordeProfile,!!seat):''):''}
+        ${app.mode==='horde'&&!seat?`<label class="testKit"><input id="siege" type="checkbox" ${app.siege?'checked':''}> Start inside at a window if available <span>Siege</span></label>`:''}
         ${app.online?'':`<label class="testKit"><input id="rememberLook" type="checkbox" ${app.rememberLook?'checked':''}> Remember this look for new games <span>This device</span></label>`}
         <div class="startKit">
           <label class="testKit"><input id="testKit" type="checkbox" ${(app.testKit??defaultCombatKit(app.mode))?'checked':''}> Combat kit &amp; Armoury loans (${keyText('quickPack')}) <span>Playtest</span></label>
@@ -571,7 +668,9 @@ export function panel(app){
         break
       }
       title='Paused';size='soloPause'
-      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+exportStatus+`<p style="margin-bottom:18px">${identifier(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','',cap('flight')))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
+      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+exportStatus+`<p style="margin-bottom:18px">${identifier(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+
+        hordePause(g)+
+        (g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','',cap('flight')))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
         '<p class="note">Save files include seed, location, notes and progress.'+(app.trace?.frames.length?' Timings include browser, platform, GPU, settings, scene details and frame measurements.':'')+'</p>'
       break
     case 'landing':
@@ -642,11 +741,11 @@ export function panel(app){
         <h3 class="guideHeading">Equipment</h3>
         <p style="margin-bottom:12px">Open your backpack with ${cap('pack')} and choose Armoury to search the weapon catalogue, turn each model and compare handling. With the playtest kit, borrow one selection at a time. In regular play you can equip finds from your pack. Choosing a throwable assigns it to ${cap('slot13')}. An explosion can hurt you and nearby infected. In a car, ${cap('hazards')} controls the hazard lights.</p>
         <p style="margin-bottom:12px">Choose an optic below the model in the Armoury. Compatible guns accept a red dot, 4× or 8× scope. Select Iron to remove it. Each gun remembers your choice. ${cap('sight')} toggles the sight and ${cap('shoulderAim')} toggles shoulder aim. Settings → Hold and toggle controls changes how the right mouse button and ${cap('aim')} work.</p>
-        <p style="margin-bottom:12px">${settings.toggleBreath?'Press '+cap('steady')+' to steady your aim. Press it again to relax.':'Hold '+cap('steady')+' while aiming to steady your aim. Release it to catch your breath.'} You can hold your breath for up to eight seconds. This uses energy. The bar above your ammo shows how much breath remains. Wait for recovery when it runs out.</p>
+        <p style="margin-bottom:12px">${settings.toggleBreath?'Press '+cap('steady')+' to steady your aim. Press it again to relax.':'Hold '+cap('steady')+' while aiming to steady your aim. Release it to catch your breath.'} You can hold your breath for up to eight seconds. This uses energy. The bar above your ammo shows how much breath remains. Lower your weapon to recover energy while walking.</p>
         <p style="margin-bottom:12px">The pouch total includes every ready slot. ${cap('reload')} refills the current slot from the spare pool. Sprinting, dodging or switching gear interrupts the refill.</p>
         ${controlGuide(settings)}${hr}
         <h3 class="guideHeading">Travel and rest</h3>
-        <p class="note">Search wrecks with ${cap('use')}. Apply the handbrake briefly while turning to slide. Release it and steer into the slide to regain grip. Stop beside or inside a working car and press ${cap('boot')} to store supplies, refuel or use a vehicle repair kit. Loot matches the building, so look for food at cafés and medicine at pharmacies. Use camp items from your backpack to place them in front of you. In a quiet area, sleep in a bed or stop the car and press ${cap('sleep')} for up to two hours of sleep.</p>
+        <p class="note">Search wrecks with ${cap('use')}. Apply the handbrake briefly while turning to slide. Release it and steer into the slide to regain grip. Stop beside or inside a working car and press ${cap('boot')} to store supplies, refuel or use a vehicle repair kit. Loot matches the building, so look for food at cafés and medicine at pharmacies. Use camp items from your backpack to place them in front of you. Sleep is optional. To pass time in a quiet area, use a bed or stop the car and press ${cap('sleep')} to nap for up to two hours.</p>
         ${actions(button('credits','Credits','book'),close)}`
       break
     case 'credits':
@@ -661,16 +760,18 @@ export function panel(app){
       title=g.partner.name;tag=profile(g.partner).trade+'  /  '+(g.partner.joined?'Companion':'88.4 FM')
       body=conversation(g);size='talk';break
     case 'loot':{
-      const f=app.data,a=g.cache[f.id]||{},context=priceContext(g)
-      const used=usedSlots(g.bag,g.equip,g.testKit,g.loan,g.loanCount),limit=slotLimit(g.equip)
-      const capacity=g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg · '+used+' / '+limit+' slots · '+Math.max(0,limit-used)+' free'
+      const f=app.data,pack=packAt(g)
+      g.checkStorage(f.id)
+      const a=g.cache[f.id]||{},context=priceContext(pack)
+      const used=usedSlots(pack.bag,pack.equip,pack.testKit,pack.loan,pack.loanCount),limit=slotLimit(pack.equip)
+      const capacity=pack.load.toFixed(1)+' of '+pack.capacity.toFixed(1)+' kg · '+used+' / '+limit+' slots · '+Math.max(0,limit-used)+' free'
       const {supplies,clothing}=lootCounts([{bag:a}]),stacks=supplies+clothing
       const wanted=g.shopping?.length?listedUnits(neededItems(g),a):0
       title=groundName(g,f);tag=f.storage?'Search':'Search   /   '+capacity;size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
       const bike=car&&isBike(car)&&coachPlan(car)
       const fridge=f.fitting==='fridge'
-      const storage=f.capacity?(bike?'Luggage':car?'Boot':f.caravan?'Locker':fridge?'Fridge':f.stall?'Storage':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
+      const storage=f.capacity?(bike?'Luggage':car?'Boot':f.caravan?'Locker':fridge?'Fridge':f.fitting==='breadBox'?'Bread box':f.stall?'Storage':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
       let cooling=''
       if(fridge){
         cooling='<p class="note" role="status">'+esc(fridgeStatus(g,f.id))+'</p>'
@@ -696,14 +797,15 @@ export function panel(app){
       const camp=f.caravan?'<div class="vehicleService">'+button('camp:cook','Cook on stove','fire')+
         button('camp:rest','Rest 4 h','camp')+button('camp:pin','Mark camp','map')+'</div>':''
       const rest=car&&!bike&&g.driving===car.id?button('carSleep','Sleep in car · 2 h','camp','',cap('sleep')):''
-      body=camp+wreckStrip(g,f)+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
-        cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}
+      body=camp+(spentSpare(g,f)?'':wreckStrip(g,f))+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
+        roadPanel(app,f)+
+        cooling+jobPanel(g,f)+pressReading(g,f)+bakeReading(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}
           <div class="searchCount">${stacks} stack${stacks===1?'':'s'}<span>More below ↓</span></div>
           ${wanted?`<button class="wearSet takeListed" data-do="all:needed"><strong>Take needed</strong><span>${wanted} listed item${wanted===1?'':'s'} · Leave extras</span></button>`:''}
           ${supplies&&clothing?`<button class="wearSet takeSupplies" data-do="all:supplies"><strong>Take supplies</strong><span>${supplies} stack${supplies===1?'':'s'} · Leave clothing</span></button>`:''}
           ${dressButton(g,f,a)}
-          <div class="list" id="searchRows" role="group" aria-label="Supplies">${displayBag(g,a,'take',context,f)}</div>${pocketOdds(f)}</section>
-        ${f.storage?'<section><h3>Backpack</h3><div class="searchCount">'+capacity+'</div><div class="list">'+displayBag(g,g.bag,'stow',context,f)+'</div></section>':''}</div>`+
+          <div class="list" id="searchRows" role="group" aria-label="Supplies" tabindex="-1" data-source-id="${esc(f.id)}">${displayBag(pack,a,'take',context,f)}</div>${pocketOdds(f)}</section>
+        ${f.storage?'<section><h3>Backpack</h3><div class="searchCount">'+capacity+'<span>More below ↓</span></div><div class="list" id="stowRows" role="group" aria-label="Backpack" tabindex="-1" data-source-id="'+esc(f.id)+'">'+displayBag(pack,pack.bag,'stow',context,f)+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one, or choose Qty to move an exact amount.</p>':'')+
         actions(close,button('pack','Backpack','pack','',cap('pack')),f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary',cap('takeAll')))
       break
@@ -712,17 +814,27 @@ export function panel(app){
     case 'supplies':return supplyGuide(app)
     case 'pack':return inventory(app)
     case 'craft':title='Crafting';body=renderCraft(app,g);size='wide';break
-    case 'garage':title=app.data.pump.name;tag=g.town+'  /  Self service';body=garagePanel(app);size='wide garage';break
+    case 'garage':title=app.data.pump.name;tag=g.town+'  /  Self service';body=roadReturnButton(g,g.driving)+rescueTools(app)+garagePanel(app);size='wide garage';break
     case 'exchange':title='Neighbourhood exchange';body=counterPanel(g);size='wide exchange';break
     case 'alarm':title='Pocket watch';body=alarmPanel(g);break
     case 'journal':{
       title='Survivor journal';body=journal(app,g)
       size='wide journalSheet'
+      if(app.group==='Posts'){title='Relief posts';tag='Survivor journal   /   '+g.date+'   /   Day '+g.day}
       if(app.group==='Finds'){
-        title='Letters & parcels';tag='Survivor journal   /   '+storyProgress(g)
+        const corner=app.data?.corner&&cornerHeading(g)
+        if(app.data?.letterbox){
+          title=phrase('box.heading','The walking post')
+          tag=phrase('box.counter','Survivor journal   /   {n} of 9 stamps',{n:g.trailBoxes?.pages.length||0})
+        }else{
+          title=corner?.title||'Letters & parcels';tag='Survivor journal   /   '+(corner?.count||storyProgress(g))
+        }
       }
       if(app.group==='Wildlife'){
         title='Field guide';tag='Survivor journal   /   '+Object.keys(g.sightings).length+' of 10 seen'
+      }
+      if(app.group==='Infected'){
+        title='Infected field guide';tag='Survivor journal   /   Occupations & equipment'
       }
       if(app.group==='Boats'){
         title='Boat Yard';tag='Survivor journal   /   Coastal and inland craft'
@@ -776,29 +888,31 @@ export function panel(app){
       if(selected){
         const to=selected,issue=canTravel(g,to)
         const split=issue&&issue===departureProblem(g)&&separation(g,true)
-        const crew=split?(app.data.leaveCrew?
+        const waiting=app.online?.replica?.crewWait
+        const crew=waiting?'<p role="status">'+esc(phrase('crew.wait.pending','Waiting for the station to confirm the change…'))+'</p>':split?(app.data.leaveCrew===g.partner?.id?
           '<p class="note">'+esc(g.partner.name)+' will stay where they are. You can find them again on the Crew map.</p>'+
             actions(button('crewWait:cancel','Go back','back'),button('crewWait:confirm','Leave them waiting','pin')):
           actions(button('crewMap:'+(split.kind==='distance'?'friend':'meet'),'Find '+esc(g.partner.name),'map'),
             button('crewWait:ask','Travel alone…','pin'))):''
-        const when=Math.floor(g.clock+to.minutes)
-        const arr=pad2(Math.floor((when%1440)/60))+':'+pad2(when%60)
-        body='<div class="journey"><div class="eyebrow">'+esc(to.via)+'</div><div class="station"><b>'+g.date+'</b>'+esc(title)+'</div>'+
-          '<div class="segment">'+[duration(to),readableDistance(to.metres),to.kind==='Ferry'?'Foot passengers':to.stops+' stop'+(to.stops===1?'':'s')].join('  ·  ')+'</div>'+
-          '<div class="station"><b>'+arr+'</b>'+esc(to.name)+'</div></div>'+
-          '<p class="note">'+esc(issue||'Take your backpack with you. Your parked vehicle will stay here. Time passes during the journey.')+'</p>'+
-          crew+
-          actions(button('trip:back','All stops','back'),issue?'':(to.ride||['Monorail','Waterbus'].includes(to.kind))&&g.mode==='explore'?
+        const check=journeyCheck(g,to),fatal=check?.state.health===0
+        const risk=fatal&&app.data.risk===to&&!issue
+        const confirm=risk?'<p class="ticketWarn" role="alert">You will die on this trip. Treat the cause or choose a closer stop to survive.</p>':''
+        body=passengerPanel(g,trips,to,title,duration(to),issue,check)+
+          ticketPreview(g,to)+crew+confirm+
+          actions(button('trip:back','All stops','back'),issue||waiting?'':(to.ride||['Monorail','Waterbus'].includes(to.kind))&&g.mode==='explore'?
             button('board','Fast travel','arrow')+button('ride','Ride '+esc(to.ref),'arrow','primary'):
+            fatal?button('board',risk?'Board despite fatal risk':'Review fatal risk','arrow','danger'):
             button('board','Board '+to.kind.toLowerCase(),'arrow','primary'))
       }else{
         const approach=app.data.approach==='yes'?'Street approach · gradients up to 5%':
           app.data.approach==='limited'?'Street approach · gradients over 5%':''
         const planned=trips.findIndex(t=>plannedTicket(g,fixture,t))
-        const rows=trips.map((t,i)=>'<button class="departure" data-do="trip:'+i+'"><span class="routeTag">'+esc(t.ref||kind)+'</span><span><strong>'+
-          (i===planned?'Planned route · ':'')+esc(t.name)+'</strong>'+
-          '<small>'+esc(t.direction&&t.direction!==t.name?'Towards '+t.direction:t.via)+'  ·  '+readableDistance(t.metres)+'</small></span><b>'+duration(t)+'</b>'+icon('arrow',17)+'</button>')
-        if(planned>0)rows.unshift(...rows.splice(planned,1))
+        const rows=departureLabels(g,trips,planned).map(({i,prefix})=>{
+          const t=trips[i]
+          return '<button class="departure" data-do="trip:'+i+'"><span class="routeTag">'+esc(t.ref||kind)+'</span><span><strong>'+
+            prefix+esc(t.name)+'</strong>'+
+            '<small>'+esc(t.direction&&t.direction!==t.name?'Towards '+t.direction:t.via)+'  ·  '+readableDistance(t.metres)+'</small></span><b>'+duration(t)+'</b>'+icon('arrow',17)+'</button>'
+        })
         body=liftPanel+(approach?'<p class="note">'+approach+'</p>':'')+
           '<div class="split"><span class="tiny muted">'+trips.length+' destination'+(trips.length===1?'':'s')+'</span><b>'+g.date+'</b></div>'+hr+
           '<div class="list">'+rows.join('')+'</div>'+actions(close,button('atlas','World atlas','map'))
@@ -817,25 +931,14 @@ export function panel(app){
     }
     case 'success':
       title='Signal established';tag='Emergency channel 88.4'
-      body='<p class="note">Survival · '+identifier(g.seed)+'</p><p>A voice answers through the static. A supply pack is waiting near the mast.</p>'+
-        (g.partner?'<p>“'+esc(g.partner.name)+' here. I’m at '+esc(g.partner.post.name)+'. If you can hear me, bring water.”</p>':'')+
-        actions(button('resume',g.partner?'Follow the signal':'Keep surviving','arrow','primary'));break
+      size='lastRun';body=signalReport(g,app.online,endingSave(app));break
     case 'victory':
-      title='Horde cleared';tag=phrase('horde.clear','Round {round}  /  {town}',{round:g.round.number,town:g.town})
-      body='<p class="note">Horde · '+identifier(g.seed)+'</p><p>'+g.round.size+' infected in '+Math.ceil(g.round.duration)+' seconds. You can stay here or call in another horde with fresh supplies.</p>'+
-        actions(button('resume','Stay here','compass'),button('nextRound','Next horde','skull','primary'));break
-    case 'death':{
-      // Freeze the round clock at the fatal hit, before the death animation.
-      const seconds=Math.max(0,Math.floor(g.deathTime-g.round.start))
-      const progress=g.mode==='horde'?
-        `<p><strong>Round ${g.round.number} · Survived ${Math.floor(seconds/60)}:${pad2(seconds%60)} · ${g.round.size-g.horde.count} of ${g.round.size} infected down</strong></p><p class="note">`:
-        `<p>${g.stats.kills} infected down &nbsp; · &nbsp; `
+      title=stage(g.round.number)===seriesLength?'Set complete':'Horde cleared'
+      tag=phrase('horde.clear','Round {round}  /  {town}',{round:g.round.number,town:g.town})
+      size='medium hordeSheet';body=hordeResults(g,endingSave(app),!!app.online,app.data?.noApproach);break
+    case 'death':
       title='You died';tag=phrase('life.lastDay','Day {day}  /  {town}',{day:pad2(g.day),town:g.town})
-      body=(g.deathCause?`<h3>${esc(g.deathCause)} · ${g.date}</h3>`:'')+
-        progress+`${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(modes[g.mode][0])} · ${identifier(g.seed)}</p>`+
-        (app.online?'':'<p>New survivor keeps the map, mode, rules and character model. You start in a random settlement with fresh equipment and no progress. Other saves stay intact.</p>')+
-        actions(button('quit',app.online?.host&&!app.online.durable?'End session':'Main menu','back'),app.online?'':button('retry','New survivor','arrow','primary'));break
-    }
+      size='lastRun';body=deathReport(g,app.online);break
     case 'results':{
       const r=app.result
       title=r.interior?r.interior.label+' test':'Horde test'
@@ -864,18 +967,21 @@ export function panel(app){
   panel.hidden=false
   const focusGroup=id==='postcards'?'.trips':id==='garage'?'.garage':id==='journal'&&({Tapes:'.tapeShelf',Cars:'.motorBook',Boats:'.boatBook'})[app.group]
   const keepFocus=focusGroup?panel.querySelector(focusGroup):null
-  panel.innerHTML=`<div class="sheet ${size}" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+  const description=id==='death'?' aria-describedby="'+(app.online?'runCause':'runCause slotEnd')+'"':''
+  panel.innerHTML=`<div class="sheet ${size}" role="dialog" aria-modal="true" aria-labelledby="panelTitle"${description}>
     <header><div><div class="eyebrow${id==='map'?' mapSeed':''}">${mapLabel??(id==='runCopy'?identifier(tag):esc(tag))}</div><h2 id="panelTitle">${esc(title)}</h2></div>
     ${id==='defaults'?button('close','Cancel','back'):['results','death','error','saving'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
   if(id==='credits'&&$('packaged-notices'))$('noticeList').append($('packaged-notices').content.cloneNode(true))
   if(id==='guide'){bindControlSearch(panel);bindGlossary(panel,settings)}
+  if(id==='settings')bindShortcutPractice(app,panel)
   if(id==='runtime'){app.previewReport();bindSceneTools(app,panel)}
   if(id==='map')app.map.bind()
-  if(id==='journal'&&app.group==='Field')bindFieldNotes(g,panel)
+  if(id==='journal'&&app.group==='Field')bindFieldNotes(g,panel,app.data?.preview)
   if(id==='journal'&&app.group==='Finds')bindFinds(app,panel)
   if(id==='journal'&&app.group==='Add-ons')bindTrailEditor(g,panel)
   if(id==='garage'&&app.data.tuning)bindBench(app)
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)
+  if(id==='journal'&&app.group==='Cars'&&app.motors?.replay!=null)bindReplay(app)
   if(id==='journal'&&app.group==='Boats')showBoatStage(app)
   if(id==='new')app.fitting.mount(app)
   if(id==='saves')bindSaves(panel)
@@ -889,7 +995,10 @@ export function panel(app){
     if(strip.scrollWidth>strip.clientWidth&&tab)strip.scrollLeft=tab.offsetLeft-strip.offsetLeft-(strip.clientWidth-tab.offsetWidth)/2
   }
   if(id==='postcards'&&(app.data.model||app.data.building||app.data.district))revealFormation(panel)
-  if(id==='loot')watchOverflow(panel.querySelector?.('#searchRows'))
+  if(id==='loot'){
+    watchOverflow(panel.querySelector?.('#searchRows'))
+    watchOverflow(panel.querySelector?.('#stowRows'))
+  }
   if(size==='soloPause')watchOverflow(panel.querySelector?.('.soloPause'),{watchChildren:true})
   if(focusGroup==='.motorBook'&&!keepFocus){
     const list=panel.querySelector('.motorList'),active=list.querySelector('[aria-pressed=true]')

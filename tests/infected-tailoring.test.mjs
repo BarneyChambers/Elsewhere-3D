@@ -147,6 +147,7 @@ test('both cloudy eyes and the hollow jaw stay in front of the skull through bot
     for(let i=0;i<dyed.count;i++)if(rigJoints.getX(i)===head){
       const shade=dyed.getY(i)
       assert.ok(shade>=.45&&shade<=1.15,label+' head panel '+dyed.getX(i)+' light '+shade)
+      assert.ok(Math.abs(dyed.getZ(i))<1.31,label+' head depth outside the packed dye range')
       if(dyed.getX(i)===panel.eye)assert.ok(shade>1,label+' cloudy cornea')
     }
     const visible=(x,y)=>{

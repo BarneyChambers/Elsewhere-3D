@@ -202,6 +202,7 @@ export function portico(tile,g,d){
   if(clearance>1.175&&!d.porch){
     const v=r()<.5?-1.038:1.038,p=q(v,.281)
     const base=y+(v>0&&f.tags['addr:housenumber']?.32:0)
+    d.porch={p,y:base+1.814,kind:'porch',out:d.out}
     n.box(q(v,.097),base+1.719,.088,.317,.179,timber,T.metal,u)
     n.box(q(v,.185),base+2.011,.064,.054,.262,0x534333,T.metal,u)
     n.pole(p,base+1.677,.274,.079,r()<.59?0xffca70:0xa2764c,T.light,6,.103)

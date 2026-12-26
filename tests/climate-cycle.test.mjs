@@ -311,3 +311,35 @@ test('clear midday separates a pale horizon from blue overhead light and a warme
   assert.ok(u.fog.value>clear*2)
   u.weatherField.value.dispose()
 })
+
+test('snow returns skylight to shaded faces and wet soil absorbs it without changing the sky',()=>{
+  const g=world({mode:'explore'}),u=makeUniforms()
+  setWeather(g,{minute:720,sky:'Clear'})
+  const fill=(wet,snow)=>{
+    g.wet=wet;g.packSnow=snow
+    applyWeather(u,g,[0,0],{})
+    return [u.groundFill.value.clone(),u.skyFill.value.clone()]
+  }
+  const [dry,sky]=fill(0,0),[rain,overhead]=fill(1,0),[snow]=fill(1,1)
+  assert.deepEqual(overhead,sky)
+  assert.ok(rain.length()<dry.length())
+  assert.ok(snow.distanceTo(sky)<dry.distanceTo(sky))
+  assert.deepEqual(fill(0,0),[dry,sky])
+})
+
+test('ground mist follows smoothed elevation and preserves the clear-air and street fog budgets',()=>{
+  const g=world({mode:'explore'}),u=makeUniforms()
+  setWeather(g,{minute:720,sky:'Mist'})
+  g.weatherMotion={altitude:61,drift:[0,0]}
+  const f=applyWeather(u,g,[0,0],{})
+  assert.equal(u.lowMist.value.x,63.5)
+  assert(f.mist>0&&u.lowMist.value.y>0&&u.lowMist.value.y<u.fog.value)
+  const base=u.fog.value
+  applyWeather(u,g,[-8192,8192],{})
+  assert.equal(u.fog.value,base)
+  assert.equal(u.lowMist.value.x,63.5)
+  setWeather(g,{minute:720,sky:'Clear'})
+  applyWeather(u,g,[0,0],{})
+  assert.equal(u.lowMist.value.y,0)
+  u.weatherField.value.dispose()
+})

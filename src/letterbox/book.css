@@ -1,0 +1,92 @@
+/* The enamel of the two signposts repeats on the chart and its key. */
+.trailBook,.trailBook *{min-width:0;overflow-wrap:anywhere}
+.trailBook{
+ color:var(--paper);font:500 17px/1.32 Barlow,sans-serif;border-block:1px solid var(--line);
+ margin-bottom:12px;container-type:inline-size
+}
+.trailBook summary{cursor:pointer;color:var(--warm);padding-block:9px}
+.trailBook>summary{font:600 20px/1.24 Barlow,sans-serif;padding-inline:5px}
+.trailBook summary:hover{text-decoration:underline;text-underline-offset:4px}
+.trailBook :is(button,select,summary,.boxStatus):focus-visible,.boxSurvey button:focus-visible{
+ outline:2px solid var(--warm);outline-offset:2px
+}
+.trailBook p{color:inherit;font:inherit;margin:5px 0 10px}
+.trailBook small{display:block;font:500 16px/1.28 Barlow,sans-serif;color:#c7dcd6}
+.trailBook small:empty,.boxStatus:empty{display:none}
+.boxStatus,.boxArrival{padding:9px 12px;background:#193c36;color:#ffdfa0;border-inline-start:3px solid #e9b556;margin-bottom:10px}
+.boxWeather{padding:6px 0;margin:0 0 6px;border-block:1px solid var(--line)}
+.boxWeather b{display:block;color:#ffd69a}
+.boxForecast{display:flex;align-items:center;justify-content:space-between;gap:6px 18px;flex-wrap:wrap}
+.boxForecast>div{flex:1 1 280px}
+.boxCover{padding:10px;border-inline-start:3px solid #92baa4;margin:7px 1px;background:#142928}
+.boxCover .boxLead{margin:9px 0}
+.boxPear{background:#173d38;border-block:1px dashed #719a8b;padding:11px 9px}
+.boxSurvey{margin:7px 0}
+.boxSurvey .button,.trailBook .button{
+ min-height:42px;height:auto;white-space:normal;max-width:100%;padding:8px 10px;text-transform:none;
+ text-align:start;gap:6px;letter-spacing:.01em;font:600 16px/1.18 Barlow,sans-serif
+}
+.trailBook .button.active{color:#b2ffe1;background:#114437}
+.trailBook .button svg,.boxSurvey .button svg{flex-shrink:0}
+.boxStart,.boxSpread{
+ display:grid;grid-template-columns:minmax(270px,1fr) minmax(280px,1.05fr);gap:18px;
+ align-items:start;margin:8px 2px 12px
+}
+.boxStart:has(>div:only-child){display:block}
+.boxHeading{display:flex;align-items:center;gap:12px;margin:0 0 9px}
+.boxPrint{color:#f5c774;width:82px;flex:none;transform:rotate(-5deg);font:700 13px Mono,monospace}
+.boxHeading h3{font:600 24px/1.12 Barlow,sans-serif;color:var(--paper);margin:3px 0 0;text-transform:none;letter-spacing:.01em}
+.boxChart{
+ background:linear-gradient(135deg,#203e42,#12272f);
+ border:1px solid #54716f;box-shadow:inset 0 0 45px #001e2c9c;margin:1px 0 6px
+}
+.boxChart svg{display:block;width:100%;font:500 12px/1 Barlow,sans-serif;direction:ltr}
+.boxChart small{padding:4px 10px;color:#f7ecca}
+.boxChart .boxProfile{height:35px;color:#75f2c9;margin-block:3px}
+.boxButtons,.boxDecision{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.boxScout{margin:7px 0 12px}
+.boxFollow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
+.boxFollow .boxScout{margin:1px 0}
+.boxFollow>.boxScout:has(.boxLeads){flex-basis:100%}
+.boxScout>.button{border-color:#86bcab}
+.boxLeads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+.boxLead{padding:10px 12px;border:1px solid #69887f;background:#183639}
+.boxLead .boxProfile{display:block;width:100%;height:30px;color:#75f2c9;margin-block:5px}
+.boxLead .button{margin-top:9px}
+.boxDecision .button{flex:1 1 170px}
+.boxFlag{border-inline-start:3px solid currentColor;padding-inline-start:10px;color:#ff9e83}
+.boxFlag+.boxFlag{margin-top:14px}
+.boxFlag.blue{color:#96d3ff}
+.boxFlag.gold{color:#f9d067}
+.boxFlag>b{display:inline-block}
+.boxFlag>span{margin-inline-start:9px;color:var(--paper);white-space:normal}
+.boxFlag p{color:var(--paper);margin:5px 0}
+.boxFlag>.button{margin:6px 0}
+.boxFlag>small{color:inherit}
+.boxArchive{margin:10px 0 18px;border-top:1px dashed var(--line);padding-top:10px}
+.boxArchive label{display:block;font-size:16px}
+.boxMap{margin-top:8px;border-top:1px dashed var(--line)}
+.boxMap ol{margin:0;padding:0;list-style:none}
+.boxMap li+li{margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}
+.boxMap li .button{margin-top:5px}
+.boxArchive select{
+ display:block;width:100%;text-overflow:ellipsis;color:var(--paper);background:#10292e;
+ font:600 17px/1.2 Barlow,sans-serif;border:1px solid #9daca3;min-height:44px;margin:5px 0 12px;padding:7px 10px
+}
+.trailBook p.boxLetter{
+ padding:12px 16px;color:#132d30;text-shadow:none;font:18px/1.38 Georgia,serif;
+ background:linear-gradient(83deg,#fffcde6b,transparent 20%,transparent 51%,#b891682c 53%,transparent 54%),
+ repeating-linear-gradient(0deg,#efe0bb 0 3px,#efe1c0 3px 5px);
+ border-inline-start:5px solid #cd8554;box-shadow:0 2px 6px #00171b75
+}
+@container (max-width:610px){
+ .boxStart,.boxSpread{grid-template-columns:minmax(0,1fr);gap:10px}
+ .boxPrint{width:61px}
+ .boxHeading h3{font-size:21px}
+ .boxHeading{gap:7px}
+ .trailBook p.boxLetter{padding:10px 12px}
+ .boxButtons .button{flex:1 1 133px}
+}
+@media (forced-colors:active){
+ .boxChart svg{forced-color-adjust:none;background:#11242b}
+}

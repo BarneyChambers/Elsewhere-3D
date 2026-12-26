@@ -7,6 +7,8 @@ const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 // Retire them while the old context is lost, before a later batch expansion
 // or sector unload tries to delete those handles from the new context.
 function releaseBindings(view,app){
+  // Traverse the original geometries even when a pass was interrupted.
+  view.sectorCuts?.restorePass?.()
   const resources=new Set(),materials=new Set()
   const texture=t=>{if(t?.isTexture&&!t.isRenderTargetTexture)resources.add(t)}
   const geometry=g=>{if(g?.isBufferGeometry)resources.add(g)}

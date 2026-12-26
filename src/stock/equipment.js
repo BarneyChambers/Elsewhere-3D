@@ -31,7 +31,8 @@ export const issue=lists({
 export const serviceKits={
   bunker:{radio:1,trailcakes:2,book:1},power:{fuse:2,parts:3,wire:2},
   lab:{serum:1,tonic:2,kit:1},depot:{service:1,tape:2,gloves:1},
-  drain:{boots:1,water:2,tonic:2},military:{grenade:1,lure:2,vest:1}
+  drain:{boots:1,water:2,tonic:2},
+  military:{grenade:3,lure:2,vest:1,water:5,stew:3,porridge:2,chocolate:2}
 }
 
 const use={
@@ -97,19 +98,20 @@ export function equipmentStock(f,stock,seed){
   }
 }
 
-// A sealed reserve is a complete manifest. Only labelled armouries on a
-// known branch at a mapped depth can issue heavy weapons. Never interpret
-// unknown case types as arms. No survivor-dependent or surface draws here.
+// Underground heavy weapons require a labelled armoury on a known branch
+// at the mapped depth. Surface command cases have their own manifest.
 export function reserveStock({stock,depth,reserve,id,metro},seed){
   if(!metro||!Object.hasOwn(serviceKits,reserve)||![16,24,32,40].includes(depth))return {}
   const r=random(hash(id+'/manifest',seed))
+  const military=reserve==='military'
+  if(military&&stock==='aid')return {kit:3,bandage:4,water:3,serum:2,rescueRoll:2,[r.pick(['tonic','salve','tablets'])]:2}
   if(stock==='aid')return {kit:1,bandage:2,water:1,[r.pick(['tonic','salve','tablets'])]:1}
-  if(stock==='supply')return {ammo:r.int(26,38),cell:2,...serviceKits[reserve]}
+  if(stock==='supply')return {ammo:r.int(26,38)+(military?64:0),cell:2,...serviceKits[reserve]}
   const rank=depth/8-2
   if(stock==='relic'){
-    const bag={}
-    if(depth===40)bag.vaultSerum=2
-    if(depth>=32)bag.vaultRation=rank
+    const bag=military?{found_heavyPlate:1,found_heavyHelmet:1,found_webbing:1}:{}
+    if(depth===40)bag.vaultSerum=military?3:2
+    if(depth>=32)bag.vaultRation=rank+(military?2:0)
     return {...bag,ruck:1,book:rank+1,kit:rank+1,serum:rank+1,coins:r.int(6,12)+rank*14}
   }
   if(stock!=='arsenal')return {}
@@ -122,5 +124,11 @@ export function reserveStock({stock,depth,reserve,id,metro},seed){
   }
   put(r.pick(['response','service','precision','support']))
   put(depth>=24&&r()<.55?'demolition':'ordnance')
-  return {...arms,ammo:[72,120,192,270][rank]+r.int(0,22),grenade:rank+2,vest:1,kit:1}
+  const ammo=[72,120,192,270][rank]+r.int(0,22)
+  if(military){
+    put('precision')
+    put('support')
+    arms[r.pick(implementsByUse.field)]=1
+  }
+  return {...arms,ammo:ammo+(military?96:0),grenade:rank+2,vest:1,kit:1}
 }

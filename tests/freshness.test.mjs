@@ -18,6 +18,38 @@ function survivor(){
 }
 const give=(g,id,n,left)=>assert(g.give(id,n,g.clock+left-items[id].perish))
 
+test('a shared clock jump cannot serve expired food or give a younger portion the wrong date',()=>{
+  for(const action of ['eat','drop','store','unpack']){
+    const g=survivor(),t=g.clock,id=action==='unpack'?'citrus':'milk'
+    give(g,id,2,40);give(g,id,2,160)
+    // A shared clock arrives between active ticks, including after rejoin.
+    g.clock=t+40
+    const h=world({saved:validateSurvivor(wire(g.snapshot()))})
+    h.food=h.water=20
+    if(action==='store'){
+      h.cache.box={}
+      assert.equal(h.transfer({id:'box',storage:true},id,1,true),1)
+      assert.equal(h.storedExpiry.box[id],t+160)
+    }else if(action==='drop'){
+      assert(h.drop(id))
+      assert.equal(h.storedExpiry[h.drops.at(-1).id][id],t+160)
+    }else{
+      assert(h.use(id))
+      if(action==='unpack')assert.equal(h.perishable.orange,t+160)
+      else assert.equal(h.bag.empty,1)
+    }
+    assert.equal(h.bag.spoiled,2)
+    assert.equal(h.bag[id],1)
+    assert.equal(h.perishable[id],t+160)
+    h.clock=t+160
+    const before=h.water
+    assert(!h.use(id))
+    assert.equal(h.water,before)
+    assert(!h.bag[id])
+    assert.match(h.messages.at(-1).text,/spoiled/)
+  }
+})
+
 test('only the oldest portions go bad when an older find joins a fresh shop purchase',()=>{
   const g=survivor(),t=g.clock
   give(g,'milk',2,600)

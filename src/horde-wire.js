@@ -1,4 +1,4 @@
-import {dist2,turn,clamp} from './geo.js'
+import {dist2,turn,clamp,TAU} from './geo.js'
 import {infected} from './horde.js'
 import {observeCondition,restoreMetro} from './population.js'
 import {outfits} from './professions.js'
@@ -136,17 +136,32 @@ export function decodeHorde(g,f,context,v=readHorde(f,context)){
     const h=v.getUint16(i),a=known.get(h)
     const p=[f.p[0]+v.getInt16(i+2)/100,f.p[1]+v.getInt16(i+4)/100]
     const y=v.getInt16(i+6),yaw=v.getInt16(i+8)/10000
-    const hp=v.getUint16(i+10)/100
+    const floor=y===-32768?undefined:f.y+y/100
+    const hp=v.getUint16(i+10)/100,phase=v.getFloat32(i+12)
     // Apply consequential state at receipt. Only the rendered transform
     // trails the server, and never after a warp, death or a long outage.
-    if(a.netAt&&hp>0&&dist2(p,a.p)<3**2&&now-a.netAt<500&&g.serverReplica)
-      a.blendPose={p:a.p,yaw:a.yaw,to:p,end:yaw,span:clamp(now-a.netAt,25,110)}
-    else{a.p=p;a.yaw=yaw;a.blendPose=null}
-    a.floorY=y===-32768?undefined:f.y+y/100
+    if(a.netAt&&hp>0&&dist2(p,a.p)<3**2&&now-a.netAt<500&&g.serverReplica){
+      // Stride rolls through the wrap on the same clock as the root. If
+      // another packet interrupts, start at the foot the observer saw.
+      // Distance only advances, including a gap longer than half a step.
+      const from=a.blendPose?.stride??a.phase,step=(phase-from+TAU)%TAU
+      // Keep the torso over the same stair as the displayed feet.
+      // Changing decks or leaving the stairs still snaps to the new floor.
+      const prior=a.blendPose?.height??a.floorY
+      const height=Math.abs(floor-prior)<.81?prior:undefined
+      a.blendPose={p:a.p,yaw:a.yaw,to:p,end:yaw,from,stride:from,
+        step:step>TAU-.00001?0:step,height,fromY:height,span:clamp(now-a.netAt,25,110)}
+    }else{a.p=p;a.yaw=yaw;a.blendPose=null}
+    a.floorY=floor
     observeCondition(g,a,hp,v.getUint8(i+20))
-    if(!a.netAt)restoreMetro(g,a,p)
+    if(!a.netAt){
+      // The frame origin belongs to the observer. Anchor solo exports at
+      // the first observed actor position so a guard keeps its base kit.
+      a.home=p.slice()
+      restoreMetro(g,a,p)
+    }
     a.netAt=now
-    a.phase=v.getFloat32(i+12);a.speed=v.getUint8(i+16)/32
+    a.phase=phase;a.speed=v.getUint8(i+16)/32
     a.attack=v.getUint8(i+17)/100;a.fall=v.getUint8(i+18)/255
     a.stagger=v.getUint8(i+19)/100;a.alert=v.getUint8(i+21)
     a.targetSeat=role(v.getUint8(i+22))
@@ -165,6 +180,8 @@ export function advanceCrowd(g,context,now){
     const t=clamp((now-a.netAt)/s.span)
     a.p=[s.p[0]+(s.to[0]-s.p[0])*t,s.p[1]+(s.to[1]-s.p[1])*t]
     a.yaw=s.yaw+turn(s.yaw,s.end)*t
+    s.stride=(s.from+s.step*t)%TAU
+    if(s.fromY!==undefined)s.height=s.fromY+(a.floorY-s.fromY)*t
     if(t===1)a.blendPose=null
   }
 }

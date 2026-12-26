@@ -4,6 +4,8 @@ import {world,flat} from './fixture.mjs'
 import {infected} from '../src/horde.js'
 import {switchGun} from '../src/field-kit.js'
 import {regionHit} from '../src/infected-hit.js'
+import {shotPower} from '../src/fire-control.js'
+import {attireCode} from '../src/wardrobe/encounters.js'
 import {leftArm,rightArm,leftLeg,rightLeg,head,trunk,arms,legs,limbs,mobility} from '../src/injury.js'
 import {injuryClip} from '../src/injured-motion.js'
 import {deckFloor} from '../src/mantle.js'
@@ -88,6 +90,57 @@ test('close body hits tumble, head losses are fatal, light and distant hits reta
     assert.equal(g.stats.kills,1)
     assert.equal(g.effects.impacts.length,1)
   }
+})
+test('only heavy plate, bomb suits and full engineer armour take five times the damage to kill',()=>{
+  for(const preset of [48,49,60])for(const hp of [69,98]){
+    const {g,z}=scene(0,1)
+    z.attire=attireCode(g.seedInt,z.id,{preset,environment:'military',infected:true,weather:'Snow'})
+    z.hp=hp
+    for(let i=1;i<=10;i++){
+      g.horde.hurt(z,hp/2,1,null,i%2===0)
+      assert(Math.abs(z.hp-hp*(1-i/10))<1e-9)
+      assert.equal(g.stats.kills,Number(i===10))
+    }
+    assert.equal(z.hp,0)
+    assert(!g.injuredInfected[z.id])
+  }
+  for(const preset of [0,32,33,41,45,46,47,50,57,59]){
+    const {g,z}=scene(0,1)
+    z.gear='vest'
+    if(preset)z.attire=attireCode(g.seedInt,z.id,{preset})
+    g.horde.hurt(z,z.hp)
+    assert.equal(g.stats.kills,1)
+  }
+})
+test('a heavy helmet takes the headshot bonus and only breaks on a lethal hit',()=>{
+  const {g,z}=scene(0,1.51,'Digit7')
+  z.attire=attireCode(g.seedInt,z.id,{preset:48})
+  const hp=z.hp
+  g.horde.shoot()
+  assert.equal(z.hp,hp-shotPower('warden',4,head)/5)
+  assert(z.hp>0&&z.ragdoll)
+  assert.equal(g.effects.impacts[0].loss,0)
+  assert.equal(g.shotFX.down,0)
+  impact(g,z,head)
+  assert(z.hp<=0)
+  assert.equal(z.missing,head)
+  assert.equal(g.stats.kills,1)
+})
+test('heavy suits scale limb wounds and blasts, preserving nonlethal blast victims intact',()=>{
+  const {g,z}=scene(0,1)
+  z.attire=attireCode(g.seedInt,z.id,{preset:49})
+  const hp=z.hp
+  impact(g,z,leftArm)
+  impact(g,z,rightLeg)
+  assert.equal(z.hp,hp-(11+14)/5)
+  const mask=leftArm|rightLeg
+  assert.equal(z.missing,mask)
+  g.horde.hurt(z,200,1,null,false,true)
+  assert.equal(z.hp,hp-45)
+  assert.equal(z.missing,mask)
+  assert.equal(g.effects.impacts.at(-1).loss,0)
+  g.horde.hurt(z,z.hp*5,1,null,false,true)
+  assert.equal(g.stats.kills,1)
 })
 test('an injured actor can lose all four limbs in succession, including during a fall',()=>{
   const {g,z}=scene(0,.78)

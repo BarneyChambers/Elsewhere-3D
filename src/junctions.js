@@ -2,13 +2,13 @@ import {approachFinish} from './roundabout-paving.js'
 import {fitRamps} from './junction-ramps.js'
 import {nodeLines} from '../Elsewhere/src/topology.js'
 import {driveDirection,driveable} from '../Elsewhere/src/traffic-rules.js'
-import {add,bounds,clamp,cross,dist,dist2,dot,hits,inShape,inside,intersection,key,linedRoute,normal,pad,segDist2,stripeSpan,sub,unit,vergeWalk,width} from './geo.js'
+import {add,bounds,clamp,cross,dist,dist2,dot,hits,inShape,inside,intersection,key,linedRoute,middle,normal,pad,segDist2,stripeSpan,sub,unit,vergeWalk,width} from './geo.js'
 import {isLooseRoad,roadMaterials,roadSurface,villageLane} from './road-profile.js'
 
 // The outer lips of a shallow fork can stay together for a whole block.
 // This fits within the atlas halo, including the neighbouring node used
 // to divide the straight lengths between successive junctions.
-const forkReach=112
+const forkReach=112,fanAngle=.38,fanReach=26
 const ranks={motorway:7,trunk:6,primary:5,secondary:4,tertiary:3,unclassified:2,residential:1,living_street:1}
 const eligible=(f,crossings)=>{
   const t=f.tags
@@ -31,14 +31,14 @@ function crossWidth(rays,u){
 
 // A surveyed change of slope can be centimetres from a crossroads. Follow
 // the straight through it, stopping at a real bend or the next junction.
-function approach(f,i,step,nodes,beyondBend=false){
+function approach(f,i,step,nodes,beyondBend=false,fan=false){
   const t=f.tags,p=f.p[i],u=unit(sub(f.p[i+step],p)),v=normal(u)
-  let span=0
+  let span=0,end
   let way=f,k=i,dir=step,connector=!!f.atGrade
   // A straight can carry survey points between the mouths of two
   // opposing forks. Look through those grade samples to the next turn.
   const w=width(t),one=driveDirection(t)
-  const reach=w>=6.3&&w<8&&!one&&(!t.lanes||+t.lanes===2)?2*forkReach:18
+  const reach=fan||w>=6.3&&w<8&&!one&&(!t.lanes||+t.lanes===2)?2*forkReach:18
   while(span<(connector?36:reach)){
     k+=dir
     const q=way.p[k]
@@ -51,6 +51,7 @@ function approach(f,i,step,nodes,beyondBend=false){
       break
     }
     if(next?.length>=3){
+      if(fan)end=q
       // Leave 16 metres for an ordinary turn at the far end. Only two
       // opposing long forks need to share the whole straight equally.
       const clearEnd=span>32&&!connector&&next.filter(r=>
@@ -72,6 +73,7 @@ function approach(f,i,step,nodes,beyondBend=false){
   }
   const surface=f.roadSurface||roadSurface(t),village=villageLane(t)
   return {u,w:w*.5,span,walk:!village&&(f.pavedVerge||vergeWalk(t,f.atGrade)),rank:ranks[t.highway],surface,connector,
+    ...(fan&&{origin:p,end}),
     ...(village&&{village:true}),
     stripe:stripeSpan(t,w),lanes:+t.lanes||(t.highway==='motorway'?4:2),
     inbound:one!==step,oneWay:!!one,lined:linedRoute(t)&&roadMaterials[surface]<24}
@@ -79,7 +81,7 @@ function approach(f,i,step,nodes,beyondBend=false){
 
 // Offset each road edge by its own half-width. A circle tangent to both
 // edges replaces the sharp intersection, with less sweep on tight streets.
-function corner(centre,a,b,angle){
+function corner(centre,a,b,angle,fan){
   if(angle<.05||angle>Math.PI+.22)return
   // A compound junction can have slightly offset centre lines. Their
   // tangent stations belong to the surveyed approaches, not an averaged
@@ -94,12 +96,17 @@ function corner(centre,a,b,angle){
   const y=(a.w+b.w*cos+(offset?cross(offset,a.u):0))/sin
   // Nearly parallel two-way streets share a widening carriageway up
   // to the first point that can actually support an island between them.
-  // Both branches must have the same two-way section at ground level.
-  const fork=angle<.47
-  if(fork&&(offset||Math.abs(a.w-b.w)>.01||a.w<3.15||a.w>=4||
-    [a,b].some(arm=>!arm.lined||arm.connector||arm.oneWay||arm.lanes!==2)))return
-  const limit=fork?forkReach:16
-  const tangent=Math.min(5.5,clamp(Math.min(a.w,b.w),2.5,4.2)*(1+cos)/sin,
+  // The ordinary two-street fork assumes a common origin and width.
+  const fork=angle<(fan?fanAngle:.47)
+  if(fork){
+    if(!fan&&(offset||Math.abs(a.w-b.w)>.01||a.w>=4))return
+    if([a,b].some(r=>r.w<3.15||!r.lined||r.connector||r.oneWay||r.lanes!==2))return
+  }
+  const limit=fork?forkReach:fan?fanReach:16
+  // On the outside of a skew merge the two edges can meet behind
+  // one origin. A larger radius brings both tangents back onto the road.
+  const target=Math.min(5.5,clamp(Math.min(a.w,b.w),2.5,4.2)*(1+cos)/sin)
+  const tangent=Math.min(fan&&angle>2.5?Math.max(target,2.5-Math.min(x,y)):target,
     Math.min(limit,a.span)-x-.1,Math.min(limit,b.span)-y-.1)
   if(tangent<.55||Math.min(x,y)+tangent<0)return
   const start=x+tangent,end=y+tangent,r=tangent*sin/(1+cos)
@@ -112,14 +119,14 @@ function corner(centre,a,b,angle){
   return {p,start,end,walkA:a.walk,walkB:b.walk,centre:c,r,...(fork&&{fork:true})}
 }
 
-function layout(centre,arms,signals,crosswalks){
+function layout(centre,arms,signals,crosswalks,fan=false){
   arms.sort((a,b)=>Math.atan2(a.u[1],a.u[0])-Math.atan2(b.u[1],b.u[0]))
   const n=arms.length,corners=[],p=[]
   for(let i=0;i<n;i++){
     const a=arms[i],b=arms[(i+1)%n]
     let angle=Math.atan2(b.u[1],b.u[0])-Math.atan2(a.u[1],a.u[0])
     if(i===n-1)angle+=2*Math.PI
-    const c=corner(centre,a,b,angle)
+    const c=corner(centre,a,b,angle,fan)
     if(!c)return
     corners.push(c)
   }
@@ -128,12 +135,11 @@ function layout(centre,arms,signals,crosswalks){
   const local=!express&&arms.some(a=>a.connector)&&arms.every(a=>a.walk)
   for(let i=0;i<n;i++){
     const a=arms[i],left=corners[(i+n-1)%n],right=corners[i]
-    // A central leg cannot belong to two different forks. Its inner
-    // lip must meet the nose, never the outside kerb of a second turn.
-    if(left.fork&&right.fork)return
+    // Only a fan can have a middle leg flanked by two splitter islands.
+    if(!fan&&left.fork&&right.fork)return
     if(a.bend&&Math.min(left.end,right.start)<a.bend)return
-    const depth=Math.max(left.end,right.start)
-    if(depth<1||depth>a.span||depth>(left.fork||right.fork?forkReach:16))return
+    const depth=a.shared?a.span:Math.max(left.end,right.start)
+    if(depth<1||depth>a.span||depth>(left.fork||right.fork||a.shared?forkReach:fan?fanReach:16))return
     const mouth=add(a.origin||centre,a.u,depth),v=normal(a.u)
     if(depth>left.end+.001)p.push(add(mouth,v,-a.w))
     if(depth>right.start+.001)p.push(add(mouth,v,a.w))
@@ -145,6 +151,8 @@ function layout(centre,arms,signals,crosswalks){
       a.opening=Math.max(arms[(i+n-1)%n].w,arms[(i+1)%n].w)+.9
     }
     a.line=Math.min(depth-.4,Math.max(main.w+1,left.end))
+    if(fan&&(left.fork||right.fork))continue
+    if(fan&&a.lined&&a.w>=4&&depth-a.line>2)a.divider=true
     const partner=right.fork&&arms[(i+1)%n]
     if(partner){
       const outer=corners[(i+1)%n].start
@@ -173,7 +181,11 @@ function layout(centre,arms,signals,crosswalks){
       }
     }
   }
-  return {centre,p,box:bounds(p),surface:main.surface,arms,corners:corners.filter(c=>c.p.length)}
+  if(fan&&!markFan(arms,corners,main,controlled))return
+  // Both halves of a shared street need the same finish and tyre grip,
+  // even if a different highway has priority at the next traffic light.
+  const surface=fan&&arms.some(a=>a.shared)?'asphalt':main.surface
+  return {centre,p,box:bounds(p),surface,arms,corners:corners.filter(c=>c.p.length)}
 }
 
 // Two turning areas can share the same pavement. Follow actual connecting
@@ -217,6 +229,89 @@ function groupAt(first,nodes,checked){
   }
   if(outer.length<3||outer.length>8)return
   return {outer,points,members}
+}
+
+// Two named routes can occupy the same strip all the way to the next
+// crossing. Require a real, short connecting street at both ends. Project
+// the four road edges onto one axis so the opposite planner obtains the
+// very same cross-section at the halfway cut, even in a different tile.
+function sharedStrip(a,b,nodes){
+  const p=a.origin,q=b.origin,r=a.end,s=b.end
+  if(!r||!s)return
+  const first=nodes.get(key(r,100)),second=nodes.get(key(s,100))
+  if(!first||!second||first.length<3||second.length<3||
+    first!==second&&!first.some(ray=>shortLink(ray,nodes)===second))return
+  if(dist(p,r)>2*a.span+.01||dist(q,s)>2*b.span+.01)return
+  const start=middle(p,q),end=middle(r,s),u=unit(sub(end,start)),v=normal(u)
+  const span=dist(start,end)*.5
+  if(span>forkReach||span<8||Math.min(dot(u,a.u),dot(u,b.u))<.99)return
+  const extents=[a,b].flatMap(arm=>[arm.origin,arm.end].map(point=>{
+    const y=dot(sub(point,start),v),w=arm.w/dot(arm.u,u)
+    return [y-w,y+w]
+  }))
+  const lo=Math.min(...extents.map(e=>e[0])),hi=Math.max(...extents.map(e=>e[1]))
+  const w=(hi-lo)*.5
+  if(w>Math.min(6,Math.max(a.w,b.w)*1.3))return
+  const main=a.rank>b.rank||a.rank===b.rank&&a.w>b.w?a:b
+  return {...main,u,origin:add(start,v,(lo+hi)*.5),w,stripe:w*2-.84,span,shared:true}
+}
+
+// Group adjacent mouths only after all of their kerb tangents fit. A
+// middle road in a three-way split has an island on each side.
+function markFan(arms,corners,main,controlled){
+  const n=arms.length
+  for(let i=0;i<n;i++){
+    if(!corners[i].fork||corners[(i+n-1)%n].fork)continue
+    let count=2
+    while(corners[(i+count-1)%n].fork)if(++count>3)return false
+    const branches=Array.from({length:count},(_,k)=>arms[(i+k)%n])
+    const a=branches[0],b=branches.at(-1)
+    if(branches.some(r=>r.shared))return false
+    // Project both outside kerbs onto the same transverse stop line.
+    // The individual road survey origins may be several metres apart.
+    const u=unit(add(a.u,b.u)),base=middle(a.origin,b.origin)
+    const station=p=>dot(sub(p,base),u)
+    const edge=(r,side)=>add(r.origin,normal(r.u),side*r.w)
+    const left=edge(a,-1),right=edge(b,1)
+    const mouth=Math.max(main.w+2,station(add(left,a.u,a.edges[0])),station(add(right,b.u,b.edges[1])))
+    const section=(p,r)=>add(p,r.u,(mouth-station(p))/dot(r.u,u))
+    const l=section(left,a),r=section(right,b),w=dist(l,r)*.5
+    const origin=add(middle(l,r),u,-mouth)
+    const end=Math.min(...branches.map(r=>station(add(r.origin,r.u,r.depth))))
+    if(end-mouth<6||w>15)return false
+    const nose=corners[i]
+    const tip=count===2?add(nose.centre,u,-nose.r-.24):undefined
+    if(tip&&station(tip)-mouth<6)return false
+    const profile={origin,u,w,line:mouth}
+    for(const arm of branches)arm.branch=profile
+    a.fan={count,end,controlled,tip}
+  }
+  return true
+}
+
+// A failed compound turn can have several shallow, unequal two-way
+// approaches. Keep the normal turn solver and its stricter fork rules
+// for isolated streets, short bends, one-way links and grade changes.
+function fanLayout(centre,rays,nodes,signals,crosswalks){
+  if(rays.length<5||rays.some(({f})=>f.atGrade||f.tags.highway==='motorway'||driveDirection(f.tags)))return
+  const arms=rays.map(({f,i,step})=>approach(f,i,step,nodes,false,true))
+  if(arms.some(a=>a.lanes!==2||a.w>5.5||a.connector||a.village))return
+  let gaps=0
+  for(let i=0;i<arms.length;i++)for(let k=i+1;k<arms.length;k++){
+    const a=arms[i],b=arms[k]
+    if(a.lined&&b.lined&&Math.max(a.w,b.w)>=4&&dot(a.u,b.u)>Math.cos(fanAngle))gaps++
+  }
+  if(gaps<2)return
+  for(let i=0;i<arms.length;i++)for(let k=i+1;k<arms.length;k++){
+    const a=arms[i],b=arms[k]
+    if(!a.lined||!b.lined||dot(a.u,b.u)<Math.cos(.12))continue
+    const strip=sharedStrip(a,b,nodes)
+    if(!strip)continue
+    arms[i]=strip
+    arms.splice(k,1)
+    break
+  }
+  return layout(centre,arms,signals,crosswalks,true)
 }
 
 // Sometimes a side street changes bearing while still within the through
@@ -269,7 +364,7 @@ function sharedTurns(nodes,reach,signals,crosswalks){
     const arms=outer.map(({f,i,step})=>({...approach(f,i,step,nodes),origin:f.p[i]}))
     // Choose a real node and retain any signal that governs this crossing.
     const centre=points.find(p=>signals.some(q=>dist2(q,p)<.25))||points[0]
-    const j=layout(centre,arms,signals,crosswalks)
+    const j=layout(centre,arms,signals,crosswalks)||fanLayout(centre,outer,nodes,signals,crosswalks)
     if(!singleOutline(j,points))continue
     for(const member of group.members)plans.set(member,j)
   }
@@ -327,8 +422,12 @@ export function planJunctions(fs,box){
     }
     const centre=rays[0].f.p[rays[0].i]
     if(!inside(centre,reach))continue
-    const j=layout(centre,rays.map(({f,i,step})=>approach(f,i,step,nodes)),signals,crosswalks)||
+    let j=layout(centre,rays.map(({f,i,step})=>approach(f,i,step,nodes)),signals,crosswalks)||
       bentTurn(rays,nodes,signals,crosswalks)
+    if(!j){
+      const fan=fanLayout(centre,rays,nodes,signals,crosswalks)
+      if(singleOutline(fan,[centre]))j=fan
+    }
     if(j&&hits(j.box,pad(box,6)))out.push(j)
   }
   fitRamps(fs,out)

@@ -1,5 +1,7 @@
 import {add,clamp,facing,readableDistance} from './geo.js'
 import {throughGlasses,noteAnimal} from './observations.js'
+import {infectedInLens} from './infected-lens.js'
+import {noteOccupation} from './infected-notes.js'
 import {releaseFocus} from './field-state.js'
 
 export const eyeHeight=g=>g.y+(g.crouch?1.08:1.594)
@@ -42,6 +44,7 @@ export function surveyPoint(g){
 export function markView(g){
   if(!g.glasses)return false
   if(noteAnimal(g,throughGlasses(g)))return true
+  if(noteOccupation(g,infectedInLens(g)))return true
   const hit=surveyPoint(g)
   if(!hit||hit.d<=3){
     g.message(hit?'Too close to mark':'Point at nearer ground or a building')

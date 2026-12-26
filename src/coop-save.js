@@ -1,5 +1,8 @@
-import {validExpiry} from './food/freshness.js'
+import {splitExpiry,validExpiry} from './food/freshness.js'
+import {alignPosts} from './relief/book.js'
+import {rewindPrivate} from './coop-clock.js'
 import {validFabrics} from './wardrobe/recovery.js'
+import {splitDyes} from './wardrobe/fabric-stack.js'
 import {validateSurvivor} from './survivor-save.js'
 import {skies} from './climate.js'
 import {items} from './items.js'
@@ -14,7 +17,7 @@ const record=v=>v!==null&&typeof v==='object'&&[Object.prototype,null].includes(
 const keys=(v,fields)=>record(v)&&Object.keys(v).length===fields.length&&fields.every(k=>Object.hasOwn(v,k))
 const id=k=>typeof k==='string'&&/^[A-Za-z0-9_.,:+/#@|=() ~-]{1,256}$/.test(k)&&k!=='prototype'&&!Object.hasOwn(Object.prototype,k)
 const mirror=k=>k.startsWith('drop/party/')
-const container=k=>id(k)&&!/^((drop|boot|tour|camp|crew)\/|signal\/box$)/.test(k)&&!k.endsWith('/exchange')&&
+const container=k=>id(k)&&!/^((drop|boot|tour|camp|crew)\/|signal\/box$)/.test(k)&&!k.endsWith('/exchange')&&!k.endsWith('/breadBox')&&
   !/\/interior\/(6|fridge\/\d+)$/.test(k)
 const publicStock=(s,k)=>container(k)&&k!==s.mission?.cache&&!Object.hasOwn(s.fridges,k)
 const minute=n=>Number.isFinite(n)&&n>=0&&n<=1e9
@@ -74,6 +77,8 @@ export function checkpoint(g,leader){
   }
   if(personal){
     delete personal.prints
+    delete personal.occupationBook
+    delete personal.occupationRewards
     delete personal.slot
   }
   const shared=leader?{
@@ -94,6 +99,33 @@ export function checkpoint(g,leader){
 
 function localChanges(s){
   return {stock:new Set(Object.keys(s.cache).filter(k=>publicStock(s,k))),doors:new Set([...s.open,...s.closed])}
+}
+
+// Shared rows already use the leader's calendar. Align the private seat
+// before installing those rows, including on a live change of authority.
+export function adoptRoomClock(g,clock,previous){
+  if(clock<g.clock){
+    rewindPrivate(g,clock,previous,publicStock)
+    const day=1+Math.floor(clock/1440)
+    if(g.clock>=day*1440)for(const k in g.finishedShelves)
+      g.finishedShelves[k]=Math.min(g.finishedShelves[k],day)
+    if(g.stats.broadcast!==undefined)g.stats.broadcast=Math.min(g.stats.broadcast,Math.floor(clock/360))
+  }
+  g.clock=clock
+  if(g.postRun)alignPosts(g)
+}
+
+// Private stock rows send quantities. A withdrawal leaves the newest
+// portions in place. A refill with unknown dates must not inherit a
+// previous harvest's batches. Actual pickups carry the leader's receipt.
+export function remainingDates(dates,before,after){
+  if(!dates)return
+  let left
+  for(const [item,expiry] of Object.entries(dates)){
+    const total=before?.[item],n=after[item]
+    if(n&&n<=total)(left??={})[item]=splitExpiry(expiry,total,total-n).left
+  }
+  return left
 }
 
 // Both a private checkpoint and an immediate solo export use Game.snapshot.
@@ -133,6 +165,7 @@ function retireRaids(g){
 // until a live row replaces them. In a conflict a take must not refill a bag.
 function merge(g,shared,dirty,live){
   const s=structuredClone(shared)
+  adoptRoomClock(g,s.clock)
   const open=new Set(s.open),old=g.space?.open||new Set(g.open)
   for(const set of [dirty?.doors,live?.doors])if(set)for(const k of set){
     if(old.has(k))open.add(k)
@@ -143,19 +176,25 @@ function merge(g,shared,dirty,live){
     g.space.open=open
     g.navVersion++
   }else g.open=[...open]
-  for(const [k,bag] of Object.entries(s.cache)){
+  for(const [k,stock] of Object.entries(s.cache)){
     if(!publicStock(g,k)||live?.stock.has(k))continue
+    let bag=stock,dates=s.storedExpiry[k]
     if(dirty?.stock.has(k)&&Object.hasOwn(g.cache,k)){
-      for(const item of Object.keys(bag)){
-        if(g.cache[k][item])bag[item]=Math.min(bag[item],g.cache[k][item])
-        else delete bag[item]
+      const dyes=s.storedFabrics?.[k]
+      bag={}
+      for(const [item,total] of Object.entries(stock)){
+        const n=Math.min(g.cache[k][item]||0,total)
+        if(!n)continue
+        bag[item]=n
+        if(n<total&&dyes?.[item])dyes[item]=splitDyes(dyes[item],total,total-n).left
       }
+      dates=remainingDates(dates,stock,bag)
     }
     g.cache[k]=bag
     const colours=select(s.storedFabrics?.[k]??{},item=>Object.hasOwn(bag,item))
     if(Object.keys(colours).length)(g.storedFabrics??={})[k]=colours
     else if(g.storedFabrics)delete g.storedFabrics[k]
-    if(s.storedExpiry[k])g.storedExpiry[k]=s.storedExpiry[k]
+    if(dates)g.storedExpiry[k]=dates
     else delete g.storedExpiry[k]
     if(s.regrowth[k]!==undefined)g.harvest.regrowth[k]=s.regrowth[k]
     else if(!dirty?.stock.has(k)||Object.keys(bag).length)delete g.harvest.regrowth[k]
@@ -166,15 +205,10 @@ function merge(g,shared,dirty,live){
   if(g.injuredInfected)for(const key in s.killed)delete g.injuredInfected[key]
   // Do not resurrect an actor from the other player's older personal save.
   g.enemies=g.enemies.filter(z=>z.hp<=0||!Object.hasOwn(g.killed,z.id))
-  g.clock=s.clock
   if(s.climateControl)g.climateControl=s.climateControl
   else delete g.climateControl
   g.weatherFlow=s.weatherFlow
   if(g.space)g.localWeather=null
-  // Offline progress can put a personal job or radio entry just beyond the
-  // shared clock. Keep the achievement within the native survivor limits.
-  if(g.stats.broadcast!==undefined)g.stats.broadcast=Math.min(g.stats.broadcast,Math.floor(g.clock/360))
-  for(const k of Object.keys(g.finishedShelves))g.finishedShelves[k]=Math.min(g.finishedShelves[k],1+Math.floor(g.clock/1440))
 }
 
 export function restoreCheckpoint(game,personal,shared){
@@ -190,7 +224,7 @@ export function restoreCheckpoint(game,personal,shared){
 // existing character and every live interaction newer than the save survive.
 export function applyShared(g,shared,personal){
   if(!shared)return
-  validateShared(g,shared)
+  validateCheckpoint(g,personal??null,shared)
   if(personal)g.coopDirty=localChanges(personal)
   merge(g,shared,g.coopDirty,g.coopLive)
   g.coopLive?.doors.clear()

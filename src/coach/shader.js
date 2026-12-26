@@ -113,6 +113,9 @@ vec4 legend(float row,vec2 st,float sheet){
   vec2 remap=vec2(clamp(st.x,.008,.992),1.-clamp(st.y,.032,.968));
   return texture(coachTransfers,vec2(0.,1.)+panel*vec2(.5,-.375)+(cell+remap)*vec2(.125,-.0234375));
 }
+vec2 fleetPrint(vec3 p,vec3 panel){
+  return vec2((p.x-panel.x)*sign(p.z),(p.y-panel.y)*4.)/panel.z+.5;
+}
 float bandEdge(float x,float w){return 1.-smoothstep(w,w+.009,abs(x));}
 float factoryStripe(float key,vec3 p,float side,float deck,float top){
   float along=p.y-.54+.071*p.x;
@@ -131,6 +134,17 @@ float factoryStripe(float key,vec3 p,float side,float deck,float top){
   return max(side*bandEdge(arc-.061,.021),max(.76*smoothstep(-.42,1.73,p.x-.65*p.y),deck*bandEdge(foil+.16,.111)));
 }
 ${dialShader}
+// Droplets in the wheel's rest space turn with its spokes. Taper the
+// spots before they become subpixel highlights on a distant dirty bike.
+float slingDots(vec2 st,float depth){
+  vec3 a=fract(floor(st).xyx*vec3(.1031,.1019,.0973));
+  a+=dot(a,a.yzx+33.33);
+  vec3 h=fract((a.xxy+a.yzz)*a.zyx);
+  vec2 d=fract(st)-.5+(h.xy-.5)*.61;
+  float radius=depth*(.041+.218*h.z*h.z);
+  float aa=clamp(fwidth(st.x)+fwidth(st.y),.026,.57);
+  return (1.-smoothstep(radius-aa*.32,radius+aa*.54,length(d)))*(1.-smoothstep(.159,.57,aa));
+}
 // Painted metal, etched glass, tyres, lens flutes and die-cut decals. The
 // body coordinate projection is continuous across the wing/door joints.
 void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float gloss,
@@ -176,18 +190,30 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
     ink=mix(ink,trim.rgb,clamp(mask,0.,1.));
     vec3 fade=mix(ink,vec3(.77,.72,.662),age*(.052+.081*shade));
     base*=fade;
-    if(lights.w>=3.&&side>.5){
-      vec4 panel=station(13);
-      vec2 print=vec2((p.x-panel.x)*sign(p.z),(p.y-panel.y)*3.)/panel.z+.5;
-      float outline=max(abs(print.x-.5),abs(print.y-.5));
-      if(outline<.51){
-        vec4 stamp=legend(48.+lights.w-3.,print,sheet);
-        vec3 ink=mix(vec3(.923,.818,.632),vec3(.128,.162,.17),step(.482,outline));
-        base=mix(ink,stamp.rgb*vec3(.142,.15,.162),stamp.a);
+    vec4 seams=station(14);
+    float marks=fract(lights.w)*4.;
+    bool rearMark=marks>=1.&&sn.x>.55&&sn.z<.38&&p.x<-.9&&p.y>cab.x;
+    if(lights.w>=3.&&(side>.5||rearMark)){
+      float h=fract(marks)*.5;
+      bool badge=rearMark||(h>0.&&p.y<cab.x);
+      vec2 print;
+      if(rearMark){
+        // One leaf of a closed van door, opposite any papers, off the seam.
+        float high=min(.362,min(fit.w*.406,(cab.y-cab.x)*.488));
+        float z=fit.w*(marks<2.?.374:-.374);
+        print=vec2((p.z-z)*.75,p.y-mix(cab.x,cab.y,.55))/high+.5;
+      }else if(badge){
+        float x=(seams.x+seams.y)*.5;
+        print=vec2((p.x-x)*sign(p.z)*.75,(p.y-cab.x+.282+h*.5))/h+.5;
+      }else print=fleetPrint(p,station(13).xyz);
+      float edge=.5-max(abs(print.x-.5),abs(print.y-.5));
+      if(edge>0.){
+        print.x=badge?.75+print.x*.25:print.x*.75;
+        vec4 stamp=legend(45.+floor(lights.w),print,sheet);
+        base=mix(base,stamp.rgb,smoothstep(.11,.84,stamp.a)*smoothstep(0.,.016,edge));
       }
       if(abs(p.y-.46)<.018)base=vec3(.96,.79,.496);
     }
-    vec4 seams=station(14);
     float door=min(abs(p.x-seams.x),abs(p.x-seams.y));
     float belt=abs(p.y-cab.x+.036);
     float crease=min(door,belt);
@@ -249,9 +275,23 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
     base*=.87+.082*sin(p.y*348.+19.*wear.r)+.221*wear.g;
   }else if(id==130||id==139){
     float row=floor((uv.y+.2)*.5);
-    vec4 stamp=legend(row,vec2(uv.x,uv.y-2.*row),sheet);
+    vec2 st=vec2(uv.x,uv.y-2.*row);
+    // The operator owns the broadside on generated delivery bodies. Vans
+    // use the painted pressing above. Box trucks reuse their freight quad.
+    if(lights.w>=3.&&(row==7.||row==9.||(row>=24.&&row<32.))){
+      vec3 panel=station(13).xyz;
+      if(panel.y>cab.x){
+        if(row<24.)discard;
+        row=45.+floor(lights.w);
+        st=fleetPrint(p,panel);
+        if(max(abs(st.x-.5),abs(st.y-.5))>.5)discard;
+      }
+    }
+    bool company=row>=48.&&row<56.;
+    if(company)st.x*=.75;
+    vec4 stamp=legend(row,st,sheet);
     if(stamp.a<.37)discard;
-    base=stamp.rgb*mix(base,vec3(1.),step(.13,stamp.r-stamp.b)+step(.13,stamp.b-stamp.r));
+    base=company?stamp.rgb:stamp.rgb*mix(base,vec3(1.),step(.13,stamp.r-stamp.b)+step(.13,stamp.b-stamp.r));
     if(row>=16.&&row<24.)emission=1.365;
   }else if(id==47){
     vec2 cell=vec2(mod(lights.z,16.),floor(lights.z/16.));
@@ -300,10 +340,39 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
   }
   base*=1.+(shade-.5)*(.248+.28*age)+(grain-.5)*(.211+.236*age);
   vec4 grime=station(3);
-  vec2 load=mix(grime.xz,grime.yw,smoothstep(-.21,.21,p.z));
-  float splatter=smoothstep(.271,.72,grain+.11*wear.b)*clamp(1.31-p.y+(.214-abs(wheel-1.))*.244,0.,1.);
-  base=mix(base,vec3(.369,.273,.19)*(.682+.63*wear.g),clamp(splatter*load.x+age*dry*dirt*.223,0.,.91));
-  base=mix(base,vec3(.784,.814,.836),splatter*load.y);
+  if(bike){
+    base=mix(base,vec3(.369,.273,.19)*(.682+.63*wear.g),clamp(age*dry*dirt*.223,0.,.91));
+    // The outrigger has its own tyre and mudguard. Keep a clean strip
+    // between the two bodies if just one tyre left the road.
+    float chair=step(1.,fit.w)*smoothstep(.31,.59,p.z);
+    vec2 load=mix(grime.xz,grime.yw,fit.w>1.?chair:smoothstep(-.063,.063,p.z));
+    float mass=max(load.x,load.y);
+    if(mass>.003&&p.y<1.03&&!pane&&!lens&&id!=47&&id!=128&&id!=130&&id!=139){
+      vec2 hub=p.xy-vec2(mix(axle,fit.x+.308,chair),fit.z);
+      float arc=1.-smoothstep(.021,.197,abs(length(hub)-fit.z));
+      float skirt=1.-smoothstep(.16,.82,p.y);
+      float edge=max(skirt,(rubber?1.:.86)*arc);
+      float depth=min(1.,mass*1.79)*(.274+.824*edge);
+      vec2 spray=vec2(p.x-.32*p.y+.56*p.z,p.y+.43*p.x+.22*p.z);
+      float spatter=max(slingDots(spray*vec2(16.,27.),depth),slingDots(spray*vec2(47.,73.),depth));
+      // Ragged margins and drying runs around the denser thrown earth.
+      float clump=wear.r*.42+detail.r*.28+wear.g*.22+wear.b*.08;
+      float crust=smoothstep(.904,1.047,clump+.371*edge+.356*mass);
+      float mask=min(1.,mass*2.384)*clamp(.179*edge+.648*crust+.943*spatter,0.,1.);
+      if(rubber)mask*=.55+.32*sn.z;
+      mask*=1.-smoothstep(.77,1.03,p.y);
+      float grainy=smoothstep(.25,.812,clump-.221*spatter+.097*detail.g);
+      vec3 clay=mix(vec3(.574,.372,.216),vec3(.209,.106,.052),grainy);
+      vec3 ice=vec3(.73,.806,.873)*(.76+.43*wear.g);
+      base=mix(base,mix(clay,ice,load.y/(load.x+load.y)),mask);
+      spec=mix(spec,.071,mask);gloss=mix(gloss,.036,mask);
+    }
+  }else{
+    vec2 load=mix(grime.xz,grime.yw,smoothstep(-.21,.21,p.z));
+    float splatter=smoothstep(.271,.72,grain+.11*wear.b)*clamp(1.31-p.y+(.214-abs(wheel-1.))*.244,0.,1.);
+    base=mix(base,vec3(.369,.273,.19)*(.682+.63*wear.g),clamp(splatter*load.x+age*dry*dirt*.223,0.,.91));
+    base=mix(base,vec3(.784,.814,.836),splatter*load.y);
+  }
   if(extra.x>.5){
     float oxide=smoothstep(.34,.741,shade+.179*detail.g);
     base=mix(base,vec3(.392,.202,.112)*(.44+.821*wear.g),oxide*.894);

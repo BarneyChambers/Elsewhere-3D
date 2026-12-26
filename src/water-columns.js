@@ -1,5 +1,6 @@
 import {GRID,SIZE,tileKey} from './geo.js'
 import {T} from './mesh.js'
+import {bankDrift} from './water-current.js'
 
 // The one-metre permanent-water survey is authoritative for navigation.
 // Build a two-metre vertex view only in the renderer. Four wet cells of
@@ -18,6 +19,13 @@ export function waterTag(raw){
   // IDs 129..131 reserve a terrain-only tag. Division by a power of
   // two preserves the integer sounding exactly in the float attribute.
   return raw?surveyTag+kind(raw)+amount(raw)/32768:T.grass
+}
+
+// The terrain's first colour byte remains ground cover. The other two
+// are free outside alpine blends, including on the surveyed floodplain.
+export function currentTag(d,i,j,raw,colour){
+  if(!d.waterCurrent||d.cover?.length>stride*stride||kind(raw)===2)return colour
+  return (colour&0xff0000)|(raw?bankDrift(d.waterCurrent,i/GRID,j/GRID,amount(raw)):0)
 }
 
 function read(d,i,j){
@@ -78,7 +86,9 @@ export function joinWater(tiles,d,underwater){
       cache.set(tile.d,columns)
     }
     columns[k]=value
-    tile.floor.geometry.attributes.surfaceData.setX(k,waterTag(value))
+    const attr=tile.floor.geometry.attributes.surfaceData
+    attr.setX(k,waterTag(value))
+    if(tile.d.waterCurrent)attr.setY(k,currentTag(tile.d,i,j,value,attr.getY(k)))
     dirty.add(tile)
   }
   const join=(i,j)=>{

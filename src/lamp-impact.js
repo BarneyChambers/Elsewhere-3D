@@ -77,10 +77,11 @@ export function buckle(g,d,s,v,kg,inverse,speed,out){
 }
 export function landLamp(g,s,b){
   const u=dir(b.yaw),p=add(add(s.a,u,(s.h+.23-socket)*Math.sin(b.angle)),dir(bearing(s.lamp.u)+b.twist),1.21)
-  g.sound('shatter',p,.54)
-  g.sound('clang',p,.7)
-  g.horde.hear(p,39,1.04)
-  g.lensImpact={time:g.time,p,y:g.space.height(p)+.208,out:u,intensity:.36}
+  const y=g.space.height(p)
+  g.sound('shatter',p,.54,y+1.21)
+  g.sound('clang',p,.7,y)
+  g.horde.hear(p,39,1.04,false,y)
+  g.lensImpact={time:g.time,p,y:y+.208,out:u,intensity:.36}
 }
 export function bendLamps(t,time,detailOnly=false){
   const d=t.d

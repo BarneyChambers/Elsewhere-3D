@@ -1,31 +1,26 @@
-import {infectedWear} from './vehicle-contact.js'
+import {actorImpact} from './vehicle-contact.js'
 import {add,dist2,dot,segDist2,sub,unit} from './geo.js'
 import {heightOf,trunk} from './injury.js'
-import {remember} from './infected-perception.js'
+import {inView} from './infected-perception.js'
 import {muzzle} from './raider-senses.js'
 
-// Local perception, never checkpoint an actor reference or change a zombie's
-// home, group, or co-op seat. Reconsider on its existing sight cadence.
-const victims=new WeakMap()
-export function spotRaider(g,z,ground,distance,reachable){
-  if(z.metro||!g.raids?.actors.size||g.raids.remote||g.serverReplica){
-    victims.delete(z)
-    return
-  }
-  let victim,range=z.see?Math.min(7,distance)**2:49
+// Offer a visible defender to the same observation and memory path as
+// any other survivor. A guard is not a lure and losing the sight line
+// must not leave a live steering reference through the next corner.
+export function spotRaider(g,z,ground,distance,reachable,aggression){
+  if(g.raids.remote||g.serverReplica)return
+  let victim,range=Math.min(7,distance)**2
   for(const a of g.raids.actors.values()){
     if(a.hp<=0)continue
     const d=dist2(z.p,a.p)
-    if(d>=range||!reachable(g,z,z.p,ground,a)||g.effects.obscured(z.p,a.p,a.y))continue
+    if(d>=range||!inView(g,z,a,Math.sqrt(d),aggression)||!reachable(g,z,z.p,ground,a)||
+      g.effects.obscured(z.p,a.p,a.y))continue
     victim=a;range=d
   }
-  if(!victim){victims.delete(z);return}
-  victims.set(z,victim)
-  remember(z,victim.p,victim.y,2.7,true)
+  return victim
 }
-export function nearbyRaider(g,z){
-  const a=victims.get(z)
-  if(a?.hp>0&&g.raids?.actors.get(a.id)===a&&dist2(z.p,a.p)<8**2)return a
+export function nearbyRaider(g,a){
+  if(a?.hp>0&&g.raids?.actors.get(a.id)===a)return a
 }
 
 function bystander(g,a,p){
@@ -87,24 +82,21 @@ export function blocksGuard(g,a,p){
   return false
 }
 
-function collide(g,hull,dt,trailer){
-  if(!hull||hull.speed<3.4)return
+function collide(g,hull,trailer){
+  if(!hull||hull.speed<3.4&&!(hull.approach?.speed>=3.4))return
   const v=trailer?g.vehicles[g.driving]:g.vehicles[hull.id]||g.wreckage[hull.id]
   if(!v)return
   for(const a of g.raids.actors.values()){
-    if(a.hp<=0||a.ramUntil>g.time||dist2(a.p,hull.p)>(hull.length+2.5+hull.speed*dt)**2)continue
+    if(a.hp<=0||a.ramUntil>g.time||dist2(a.p,hull.p)>hull.reach2)continue
     const hit=hull.sweep(a,a.y)
-    if(!hit||hit.speed<3.4||g.space.cast(hull.p,hull.y+.77,a.p,a.y+.88,.04,hull.id)<.994)continue
-    if(!g.raids.hurt(a,(hit.speed-1.2)*14,{vehicle:true,from:hull.p,stun:.82}))continue
+    if(!hit||hit.speed<3.4||!hull.clear(g.space,a.p,a.y,hit.t))continue
+    if(!g.raids.hurt(a,(hit.speed-1.2)*14,{vehicle:true,from:hull.positionAt(hit.t),stun:.82}))continue
     a.ramUntil=g.time+.84
-    const wear=infectedWear(v,hit.speed)
-    if(v.id===g.driving)g.damageCar(wear)
-    else if(!v.wreck)v.hp=Math.max(0,v.hp-wear)
-    v.v*=.967
+    actorImpact(g,v,hull,hit)
   }
 }
-export function vehicleImpacts(g,contacts,dt){
-  collide(g,contacts.car,dt)
-  collide(g,contacts.trailer,dt,true)
-  if(contacts.loose)for(const hull of contacts.loose)collide(g,hull,dt)
+export function vehicleImpacts(g,contacts){
+  collide(g,contacts.car)
+  collide(g,contacts.trailer,true)
+  if(contacts.loose)for(const hull of contacts.loose)collide(g,hull)
 }

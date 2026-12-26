@@ -1,7 +1,7 @@
 import {holdoutId} from '../src/raider-sites.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,MeshBasicMaterial,Scene,Skeleton,SkinnedMesh,Vector3} from 'three'
+import {BoxGeometry,LessDepth,LessEqualDepth,MeshBasicMaterial,Scene,Skeleton,SkinnedMesh,Vector3} from 'three'
 import {FittingRoom} from '../src/wardrobe/live.js'
 import {View} from '../src/renderer.js'
 import {GraphicsRecovery} from '../src/graphics-recovery.js'
@@ -59,6 +59,12 @@ test('doors keep their poses between passes and across a change of sector',()=>{
   const point=mesh=>new Vector3().setFromMatrixPosition(mesh.matrixWorld).toArray()
   update()
   assert.deepEqual(point(leaf.mesh),[SIZE,5,0])
+  for(const [room,cover,late] of [[{},0,true],[null,1,true],[null,0,false]]){
+    g.room=room;view.uniforms.burial={value:cover}
+    update()
+    assert.equal(floor.renderOrder,late?1:-2)
+    assert.equal(floor.material.depthFunc,late?LessDepth:LessEqualDepth)
+  }
   assert.equal(leaf.sign,undefined)
   g.seedInt=321;g.mode='survival'
   const guard={hp:90,role:'sentry',group:holdoutId(door.id,g.seedInt)}

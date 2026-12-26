@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
 import {MINUTES_PER_SECOND} from '../src/climate.js'
-import {drawWatch,watchTime,watchClearance} from '../src/watch-hud.js'
+import {bearingRoom,drawWatch,watchTime,watchClearance} from '../src/watch-hud.js'
 import {nightWatch} from '../src/night-watch.js'
 import {cues,channelOf} from '../src/audio-cues.js'
 import {captionRule} from '../src/captions.js'
@@ -135,6 +135,77 @@ test('the last minute honours control remapping and checks real, same-floor cove
   g.y=4
   paint(1063)
   assert.equal(el.dataset.lit,'false')
+})
+
+test('bearing labels avoid readouts, the middle of the sight, and the minimap through HUD resizes',()=>{
+  const {el}=screen()
+  let resize,reads=0
+  class Observer{
+    constructor(fn){resize=fn}
+    observe(){}
+  }
+  const node=box=>({getBoundingClientRect(){reads++;return box}})
+  const notice={left:454,right:627,top:85,bottom:124,width:173,height:39}
+  const map={left:527,right:613,top:248,bottom:334,width:86,height:86}
+  let lower
+  const hud={querySelectorAll:selector=>{
+    if(selector.includes('#time'))return [node(notice)]
+    lower=selector
+    return [node(map)]
+  }}
+  const captions=node({width:0,height:0})
+  el.ownerDocument={defaultView:{ResizeObserver:Observer},getElementById:id=>id==='soundCaptions'?captions:hud}
+  el.getBoundingClientRect=()=>({width:0,height:0})
+  const place=(x,y)=>bearingRoom(el,x,y,1,640,400,'49 m')
+  assert.equal(place(.915,.16),undefined)
+  assert(lower.includes('#wheelLoad')&&lower.includes('#minimap'))
+  resize()
+  for(let i=0;i<60;i++){
+    const high=place(.915,.16),low=place(.915,.77)
+    assert.equal(high.x,.915)
+    assert(high.y*400>=notice.bottom+27)
+    assert(low.y*400<map.top)
+    assert(place(.5,.5).y*400<=186)
+    assert(place(.98,.3).x<.95)
+    assert.equal(place(.26,.49).y,.49)
+  }
+  assert.equal(reads,3)
+  notice.bottom=219
+  resize()
+  assert.equal(place(.915,.16),null)
+  notice.height=0
+  resize()
+  assert.equal(place(.915,.16).y,.16)
+})
+
+test('a pinned floor item clears its own action strip on the nearest available side without extra layout reads',()=>{
+  const {el}=screen()
+  let resize,reads=0
+  class Observer{
+    constructor(fn){resize=fn}
+    observe(){}
+  }
+  const node=(id,r)=>({id,getBoundingClientRect(){reads++;return r}})
+  const prompt={left:470,right:970,top:522,bottom:569,width:500,height:47}
+  const bar={left:324,right:1116,top:807,bottom:878,width:792,height:71}
+  const hud={querySelectorAll:s=>s.includes('#prompts')?[node('prompts',prompt),node('hotbar',bar)]:[]}
+  const captions=node('captions',{width:0,height:0})
+  el.ownerDocument={defaultView:{ResizeObserver:Observer},getElementById:id=>id==='soundCaptions'?captions:hud}
+  el.getBoundingClientRect=()=>({width:0,height:0})
+  const place=(x,y,selected=true)=>bearingRoom(el,x,y,1,1440,900,'1 m',selected)
+  assert.equal(place(.51,.64),undefined)
+  resize()
+  for(let i=0;i<60;i++){
+    assert.ok(place(.51,.64).y*900>=prompt.bottom+28)
+    assert.ok(place(.51,.64,false).y*900<prompt.top)
+    assert.equal(place(.59,.44).y,.44)
+    assert.ok(place(.31,.64).y*900>=prompt.bottom+28)
+    assert.equal(place(.28,.64).y,.64)
+  }
+  assert.equal(reads,3)
+  bar.top=598
+  resize()
+  assert.ok(place(.51,.64).y*900<prompt.top)
 })
 
 test('layout changes reserve the measured timer and captions without measuring every camera turn',()=>{

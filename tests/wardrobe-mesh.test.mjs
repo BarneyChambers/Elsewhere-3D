@@ -287,6 +287,60 @@ test('long waves and plaits clear the moving shirt at full length and volume',as
   mixer.uncacheRoot(scene)
 })
 
+test('the field jacket stays inside the moving back plate and returns intact after removal',async()=>{
+  const name='hiker',starter=starterDNA(name),{scene,mesh,sk,animations}=await rig(name)
+  const {clips,fit}=motionClips(animations,sk,name,true),mixer=new AnimationMixer(scene)
+  for(const code of [starter,changeBuild(starter,'Heavy')]){
+    const {state,traits}=identity(code),worn=equip(state,'vest')
+    const tailor=new Tailor(sk,0,0,state.seed)
+    const tag=id=>{
+      tailor.start(worn.items.find(item=>item.id===id))
+      return Math.fround(tailor.offset)
+    }
+    const coat=tag('fieldJacket'),armour=tag('vest'),height=y=>tailor.fit('Spine02',0,y,0).y*.001
+    const low=height(1030),high=height(1330)
+    const torso=new Set(['Hips','Spine02','Spine01','Spine'].map(j=>tailor.joints[j]))
+    fit(worn,traits)
+    for(const lod of [0,1,2]){
+      const options={lod,traits,skinned:true}
+      const geo=mesh.geometry=outfitMesh(sk,0,worn,options)
+      const {position,uv,skinIndex}=geo.attributes,points=new Map(),shell=[],panel=[]
+      const indices=geo.index.array
+      for(const i of new Set(indices)){
+        if(uv.getY(i)===armour)points.set(i,new Vector3())
+        else if(uv.getY(i)===coat&&torso.has(skinIndex.getX(i))&&
+          position.getY(i)>low&&position.getY(i)<high){
+          points.set(i,new Vector3());panel.push(i)
+        }
+      }
+      for(let k=0;k<indices.length;k+=3)if(uv.getY(indices[k])===armour)
+        shell.push([points.get(indices[k]),points.get(indices[k+1]),points.get(indices[k+2])])
+      assert.ok(shell.length&&panel.length)
+      const ray=new Ray(),hit=new Vector3()
+      ray.direction.set(0,0,-1)
+      for(const clip of [clips.Standing,clips.Sprint_Loop]){
+        const action=mixer.clipAction(clip).play()
+        for(const phase of [0,.5]){
+          mixer.setTime(clip.duration*phase)
+          scene.updateMatrixWorld(true)
+          for(const [i,p] of points)mesh.applyBoneTransform(i,p.fromBufferAttribute(position,i)).applyMatrix4(mesh.matrixWorld)
+          for(const i of panel){
+            ray.origin.copy(points.get(i))
+            assert(shell.some(([a,b,c])=>ray.intersectTriangle(a,b,c,false,hit)),[lod,clip.name,phase,i].join(' '))
+          }
+        }
+        action.stop()
+      }
+      const off=outfitMesh(sk,0,remove(worn,'chestArmour'),options)
+      const original=outfitMesh(sk,0,state,options)
+      assert.equal(signature(off),signature(original))
+      assert(off.index.count>geo.index.count-shell.length*3)
+      geo.dispose();off.dispose();original.dispose()
+    }
+  }
+  mixer.uncacheRoot(scene)
+})
+
 test('the Patrol shirt stays inside the vest from the front and sides during movement',async()=>{
   for(const [model,name] of Object.keys(outfits).entries()){
     const {scene,mesh,sk,animations}=await rig(name),mixer=new AnimationMixer(scene)

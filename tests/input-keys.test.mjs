@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bindings} from '../src/key-bindings.js'
-import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from '../src/input-keys.js'
+import {HeldKeys,playContext,quickPackTab,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from '../src/input-keys.js'
 import {Effort} from '../src/effort.js'
 import {MapControls} from '../src/map-controls.js'
 
@@ -20,6 +20,32 @@ test('disjoint play and menu contexts admit the right actions',()=>{
     ['pack',null,{closest:()=>true},'optics'],['journal','Cars',{id:'bayCar'},'carModel'],
     ['journal','Tapes',{},'tapes'],['journal','Diary',{},'journal'],['map',null,{id:'fieldmap'},'mapFocus']
   ])assert.equal(menuContext({panelId,group},target),want)
+})
+
+test('a fresh Tab returns to mouse look while a held Tab and keyboard navigation stay in the pack',()=>{
+  let closed=0
+  const app={panelId:'pack',data:{quickPack:true},close(){closed++}}
+  const held={...event('Tab'),repeat:true}
+  assert(quickPackTab(app,held))
+  assert(held.defaultPrevented)
+  assert.equal(closed,0)
+  const next=event('Tab')
+  assert(quickPackTab(app,next))
+  assert(next.defaultPrevented)
+  assert.equal(closed,1)
+  for(const e of [event('Tab',true),event('Tab',false,{closest:()=>true})]){
+    app.data={quickPack:true}
+    assert(!quickPackTab(app,e))
+    assert(!e.defaultPrevented)
+    assert(!quickPackTab(app,event('Tab')))
+  }
+  app.data=undefined
+  assert(!quickPackTab(app,event('Tab')))
+  app.data={quickPack:true}
+  assert(!quickPackTab(app,event('KeyI')))
+  app.panelId='map'
+  assert(!quickPackTab(app,event('Tab')))
+  assert.equal(closed,1)
 })
 
 test('a single physical key can send a shifted command without changing the DOM event',t=>{
@@ -137,6 +163,31 @@ test('a double-click on Select leaves the permanent journal choice waiting for C
     assert(!repeat(confirm,click(1560,1,65))) // deliberate reposition
     assert(!repeat('personal:exercise',click(1580,2)))
     assert(!repeat('select:none',click(1600,2)))
+  }
+})
+
+test('a replaced transfer row waits for a fresh press, but repeated single takes stay responsive',()=>{
+  const repeat=journalClickGuard()
+  const click=(timeStamp,detail=1,clientY=170)=>({timeStamp,detail,clientX:72,clientY})
+  assert(!repeat('take:water',click(100)))
+  assert(!repeat('take:water',click(173,2)))
+  assert(repeat('take:wire',click(242)))
+  assert(!repeat('take:wire',click(526)),'an ignored click does not prolong the guard')
+  assert(!repeat('stow:water',click(570,1,220)))
+  assert(repeat('stowAmount:cloth',click(631,2,220)))
+  assert(!repeat('stow:cloth',click(651,0,220)),'keyboard activation is independent')
+  assert(!repeat('recipeSize:more',click(1080)))
+  assert(!repeat('recipeSize:more',click(1130,2)))
+  assert(repeat('recipeSize:max',click(1180)))
+  for(const code of ['Enter','NumpadEnter']){
+    for(const dataset of [{do:'takeAmount:water'},{do:'take:wire'},{do:'stow:cloth'},{do:'all'},{do:'recipeSize:less'},
+      {inv:'take:0:water'},{inv:'deposit:1'},{inv:'use:water'},{inv:'drop:water'}]){
+      const press=event(code,false,{dataset})
+      assert(!navigateMenu(null,{id:'confirm'},press))
+      press.repeat=true
+      assert(navigateMenu(null,{id:'confirm'},press))
+      assert(press.defaultPrevented)
+    }
   }
 })
 

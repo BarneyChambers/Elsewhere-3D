@@ -3,7 +3,7 @@ import {lightning} from './climate.js'
 import {isBike,isPedal} from './cycles/catalogue.js'
 import {contactEvents,cues,minimumCueGain} from './audio-cues.js'
 import {weaponCues} from './audio-fire.js'
-import {closestThreats,drivingMix,spatial} from './audio-space.js'
+import {closestThreats,drivingMix,sourceFloor,occupiedVehicle,ignition,ringingLure,spatial} from './audio-space.js'
 
 // Direct cues use 4 for urgent events and 3 for warnings. Routine cues
 // and ongoing sounds take a lower slot so a new warning is always visible.
@@ -19,6 +19,7 @@ const alert={
   windowKnock:['Window rattles',3,'wall'],boardKnock:['Boards shake',3,'wall'],
   doorBreak:['Door breaks',4,'wall'],shatter:['Glass breaks',4,'wall'],
   boom:['Explosion',4],flashPop:['Flash burst',4],crash:['Crash',4],
+  chargeTick:['Countdown ticks',3,'fuse'],
   flatBeat:['Flat tyre',3],snapFence:['Fence breaks',3],runover:['Impact',3],
   bikeDrop:['Motorbike falls',3],cycleDrop:['Bicycle falls',3],
   empty:['Empty weapon',3],radio:['Radio signal',3],clock:['Clock chimes',3],
@@ -39,7 +40,7 @@ const activity={
   craft:'Crafting',build:'Building',bikeStart:'Motorbike starts',mountBike:'Mounting bike',
   bikeLift:'Bike lifted',bikeShift:'Gear shift',winder:'Winding',door:'Door opens',
   doorShut:'Door shuts',carOpen:'Car door opens',carClose:'Car door closes',boot:'Car boot',
-  drop:'Item dropped',pour:'Pouring',kindle:'Ignition',drink:'Drinking',eat:'Eating',
+  drop:'Item dropped',pour:'Pouring',kindle:'Ignition',chargeSet:'Click',drink:'Drinking',eat:'Eating',
   bandage:'Bandaging',equip:'Equipping',wear:'Changing gear',light:'Click',mixtape:'Tape player',
   crow:'Crow',bleat:'Bleating',moo:'Lowing',oink:'Grunting',wings:'Wings flutter'
 }
@@ -100,7 +101,7 @@ export class Captions{
     this.mode=this.settings.captionMode||0
     this.game=this.mode?g:null
     this.rows.length=0
-    this.bolt=this.motor=null
+    this.bolt=this.motor=this.ride=null
     this.sampleAt=this.sayAt=0
     this.dirty=true
   }
@@ -166,21 +167,24 @@ export class Captions{
     }
     if(!g.flight){
       if(g.health<34)this.observe(g,['Heartbeat',2])
-      if((!g.driving||isPedal(g.vehicles?.[g.driving]))&&g.stamina<43)this.observe(g,['Heavy breathing',2])
-      if(g.lure?.until>g.time)this.observe(g,alert.lure,g.lure.p)
+      if(!g.passenger&&(!g.driving||isPedal(g.vehicles?.[g.driving]))&&g.stamina<43)this.observe(g,['Heavy breathing',2])
+      const alarm=ringingLure(g)
+      if(alarm&&spatial(g,alarm.p,alarm.y).gain*cues.lure[1]*.776>=minimumCueGain)this.observe(g,alert.lure,alarm.p,alarm.y)
       const q=g.enemies?.length&&closestThreats(g)
       if(q?.moving){
         const z=q.moving
-        if(spatial(g,z.p,z.floorY).gain*cues.pursuit[1]*.827>=minimumCueGain)
-          this.observe(g,['Running infected',2,'infected'],z.p,z.floorY)
-      }else if(q?.count>1)this.observe(g,['Infected voices',2,'infected'],q.closest.p,q.closest.floorY)
-      else if(q?.within>=5)this.observe(g,['Distant horde',2,'infected'],q.closest.p,q.closest.floorY)
+        if(q.contact.gain*cues.pursuit[1]*.827>=minimumCueGain)
+          this.observe(g,['Running infected',2,'infected'],z.p,sourceFloor(g,z))
+      }else if(q?.count>1)this.observe(g,['Infected voices',2,'infected'],q.closest.p,sourceFloor(g,q.closest))
+      else if(q?.within>=5)this.observe(g,['Distant horde',2,'infected'],q.closest.p,sourceFloor(g,q.closest))
     }
-    const car=g.vehicles?.[g.driving],mix=car&&!isBike(car)&&drivingMix(car)
-    if(mix?.skid)this.observe(g,['Skidding',2])
-    if(this.motor&&!mix?.running)this.observe(g,['Engine stops',3])
-    if(mix?.running&&!this.motor&&this.mode===2&&mix.speed<1)this.observe(g,['Engine starts',1])
-    this.motor=mix?.running
+    const car=occupiedVehicle(g),mix=car&&!isBike(car)&&drivingMix(car)
+    if(mix?.skid&&(!car.supported||car.supported.some(w=>w>0)))this.observe(g,['Skidding',2])
+    const id=car&&(g.driving||g.passenger)
+    const change=ignition(g,car,mix,this.motor,this.ride===id)
+    if(change==='engineStop')this.observe(g,['Engine stops',3])
+    if(change==='engineStart'&&this.mode===2)this.observe(g,['Engine starts',1])
+    this.ride=id;this.motor=mix?.running?id:null
     const bolt=g.localWeather?.storm>.28&&lightning(g,g.localWeather.storm)
     if(bolt&&bolt.age>=bolt.delay&&bolt.age<bolt.delay+.59&&bolt.id!==this.bolt&&
        (g.flight||!g.space?.metro?.(g.p,g.y))){

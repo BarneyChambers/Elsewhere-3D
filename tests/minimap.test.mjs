@@ -266,4 +266,114 @@ test('light coverage repaints on preview, placement, packing and burnout with th
   const last=map.angles.length
   assert.equal(paint(),2)
   assert(map.angles.length>last)
+  const preview=()=>map.lines.filter(row=>row[1]==='#ffd686').length
+  const n=preview()
+  g.placement={plan:{p:[2,1],type:'fire',kit:'coldFire'}}
+  map.paint()
+  assert.equal(preview(),n)
+  g.placement.plan.kit='fire'
+  map.paint()
+  assert.equal(preview(),n+1)
+})
+
+test('the Horde hold boundary follows the world, scales for a pilot and vanishes once the bonus is lost',()=>{
+  const g=world({mode:'horde'}),map=chart(g),rings=[]
+  g.p=[-8,0]
+  g.marker=[14,3]
+  map.el.getContext().arc=(x,y,r)=>{if(x&&y)rings.push([x,y,r])}
+  map.paint()
+  g.round={number:2,cleared:false,series:{choice:'hold',anchor:[0,0],extent:64}}
+  map.paint()
+  assert.deepEqual(rings.at(-1),[180,160,65])
+  const draws=map.tiles.length
+  map.paint()
+  assert.equal(map.tiles.length,draws)
+  g.pilot={}
+  map.paint()
+  assert.deepEqual(rings.at(-1),[170,160,32.5])
+  const before=map.tiles.length,count=rings.length
+  g.round.series.extent=27**2
+  map.paint()
+  assert(map.tiles.length>before)
+  assert.equal(rings.length,count)
+  map.paint()
+  assert.equal(rings.length,count)
+})
+
+test('the Breakout circle locks at the signal, counts one clear second and retires without moving the pin',()=>{
+  const g=world({mode:'horde'}),map=chart(g),rings=[]
+  const b={runs:[],timeouts:0,lane:{start:[0,0],exit:[0,-38]}}
+  g.round={number:2,start:0,series:{choice:'breakout',breakout:b}}
+  g.marker=[20,-12]
+  map.el.getContext().arc=(x,y,r,start,end)=>{if(r>=12)rings.push([r,end-start])}
+  map.paint()
+  assert(rings.some(([r])=>r===25))
+  const first=map.tiles.length
+  map.paint()
+  assert.equal(map.tiles.length,first)
+  g.horde.nearest=8;g.horde.closest={hp:1,p:[0,8]}
+  map.paint()
+  assert.equal(map.tiles.length,first+1)
+  delete b.lane
+  b.attempt={p:[0,0],at:1}
+  g.p=[0,-30];g.time=7
+  map.paint()
+  assert(rings.some(([r])=>r===75))
+  assert(map.points.some(([x,y])=>x===160&&y===235))
+  assert(map.points.some(([x,y])=>x===210&&y===205),'the personal pin stays visible')
+  b.attempt.clear=5.5
+  map.paint()
+  assert(rings.some(([r,arc])=>r===75&&arc===Math.PI))
+  const drawn=map.tiles.length
+  g.time+=.01
+  map.paint()
+  assert.equal(map.tiles.length,drawn)
+  g.driving='test'
+  map.paint()
+  assert(rings.some(([r])=>r===37.5))
+  delete b.attempt
+  b.runs.push({by:'car',signal:'call',seconds:6.5})
+  rings.length=0
+  map.paint()
+  assert(!rings.some(([r])=>r===37.5))
+})
+
+test('the cached military chart traces the real perimeter and keeps the callsign off the central junction',()=>{
+  const d=flat(-8,-7),[x,y]=d.origin
+  const p=[[x-512,y-512],[x+512,y-512],[x+512,y+512],[x-512,y+512]]
+  const zone={kind:'area',id:'camp',p,box:centerBox(d.origin,512),tags:{landuse:'military'}}
+  d.features=mapRecords([zone],centerBox(d.origin,64))
+  d.garrison={id:zone.id}
+  const g=world({},d),map=chart(g)
+  g.p=d.origin.slice()
+  map.paint();map.paint()
+  const record=map.sheets[0].record
+  assert.deepEqual(record.labels,['00'])
+  assert(record.starts.some(([a,b])=>a===-512&&b===-512))
+  assert.equal(map.tiles.length,1)
+})
+
+test('the Courier line and stop timer repaint independently of a personal pin and expire after delivery',()=>{
+  const g=world({mode:'horde'}),map=chart(g),rings=[]
+  g.marker=[22,4]
+  const delivery={leg:'pickup',home:[0,0],pickup:[0,-20],held:0}
+  g.round={number:2,series:{choice:'courier',delivery}}
+  map.el.getContext().arc=(x,y,r,start,end)=>{if(r===12)rings.push([x,y,end-start])}
+  map.paint()
+  assert.deepEqual(rings.at(-1),[160,110,Math.PI*2])
+  assert(map.points.some(([x,y])=>x===215&&y===170))
+  const draws=map.tiles.length
+  map.paint()
+  assert.equal(map.tiles.length,draws)
+  delivery.held=.5
+  map.paint()
+  assert.deepEqual(rings.at(-1),[160,110,Math.PI])
+  delivery.leg='return';delivery.held=0
+  map.paint()
+  assert.deepEqual(rings.at(-1),[160,160,Math.PI*2])
+  const count=rings.length,last=map.tiles.length
+  delivery.leg='delivered'
+  map.paint();map.paint()
+  assert.equal(map.tiles.length,last+1)
+  assert.equal(rings.length,count)
 })

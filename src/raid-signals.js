@@ -1,24 +1,22 @@
 import {dist2,lerp,mix,turn} from './geo.js'
 import {guns} from './field-kit.js'
-import {handling} from './fire-control.js'
+import {handling,muzzleHeight} from './fire-control.js'
 import {incoming} from './raider-cover.js'
+import {footSurface} from './action-noise.js'
+import {emittedReport} from './infected-hearing.js'
 
 // A private guest stops running its own squad when it joins the host.
 // Send one short-lived acoustic clue alongside the usual actions. Never
 // insert it into the reliable inventory queue or delay a shot for a step.
 const quantize=n=>Math.round(n*100)/100
-const fresh=(g,e)=>e&&!e.resumed&&!e.squad&&!e.metro&&e.until>g.time&&g.time-e.at<.65
+const fresh=(g,e,metro=false)=>e&&!e.resumed&&!e.squad&&!e.world&&!!e.metro===metro&&e.until>g.time&&g.time-e.at<.65
 const direct=id=>typeof id==='string'&&Object.hasOwn(guns,id)&&id!=='fw190'&&
   (guns[id].family!=='launcher'||id==='fw188')
 
 // useDoor creates its own sound on the host after the door command passes
 // the reach and obstruction checks. Do not announce a second predicted one.
 function pendingDoor(w,e){
-  if(e.radius!==12&&e.radius!==24)return false
-  return w.outbox.some(([kind,id])=>{
-    const t=kind==='door'&&w.g.doorTimers[id]
-    return t&&Math.abs(t.until-t.length-e.at)<1e-6&&Math.abs(e.until-e.at-.74)<1e-6
-  })
+  return e.door!=null&&w.outbox.some(([kind,id])=>kind==='door'&&id===e.door)
 }
 
 // A firing pose can arrive after the intent. Repeat only the latest short
@@ -30,7 +28,7 @@ function shotLine(w,ear,events){
   if(ear.fx!==fx){
     if(!Array.isArray(fx.point.p)||fx.point.p.length!==2||
       ![fx.time,fx.point.y,...fx.point.p].every(Number.isFinite))return
-    const fired=events.find(e=>e.at===fx.time&&e.radius===handling[fx.id].noise&&
+    const fired=events.find(e=>!e.impact&&e.at===fx.time&&e.radius===handling[fx.id].noise&&
       !e.decoy&&fresh(g,e)&&!ear.seen.has(e))
     if(!fired)return
     ear.fx=fx;ear.echo=w.seen;ear.until=w.elapsed+.34;ear.attempts=0
@@ -43,20 +41,23 @@ function shotLine(w,ear,events){
 export function privateSignals(w){
   const g=w.g,ear=w.signals??={seen:new WeakSet(),lit:false,refresh:0}
   const {events,step}=g.horde.sounds
-  if(!g.raids.remote||!w.nearby||g.dead||g.flight||w.peer.paused||w.peer.dead){
+  // Raiders remain on the surface. Infected can also be simulated by
+  // the leader underground, using the same small acoustic packet.
+  const metro=!!(w.following&&w.followedMetro)
+  if(!w.following&&!g.raids.remote||!w.nearby||g.dead||g.flight||w.peer.paused||w.peer.dead){
     for(const e of events)ear.seen.add(e)
     if(step)ear.seen.add(step)
     ear.lit=false;ear.until=-1
     return
   }
-  const light=!!g.torch,line=shotLine(w,ear,events)
+  const light=!!g.torch,line=!metro&&shotLine(w,ear,events)
   let cue
   for(const e of events){
-    if(ear.seen.has(e)||!fresh(g,e))continue
+    if(ear.seen.has(e)||!fresh(g,e,metro))continue
     if(pendingDoor(w,e)){ear.seen.add(e);continue}
     if(!cue||e.decoy&&!cue.decoy||e.decoy===cue.decoy&&e.radius>=cue.radius)cue=e
   }
-  if(!cue&&fresh(g,step)&&!ear.seen.has(step))cue=step
+  if(!cue&&fresh(g,step,metro)&&!ear.seen.has(step))cue=step
   if(!cue&&!line&&light===ear.lit&&(!light||w.elapsed<ear.refresh))return
   const data={light}
   if(line)data.line=line
@@ -112,10 +113,10 @@ function hearLine(w,row){
 // Host coordinates and time are authoritative. Reject stale, remote,
 // implausible and cross-deck sounds. Steps, a placed alarm and distant
 // impacts have different possible offsets from the last accepted pose.
-export function hearVisitor(w,data){
+export function hearVisitor(w,data,metro=false){
   const {g,peer}=w
   if(!data||peer.paused||peer.dead||g.dead||g.mode!=='survival')return
-  if(data.line)hearLine(w,data.line)
+  if(data.line&&!metro)hearLine(w,data.line)
   if(typeof data.light==='boolean'){
     w.litUntil=data.light?w.elapsed+1.7:0
     if(w.visitorPose)w.visitorPose.torch=data.light
@@ -123,15 +124,55 @@ export function hearVisitor(w,data){
   const row=data.noise
   if(!Array.isArray(row)||row.length!==6||w.heardAt>w.elapsed-.08)return
   const [x,z,y,radius,decoy,motion]=row
+  // Slowest creep, trainers, maximum stealth, fresh snow. Lower only
+  // the footstep floor. Vehicles and explicit reports retain their caps.
+  const minimum=motion&&!peer.car ? .66 : 1.4
   if(![x,z,y,radius].every(Number.isFinite)||typeof decoy!=='boolean'||typeof motion!=='boolean'||
-    decoy&&motion||radius<1.4||radius>(motion?peer.car?128:28:202))return
+    decoy&&motion||radius<minimum||radius>(motion?peer.car?128:28:202))return
   // Only an actual throw reaches 16 m minus the 51 cm landing clearance.
   // Allow one footstep update of movement beyond that, and retest cover.
   const lure=decoy&&radius===47
   const p=[x,z],gap=motion?peer.car?17:4:lure?15.5+4:decoy?8:25
-  if(dist2(p,peer.p)>gap*gap||Math.abs(peer.y-y)>(motion?1.4:5)||!g.space.get(p)||g.space.metro(p,y,true))return
-  if(lure&&g.space.cast(peer.p,peer.y+1.12,p,y+.55,.08)<.999)return
+  if(dist2(p,peer.p)>gap*gap||Math.abs(peer.y-y)>(motion?1.4:5)||!g.space.get(p)||!!g.space.metro(p,y,true)!==metro)return
+  if(lure){
+    // The private pose can name a vehicle parked elsewhere in the
+    // host's copy. Exempt only a matching hull at the accepted seat.
+    const car=peer.car&&!peer.car.board&&Object.hasOwn(g.vehicles||{},peer.car.id)&&g.vehicles[peer.car.id]
+    const ride=car?.p&&car.id!==g.driving&&dist2(car.p,peer.p)<1.5**2&&Math.abs(car.y-peer.y)<1&&car.id
+    if(g.space.cast(peer.p,peer.y+1.12,p,y+.55,.08,ride)<.999)return
+  }
   w.heardAt=w.elapsed
-  const event=g.horde.sounds.emit(g,p,radius,motion?.74:decoy?8:1.4,decoy,y)
-  if(motion)event.motion=true
+  const s=g.horde.sounds
+  if(motion){
+    const surface=!peer.car&&footSurface(g,p,undefined,{p,y})
+    const event=s.otherStep(g,p,y,radius,peer.car?.id,surface?.covered)
+    if(surface&&dist2(g.p,p)<Math.min(32,6+radius)**2&&!(w.footAt>w.elapsed)){
+      w.footAt=w.elapsed+.165
+      g.sound(peer.immersion>.28?'swim':surface.type,p,Math.min(.76,.1+radius*.035),y,event)
+    }
+    return
+  }
+  const event=s.emit(g,p,radius,decoy?8:1.4,decoy,y)
+  // The host may be in a different vehicle beside the guest.
+  event.vehicle=lure?undefined:peer.car?.id
+  if(event.vehicle)event.seat='visitor'
+  event.world=true
+  const mounted=event.vehicle&&y>peer.y+1.1
+  const speaker=!decoy&&dist2(p,peer.p)<4**2?w.visitor:null
+  let height=mounted?y:undefined
+  if(speaker&&!event.vehicle&&Math.abs(peer.y-y)<.35&&Array.isArray(peer.kit)){
+    const [id,,focus,phase]=peer.kit
+    // An intent can precede the firing pose. Without the shot, exclude
+    // quiet contacts and the 74 m call which can share a weapon radius.
+    if((phase==='shot'||phase==='idle'&&radius>28&&radius!==74)&&typeof focus==='boolean'&&
+      typeof peer.crouch==='boolean'&&typeof id==='string'&&Object.hasOwn(handling,id)&&handling[id].noise===radius)
+      height=muzzleHeight(id,y,peer.crouch,focus)
+  }
+  emittedReport(event,speaker,height,mounted?g.space.height(p,peer.y):undefined)
+  if(lure){
+    // A visitor's alarm can ring locally without becoming our inventory,
+    // saved lure or fresh action to send back through the private relay.
+    s.visitorLure=event
+    g.sound('lure',event.p,1,event.y)
+  }
 }

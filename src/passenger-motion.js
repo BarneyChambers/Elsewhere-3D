@@ -1,24 +1,30 @@
 import {applyDrive,replayDrive} from './vehicle-replay.js'
-import {add,clamp,dist2,facing,mix,turn} from './geo.js'
+import {add,clamp,facing,mix,turn} from './geo.js'
 import {camper,hitch} from './caravan.js'
 import {roadSpeed} from './chassis.js'
 import {coachPlan} from './coach/plan.js'
+import {compareSeats} from './targeting.js'
+import {entryRoute} from './vehicle-access.js'
 
 // The first nearby peer may be on foot. Keep the HUD and Shift+E on the
 // same eligible car even while the observer list changes order.
 export function rideCandidate(g,peers){
-  if(g.dead||g.passenger||g.driving||g.flight||g.pilot||g.helm||g.board||g.air||g.interaction||g.descent||g.trainTrip)return null
-  let best=Infinity,selected=null
+  if(g.dead||g.health<=0||g.passenger||g.driving||g.flight||g.pilot||g.helm||g.board||g.air||g.interaction||g.descent||g.trainTrip)return null
+  let selected=null,others
   for(const peer of peers){
-    if(!peer.car||peer.car.trim?.occupied||peer.car.board?.exit||peer.dead||peer.passenger)continue
+    if(!peer.car||peer.car.trim?.occupied||peer.car.board?.exit||peer.car.board?.pickup||peer.dead||peer.passenger)continue
     const id=peer.car.id,v=g.vehicles[id]
     if(!v||g.driverOf?.(id)!==peer.role||v.parked||v.tumble||v.airborne||v.rolling||
         roadSpeed(v)>.35||Math.abs(v.spin||0)>=.25)continue
-    const d=dist2(v.p,g.p)
-    if(d>=best||!g.canReachSeat?.(v)||coachPlan(v).single||peers.some(other=>other.passenger===id))continue
-    best=d;selected=peer
+    if(!g.canReachSeat?.(v)||coachPlan(v).single||peers.some(other=>other.passenger===id))continue
+    if(!selected)selected=peer
+    else (others??=[selected]).push(peer)
   }
-  return selected
+  if(!others)return selected
+  others.sort((a,b)=>compareSeats(g,g.vehicles[a.car.id],g.vehicles[b.car.id]))
+  // Preserve the blocked-door explanation if none of the seats can be
+  // reached. A closed aisle must not hide another usable car.
+  return others.find(peer=>entryRoute(g,g.vehicles[peer.car.id],g,true,peer.car.board))??others[0]
 }
 
 // The driver rig, the passenger camera and the drawbar must all use the

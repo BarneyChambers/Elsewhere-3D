@@ -1,6 +1,8 @@
 import {firstExpiry} from '../food/freshness.js'
 import {items} from '../items.js'
 import {stockName} from './specialties.js'
+import {wardrobePlan} from '../household/packing.js'
+import {phrase} from '../message-format.js'
 
 // Only identify a loose, already published stack. A dedicated client can
 // see an empty shell before its contents arrive. Inspecting the floor must
@@ -27,6 +29,7 @@ export function looseId(g,f){
 }
 
 export function groundName(g,f,prompt=false){
+  if(f.fitting==='wardrobe'&&!f.issueName&&wardrobePlan(g,f)?.tall)return phrase('household.wardrobe','Wardrobe')
   const id=looseId(g,f)
   if(!id)return stockName(f)
   const bag=g.cache[f.id]

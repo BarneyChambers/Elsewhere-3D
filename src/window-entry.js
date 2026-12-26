@@ -5,7 +5,7 @@ import {crawling,disarmed} from './injury.js'
 // Prospective routes are local to a streamed wall. Only a committed climb
 // is saved, with plain points and a stable pane ID instead of scene objects.
 const routes=new WeakMap()
-const roomId=g=>g.room?.stairs?.id||g.room?.id
+const roomId=room=>room?.stairs?.id||room?.id
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 
 function landing(g,w,q){
@@ -28,9 +28,9 @@ function landing(g,w,q){
 
 // Called on the staggered sight tick. A broken window is an alternative
 // to searching for the door, even for agents standing on a masonry pier.
-export function seekWindow(g,z,distance){
+export function seekWindow(g,z,distance,room=g.room){
   routes.delete(z)
-  const id=roomId(g)
+  const id=roomId(room)
   if(!id||!g.glassVersion||distance>22||z.decoy||z.support||z.vault||z.flight||
       z.descent||z.stagger>.02||crawling(z)||disarmed(z))return
   const space=g.space,y=z.floorY??space.height(z.p)
@@ -48,7 +48,7 @@ export function seekWindow(g,z,distance){
       const q=add(w.a,w.u,cut.x),outside=add(q,w.out,.76)
       const d=dist2(z.p,outside)
       if(d>5.2**2)continue
-      if(g.room.door&&space.open.has(id)&&!space.blocked.has(id)&&dist2(z.p,g.room.door)<d+1.5)continue
+      if(room.door&&space.open.has(id)&&!space.blocked.has(id)&&dist2(z.p,room.door)<d+1.5)continue
       // Wider shop windows can be partly obstructed by a counter.
       const offset=cut.w*.5-.443
       for(const side of offset>.2?[0,-offset,offset]:[0]){
@@ -71,9 +71,9 @@ export function seekWindow(g,z,distance){
 
 // One body per opening. The transition owns both the actor's floor and
 // posture until its trailing foot clears the sill.
-export function approachWindow(g,z){
+export function approachWindow(g,z,room=g.room){
   const r=routes.get(z)
-  if(!r||g.space.patches.has(r.id)||g.horde.windowQueue.has(r.id)||r.room!==roomId(g)||z.stagger>.02||
+  if(!r||g.space.patches.has(r.id)||g.horde.windowQueue.has(r.id)||r.room!==roomId(room)||z.stagger>.02||
      z.decoy||z.attack>0||z.vault||z.support||z.flight||z.descent)return
   const d=dist2(z.p,r.outside)
   const offset=sub(z.p,r.outside)

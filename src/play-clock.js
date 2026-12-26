@@ -1,3 +1,4 @@
+import {releaseMount} from './mount-aim.js'
 import {FlightYoke} from './air-input.js'
 import {Effort} from './effort.js'
 import {releaseFocus} from './field-state.js'
@@ -19,6 +20,7 @@ export function discardControls(app){
   const g=app.game
   if(!g)return
   releaseFocus(g)
+  releaseMount(g)
   g.rearView=false
   g.melee.queue=null
   g.melee.held=false
@@ -96,6 +98,10 @@ export class PlayClock{
     const session=app.online?.dedicated?app.online:null
     session?.input(app.input,!app.playing||g.dead,now)
     const history=session?.replica?.prediction
+    // Practice slows gameplay, including every challenge timer. Looking,
+    // menus, frame diagnostics and the ending animation keep real time.
+    const practice=!app.online&&!g.serverReplica&&!g.dead&&!g.benchmark&&g.mode==='horde'&&g.round?.profile==='practice'
+    const step=practice?this.step*.75:this.step
     for(let i=0;i<this.steps&&app.playing&&app.game===g;i++){
       if(g.trainTrip){
         if(advanceTrainTrip(g,this.step))app.board()
@@ -105,11 +111,13 @@ export class PlayClock{
           g.shots.inspect=!!session?.monitor?.box
         }
         history?.record(g,app.input,this.step,session.controlSeq)
-        g.update(this.step,app.input)
+        g.update(step,app.input)
         history?.finish(g)
       }
       if(!g.driving&&!g.helm)app.input.jump=false
       app.input.tap=app.input.shove=false
+      if(app.input.mountLoad)app.input.mountLoad=false
+      if(app.input.mountCycle)app.input.mountCycle=false
     }
     if(g.dead)closeExpedition(g)
     else if(app.playing&&app.game===g)stepExpedition(g,this.dt)

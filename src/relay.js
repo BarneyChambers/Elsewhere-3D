@@ -2,6 +2,10 @@ import {missionRules,relayParts as parts,relayStages,relayDefence,relayShipment}
 import {keyName} from './key-bindings.js'
 import {add,sub,unit,facing,dist,dist2,dot,random,hash,heading,readableDistance} from './geo.js'
 import {withinReach} from './vicinity.js'
+import {clearOfStation,connectRelay} from './arrival.js'
+import {exitRoute,hasRider} from './vehicle-access.js'
+import {isBike} from './cycles/catalogue.js'
+import {dismountParty} from './cycles/access.js'
 
 const relay=missionRules.relay
 const describe=ids=>ids.map(id=>relay.parts[id].request).join(' and ')
@@ -25,6 +29,15 @@ export function remoteSignal(g,plan){
   const p=m?.phase<relayStages.defend?(plan||supplies(g)).p:m?.tower
   if(p&&dist2(g.p,p)<=radioRange**2)return null
   return {p,retune:!m||m.phase<relayStages.defend}
+}
+
+// A pin can be in radio range but cut off by a canal or a courtyard.
+// Honour the retry offered at landing without hiding the current HUD goal.
+export function journalSignal(g){
+  const remote=remoteSignal(g)
+  if(!remote&&g.relayConnected===false&&g.mode==='survival'&&!g.flight&&g.mission?.phase<relayStages.defend)
+    return {retune:true}
+  return remote
 }
 
 export const holdingSignal=g=>dist2(g.p,g.mission.tower)<relayDefence.radius**2
@@ -160,7 +173,7 @@ function mastSite(g,r,forward){
   for(let i=0;i<36;i++){
     const dir=i<24?facing(g.camYaw+r(-.61,.61)):facing(r(-Math.PI,Math.PI))
     const q=s.safeSpot(add(g.p,dir,r(80,132)),2.31,true,14)
-    if(!q)continue
+    if(!q||!clearOfStation(s,q))continue
     // Keep the mast clear of the highway and reject steep cuts.
     const h=s.height(q)
     if([[1,0],[-1,0],[0,1],[0,-1]].some(v=>{
@@ -171,7 +184,9 @@ function mastSite(g,r,forward){
     if(!road||road.d>8.4)return q
     if(!reserve&&road.d>5.4)reserve=q
   }
-  return reserve||s.safeSpot(add(g.p,forward,47),1.5,true,40)
+  if(reserve)return reserve
+  const last=s.safeSpot(add(g.p,forward,47),1.5,true,40)
+  if(last&&clearOfStation(s,last))return last
 }
 
 // A street cabinet can be outdoors and dry but still hidden behind its
@@ -202,7 +217,7 @@ export function relayReward(g){
   return g.addDrop(spot,'cache',null,{...relay.reward})
 }
 
-export function siteRelay(g){
+export function siteRelay(g,origin){
   const s=g.space,previous=g.mission
   const forward=facing(g.camYaw),r=random(hash(g.seed,g.nonce))
   const tower=mastSite(g,r,forward)
@@ -226,28 +241,44 @@ export function siteRelay(g){
       cache={p,kind:relay.fallback,id:'signal/box',name:'Relay supplies',y:s.height(p)+.4}
     }
   }
-  if(previous){
-    if(previous.cache==='signal/box'&&!Object.hasOwn(g.cache,previous.cache)){
-      g.drops=g.drops.filter(d=>d.id!==previous.cache)
-    }
-    if(g.marker&&[previous.cachePos,previous.tower].some(p=>p&&dist2(g.marker,p)<.04)){
-      g.marker=g.route=g.directions=null
-    }
-  }
-  if(cache?.id==='signal/box')g.drops.push(cache)
-  g.mission={phase:equipped?relayStages.ready:relayStages.collect,tower,y:s.height(tower),timer:relayDefence.seconds,claimed:!!claimed,
+  // A failed tune must leave the old broadcast, piles, route and marker
+  // intact. Stage only the candidate mission and its reserved case.
+  const drops=previous?.cache==='signal/box'&&!Object.hasOwn(g.cache,previous.cache)?
+    g.drops.filter(d=>d.id!==previous.cache):g.drops.slice()
+  if(cache?.id==='signal/box')drops.push(cache)
+  const mission={phase:equipped?relayStages.ready:relayStages.collect,tower,y:s.height(tower),timer:relayDefence.seconds,claimed:!!claimed,
     ...(cache&&{cache:cache.id,cachePos:cache.p,shipment:relayShipment(cache),
       cacheName:cache.post?cache.name:cache.id==='signal/box'?'Relay supplies':'Relay supplies · '+(cache.name||'Cargo')}),
     ...((previous?.secured||equipped)&&{secured:true})}
+  const plan={mission,drops}
+  if(origin&&!connectRelay(g,plan,origin))return false
+  if(previous&&g.marker&&[previous.cachePos,previous.tower].some(p=>p&&dist2(g.marker,p)<.04)){
+    g.marker=g.route=g.directions=null
+  }
+  g.drops=plan.drops
+  g.mission=mission
   return true
 }
 
+// A seated survivor occupies a solid vehicle. Probe from the same dry
+// landing as a normal exit, without moving either occupant.
+function radioOrigin(g){
+  if(!g.driving)return g
+  const v=g.vehicles[g.driving]
+  if(!v)return
+  const pair=hasRider(g,v)
+  const p=(isBike(v)?dismountParty(g,v,null,pair):exitRoute(g,v,{pair}))?.p
+  if(p)return {p,y:g.space.ground(p,v.y)}
+}
+
 export function retune(g){
-  if(!remoteSignal(g)?.retune||g.dead)return false
-  if(g.swimming||!siteRelay(g)){
-    g.message('Move to open ground on land to tune the radio',4)
+  if(!journalSignal(g)?.retune||g.dead)return false
+  const origin=radioOrigin(g)
+  if(!origin||g.swimming||!siteRelay(g,origin)){
+    g.message('No clear route to the relay. Try tuning from open ground on land.',4)
     return false
   }
+  g.relayConnected=true
   g.reindex()
   g.updateContext()
   g.log('Tuned to a local relay near '+(g.street||g.town)+'.')

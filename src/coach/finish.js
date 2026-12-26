@@ -9,7 +9,9 @@ import {lever} from '../gearbox.js'
 import {wheelSteer} from '../tyres.js'
 import {redline} from '../cycles/transmission.js'
 import {wheelTurns} from '../cycles/rig.js'
-import {vehicleFit,sideHinge} from './mounts.js'
+import {vehicleFit,fittedGear,sideHinge} from './mounts.js'
+import {fleetArt} from './fleet-art.js'
+import {fleetBody,fleetPanel} from './fleet-identity.js'
 
 // Each town uses the same body and decal geometry. These are the station
 // numbers on the police doors, destination blinds, lorry sides and bumpers.
@@ -55,6 +57,10 @@ function legendPanel(g,labels,id){
   g.direction=rtl?'rtl':'ltr'
   for(const [i,label] of labels.entries()){
     const x=i%4*512,y=(i>>2)*96,route=i>=16&&i<24,police=i<2,number=i>=40&&i<48
+    if(i>=48&&i<56){
+      fleetArt(g,x,y,companies[i-48],label,id)
+      continue
+    }
     g.fillStyle='#fff'
     if(police){
       g.save();g.translate(x+(rtl?461:51),y+47)
@@ -179,8 +185,10 @@ export function writeState(data,i,p,v,options={},plate=plateIndex(v),enamel=colo
   rgb(data,base,paint);data[base+3]=mask
   rgb(data,base+4,accent);data[base+7]=options.wear??(p.wreck?1.72:p.wear)
   four(data,base+8,v.dents);four(data,base+12,v.dirt);four(data,base+16,v.flats)
-  const fit=vehicleFit[p.model],running=!!options.running
+  if(p.key==='trike'&&v.flats)data[base+19]=Math.max(v.flats[2],v.flats[3])
+  const running=!!options.running
   const steer=running?v.wheelAngle||0:0
+  const fit=steer&&!p.cycle&&Number.isInteger(v.variant)?fittedGear(p):vehicleFit[p.model]
   data[base+20]=steer?wheelSteer(steer,fit,-1):0;data[base+21]=steer?wheelSteer(steer,fit,1):0
   data[base+22]=v.steer||0;data[base+23]=.311*lever(v)
   if(v.wheelPhases)four(data,base+24,v.wheelPhases)
@@ -196,25 +204,34 @@ export function writeState(data,i,p,v,options={},plate=plateIndex(v),enamel=colo
   data[base+40]=p.sill;data[base+41]=p.top;data[base+42]=p.front;data[base+43]=p.crown
   data[base+44]=p.axles[0];data[base+45]=p.axles.at(-1);data[base+46]=p.hub;data[base+47]=p.w
   data[base+48]=p.wreck?1:0;data[base+49]=v.chains?1:0;data[base+50]=v.wax>0?1:0;data[base+51]=options.still?.061:wiperAngle(v)
-  // Postal and plumbing vans already carry a painted trade on the rear
-  // panel. Their operator belongs on the cab door, clear of those letters.
-  const rear=p.panel&&p.key!=='post'&&p.key!=='plumber'&&p.key!=='minibus'
-  data[base+52]=rear?(p.R+p.doorB)/2:(p.doorB+p.doorA)/2
-  data[base+53]=rear?(p.sill+p.top)*.5:p.sill-.323
-  data[base+54]=rear?Math.min(1.33,p.doorB-p.R-.1):Math.min(.749,p.doorA-p.doorB-.08)
+  if(data[base+39]>=3&&fleetBody(p,v)){
+    const panel=fleetPanel(p)
+    data[base+52]=panel.x;data[base+53]=panel.y;data[base+54]=panel.width
+    // Within the whole-number livery, quarters 1/2 select a clear rear
+    // leaf. The remaining fraction stores half the cab pictogram height.
+    const leaf=panel.leaf===1?1:panel.leaf===-1?2:0
+    data[base+39]+=leaf*.25+panel.badge*.5
+    if(v.finish==null&&(p.key==='plumber'||p.key==='post'))rgb(data,base+4,companies[v.operator]?.trim??accent)
+  }else{
+    // Preserve explicit service lettering on commissioned vehicles.
+    const rear=p.panel&&p.key!=='post'&&p.key!=='plumber'&&p.key!=='minibus'
+    data[base+52]=rear?(p.R+p.doorB)/2:(p.doorB+p.doorA)/2
+    data[base+53]=rear?(p.sill+p.top)*.5:p.sill-.323
+    data[base+54]=rear?Math.min(1.33,p.doorB-p.R-.1):Math.min(.749,p.doorA-p.doorB-.08)
+  }
   // A negative value carries the base opacity of the fleeing driver's
   // front glass. The same chassis reverts as soon as the seat changes.
   data[base+55]=options.cockpit?2:options.driver?1:v.getaway&&v.driverHP>0&&!p.wreck?-.27:0
   data[base+56]=p.doorB;data[base+57]=p.doorA;data[base+58]=p.floor;data[base+59]=p.arch
   four(data,base+60,p.motion??sideHinge)
   if(p.cycle){
-    four(data,base+20,wheelTurns(p,v,running))
+    four(data,base+20,wheelTurns(p,v,running||options.hand))
     data[base+24]=p.front;data[base+25]=p.fr
     data[base+26]=p.crankLength;data[base+27]=p.pedal?1:0
     const kph=Math.abs(v.v||0)*3.6
     const rpm=Math.abs(v.rpm||0)/(p.pedal?108:redline(p))
     four(data,base+28,[kph,Math.min(rpm,1),v.gear||1,Math.ceil(p.max/20)*20])
-    data[base+32]=options.driver||options.rolling||v.riding||v.tip||v.fall?1:0
+    data[base+32]=options.driver||options.rolling||options.hand||v.riding||v.tip||v.fall?1:0
     data[base+55]=options.cockpit?2:0
     data[base+63]=-1
   }

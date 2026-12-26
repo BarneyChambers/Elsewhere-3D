@@ -1,8 +1,9 @@
-import {BufferAttribute,Euler} from 'three'
+import {BufferAttribute,DataUtils,Euler,Float16BufferAttribute} from 'three'
 import {Form,v,signed,ring,mix} from '../infected-form.js'
 import {widthAt,torsoDepth,limbScale} from './physique.js'
 import {hash} from '../geo.js'
-import {materials,patterns as motifs} from './catalogue.js'
+import {patterns as motifs} from './catalogue.js'
+import {surface,paintDye,packDye} from './refinish.js'
 
 export const limit=t=>Math.max(0,Math.min(1,t))
 export function tint(color,f){
@@ -48,7 +49,6 @@ function sections(points,y){
 }
 const normal=v()
 const flesh={condition:{},pattern:'plain',quality:1}
-const dim=(c,t)=>Math.min(1,c*t/255)
 
 // Pattern dimensions are millimetres. Map canonical cross sections onto the
 // inverse binds, independently on each side. Never assume a bone array order.
@@ -89,15 +89,9 @@ export class Tailor extends Form{
   start(item=flesh){
     this.g=item
     this.flex=0
-    const c=item.condition
     this.motif=item.id?Math.max(0,motifs.indexOf(item.pattern)):-1-(item.loss||0)*.25
-    const mat=materials[item.material]
-    this.gloss=limit((1-(mat?.roughness??.85))*.61+(mat?.metalness||0)*.55+(c.wet||0)*.4)
-    this.shade=(1-.22*(c.wet||0)-.18*(c.oil||0)-.24*(c.scorched||0)-.46*(c.burned||0)-.15*(c.dirty||0))*
-      (.97+.03*(item.quality??1))
-    this.fade=limit((c.faded||0)*.33+(c.dusty||0)*.22+(c.worn||0)*.12+(c.deteriorated||0)*.19)
-    this.stain=this.blood?c.blood||0:0
-    this.dirt=Math.max(c.muddy||0,(c.dirty||0)*.58,c.rusted||0)
+    surface(this,item,this.blood)
+    this.run=this.refinish?.start(item,this.points.length)
     // UV.x controls flex. UV.y offsets the stain field independently
     // of the cloth print, shared rig and current infection stage.
     this.offset=(hash(item.id||'skin',this.seed)>>>0)/4294967296
@@ -197,13 +191,26 @@ export class Tailor extends Form{
   paint(c,shade){
     const f=this.fade,k=this.shade*shade*(1-f)
     const i=this.points.length-1
-    this.color[3*i]=dim(c>>16&255,k)+f*.7
-    this.color[3*i+1]=dim(c>>8&255,k)+f*.61
-    this.color[3*i+2]=dim(c&255,k)+f*.51
+    if(this.run){
+      const j=i-this.run.first
+      this.run.color[j]=c
+      this.run.light[j]=shade
+    }
+    paintDye(this.color,3*i,c,k,f)
     this.finishData[4*i]=this.motif<0||c===this.g.color?this.motif:0
     this.finishData[4*i+1]=this.gloss
     this.finishData[4*i+2]=this.stain
     this.finishData[4*i+3]=this.dirt
+  }
+  // Use only standalone colour operations with numeric arguments. A
+  // closure here could retain the entire builder on the player.
+  decorate(fn,...args){
+    fn(this.color,...args)
+    if(this.run)this.run.edits.push({fn,args})
+  }
+  metal(i,gloss){
+    this.finishData[4*i+1]=gloss
+    this.refinish?.metal(i)
   }
   // Normalised coordinates use four bytes per vertex. Zero selects
   // the procedural finish, leaving hair and face data independent.
@@ -300,7 +307,15 @@ export class Tailor extends Form{
     return bands
   }
   finish(skin=false,deferBounds=false){
-    const geo=super.finish(!skin)
+    const geo=super.finish(false)
+    // Instanced wardrobe bodies only. Bone IDs and region masks are
+    // small exact integers. The single 0..1 blend loses less than 1/2048.
+    // Player skinning and the CPU contact palette retain full precision.
+    if(!skin){
+      const joints=new Float16BufferAttribute(this.rig.length,4)
+      for(let i=0;i<this.rig.length;i++)joints.array[i]=DataUtils.toHalfFloat(this.rig[i])
+      geo.setAttribute('rigJoints',joints)
+    }
     // Signed normalized bytes. Lids span ±16 mm (≤0.064 mm rounding
     // error). The other component is a signed unit jaw influence.
     // On fingers these two bytes store a hinge offset over ±96 mm.
@@ -319,12 +334,7 @@ export class Tailor extends Form{
     // Four components keep every element aligned for native GPU fetches
     // on drivers without a three-channel byte format. GLSL uses RGB.
     const dye=new Uint8Array(n*4)
-    for(let i=0,k=0;i<dye.length;i+=4,k+=3){
-      dye[i]=Math.min(255,this.color[k]*255+.5)
-      dye[i+1]=Math.min(255,this.color[k+1]*255+.5)
-      dye[i+2]=Math.min(255,this.color[k+2]*255+.5)
-      dye[i+3]=255
-    }
+    packDye(dye,this.color,0,n)
     geo.setAttribute('dye',new BufferAttribute(dye,4,true))
     geo.setAttribute('finish',new BufferAttribute(this.finishData.slice(0,n*4),4))
     if(skin){

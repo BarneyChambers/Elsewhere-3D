@@ -30,8 +30,8 @@ mat4 pose(int row){
   return rigJoints.z<.001?first:first*(1.-rigJoints.z)+joint(rigJoints.y,row)*rigJoints.z;
 }
 void main(){
-  vec3 p=position;
-  tailor(p,time+seat.w);
+  vec3 p=position,n=normal;
+  tailor(p,n,time+seat.w);
   float f=fract(time/(seconds*seat.z)+seat.w)*frames;
   mat4 skin=pose(int(f));
   #ifndef DISTANT_OUTFIT
@@ -43,7 +43,7 @@ void main(){
   p=turn*(skin*vec4(p,1.)).xyz*seat.z+vec3(seat.xy,0.);
   viewPoint=p;
   colour=dye;
-  plane=normalMatrix*turn*mat3(skin)*normal;
+  plane=normalMatrix*turn*mat3(skin)*n;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
 }
 `

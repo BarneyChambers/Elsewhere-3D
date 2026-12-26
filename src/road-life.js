@@ -11,6 +11,7 @@ import {validAttire,spawnAttire} from './wardrobe/encounters.js'
 import {suspension,vehicleFit} from './vehicle-surface.js'
 import {driverExit,recoverGetaway} from './getaway.js'
 import {getawayTrail,onStreet,panic,startGetaway} from './getaway-route.js'
+import {getawayDistrict} from './road-population.js'
 
 // Every traveller is owned by exactly one of the ambient simulation and
 // the player's persistent vehicle collection. Never store references to a
@@ -228,17 +229,21 @@ export class RoadLife{
     if(!this.active||this.preview||this.escape||g.serverReplica||g.trafficReplica||g.rules?.population===0)return false
     this.showcase=showcase
     this.searchRound=this.retry=this.due=0
-    this.update(g,0)
+    this.update(g,0,true)
     return true
   }
   trail(v){
     const c=this.sim.travellers.find(a=>a.id===v.id)
     return c&&this.cars.get(v.id)===v?getawayTrail(c):[]
   }
-  schedule(g,dt){
+  schedule(g,dt,requested){
     if(!onStreet(g,this.net,this.location))return false
     this.due=Math.max(0,this.due-dt)
     if(this.due>0||(this.retry-=dt)>0)return false
+    if(!requested&&!this.showcase&&!getawayDistrict(g)){
+      this.retry=2
+      return false
+    }
     const search={showcase:this.showcase,round:this.searchRound,denied:0}
     this.escape=startGetaway(g,this.sim,this.runSeed,(p,e)=>clear(g.space,p,e,'car'),search)
     this.showcase=false
@@ -254,7 +259,7 @@ export class RoadLife{
     this.due=900+600*roll(this.runSeed,this.sim.attempt)
     return true
   }
-  update(g,dt){
+  update(g,dt,requested=false){
     if(!this.active||!this.net.patches.size||g.serverReplica||g.trafficReplica)return
     if(this.escape&&this.sim.pending.length&&!this.net.edges.has(this.sim.pending[0].edge)){
       // A save at a streaming fringe can reference a sector that is no
@@ -264,7 +269,7 @@ export class RoadLife{
       return
     }
     const fresh=!this.preview&&!this.escape
-    if(fresh&&!this.schedule(g,dt))return
+    if(fresh&&!this.schedule(g,dt,requested))return
     // Dispatch the first pursuit at the checked position, even on a
     // long frame. Move only once the car and its pursuers both exist.
     if(!fresh)this.acc+=dt

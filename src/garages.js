@@ -55,8 +55,21 @@ function control(n,p,u,out,y){
   return atDepth(.17)
 }
 
+export function garageWalls(g,wall){
+  const {door,u,out,width,d}=g
+  const q=(a,b)=>add(add(door,u,a),out,-b)
+  const side=Math.sign(g.offset)*(width*.5-.069)
+  wall(q(0,d-.065),u,width)
+  wall(q(side,d*.5),out,d)
+  // A 1.38 m walk-through to the house. Its approach and both sides of
+  // the parking aisle are held clear by the floor planner.
+  wall(q(-side,.414),out,.828)
+  wall(q(-side,(d+2.208)*.5),out,d-2.208)
+  return side
+}
+
 function workshop(tile,room,g,color){
-  const {door,u,out,width,d}=g,x=width*.5,sign=Math.sign(g.offset)
+  const {door,u,out,width,d}=g
   const q=(a,b)=>add(add(door,u,a),out,-b)
   const y=room.y-garageDrop,m=tile.base,n=tile.near
   // The garage slab sits at ground height. Keep the steps and the existing
@@ -68,13 +81,7 @@ function workshop(tile,room,g,color){
     n.box(p,y,length,.153,.166,0x4b4945,T.slab,u0,true)
     tile.solid(add(p,u0,-length*.5),add(p,u0,length*.5),y,3.011,null,.072)
   }
-  const side=sign*(x-.069)
-  wall(q(0,d-.065),u,width)
-  wall(q(side,d*.5),out,d)
-  // A 1.38 m walk-through to the house. Its approach and both sides of
-  // the parking aisle are held clear by the floor planner.
-  wall(q(-side,.414),out,.828)
-  wall(q(-side,(d+2.208)*.5),out,d-2.208)
+  const side=garageWalls(g,wall)
   m.box(q(-side,1.518),y+2.284,1.38,.71,.131,0xada699,T.limewash,out)
   n.box(q(-side,1.518),y+2.221,1.566,.093,.171,color,T.wood,out,true)
   for(const z of [.831,2.207])n.box(q(-side,z),y,.097,2.237,.168,color,T.wood,out,true)

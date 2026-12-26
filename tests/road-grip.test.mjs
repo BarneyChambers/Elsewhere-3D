@@ -1,12 +1,16 @@
 import {driveStep} from '../src/chassis.js'
 import {contactPlane} from '../src/cycles/contact.js'
 import {layer} from '../src/ground.js'
-import {vehicleFit} from '../src/vehicle-surface.js'
+import {vehicleFit,runningGear} from '../src/vehicle-surface.js'
+import {coachPlan} from '../src/coach/plan.js'
+import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
+import {contactLoads} from '../src/tyres.js'
+import {paceWindow} from '../src/pace-window.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {flat,world} from './fixture.mjs'
 import {mapRecords} from '../src/tiles.js'
-import {roadSurfaces} from '../src/road-profile.js'
+import {roadSurfaces,portalLength} from '../src/road-profile.js'
 import {roadContact,roadSamples} from '../src/road-grip.js'
 
 test('each road material has a distinct feel and supports tyre changes and weather',()=>{
@@ -93,4 +97,77 @@ test('a bike reports both contacts at the paved edge and on the same lane in rev
     assert.equal(read(1).surface,'asphalt')
     assert.equal(read(5).surface,'mud')
   }
+})
+
+test('rain affects only the exposed axle while the car straddles a tunnel mouth',()=>{
+  const tunnel={...paved,tags:{...paved.tags,tunnel:'yes'},pass:{entrance:true},structure:{start:0},
+    p:[[0,-portalLength],[0,-52]]}
+  const {g,v,read}=crossing([paved,tunnel])
+  const entering=read()
+  g.wet=0
+  const dry=read()
+  assert.deepEqual(entering.patch.map(s=>!!s.covered),[false,false,true,true])
+  assert.equal(entering.frontGrip,dry.frontGrip)
+  assert.ok(entering.rearGrip<dry.rearGrip*.84)
+  v.frontLoad=.75;v.flex=[0,0,0,0]
+  contactLoads(v,entering)
+  assert.ok(Math.abs(entering.grip-(.75*dry.frontGrip+.25*entering.rearGrip))<1e-9)
+})
+
+test('a small street car and a full-length coach meet the wet verge at their actual track',()=>{
+  for(const info of [{id:'street/89',variant:89,model:9},orderVehicle(buildOrder('Ridge','citybus',2))]){
+    const {g,v}=crossing([paved],1)
+    Object.assign(v,info)
+    const plan=coachPlan(v),fit=runningGear(v)
+    const rear=plan.tandem?(plan.axles[0]+plan.axles[1])*.5:plan.axles[0]
+    const track=plan.track,donor=vehicleFit[v.model].z-.11
+    assert.ok(Math.abs(donor-track)>.05)
+    for(const side of [-1,1]){
+      v.p[0]=side*(3-.5*(track+donor))
+      const a=roadSamples(g,v,fit)
+      assert.equal(a.patch.filter(p=>p.name==='mud').length,track>donor?2:0)
+      assert.equal(a.label,track>donor?'Mixed':undefined)
+      assert.equal(paceWindow(g,v,{kph:80}).limits[0].reason,track>donor?'Mud':'Wet road')
+      for(const [i,[x,z]] of a.xy.entries()){
+        assert.ok(Math.abs(Math.abs(x-v.p[0])-track)<1e-9)
+        assert.equal(z,-(i<2?rear:plan.axles.at(-1)))
+      }
+    }
+    assert.equal(fit,runningGear(v))
+  }
+})
+
+test('a rainy junction on a sector seam stays paved through braking, a stop and a restart',()=>{
+  const road={...paved,p:[[0,0],[128,0]],roadSurface:'worn_asphalt'}
+  const crossing={...loose,p:[[64,-50],[64,50]]}
+  const stop=(wet,hz)=>{
+    const g=world({mode:'explore'})
+    g.integrate(flat(1,0))
+    for(const d of g.space.sectors.values()){
+      d.env={biome:'forest'}
+      d.roads.push(road,crossing)
+      d.junctions=[{p:[[59,-3],[69,-3],[69,3],[59,3]],box:[59,-3,69,3],surface:'worn_asphalt'}]
+    }
+    const v=g.vehicles.car={id:'car',p:[40,0],u:[1,0],y:0,yaw:Math.PI/2,model:1,variant:1,v:22,hp:100,fuel:92}
+    g.wet=wet;g.driving=v.id;g.reindex()
+    let seam=false
+    const move=keys=>{
+      g.time+=1/hz;g.tick++
+      driveStep(g,keys,1/hz)
+      const sample=roadSamples(g,v,runningGear(v))
+      if(sample.xy[0][0]<64&&sample.xy[2][0]>=64)seam=true
+      assert.ok(sample.patch.every(s=>s.name==='asphalt'&&s.label==='Worn asphalt'))
+      assert.equal(v.roadLabel,'Worn asphalt')
+    }
+    for(let i=0;i<hz*4&&v.v>.2;i++)move({s:true})
+    for(let i=0;i<hz*.5;i++)move({jump:true})
+    assert.equal(v.v,0)
+    const distance=v.p[0]-40
+    for(let i=0;i<hz;i++)move({w:true})
+    assert.ok(v.v>4&&seam)
+    return distance
+  }
+  const dry=stop(0,60),wet=stop(1,60)
+  assert.ok(wet>dry+2)
+  for(const hz of [30,120])assert.ok(Math.abs(stop(1,hz)-wet)<.05)
 })

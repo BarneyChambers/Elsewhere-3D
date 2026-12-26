@@ -1,5 +1,5 @@
 import {preserves} from './preserves.js'
-import {firstExpiry} from './freshness.js'
+import {firstExpiry,packAt} from './freshness.js'
 import {items} from '../items.js'
 import {maxBatch} from '../craft-plan.js'
 import {foods,nutrients,foodGroups,missingGroups} from './nutrition.js'
@@ -27,6 +27,7 @@ export function keepsFor(minutes){
 // Receive already-searched cooking plans. Preserve their order within
 // each selection, using it to break ties when ingredients expire together.
 export function mealChoices(g,all,key){
+  g=packAt(g)
   const filter=mealFilter(key),missing=missingGroups(g)
   const target=missing.length?missing:nutrients
   const sets={all,ready:[],short:[],first:[],preserve:[],balance:[]}

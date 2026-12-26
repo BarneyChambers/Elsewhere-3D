@@ -1,7 +1,10 @@
 import {gatheringFor} from './stock/gathering.js'
 import {dist2,tileAt} from './geo.js'
-import {roomFor} from './packing.js'
+import {packingAfter,roomFor} from './packing.js'
+import {phrase} from './message-format.js'
 import {celestial} from './climate.js'
+import {campContact} from './camp-contact.js'
+import {packAt} from './food/freshness.js'
 import {cultivars,packetCrops,packetFor} from './food/garden.js'
 
 // Vegetable packets hold mixed seed. Choose one crop at sowing using the
@@ -13,16 +16,17 @@ const vegetables={
 }
 export const seasonalCrop=id=>Object.hasOwn(vegetables,id)
 export function nearbyBed(g){
-  if(g.driving||g.flight||g.swimming||g.air)return
+  if(g.swimming||g.air||g.seat||g.vault||g.support||g.descent)return
+  // An explicit bed stays the target even if it went out of reach or
+  // another player just planted it. Do not spend seed on its neighbour.
+  const chosen=g.prompt?.item
+  if(chosen?.type==='plot')return !chosen.pear&&!chosen.crop&&g.structures.includes(chosen)&&
+    campContact(g,chosen)?chosen:undefined
   let best,range=Infinity
   for(const b of g.structures){
-    if(b.type!=='plot'||Math.abs(g.y-b.y)>=1.5)continue
+    if(b.type!=='plot'||b.crop||b.pear)continue
     const d=dist2(b.p,g.p)
-    if(d>2.75**2||g.space.cast(g.p,g.y+1.2,b.p,b.y+.35,.025)<=.98)continue
-    // Never replace a different crop behind the player when the targeted
-    // bed is farther away or has already been sown.
-    if(g.prompt?.item===b)return b.pear||b.crop?undefined:b
-    if(!b.pear&&!b.crop&&d<range){range=d;best=b}
+    if(d<range&&campContact(g,b)){range=d;best=b}
   }
   return best
 }
@@ -68,42 +72,83 @@ export function harvestTime(plot){
   const hours=plot.pear?18:(plot.growHours??18)+(vegetables[plot.crop]?.extra??0)
   return plot.created+hours*60
 }
+// Use the same four-metre line of sight for watering and previews. A
+// relocated barrel leaves its old collider behind until confirmation.
+export function barrelReaches(g,plot,b){
+  return Math.abs(b.y-plot.y)<1.5&&dist2(b.p,plot.p)<=16&&
+    g.space.cast(plot.p,plot.y+.45,b.p,b.y+.8,.02,b.id)>.98
+}
+export function canIrrigate(g,plot,b){
+  return b.type==='collector'&&b.litres>=1&&!plot.watered&&!plot.pear&&barrelReaches(g,plot,b)
+}
 function irrigation(g,plot){
   if(plot.watered||plot.pear)return
-  return g.structures.find(b=>b.type==='collector'&&b.litres>=1&&Math.abs(b.y-plot.y)<1.5&&
-    dist2(b.p,plot.p)<=16&&g.space.cast(plot.p,plot.y+.45,b.p,b.y+.8,.02,b.id)>.98)
+  return g.structures.find(b=>canIrrigate(g,plot,b))
+}
+
+// Price the *whole* harvest. A packet can take the last pocket even when
+// every vegetable fits in an existing stack. Nothing leaves the bed here.
+export function harvestPlan(g,plot){
+  g=packAt(g)
+  const packet=Object.hasOwn(cultivars,plot.crop)?packetFor(plot.crop):null
+  const n=plot.greens??3
+  const crop=plot.pear?{pear:3}:{[plot.crop??'greens']:n,[packet??'seed']:packet?1:2}
+  const name=plot.pear?'winter pears':vegetables[plot.crop]?.name??'greens'
+  const title=(plot.pear?3:n)+' '+name
+  const contents=title+(plot.pear?'':packet?' + 1 seed packet':' + 2 seeds')
+  const {reason,load,capacity,slots,limit}=packingAfter(g,crop)
+  const need=[]
+  if(reason&&slots>limit)need.push(slots-limit===1?'1 slot':phrase('camp.pick.slots','{n} slots',{n:slots-limit}))
+  if(reason&&load>capacity+.00001)need.push((Math.ceil((load-capacity-.00001)*100)/100).toFixed(2)+' kg')
+  const blocked=need.length?phrase('camp.pick.space','Free {space}',{space:need.join(' + ')}):reason
+  return {crop,title,contents,blocked}
+}
+
+export function finishHarvest(g,plot,note){
+  plot.created=g.clock;plot.ripe=false;plot.watered=false
+  delete plot.crop
+  g.train('forage',4)
+  g.gesture={name:'Farm_Harvest',length:1.42}
+  g.message(note)
+  g.sound('take')
 }
 export function plotPrompt(g,plot){
   const remaining=harvestTime(plot)-g.clock
   const name=plot.pear?'winter pears':vegetables[plot.crop]?.name??'greens'
-  if(remaining<=0)return 'Harvest '+(plot.pear?3:plot.greens??3)+' '+name
+  if(remaining<=0){
+    const {title,blocked}=harvestPlan(g,plot)
+    return 'Harvest '+title+(blocked?' · '+blocked:'')
+  }
   const task=g.bag.compost?'Add compost':irrigation(g,plot)?'Water from barrel · 1 L':'Tend '+name
   return task+' · '+Math.ceil(remaining/60)+' h left'
 }
-export function tendPlot(g,plot){
+export function tendPlot(g,plot,source){
+  if(source&&(!g.structures.includes(source)||!canIrrigate(g,plot,source)||g.clock>=harvestTime(plot)))return false
   if(g.clock>=harvestTime(plot)){
-    const packet=Object.hasOwn(cultivars,plot.crop)?packetFor(plot.crop):null
-    const crop=plot.pear?{pear:3}:{[plot.crop??'greens']:plot.greens??3,[packet??'seed']:packet?1:2}
-    // Keep the whole crop on the plant if the seeds would not fit.
-    if(!g.exchange(crop)){g.message('Make room for the harvest');return}
-    plot.created=g.clock;plot.ripe=false;plot.watered=false;g.train('forage',4)
-    const name=vegetables[plot.crop]?.name??'greens'
-    g.message(plot.pear?'Harvested winter pears':'Harvested '+(plot.greens??3)+' '+name+(packet?' and a seed packet':' and 2 seeds'))
-    delete plot.crop
-    g.sound('take')
-    return
+    const {blocked,crop,contents}=harvestPlan(g,plot)
+    if(blocked||!g.exchange(crop)){
+      g.message((blocked||'Make room')+' · Or harvest to a crate at the camp workbench')
+      return false
+    }
+    finishHarvest(g,plot,'Harvested '+contents)
+    return true
   }
-  if(g.bag.compost){
-    g.give('compost',-1);plot.created-=360;g.message('Added compost');g.sound('drop')
+  if(!source&&g.bag.compost){
+    if(!g.give('compost',-1))return false
+    plot.created-=360;g.message('Added compost');g.sound('drop')
   }else{
-    const barrel=irrigation(g,plot)
+    const barrel=source||irrigation(g,plot)
     if(barrel){
       barrel.litres--;plot.watered=true;plot.created-=180;g.sound('pour')
       g.message('Watered from the barrel · up to 3 h sooner')
-    }else g.message(plot.pear?'Add compost to speed growth':
-      plot.watered?'Already watered · add compost':'Use compost or a rain barrel within 4 m')
+    }else{
+      g.message(plot.pear?'Add compost to speed growth':
+        plot.watered?'Already watered · add compost':'Use compost or a rain barrel within 4 m')
+      return false
+    }
   }
   plot.ripe=g.clock>=harvestTime(plot)
+  return true
 }
 
 // Only true gathering sites regenerate. A cupboard, a player stash or

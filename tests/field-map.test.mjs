@@ -273,7 +273,9 @@ function field(t,controls=false){
     o[key]=v;return true
   }})
   const nodes={fieldmap:canvas,mapNote:{},routestatus:{},fieldmode:{},fieldfloor:{}}
-  if(controls)Object.assign(nodes,{mapStep:{value:'25'},mapControls:{},mapPosition:{},mapPlace:{},mapUpdates:{}})
+  if(controls)Object.assign(nodes,{mapStep:{value:'25'},mapControls:{},mapPosition:{},mapPlace:{},mapUpdates:{},
+    mapGroup:{},mapPinPlace:{},mapPreview:{},mapResume:{},mapSelection:{},mapLegend:{},
+    mapCommand:{setAttribute(k,v){this[k]=v}}})
   const globals={
     document:{getElementById:id=>nodes[id]},
     Path2D:class{moveTo(){}lineTo(){}closePath(){}addPath(){}},
@@ -413,6 +415,164 @@ test('retained route errors explain how to retry, and a later pin wins over pend
   assert.match(nodes.routestatus.innerHTML,/Following route · 10 m.*10 m south/)
   assert.doesNotMatch(nodes.routestatus.innerHTML,/Stale/)
   assert.equal(game.route.length,3)
+})
+
+test('aircraft search pins the closest free helicopter at its landing site and keeps airport travel separate',async t=>{
+  const {map,app,game,nodes}=field(t,true)
+  const hub={p:[180,0],terminal:true,stand:'C1',plane:'Prism 70',name:'County Airport'}
+  const calls=[]
+  app.world={ask:async(op,args)=>{calls.push([op,args]);return hub}}
+  game.mode='explore'
+  for(const [id,x] of [['own',4],['occupied',7],['flying',9],['other',125],['landed',56]]){
+    game.planes.set(id,{id,type:'kestrel',yaw:0,p:[x,0],airborne:id==='flying',
+      modified:id==='landed',standPos:[580,0]})
+  }
+  game.pilot=game.planes.get('own')
+  game.driverOf=id=>id==='occupied'?'guest':null
+  await map.findAirport()
+  assert.deepEqual(calls[0],['airport',{p:game.p,terminal:false,departed:['landed']}])
+  assert.deepEqual(game.marker,[56,0])
+  assert.deepEqual(map.center,game.marker)
+  assert.equal(map.source,undefined)
+  assert.match(nodes.mapNote.innerHTML,/Kestrel UH-7 · 56 m east/)
+  assert.match(nodes.mapNote.innerHTML,/findTerminal/)
+  assert.doesNotMatch(nodes.mapNote.innerHTML,/flyFromStand/)
+  game.planes.get('landed').p[0]=215
+  assert.deepEqual(game.marker,[56,0])
+  game.pilot=null
+  await map.findAirport(true)
+  assert.equal(calls[1][1].terminal,true)
+  assert.equal(map.source.airfield,hub)
+  assert.deepEqual(game.marker,hub.p)
+  assert.match(nodes.mapNote.innerHTML,/Stand C1.*flyFromStand/)
+  hub.p=[2,0]
+  await map.findAirport()
+  assert.deepEqual(game.marker,[2,0])
+  app.world={ask:async()=>null}
+  await map.findAirport()
+  assert.equal(map.source,undefined)
+  assert.deepEqual(game.marker,[4,0])
+})
+
+test('a person on foot needs a whole can, while a driver can reach the last few drops',async t=>{
+  const {map,app,game,nodes}=field(t,true)
+  const dry={id:'street/1',name:'Sunray',p:[36,0],reserve:135}
+  const stocked={id:'street/2',name:'Comet',p:[93,0],reserve:80}
+  game.garages={[dry.id]:{fuel:43.99}}
+  const queries=[]
+  app.world={ask:async(op,q)=>{
+    assert.equal(op,'garage')
+    queries.push(q)
+    return q.excluded?.includes(dry.id)?stocked:dry
+  }}
+  await map.findFuel(true)
+  assert.deepEqual(game.marker,stocked.p)
+  assert.match(nodes.mapNote.innerHTML,/Take a can on foot · 1.4 kg · 0.44 tanks/)
+  assert.deepEqual(queries[0].excluded,[dry.id])
+  await map.findFuel(false)
+  assert.deepEqual(game.marker,dry.p)
+  assert.equal(queries[1].excluded,undefined)
+  game.garages[dry.id].fuel=44
+  game.serverReplica=true
+  await map.findFuel(true)
+  assert.deepEqual(game.marker,dry.p)
+  assert.match(nodes.mapNote.innerHTML,/Check current stock at the pump/)
+})
+
+test('parts search still leads to an out-of-petrol workshop and skips full pumps with no cases',async t=>{
+  const {map,app,game,nodes}=field(t,true)
+  const near={id:'town/a/carpark',name:'Sunray',p:[24,0],reserve:135,limit:1}
+  const dry={id:'town/b/carpark',name:'Petrel',p:[35,0],reserve:80,limit:3}
+  game.garages={[near.id]:{fuel:117,repairs:0},[dry.id]:{fuel:0,repairs:1}}
+  const queries=[]
+  app.world={ask:async(op,q)=>{
+    assert.equal(op,'garage')
+    queries.push(q)
+    return [near,dry].find(f=>!q.excluded?.includes(f.id))
+  }}
+  await map.findRepairs()
+  assert.deepEqual(game.marker,dry.p)
+  assert.match(nodes.mapNote.innerHTML,/Petrel · 35 m · 1 repair left · Face either pump/)
+  assert.deepEqual(queries[0].excluded,[near.id])
+  await map.findFuel(true)
+  assert.deepEqual(game.marker,near.p)
+  assert.deepEqual(queries[1].excluded,[dry.id])
+  game.serverReplica=true
+  await map.findRepairs()
+  assert.deepEqual(game.marker,dry.p)
+  assert.match(nodes.mapNote.innerHTML,/Check stock at the pump/)
+  game.garages[dry.id].repairs=0
+  await map.findRepairs()
+  assert.match(nodes.mapNote.innerHTML,/No stocked exchange/)
+  assert.deepEqual(game.marker,dry.p)
+})
+
+test('a late parts reply respects a newer pin and retries after a concurrent withdrawal',async t=>{
+  const {map,app,game}=field(t,true)
+  const a={id:'road/a/carpark',name:'Comet',p:[51,0],limit:1}
+  const b={id:'road/b/carpark',name:'Sunray',p:[81,0],limit:1}
+  game.garages={}
+  let resolve
+  app.world={ask:async(op,q)=>q.excluded?.includes(a.id)?b:new Promise(finish=>{resolve=finish})}
+  const first=map.findRepairs()
+  map.pin([10,11])
+  resolve(a)
+  await first
+  assert.deepEqual(game.marker,[10,11])
+  const second=map.findRepairs()
+  game.garages[a.id]={fuel:0,repairs:0}
+  resolve(a)
+  await second
+  assert.deepEqual(game.marker,b.p)
+})
+
+test('fuel search targets a stocked Motor Pool lane, honours saved reserves and compares nearby civilian stops',async t=>{
+  const {map,app,game,nodes}=field(t,true)
+  const bay=(side,x)=>({type:'garage',station:'mx/fuel/'+side,id:'mx/fuel/'+side+'/pump',
+    p:[x,3],centre:[x,0],name:'MX field service · '+side,reserve:200})
+  const a=bay('A',12),b=bay('B',18)
+  game.garages={[a.station]:{fuel:0}}
+  game.space.sectors.set('0:0',{fixtures:[a,b],containers:[]})
+  const stop={id:'town',name:'Sunray',p:[36,0],reserve:135}
+  app.world={ask:async()=>stop}
+  await map.findFuel()
+  assert.deepEqual(game.marker,b.centre)
+  assert.deepEqual(map.center,b.centre)
+  assert.match(nodes.mapNote.innerHTML,/MX field service · B · 18 m · 2.00 tanks left/)
+  game.garages[b.station]={fuel:0}
+  await map.findFuel()
+  assert.deepEqual(game.marker,stop.p)
+  game.garages[a.station].fuel=75
+  stop.p=[6,0]
+  await map.findFuel()
+  assert.deepEqual(game.marker,stop.p)
+  game.garages.town={fuel:0}
+  await map.findFuel()
+  assert.deepEqual(game.marker,a.centre)
+  assert.match(nodes.mapNote.innerHTML,/0.75 tanks left/)
+  app.world={ask:async()=>null}
+  await map.findFuel()
+  assert.deepEqual(game.marker,a.centre)
+})
+
+test('a late airport response cannot pin a helicopter that took off or replace a newer waypoint',async t=>{
+  const {map,app,game,nodes}=field(t,true)
+  let finish
+  app.world={ask:()=>new Promise(resolve=>{finish=resolve})}
+  const v={id:'airlift',type:'kestrel',p:[14,0],yaw:0}
+  game.planes.set(v.id,v)
+  const first=map.findAirport()
+  v.airborne=true
+  finish(null)
+  await first
+  assert.match(nodes.mapNote.innerHTML,/No flyable aircraft/)
+  assert.equal(game.marker,undefined)
+  v.airborne=false
+  const second=map.findAirport()
+  map.pin([13,12])
+  finish(null)
+  await second
+  assert.deepEqual(game.marker,[13,12])
 })
 
 test('closing the map while directions are pending leaves the marker and objective alone',async t=>{
@@ -726,4 +886,335 @@ test('dense walking maps protect route, compass and scale and retain selectable 
   const roadLabel=ink.find(q=>q.text==='On route')
   assert(!roadLabel||Math.abs(roadLabel.y-5-map.h/2)>=15)
   assert(clearScale()&&clearCompass())
+})
+
+test('one installation spans map fragments with pinnable stations and a walkable bunker approach',t=>{
+  const {map,game,nodes,ink}=field(t,true)
+  const area={kind:'area',id:'camp',p:[[-640,-640],[640,-640],[640,640],[-640,640]],
+    box:[-640,-640,640,640],tags:{landuse:'military'}}
+  const west=mapRecords([area],[-220,-198,0,198]),east=mapRecords([area],[0,-198,220,198])
+  assert.deepEqual(west[0].militaryRing,area.p)
+  assert.notDeepEqual(west[0].p,area.p)
+  const service={type:'garage',station:'mx/fuel/A',name:'MX field service · A',centre:[-114,17],reserve:200}
+  game.space.sectors.set('-1:0',{fixtures:[service],containers:[]})
+  map.extent=west.concat(east)
+  map.zoom=.45
+  map.draw()
+  assert.equal(ink.filter(q=>q.text==='00').length,1)
+  assert.match(nodes.mapPlace.innerHTML,/00 · COMMAND/)
+  assert.match(nodes.mapPlace.innerHTML,/01 · AIRLIFT/)
+  assert.match(nodes.mapPlace.innerHTML,/03 · BARRACKS/)
+  assert.match(nodes.mapPlace.innerHTML,/04 · MOTOR POOL/)
+  assert.match(nodes.mapPlace.innerHTML,/MX field service · A · 2\.00 tanks/)
+  assert.deepEqual(map.controls.places.find(q=>q.name.includes('MX field service')).p,service.centre)
+  const ward=map.controls.places.find(q=>q.name==='02 · FIELD HOSPITAL')
+  assert.deepEqual(ward.p,[128,0])
+  game.space.get=p=>p[0]===0&&p[1]===0?{garrison:{id:'camp'}}:undefined
+  const local=new FieldMap({game})
+  assert.ok(580/local.scale(958,580)>470)
+  game.garages={[service.station]:{fuel:0}}
+  map.zoom=1.3;map.draw()
+  assert.match(nodes.mapPlace.innerHTML,/Bunker/)
+  assert.match(nodes.mapPlace.innerHTML,/MX field service · A · Pump dry/)
+  nodes.mapPlace.value=ward.key
+  nodes.mapControls.onclick({target:{closest:()=>({dataset:{map:'place'}})}})
+  assert.deepEqual(game.marker,ward.p)
+})
+
+function selectList(nodes,value){
+  nodes.mapGroup.value=value
+  nodes.mapGroup.onchange()
+}
+function choosePlace(nodes,map,name){
+  const place=map.controls.places.find(p=>p.name===name)
+  assert.ok(place,name)
+  nodes.mapPlace.value=place.key
+  nodes.mapPlace.onchange()
+  return place
+}
+
+test('regional Command preview keeps the old trip and survives inspection before a deliberate pin',async t=>{
+  const {map,app,nodes,game}=field(t,true)
+  const site={name:'Glenfield <post>',p:[-21760,-11520],id:'post'}
+  const requests=[]
+  app.world={async ask(op,q){
+    if(op==='field')return []
+    requests.push([op,q.p])
+    return [site]
+  }}
+  map.pin([32,0],'Bakery')
+  map.setRoute({p:[game.p,game.marker],metres:32,seconds:23})
+  const {marker,route,routePlan}=game
+  assert.equal(nodes.mapCommand.hidden,true)
+  selectList(nodes,'military')
+  assert.equal(nodes.mapCommand.hidden,false)
+  await map.controls.act('commands')
+  assert.deepEqual(requests,[['commands',[0,0]]])
+  assert.deepEqual(map.center,site.p)
+  assert.notEqual(map.center,site.p)
+  assert.equal(map.preview.name,'00 · COMMAND · Glenfield <post>')
+  assert.equal(map.preview.key,nodes.mapPlace.value)
+  assert.doesNotMatch(nodes.mapSelection.innerHTML,/<post>/)
+  assert.equal(nodes.mapCommand['aria-busy'],'false')
+  assert.equal(game.marker,marker)
+  assert.equal(game.route,route)
+  assert.equal(game.routePlan,routePlan)
+  map.leave({})
+  app.data=map.returning()
+  map.dispose()
+  const back=app.map=new FieldMap(app)
+  back.bind()
+  assert.equal(back.preview.key,nodes.mapPlace.value)
+  assert.equal(game.marker,marker)
+  back.controls.act('place')
+  assert.deepEqual(game.marker,site.p)
+  assert.equal(game.route,null)
+  assert.equal(requests.length,1)
+})
+
+test('late searches respect pans, pin changes, category switches and closing the map',async t=>{
+  const {map,app,nodes,game}=field(t,true)
+  const jobs=[]
+  app.world={ask:op=>op==='field'?Promise.resolve([]):new Promise(done=>jobs.push(done))}
+  for(const action of ['east','pin','category','close']){
+    selectList(nodes,'military')
+    const pending=map.controls.act('commands')
+    await map.controls.act('commands')
+    assert.equal(jobs.length,1)
+    assert.equal(nodes.mapCommand['aria-busy'],'true')
+    if(action==='category')selectList(nodes,'camp')
+    else if(action==='close')app.panelId='journal'
+    else if(action==='pin')map.pin([65,21],'New target')
+    else map.controls.act(action)
+    const before=map.center.slice(),marker=game.marker
+    jobs.shift()([{id:'mil',name:'Old result',p:[256,128]}])
+    await pending
+    assert.deepEqual(map.center,before)
+    assert.equal(game.marker,marker)
+    assert(!map.preview&&!map.searching)
+    assert(!map.controls.commands)
+  }
+})
+
+test('empty or failed Command scans allow retry without moving the marker',async t=>{
+  const {map,app,nodes,game}=field(t,true)
+  map.pin([5,90],'Return here')
+  const marker=game.marker
+  selectList(nodes,'military')
+  const replies=[[],null,[{name:'Station',id:'c',p:[128,0]}]]
+  app.world={async ask(){const a=replies.shift();if(!a)throw Error('offline');return a}}
+  await map.controls.act('commands')
+  assert.match(nodes.mapSelection.innerHTML,/No Command post within 80 km/)
+  await map.controls.act('commands')
+  assert.match(nodes.mapUpdates.textContent,/Try again/)
+  await map.controls.act('commands')
+  assert.deepEqual(map.preview.p,[128,0])
+  assert.equal(game.marker,marker)
+})
+
+test('previewing a filtered place keeps the itinerary, and map returns restore the right stop and keyboard step',t=>{
+  const {app,game,map,nodes,canvas}=field(t,true)
+  t.mock.timers.enable({apis:['setTimeout']})
+  const html=map.html()
+  assert.match(html,/id="mapGroup" aria-label="Place list"/)
+  assert.match(html,/id="mapPlace" aria-label="Choose a place" aria-describedby="mapSelection"/)
+  assert.match(html,/data-map="preview" aria-label="View selected place"/)
+  let focused=0
+  canvas.focus=()=>focused++
+  game.camYaw=-Math.PI/2
+  game.homePin={where:'Yard <west>',p:[-340,0]}
+  game.objective=()=>({title:'Meet <A>',p:[90,0]})
+  map.pin([230,0],'Library')
+  map.mode='wheelchair'
+  map.setRoute({p:[[0,0],game.marker],metres:230,seconds:170})
+  const {marker,route,routePlan}=game
+  selectList(nodes,'military')
+  t.mock.timers.tick(200)
+  assert.match(nodes.mapSelection.innerHTML,/World atlas.*Nearby.*Military areas.*80 km/)
+  assert.match(nodes.mapUpdates.textContent,/No confirmed posts nearby/)
+  assert.ok(nodes.mapPinPlace.disabled&&nodes.mapPreview.disabled)
+  selectList(nodes,'camp')
+  assert.equal(nodes.mapPlace.value,'')
+  assert.ok(nodes.mapPinPlace.disabled)
+  const home=choosePlace(nodes,map,'Home · Yard <west>')
+  assert.ok(!nodes.mapPreview.disabled)
+  nodes.mapStep.value='100'
+  map.zoom=2
+  map.controls.act('preview')
+  assert.equal(focused,1)
+  assert.deepEqual(map.center,home.p)
+  assert.notEqual(map.center,home.p)
+  assert.equal(map.preview.key,home.key)
+  assert.match(nodes.mapPosition.innerHTML,/Facing west/)
+  assert.match(nodes.mapLegend.innerHTML,/Objective · Meet &lt;A&gt; · 90 m east.*Waypoint.*Route/)
+  assert.match(nodes.mapSelection.innerHTML,/Viewing.*Yard &lt;west&gt;.*340 m west/)
+  t.mock.timers.tick(300)
+  assert.match(nodes.mapUpdates.textContent,/Viewing.*Inspect.*Waypoint unchanged/)
+  assert.equal(game.marker,marker)
+  assert.equal(game.route,route)
+  assert.equal(game.routePlan,routePlan)
+  const focus={key:'Inspect',scroll:[[0,145]]}
+  map.leave(focus)
+  app.panelId='inspect'
+  app.data=map.returning()
+  assert.equal(app.data.mapView.focus,focus)
+  map.dispose()
+  assert.equal(nodes.mapGroup.onchange,null)
+  nodes.mapStep.value='25'
+  nodes.mapPlace.value=''
+  app.panelId='map'
+  const back=app.map=new FieldMap(app)
+  back.bind()
+  assert.equal(nodes.mapStep.value,'100')
+  assert.equal(nodes.mapGroup.value,'camp')
+  assert.equal(nodes.mapPlace.value,home.key)
+  assert.equal(back.preview.key,home.key)
+  assert.equal(back.zoom,2)
+  assert.equal(back.mode,'wheelchair')
+  assert.deepEqual(back.center,home.p)
+  assert.equal(game.route,route)
+  back.controls.act('home')
+  assert.equal(back.preview,null)
+  assert.equal(back.controls.selectedPlace(),undefined)
+  assert.deepEqual(back.center,game.p)
+  back.leave(focus)
+  game.marker=[7,29];game.route=null
+  assert.deepEqual(back.returning(),{fieldMark:true})
+  assert.deepEqual(back.returning({shop:{p:[7,29]}}),{shop:{p:[7,29]}})
+})
+
+test('keyboard and touch can leave a preview, keep an existing route, and clear only the waypoint',t=>{
+  const {map,game,nodes,canvas,step}=field(t,true)
+  t.mock.timers.enable({apis:['setTimeout']})
+  const key=code=>canvas.onkeydown({code,preventDefault(){},stopPropagation(){}})
+  const point=x=>({offsetX:x,offsetY:120,pointerId:4})
+  game.objective=()=>({title:'Relay',p:[0,-30]})
+  game.fieldNotes=[{kind:'Camp',text:'Post "<gate>"',p:[60,30]}]
+  selectList(nodes,'journal')
+  assert.doesNotMatch(nodes.mapPlace.innerHTML,/<gate>/)
+  const place=choosePlace(nodes,map,'Camp · Post "<gate>"')
+  map.controls.act('preview')
+  key('ArrowUp')
+  assert.equal(map.preview,null)
+  assert.equal(map.controls.selectedPlace(),undefined)
+  step()
+  choosePlace(nodes,map,place.name)
+  map.controls.act('preview')
+  canvas.onpointerdown(point(100))
+  canvas.onpointermove(point(120))
+  canvas.onpointerup(point(120))
+  step()
+  assert.equal(map.preview,null)
+  assert.equal(map.controls.selectedPlace(),undefined)
+  assert.equal(game.marker,undefined)
+  choosePlace(nodes,map,place.name)
+  map.controls.act('preview')
+  key('Enter')
+  assert.equal(map.pinName,place.name)
+  assert.deepEqual(game.marker,place.p)
+  map.setRoute({p:[game.p,game.marker],metres:67,seconds:50})
+  const {route,marker}=game
+  map.controls.act('place')
+  map.controls.act('preview')
+  key('Enter')
+  assert.equal(game.marker,marker)
+  assert.equal(game.route,route)
+  assert.match(nodes.mapUpdates.textContent,/Already pinned/)
+  key('Delete')
+  assert.equal(game.marker,null)
+  assert.equal(game.route,null)
+  assert.match(nodes.mapUpdates.textContent,/Waypoint cleared.*Objective · Relay · 30 m north/)
+  assert.match(nodes.mapLegend.innerHTML,/Relay/)
+  assert.doesNotMatch(nodes.mapLegend.innerHTML,/Waypoint/)
+})
+
+test('resuming a detour replans from the current position using the saved profile, including return to start',async t=>{
+  const {app,game,map,nodes}=field(t,true),requests=[]
+  app.world={ask:async(op,q)=>{
+    assert.equal(op,'route')
+    requests.push(q)
+    return {p:[q.a.slice(),q.b.slice()],metres:dist(q.a,q.b),seconds:50}
+  }}
+  game.street='Station Road'
+  map.pin([90,0],'Library')
+  nodes.fieldmode.value='wheelchair'
+  nodes.fieldmode.onchange()
+  await map.navigate(true)
+  const first=game.route
+  game.p=[20,0]
+  map.pin([30,40],'Storage')
+  nodes.fieldmode.value='walk'
+  nodes.fieldmode.onchange()
+  await map.navigate()
+  game.p=[30,40]
+  game.street='Park'
+  map.clearPin()
+  selectList(nodes,'trips')
+  const place=choosePlace(nodes,map,'Library')
+  assert.equal(nodes.mapResume.hidden,false)
+  assert.equal(nodes.mapResume.textContent,'Resume · Step-free')
+  let focus=0
+  document.activeElement=nodes.mapResume
+  nodes.mapPlace.focus=()=>{focus++;document.activeElement=nodes.mapPlace}
+  await map.controls.act('resume')
+  assert.equal(focus,1)
+  assert.equal(nodes.fieldmode.value,'wheelchair')
+  assert.deepEqual(requests.at(-1),{a:[30,40],b:[90,0],mode:'wheelchair',regional:true})
+  assert.deepEqual(game.marker,[90,0])
+  assert.notEqual(game.route,first)
+  assert.equal(game.routePlan.regional,true)
+  assert.match(nodes.mapUpdates.textContent,/Step-free.*Library/)
+  await map.resumeTrip(place.trip)
+  assert.equal(requests.length,3)
+  game.p=[71,-5]
+  map.draw()
+  choosePlace(nodes,map,'Start · Park')
+  await map.controls.act('resume')
+  assert.deepEqual(requests.at(-1),{a:[71,-5],b:[30,40],mode:'wheelchair',regional:true})
+  assert.deepEqual(game.marker,[30,40])
+  app.world.ask=async()=>null
+  choosePlace(nodes,map,'Library')
+  await map.controls.act('resume')
+  assert.equal(game.route,null)
+  map.clearPin()
+  const retry=choosePlace(nodes,map,'Library')
+  assert.equal(retry.trip.mode,'wheelchair')
+  assert.equal(retry.trip.regional,true)
+})
+
+test('a resumed route keeps the arrival floor on failure and rejects an obsolete reply after leaving',async t=>{
+  const {app,game,map,nodes}=field(t,true),requests=[]
+  app.world={ask:(op,q)=>new Promise(resolve=>requests.push({q,resolve}))}
+  game.marker=[20,0]
+  game.resumeRoute={marker:game.marker,mode:'wheelchair',floors:{startLevel:0,endLevel:1},origin:[0,0],cursor:0,regional:false}
+  map.pinName='Deck'
+  map.clearPin()
+  game.p=[40,-10]
+  game.space.publicFloor=()=>({kind:'arcade'})
+  selectList(nodes,'trips')
+  choosePlace(nodes,map,'Deck')
+  const resumed=map.controls.act('resume')
+  assert.equal(nodes.fieldfloor.value,'1')
+  assert.deepEqual(requests[0].q.floors,{startLevel:-1,endLevel:1})
+  requests[0].resolve(null)
+  await resumed
+  assert.equal(game.route,null)
+  assert.equal(game.resumeRoute.floors.endLevel,1)
+  assert.match(nodes.mapUpdates.textContent,/No public route.*Waypoint kept/)
+  const pending=map.navigate()
+  map.leave(null)
+  app.panelId='atlas'
+  app.data=map.returning()
+  assert.equal(app.data.mapView.message,'')
+  map.dispose()
+  app.panelId='map'
+  const back=app.map=new FieldMap(app)
+  back.bind()
+  requests[1].resolve({p:[[30,30],[20,0]],metres:30,seconds:20})
+  await pending
+  assert.equal(game.route,null)
+  assert.equal(back.floorTarget,1)
+  assert.equal(back.mode,'wheelchair')
+  assert.deepEqual(game.marker,[20,0])
+  assert.doesNotMatch(nodes.routestatus.innerHTML,/Calculating/)
 })

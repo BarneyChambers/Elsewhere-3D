@@ -192,13 +192,23 @@ export function lightingPlan(room,grid){
   for(const [i,z] of units.entries()){
     z.bit=1<<i
     const axis=[-z.u[0],-z.u[1]],q=basis(z.door,axis)
-    // Against the inward jamb, or a ceiling pull in the clear part
-    // of the entrance when built-in storage fills that strip of wall.
+    // A built-in wardrobe can cover the inward jamb. Turn the switch
+    // onto the side wall in that case. This return runs from the jamb
+    // to the outside wall in both a private wing and a block of flats.
     const plate={p:q(.926,.121),u:axis,w:.149,d:.058,h:1.194}
     const blocked=room.fittings.some(f=>f.type==='wardrobe'&&f.wing===z.unit)
-    const landing=!blocked&&grid?.approach(plate)
-    z.switch=landing&&unitAt(room,landing)===z?plate:
-      {p:q(.301,.552),u:axis,w:.149,d:.058,h:1.32,pull:true}
+    const usable=f=>{
+      const landing=grid?.approach(f)
+      return landing&&unitAt(room,landing)===z
+    }
+    if(!blocked&&usable(plate))z.switch=plate
+    else{
+      const side={...plate,p:q(.037-z.opening/2,.523),u:normal(z.u)}
+      // Leave the middle of the opening clear even if neither wall
+      // has an approach. Keep the pull on the latch side of the door.
+      z.switch=usable(side)?side:
+        {p:q(z.opening/2-.127,.412),u:axis,w:.149,d:.058,h:1.32,pull:true}
+    }
   }
   room.switch=wallControl(room,grid)
   const out=room.luminaires=[]

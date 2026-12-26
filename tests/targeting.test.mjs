@@ -133,6 +133,40 @@ test('a shoulder ray behind a wall cannot use a latch clear of the player',()=>{
   g.interact()
   assert(!g.prompt&&!g.interaction)
 })
+test('a post between shoulder and target hides both the direct and cycled offers without blocking the other shoulder',()=>{
+  for(const kind of ['bag','raider','collector','partner']){
+    const t=flat(),item={p:[.56,-1.95],y:1.24,id:'stock',name:'Supplies',kind,u:[1,0]}
+    if(kind==='bag'||kind==='raider')t.containers.push(item)
+    const g=world({mode:'explore'},t)
+    if(kind==='collector'){
+      g.structures=[{...item,type:kind,id:'camp/1',litres:1,y:0,h:1.45,d:.54,w:.65,hp:100,created:g.clock}]
+      g.reindex()
+    }
+    if(kind==='partner')g.partner={...item,y:0,health:90}
+    g.aim={p:[.56,1.42],y:1.24,axis:[0,0,-1]}
+    g.updateContext()
+    const command=choiceIntent(g)
+    assert.match(command,/^aim\//)
+    g.space.index(t,[{a:[.36,-.8],b:[1,-.8],r:.05,y:0,h:2.7}])
+    assert.equal(g.interact(false,command),false,kind)
+    assert.equal(g.interactionChoices.length,0)
+    g.aim.p=[-.56,1.42]
+    g.updateContext()
+    assert.ok(offeredChoice(g),kind)
+    if(kind==='collector')assert.equal(g.structures[0].litres,1)
+  }
+})
+test('the selected pin and distance point at the open leaf on the left, even with its frame on the right',()=>{
+  const t=flat(),door=entrance(t,'Shop',[.29,-2.02],1.83)
+  const g=world({mode:'explore'},t)
+  g.space.open.add(door.id)
+  look(g,[0,-2],1.12)
+  const offer=offeredChoice(g)
+  assert.equal(offer.item,door)
+  assert.ok(offer.doorHit.p[0]<-.35&&door.p[0]>0)
+  assert.ok(offer.d<.6)
+  assert.match(choiceCaption(g),/^left · 0\.5 m$/)
+})
 test('two reachable parked cars use the one in view for both E and its boot',()=>{
   const t=flat()
   t.vehicles=[{id:'left',p:[-1.56,-.14],y:0,yaw:0,model:0},{id:'right',p:[1.89,-1.55],y:0,yaw:0,model:1}]
@@ -256,6 +290,25 @@ test('a disappeared or changed offer never redirects Use to the new winner',()=>
   assert.ok(!g.interaction&&g.space.open.has('Front'))
   assert.equal(action(g,keyAction('KeyE',false,offer)),false)
   assert.ok(!g.interaction&&g.space.open.has('Front'))
+})
+test('the selected side offer survives a missing neighbour but releases when its own availability changes',()=>{
+  const t=flat()
+  for(const x of [-.57,.57])t.containers.push({id:'bag'+x,p:[x,-1.34],y:.62,kind:'bag',name:'Holdall'})
+  const g=world({mode:'explore'},t)
+  look(g,[0,-2],.65)
+  assert.ok(cycleChoice(g))
+  const choice=choiceIntent(g),selected=g.prompt.item
+  const other=t.containers.find(f=>f!==selected)
+  g.cache[other.id]={}
+  g.updateContext()
+  assert.equal(choiceIntent(g),choice)
+  delete g.cache[other.id]
+  g.updateContext()
+  assert.equal(choiceIntent(g),choice)
+  g.cache[selected.id]={}
+  assert.equal(g.interact(false,choice),false)
+  assert.ok(!g.pinnedChoice&&!g.interaction)
+  assert.equal(offeredChoice(g).item,other)
 })
 test('dedicated play rechecks the selected ID against live reach and never acts on another object',()=>{
   const client=crowded(),server=crowded()

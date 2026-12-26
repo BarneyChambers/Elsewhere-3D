@@ -560,10 +560,11 @@ test('chains, pearls and lanyards return behind the neck instead of ending in mi
 
 test('an intact high collar covers the chest but an opened sleeve keeps the skin underneath',()=>{
   const {state,traits}=identity(changeBuild(starterDNA('female-mechanic'),'Heavy'))
-  for(const id of ['rolledShirt','dressShirt','raincoat']){
+  for(const id of ['rolledShirt','dressShirt','raincoat','fieldJacket']){
     const base=equip({...state,items:[]},id)
+    const slot=id==='raincoat'?'coat':id==='fieldJacket'?'jacket':'shirt'
     for(const changes of [{},{sleeve:0},{zone:'rightSleeve',condition:{torn:.98}},{zone:'torso',condition:{torn:.98}}]){
-      const item=edit(base,id==='raincoat'?'coat':'shirt',changes)
+      const item=edit(base,slot,changes)
       const geo=outfitMesh(woman.sk,3,item,{female:true,traits})
       const {finish,fabricUV}=geo.attributes
       let low=Infinity
@@ -571,33 +572,69 @@ test('an intact high collar covers the chest but an opened sleeve keeps the skin
         // The fifth skin panel covers the front of the torso.
         if(finish.getX(i)<-.5&&fabricUV.getX(i)>.9)low=Math.min(low,Math.round(fabricUV.getY(i)*1600))
       }
-      const hem=id==='raincoat'?1466:1384
+      const hem=slot==='shirt'?1384:1466
       assert(Object.keys(changes).length?low<=1265:low===hem,id+' '+JSON.stringify(changes)+' '+low)
       geo.dispose()
     }
   }
 })
 
-test('the oilskin facing meets the full neck ring with identical moving edges',async()=>{
-  const {sk}=await rig('fisherman')
-  for(const build of ['Skinny','Heavy'])for(const fine of [false,true]){
-    const {state,traits}=identity(changeBuild(starterDNA('fisherman'),build))
-    // With only a coat over the base layer the skin has two extra
-    // columns per panel. Both cuts must meet the same outer collar.
-    traits[fields.indexOf('Underwear')]=+fine
-    const outfit=fine?equip({...state,items:[]},'raincoat'):state
-    const geo=outfitMesh(sk,2,outfit,{traits,skinned:true})
-    const {position,finish,uv}=geo.attributes
-    const coat=Math.fround((hash('raincoat',state.seed)>>>0)/4294967296)
-    const throat=[],lining=[]
-    for(let i=0;i<position.count;i++){
-      if(uv.getY(i)===coat)lining.push(i)
-      if(finish.getX(i)===-1)throat.push(i)
+for(const [name,id,model] of [['fisherman','raincoat',2],['hiker','fieldJacket',0]]){
+  test(id+' facing and both cuffs meet the full skin rings with identical moving edges',async()=>{
+    const {sk}=await rig(name)
+    for(const build of ['Skinny','Heavy'])for(const fine of [false,true]){
+      const {state,traits}=identity(changeBuild(starterDNA(name),build))
+      // With only a coat over the base layer the skin has two extra
+      // columns per panel. Both cuts must meet the same outer collar.
+      traits[fields.indexOf('Underwear')]=+fine
+      const outfit=fine?equip({...state,items:[]},id):state
+      const geo=outfitMesh(sk,model,outfit,{traits,skinned:true})
+      const {position,finish,uv,skinIndex}=geo.attributes
+      const coat=Math.fround((hash(id,state.seed)>>>0)/4294967296)
+      const throat=[],lining=[],left=[],right=[]
+      for(let i=0;i<position.count;i++){
+        if(uv.getY(i)===coat)lining.push(i)
+        if(finish.getX(i)!==-1)continue
+        const joint=sk.bones[skinIndex.getX(i)].name
+        if(joint==='LeftForeArm')left.push(i)
+        else if(joint==='RightForeArm')right.push(i)
+        else throat.push(i)
+      }
+      const edges=rimEdges(geo,lining)
+      const seam=[...rimEdges(geo,throat)].filter(edge=>edges.has(edge))
+      assert.equal(seam.length,fine?32:28,build)
+      for(const wrist of [left,right]){
+        const join=[...rimEdges(geo,wrist)].filter(edge=>edges.has(edge))
+        assert.equal(join.length,16,build)
+      }
+      geo.dispose()
     }
-    const edges=rimEdges(geo,lining)
-    const seam=[...rimEdges(geo,throat)].filter(edge=>edges.has(edge))
-    assert.equal(seam.length,fine?32:28,build)
-    geo.dispose()
+  })
+}
+
+test('a rolled cuff meets the bare arm or the sleeve beneath it at any roll height',()=>{
+  for(const build of ['Skinny','Heavy'])for(const length of [.39,.62,.84]){
+    const {state,traits}=identity(changeBuild(starterDNA('female-mechanic'),build))
+    const shirt=edit(state,'shirt',{sleeve:length})
+    const key=id=>Math.fround((hash(id,state.seed)>>>0)/4294967296)
+    for(const inner of ['skin','thermal']){
+      const item=inner==='skin'?shirt:equip(shirt,'thermal')
+      const geo=outfitMesh(woman.sk,3,item,{female:true,traits,skinned:true})
+      const {position,uv}=geo.attributes
+      const outerKey=key('rolledShirt'),innerKey=key(inner)
+      for(const side of [-1,1]){
+        const sleeve=[],lining=[]
+        for(let i=0;i<position.count;i++){
+          if(position.getX(i)*side<=0)continue
+          if(uv.getY(i)===outerKey)sleeve.push(i)
+          if(uv.getY(i)===innerKey)lining.push(i)
+        }
+        const edges=rimEdges(geo,sleeve)
+        const join=[...rimEdges(geo,lining)].filter(edge=>edges.has(edge))
+        assert.equal(join.length,16,[build,length,inner,side].join('/'))
+      }
+      geo.dispose()
+    }
   }
 })
 

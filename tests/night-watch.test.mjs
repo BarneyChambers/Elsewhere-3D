@@ -6,6 +6,7 @@ import {RUN_SPEED} from '../src/pace.js'
 import {infected} from '../src/horde.js'
 import {dist,heading,sub} from '../src/geo.js'
 import {world,advance,flat} from './fixture.mjs'
+import {validateSurvivor} from '../src/survivor-save.js'
 
 test('night starts at the visible horizon for each seed, season and hemisphere',()=>{
   for(const seedInt of [0,1234567,4294967295])for(const day of [0,24,66,143,700]){
@@ -107,6 +108,48 @@ test('the same attacker actually strikes more often at night without skipping th
     swings.push(hits.length)
   }
   assert(swings[1]>=2*swings[0]&&swings[1]<=3*swings[0],swings.join(' vs '))
+})
+
+test('a night sprint costs distance, survives a save and recovers only after slowing down',()=>{
+  const finishes=[]
+  for(const hz of [20,30,60,120]){
+    const {g}=actor(1200,[0,0])
+    let z
+    for(let i=0;i<128&&(!z||!nightRunner(z));i++)z=infected('pacesetter/'+i,[30,18],g.seedInt)
+    assert.ok(nightRunner(z))
+    Object.assign(z,{sight:0,see:true,yaw:0,alert:11,memory:[30,6],memoryY:0})
+    g.enemies=[z];g.horde.cooldown=99
+    g.integrate(flat(0,-1));g.integrate(flat(0,-2))
+    const top=pursuitLimit(z,true)
+    let saved=false,previous=top
+    for(let i=0;i<30*hz;i++){
+      g.p=[30,z.p[1]-12]
+      const from=z.p
+      run(g,1/hz,hz)
+      const next=pursuitLimit(z,true)
+      assert.ok(next<=previous&&next>=z.pursuit)
+      assert.ok(dist(from,z.p)<=previous/hz+1e-7)
+      if(z.runMetres<80)assert.equal(next,top)
+      if(!saved&&z.runMetres>106){
+        const s=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+        const copy=world({saved:s}).enemies[0]
+        assert.equal(next,pursuitLimit(copy,true))
+        assert.ok(next<top&&next>z.pursuit)
+        for(const bad of [-1,141,NaN]){
+          assert.throws(()=>validateSurvivor({...s,enemies:[{...s.enemies[0],runMetres:bad}]}),/infected|saved values/)
+        }
+        saved=true
+      }
+      previous=next
+    }
+    assert.ok(saved&&z.runMetres===140&&previous===z.pursuit)
+    finishes.push(z.p[1])
+    Object.assign(z,{alert:0,see:false,dormant:true,sight:50,speed:0})
+    run(g,16,hz)
+    assert.ok(!z.runMetres)
+    assert.equal(pursuitLimit(z,true),top)
+  }
+  assert.ok(Math.max(...finishes)-Math.min(...finishes)<.06)
 })
 
 test('only the swift minority can catch a healthy sprint at night, with the original gait restored at dawn',()=>{

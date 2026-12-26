@@ -48,6 +48,50 @@ export function bankDepthAt(band,minutes=0){
 }
 
 const surfaces={water:5,bare_rock:6,sand:7,snow:8,mud:9,wetland:18,gravel:27}
+function bankBand(s){
+  if(s?.inundation!=null)return (riverStage(s.code)?floodBase:tideBase)+Math.round(100*s.inundation)
+  return s?.water?2:1
+}
+
+// A metre cell can still be several hundred pixels across on foot. At
+// each corner count the other three samples belonging to a different
+// bank. Adjacent cells then reconstruct the same soft shoreline, without
+// filtering material IDs or sampling the texture again. One extra row of
+// survey points beyond each boundary keeps the corners shared by sectors.
+const stride=SIZE+2,margin=new Uint8Array(stride*stride)
+function outline(site,x0,z0,bands,ink){
+  for(let z=0,i=0;z<SIZE;z++)for(let x=0;x<SIZE;x++)margin[(z+1)*stride+x+1]=bands[i++]||1
+  const at=(x,z)=>bankBand(sampleWaterscape(site,x0+x+.5,z0+z+.5))
+  for(let i=0;i<stride;i++){
+    margin[i]=at(i-1,-1)
+    margin[i+stride*(SIZE+1)]=at(i-1,SIZE)
+    if(i>0&&i<=SIZE){
+      margin[i*stride]=at(-1,i-1)
+      margin[i*stride+SIZE+1]=at(SIZE,i-1)
+    }
+  }
+  for(let z=0,i=0;z<SIZE;z++)for(let x=0;x<SIZE;x++,i++){
+    const a=bands[i]
+    if(!a)continue
+    const k=(z+1)*stride+x+1
+    const l=+(margin[k-1]!==a),r=+(margin[k+1]!==a),t=+(margin[k-stride]!==a),b=+(margin[k+stride]!==a)
+    const nw=l+t+(margin[k-stride-1]!==a),ne=r+t+(margin[k-stride+1]!==a)
+    const sw=l+b+(margin[k+stride-1]!==a),se=r+b+(margin[k+stride+1]!==a)
+    const corners=nw|(ne<<2)|(sw<<4)|(se<<6)
+    if(!corners)continue
+    // A temporary margin dries out. Its outer edge must not retain
+    // patches of blue once the water retreats.
+    const open=a===2||margin[k-1]===2||margin[k+1]===2||margin[k-stride]===2||margin[k+stride]===2||
+      margin[k-stride-1]===2||margin[k-stride+1]===2||margin[k+stride-1]===2||margin[k+stride+1]===2
+    // Green stays above the grass cutoff. Blue 124..127 provides the
+    // last corner bit and margin type, clear of meadow and cliff codes.
+    // On exposed soil subcells 3 and 4 both mean full coverage.
+    const j=i*4
+    if(a!==2)ink[j]--
+    ink[j+1]=128+(corners&127)
+    ink[j+2]=(open?126:124)+(corners>>7)
+  }
+}
 export function surveyBanks(tile){
   const site=tile.waterscapes.find(s=>hits(s.box,tile.box))
   if(!site)return
@@ -59,23 +103,25 @@ export function surveyBanks(tile){
     const s=sampleWaterscape(site,x0+x+.5,z0+z+.5)
     if(!s)continue
     touched=true
-    let band=s.water?2:1
-    if(s.inundation!=null){
-      band=(riverStage(s.code)?floodBase:tideBase)+Math.round(100*s.inundation)
-      stages.add(band)
-    }
+    const band=bankBand(s)
+    if(band>2)stages.add(band)
     bands[i]=band
     if(band===2&&s.depth>0){
       waterColumns??=new Uint16Array(bands.length)
       waterColumns[i]=packColumn(s)
     }
     const k=i*4
-    ink[k]=(surfaces[s.cover]??1)*8+4
+    // A bank triangle can end at three anchored vertices. Keep the
+    // water kind in the unused subcell bits even when all depths are zero.
+    const kind=waterColumns?.[i]>>>14
+    const sheltered=kind===1&&s.code!=='fjord'
+    ink[k]=(surfaces[s.cover]??1)*8+(band===2?sheltered?5:kind:4)
     ink[k+1]=s.cover==='mud'?170:195
     ink[k+2]=128
     ink[k+3]=band>2?band:s.water?211+Math.round(43*clamp(Math.log1p(s.depth)/4)):255
   }
   if(touched){
+    outline(site,x0,z0,bands,ink)
     const waterCurrent=waterColumns&&currentGrid(site,x0,z0)
     return {bands,ink,waterColumns,waterCurrent,stages:[...stages].sort((a,b)=>a-b)}
   }

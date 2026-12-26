@@ -4,6 +4,8 @@ import {restoreState,applyState} from './shared-state.js'
 import {controls} from './server-actions.js'
 import {applyFrame} from './server-frame.js'
 import {confirmLift} from './itinerary.js'
+import {confirmedWait} from './reunion.js'
+import {receiptAck} from './forecourt/channel.js'
 import {attachShooting} from './shot-network.js'
 import {pose,PeerMotion} from './peer-motion.js'
 import {unpackPeer} from './peer-wire.js'
@@ -146,9 +148,11 @@ export class CoopSession{
         try{
           this.monitor.receive(m,now,this.replica)
           this.replica.ack=m.seq;this.replica.held=m.held
+          if(this.replica.partsWait)receiptAck(this.replica.partsWait,m)
           if(applyFrame(this.game,m.data,this.replica)){
             this.peers(m,now)
             confirmLift(this.game,m.data)
+            if(confirmedWait(this.replica,m))this.refresh?.('crewWait')
           }
         }
         catch{return this.finish('Could not apply the server update. Reopen the world.')}
@@ -248,7 +252,11 @@ export class CoopSession{
   }
   input(input,paused,now){
     if(!this.dedicated||!this.game||!this.simReady||!ready(this.ws)||this.suspended)return
-    const edge=!paused&&(input.tap||input.shove||input.jump&&!this.game.driving&&!this.game.helm)
+    // A short mounted click can begin and end between two 25 Hz packets.
+    // Flush both changes, then keep a held burst on the usual cadence.
+    const triggers=paused?0:(input.mountFire?1:0)+(input.mountHeavy?2:0)
+    const edge=triggers!==(this.triggers||0)||!paused&&(input.mountLoad||input.mountCycle||
+      input.tap||input.shove||input.jump&&!this.game.driving&&!this.game.helm)
     if(!edge&&paused===this.paused&&now<this.nextControl)return
     if(this.ws.bufferedAmount>maxQueue&&!edge)return
     if(this.ws.bufferedAmount>262144)return this.ws.close(4000,'Input queue congested')
@@ -256,6 +264,7 @@ export class CoopSession{
     this.controlSeq=++this.seq
     this.monitor.inputs++
     this.sendPacket({type:'controls',seq:this.controlSeq,data})
+    this.triggers=triggers
     this.paused=paused
     this.nextControl=now+(paused?400:1000/25)
   }
@@ -284,6 +293,7 @@ export class CoopSession{
     if(validDNA(this.profile?.dna))g.dna=this.profile.dna
     if(this.dedicated){
       g.serverReplica=true
+      g.roadSeat=this.role
       g.traffic.active=false
       if(!this.personal&&this.shared)applyState(g,this.shared)
       return
@@ -294,6 +304,7 @@ export class CoopSession{
     if(this.dedicated){
       if(!this.simReady)return
       this.nextControl=0
+      this.triggers=0
       this.controlSeq=0
       this.remotes.clear()
       this.monitor.pending.clear()

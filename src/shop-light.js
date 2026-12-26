@@ -16,6 +16,16 @@ float fasciaBeam(inout vec3 v,vec4 fixture){
  float x=dot(v.xz,side);
  float front=-dot(v.xz,fixture.xy);
  float down=v.y;
+ if(fixture.z==.0){
+   // The post beside a front door carries one lantern. The cap keeps
+   // light off the upstairs windows and the wall clips the rear half.
+   float forward=smoothstep(-.339,-.249,front);
+   float hood=smoothstep(-.32,.15,down);
+   float height=max(.0,down);
+   vec2 offset=vec2(x,front-.21*height)/(.847+.99*height);
+   float pool=1./(1.+dot(offset,offset));
+   return forward*hood*pool*pool/(1.+.136*height*height);
+ }
  v.xz-=side*(sign(x)*fixture.z);
  float surface=smoothstep(-.655,-.569,front)*smoothstep(-.05,.12,down);
  float width=.706+max(0.,down)*.844;
@@ -39,6 +49,9 @@ export const fasciaSpill=`
          vec3 dir=v*inversesqrt(max(.001,dot(v,v)));
          float incidence=.52+.48*max(0.,dot(n,dir));
          col+=albedo*lamp*(1.71*incidence*beam*fall);
+         #ifdef SURVIVOR_FACE
+           col+=lamp*(1.71*beam*fall*localSheen(n,reflected,dir,ray,coat));
+         #endif
          #ifdef TERRAIN
            if(beam>.001&&reflectivity>.01&&reflected.y>.0&&wet>.02){
              // Project both shades into the reflected ray, even at a
@@ -55,6 +68,7 @@ export const fasciaSpill=`
              vec2 dy=.76*(along*reflected.y-source.y*length(reflected.xz));
              vec2 streak=max(vec2(0.),1.-.46*dy*dy)/(1.+dx*dx);
              float glint=dot(streak,streak)*smoothstep(.22,.73,film);
+             if(lampBounds[j].z==.0)glint*=.5;
              float coating=wet*smoothstep(.01,.115,reflectivity)*smoothstep(.002,.039,beam);
              col+=lamp*(glint*coating*fall*1.31);
            }

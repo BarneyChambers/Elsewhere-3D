@@ -1,3 +1,4 @@
+import {garrisonGroup} from './military-roster.js'
 import {add,area,boxMid,centroid,contains,dir,dist2,heading,normal,random,hash,sub,tileAt} from './geo.js'
 import {domestic} from './plots.js'
 
@@ -43,6 +44,7 @@ export function streetPopulation(tile){
 // Choose a gathering place from the actual source features. A large shop,
 // terminal or station draws a denser crowd than an ordinary residential street.
 export function gathering(d){
+  if(d.garrison)return garrisonGroup(d)
   let score=0,site
   for(const f of d.features){
     if(f.kind!=='point'||tileAt(f.p[0])!==d.key)continue
@@ -62,9 +64,8 @@ export function gathering(d){
   if(score){
     if(rng()>.18+score*.087)return null
   }else{
-    // Military facilities in the atlas consist of a single polygon with
-    // no doors or access roads. Sample the clipped area on the owning
-    // sector only. Keep point-based gatherings and their RNG unchanged.
+    // A patrol can still form in the open land between installations.
+    // Sample the clipped area once, on its owning sector.
     const chance=rng()
     for(const f of d.features){
       if(f.kind!=='area'||!f.id)continue

@@ -1,10 +1,14 @@
 import {panel as M} from './infected-form.js'
+import {garments} from './wardrobe/catalogue.js'
 
 // Pattern coordinates live in the rest mesh. Landmarks on the sleeve,
 // head and torso follow their own topology, even during a fall. Colour
 // comes from the job palette and a per-actor wash, never from old UVs.
 export const weave=patterns=>`
 uniform float facialHair;
+#ifndef DISTANT
+uniform sampler2D dermis;
+#endif
 vec3 fabricColor(float value){
   uint rgb=uint(value);
   return vec3(float(rgb>>16u),float((rgb>>8u)&255u),float(rgb&255u))*(1./255.);
@@ -16,12 +20,14 @@ float welt(float distanceToLine,float width){
   return 1.-smoothstep(.61*width,1.29*width,abs(distanceToLine));
 }
 vec3 fleshTone(){
+  if(vc.r>0.)return vc;
   float tone=fract(31.743*identity);
   return mix(vec3(.439,.321,.239),vec3(.759,.633,.522),.16+.78*tone);
 }
 vec3 agedSkin(vec3 skin,vec2 p,float front,float cloud,float pore){
   if(cutPanel==${M.hair}){
     vec3 hair=mix(vec3(.082,.062,.045),vec3(.209,.153,.093),fract(identity*61.87));
+    if(vc.r>0.)hair=vc;
     #ifndef DISTANT
       float grain=noise2(vec2((abs(p.x)+.394*p.y+.079*cloud)*49.,p.y*8.7));
       hair*=.63+.671*grain;
@@ -29,45 +35,50 @@ vec3 agedSkin(vec3 skin,vec2 p,float front,float cloud,float pore){
     return hair*(.647+.431*cloud+.258*pore);
   }
   if(cutPanel==${M.line}){
-    if(p.y>-.16)return skin*vec3(.457,.423,.396);
+    if(p.y>-.16)return skin*vec3(.411,.335,.303);
     if(p.y>-.51)return skin*vec3(.448,.337,.289);
     float rim=welt(abs(p.x)-.269,.087)+welt(p.y+.582,.068);
     float gum=welt(p.y+.861,.067)*welt(p.x,.194);
     return mix(vec3(.083,.047,.044),vec3(.186,.111,.091),sat(.51*rim+.486*gum));
   }
-  if(cutPanel==${M.tooth})return vec3(.549,.459,.332);
+  if(cutPanel==${M.tooth}){
+    float edge=smoothstep(.29,.49,abs(fract(p.x*14.66+.46)-.5));
+    return vec3(.613,.528,.416)*(.942-.26*edge+.109*pore);
+  }
   if(cutPanel==${M.eye}||cutPanel==${M.iris}){
     float dome=smudge(vec2(abs(p.x),p.y),vec2(.334,.007),vec2(.167,.071));
-    vec3 sclera=cutPanel==${M.iris}?vec3(.368,.352,.282):vec3(.457,.417,.346);
-    return mix(vec3(.182,.134,.114),sclera,.27+.721*dome);
+    vec3 sclera=cutPanel==${M.iris}?vec3(.32,.379,.36):vec3(.483,.48,.436);
+    return mix(vec3(.159,.128,.107),sclera,.24+.739*dome);
   }
   if(cutPanel==${M.lip})return skin*vec3(.629,.477,.452);
   vec2 side=vec2(abs(p.x),p.y);
   vec2 orbit=(side-vec2(.336,.018))/vec2(.289,.192);
   float bruising=1.-smoothstep(.113,1.774,length(orbit)+.138*pore-.07);
   float hollow=smudge(side,vec2(.532,-.4),vec2(.223,.352));
-  skin*=1.-front*(.472*bruising+.246*hollow);
-  #ifndef DISTANT
-    float bag=welt(length((orbit+vec2(-.1,.04))*vec2(1.02,.881))-1.,.089)*step(orbit.y,-.14);
-    float furrow=welt((side.x-.089)+.071*p.y+.024*sin(p.y*9.)+.019*(cloud-.515),.019)*welt(p.y-.185,.136);
-    float fold=abs(p.x)+p.y*.297-.097;
-    float smile=welt(fold,.037)*welt(p.y+.61,.221);
-    float wrinkle=welt((p.y-.389)+p.x*p.x*.236+.011*sin(24.*p.x)+.023*pore,.014)*welt(p.x,.392);
-    float lift=(fract(identity*12.547)-.47)*p.x*.143;
-    float arch=p.y-.189+.224*(side.x-.226)-lift+.033*(pore-.482);
-    float eyebrow=welt(arch,.049+.023*cloud)*welt(side.x-.338,.237);
-    float tense=welt(arch-.091,.027)*welt(side.x-.243,.207);
-    skin*=1.-front*(.159*bag+.237*furrow+.243*smile+.129*wrinkle+.11*tense);
-    skin=mix(skin,vec3(.136,.09,.064),front*(.516+.381*pore)*eyebrow);
-    float blush=smudge(side,vec2(.109,-.363),vec2(.224,.16));
-    skin*=1.-front*.146*blush;
-    skin.g*=1.-.063*blush;
+  #ifdef DISTANT
+    skin*=1.-front*(.472*bruising+.246*hollow);
+  #else
+    // Sample the same skin as a fitted face. The proxy has its own
+    // teeth and moving lower jaw, so stop short of the printed mouth.
+    bool female=facialHair<.5;
+    float u=p.x*541.;
+    float v=(female?254.:232.)-p.y*(p.y<0.?612.:525.);
+    if(v<84.)v=84.*exp((v-84.)/111.);
+    float lip=(1.-smoothstep(127.,187.,abs(u)))*smoothstep(529.,580.,v);
+    float mask=front*(1.-smoothstep(274.,360.,abs(u)))*(1.-lip);
+    mask*=smoothstep(6.,65.,v)*(1.-smoothstep(735.,829.,v));
+    vec2 atlas=vec2((female?450.:1342.)+u,887.+clamp(v,2.,885.))/1774.;
+    vec3 sampleFace=texture2D(dermis,atlas).rgb;
+    sampleFace*=mix(vec3(1.),skin/vec3(.637,.537,.449),.86);
     float fleck=noise2(vec2(p.x,p.y+rest.z*5.)*71.+identity*31.);
-    skin*=.679+.317*cloud+.173*pore+.156*fleck;
-    skin.g*=1.-.169*smoothstep(.341,.931,pore*cloud)*front;
-    float textureAge=smoothstep(.271,.896,fract(identity*17.2));
-    float cracks=welt(p.y+.111*cos(6.*p.x+identity)+.012*pore,.011)*.084;
-    skin*=1.-(cracks+.109*step(.784,fleck))*textureAge;
+    skin*=.766+.269*cloud+.169*pore+.096*fleck;
+    skin*=1.-front*(.41*bruising+.19*hollow);
+    skin=mix(skin,sampleFace*(.831+.078*pore),mask);
+    // Roll the corners of the lip into the cheek. This relief follows
+    // the two moving rows of teeth instead of exposing a flat cutout.
+    float fold=smudge(side,vec2(.243,-.666),vec2(.143,.207));
+    float lipShade=smudge(side,vec2(.0,-.746),vec2(.373,.262));
+    skin*=1.-front*(.33*fold+.45*lipShade);
     float chin=smoothstep(.61,.98,-p.y+p.x*p.x*.49);
     float growth=fract(identity*79.213);
     float stubble=(.134+.148*growth)*chin*(.569+.495*fleck+.202*pore);
@@ -85,7 +96,7 @@ vec3 agedSkin(vec3 skin,vec2 p,float front,float cloud,float pore){
     float edged=welt(abs(x)-.267,.089)*welt(p.y+.826,.318);
     float bead=smudge(vec2(x,p.y),vec2(-.581,-.237),vec2(.056,.083));
     float blood=max(max(wetMask,bead),edged*.689)*(.193+.424*pore+.518*cloud+.249*fleck);
-    skin=mix(skin,vec3(.249,.092,.06)*(.657+.721*cloud),sat(blood)*bloodOn*front);
+    skin=mix(skin,vec3(.249,.092,.06)*(.657+.721*cloud),sat(.69*blood)*bloodOn*front);
   #endif
   return skin;
 }
@@ -98,14 +109,18 @@ vec3 throat(vec3 skin,vec2 p,float front,float cloud,float pore){
   float valley=welt(u-.138-.166*(y-1.),.043);
   float fall=welt(y-1.169,.049)*welt(u,.114);
   skin*=.672+.267*cloud+.174*pore+front*(.148*fibre-.104*valley-.082*fall);
-  float x=p.x-.107-.137*(y-1.)+.174*(cloud-.5)+.063*(pore-.5);
+  float tilt=fract(identity*9.33)-.5;
+  float x=p.x-.107-.37*tilt-(.137+.21*tilt)*(y-1.)+.174*(cloud-.5)+.063*(pore-.5);
   float mark=welt(x,.035+.041*cloud)*(.156+.729*cloud+.336*pore);
   mark=max(mark,.734*welt(x+.209,.059)*welt(y-.924,.273)*pore);
-  return mix(skin,vec3(.23,.081,.054)*(.661+.686*cloud),bloodOn*front*sat(mark));
+  float trace=smoothstep(.24,.91,fract(identity*11.7))*smoothstep(.27,.67,cloud);
+  return mix(skin,vec3(.23,.081,.054)*(.661+.686*cloud),bloodOn*front*trace*sat(mark));
 }
 vec3 uniformDye(){
-  vec4 dye=uniformRow>0?texelFetch(wardrobe,ivec2(0,uniformRow),0):vec4(8939349.,4738126.,10258301.,0.);
-  int flags=int(dye.w);
+  int row=uniformRow&1023;
+  vec4 dye=row>0?texelFetch(wardrobe,ivec2(0,row),0):vec4(8939349.,4738126.,10258301.,0.);
+  int shoes=(uniformRow>>23)&7;
+  int flags=int(dye.w)|((uniformRow>>10)&~(7<<13));
   ${patterns.map((name,i)=>'bool wear_'+name+'=(flags&'+(1<<i)+')!=0;').join('\n  ')}
   vec3 top=fabricColor(dye.x),pants=fabricColor(dye.y),trim=fabricColor(dye.z);
   vec3 ink=vec3(.139,.124,.113),milk=vec3(.719,.685,.59),brass=vec3(.673,.531,.302);
@@ -116,8 +131,8 @@ vec3 uniformDye(){
   bool shirt=cutPanel==${M.tunic};
   bool apron=cutPanel==${M.apron};
   bool neck=cutPanel==${M.neck};
-  int motif=shirt&&uniformRow>0?int(texelFetch(wardrobe,ivec2(textureSize(wardrobe,0).x-2,uniformRow),0).w):0;
-  bool openCoat=outerwear.x<.5&&!wear_bib&&!wear_buttons&&!wear_reflect&&motif!=1&&motif!=4;
+  int motif=shirt&&row>0?int(texelFetch(wardrobe,ivec2(textureSize(wardrobe,0).x-2,row),0).w):0;
+  bool openCoat=(outerwear.x<.5||shoes!=0)&&!wear_bib&&!wear_buttons&&!wear_reflect&&motif!=1&&motif!=4;
   float shade=cutInfo.x;
   float weather=fract(identity*11.257);
   float cloud=.54,pore=.48;
@@ -133,6 +148,24 @@ vec3 uniformDye(){
     tissue*=.857+.251*pore+.081*welt(y-.739,.067);
     return mix(tissue,tissue*vec3(.704,.533,.477),hollow)*shade;
   }
+  if(shoes!=0&&cutPanel>=${M.leg}&&cutPanel<=${M.lace}){
+    // The summer cut has socks and open shoes. Avoid painting trouser
+    // seams down a bare leg or switching from bright boots at promotion.
+    vec3 sock=vec3(.66,.646,.613)*(.806+.198*cloud+.194*pore);
+    if(cutPanel==${M.leg}){
+      if(wear_shorts&&y>.409){
+        if(y>.731)return sock*(1.-.332*welt(y-.755,.01))*shade;
+        return skin*(.715+.31*cloud+.162*pore-.191*welt(y-.424,.022))*shade;
+      }
+    }else{
+      vec3 shoe=vec3(1.,.982,.956)*(.093+.112*float(shoes));
+      if(wear_shorts){
+        if(y>.354&&cutPanel!=${M.lace}&&abs(y-.656)>.146)return sock*shade;
+      }else if(cutPanel==${M.sole})shoe=wear_trainers?milk*.82:ink;
+      if(cutPanel==${M.lace}||cutPanel==${M.welt})shoe*=.692;
+      return shoe*shade*(.821+.16*cloud+.214*pore);
+    }
+  }
   if(cutPanel==${M.placket}){
     vec3 hem=mix(top,milk,.068);
     hem*=1.-.34*welt(x-.108,.14)-.172*welt(x-.79,.061);
@@ -140,6 +173,7 @@ vec3 uniformDye(){
   }
   if(cutPanel==${M.harness}||cutPanel==${M.sling}){
     vec3 leather=cutPanel==${M.sling}?vec3(.314,.194,.117):vec3(.196,.175,.137);
+    if(shoes!=0&&outerwear.x>=0.)leather=mix(wear_short?trim:top,ink,.46);
     leather*=1.-.312*welt(u-.915,.083);
     #ifndef DISTANT
       leather*=.846+.227*cloud+.162*pore;
@@ -295,7 +329,9 @@ vec3 uniformDye(){
     }
   }else if(cutPanel==${M.coat}){
     cloth=top*(1.-.39*welt(y-.957,.017)-.221*welt(u-.926,.033));
-    if(front>.5){
+    if(shoes!=0&&wear_tunic){
+      cloth*=1.-.139*smoothstep(.72,.767,y)-.161*welt(y-.724,.019);
+    }else if(front>.5){
       float gap=.096*y*y;
       cloth*=1.-.392*welt(u-gap-.027,.019);
       if(u>.273&&u<.673&&y>.104&&y<.527)
@@ -351,7 +387,7 @@ vec3 uniformDye(){
   else if(cutPanel==${M.sole})cloth=wear_trainers?milk:ink*.786;
   else if(cutPanel==${M.welt})cloth=mix(ink,trim,.243);
   else if(cutPanel==${M.lace})cloth=mix(ink,milk,.423);
-  else if(hand)cloth=mix(trim,ink,.392);
+  else if(hand)cloth=mix(shoes!=0&&!wear_short?top:trim,ink,.392);
   else if(cutPanel==${M.lining})cloth=mix(top,ink,.816);
   else if(cutPanel==${M.lapel}){
     cloth=mix(top,milk,.173);
@@ -360,6 +396,8 @@ vec3 uniformDye(){
   }else if(cutPanel==${M.collar})cloth=mix(top,milk,.071);
   if(outerwear.x>.5){
     vec3 shell=outerwear.x>2.5?vec3(.534,.289,.207):gearCoat?vec3(.217,.308,.317):vec3(.342,.254,.171);
+    if(shoes!=0)shell=fabricColor(outerwear.x>2.5?${garments.fieldJacket.color}.:
+      gearCoat?${garments.parka.color}.:${garments.vest.color}.);
     if(shirt){
       shell*=1.-.248*welt(fract(y*8.)-.5,.048);
       if(front>.5&&u<.023)shell=mix(brass,ink,.386);

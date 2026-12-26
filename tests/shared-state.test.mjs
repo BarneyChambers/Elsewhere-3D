@@ -9,7 +9,7 @@ import {SharedState,applyState,restoreState,validateGroup} from '../src/shared-s
 import {checkpoint} from '../src/coop-save.js'
 import {openWorldStore} from '../tools/world-store.mjs'
 import {dedicatedWelcome} from '../tools/rooms.mjs'
-import {flat,advance,input} from './fixture.mjs'
+import {flat,advance,input,aimAt} from './fixture.mjs'
 import {choiceKey} from '../src/interaction-choice.js'
 import {useDoor} from '../src/interaction.js'
 import {workshopTrailer} from '../src/tow.js'
@@ -17,6 +17,7 @@ import {add,dist2,normal} from '../src/geo.js'
 import {orderCode,buildOrder} from '../src/coach/catalogue.js'
 import {coachPlan} from '../src/coach/plan.js'
 import {spawnCar} from '../src/exploration-cars.js'
+import {militaryVehicle} from '../src/military-vehicles.js'
 import {breakWindow} from '../src/windows.js'
 import {patchWindow} from '../src/window-repair.js'
 import {advanceShelter,shelterAction} from '../src/shelter-care.js'
@@ -158,6 +159,34 @@ test('sight selections stay with each survivor through both multiplayer checkpoi
   }
 })
 
+test('a second seat can pack and set down a spent ring without restoring fuel for the first seat',()=>{
+  const {state,a,b}=pair()
+  const original={...b.bag}
+  assert(a.give('fire'))
+  assert(b.give('wood'))
+  assert(a.use('fire'))
+  state.sync()
+  const spent=b.structures[0]
+  assert.equal(b.useBuild(spent,true),false)
+  spent.until=Math.min(a.clock,b.clock)
+  assert(b.useBuild(spent,true))
+  assert.equal(a.useBuild(spent,true),false)
+  assert.deepEqual(b.bag,{...original,coldFire:1,wood:(original.wood||0)+1})
+  state.sync()
+  const {personal,shared}=wire(state.checkpoint('guest'))
+  const guest=player(new SharedState(config,shared),'guest',restoreState(config,personal,shared))
+  assert.deepEqual(guest.bag,b.bag)
+  assert(b.use('coldFire'))
+  state.sync()
+  assert.equal(a.atFire,false)
+  assert.equal(b.atFire,false)
+  b.useBuild(b.structures[0])
+  state.sync()
+  assert.equal(a.atFire,true)
+  assert.equal(b.atFire,true)
+  assert.deepEqual(b.bag,original)
+})
+
 test('camp structures, stash stock, dropped supplies and collision changes are shared immediately',()=>{
   const {state,a,b}=pair()
   assert.equal(b.drops.filter(d=>d.id==='drop/camp-kit').length,1)
@@ -243,6 +272,99 @@ test('the passenger seat has one winner across three players and can be reclaime
   assert.equal(a.passengerOf('coupe'),'guest2')
   state.unbind('host')
   assert.equal(c.passenger,null)
+})
+
+test('a carrier driven beyond the stream leaves no parked duplicate in its original hangar',()=>{
+  const {state,a,b}=pair(),client=player(null,'guest'),tx={},rx={}
+  const d=flat(1,0),home=[128,0]
+  const {id}=militaryVehicle(d,home,0,[0,-1],'carrier')
+  a.integrate(structuredClone(d))
+  const v=a.vehicles[id]
+  a.integrate(flat(4,0))
+  a.p=[130.3,0];a.y=0
+  a.drive(v)
+  advance(a,2)
+  assert.equal(a.driving,id)
+  a.p=v.p=[512,0]
+  // The observer arrives under the original bay in the command basement.
+  for(const g of [b,client]){
+    g.p=home.slice();g.y=-40
+    g.integrate(structuredClone(d))
+  }
+  state.sync()
+  assert(client.space.decks.has(id))
+  assert(applyFrame(client,wire(makeFrame(b,tx)),rx))
+  for(const g of [b,client]){
+    assert(!g.space.decks.has(id))
+    assert.deepEqual(g.vehicles[id].p,v.p)
+    assert.equal(g.driverOf(id),'host')
+    g.integrate(flat(4,0));g.p=[515,0];g.y=0
+  }
+  state.sync()
+  assert(applyFrame(client,wire(makeFrame(b,tx)),rx))
+  const deck=client.space.decks.get(id)
+  assert.equal(deck.w,b.space.decks.get(id).w)
+  assert.equal(deck.d,b.space.decks.get(id).d)
+  assert.equal(client.vehicles[id].military,'carrier')
+  state.unbind('host');state.sync()
+  assert(applyFrame(client,wire(makeFrame(b,tx)),rx))
+  assert(!client.driverOf(id))
+  const {personal,shared}=wire(state.checkpointGroup())
+  validateGroup(config,personal,shared)
+  assert.equal(shared.vehicles[id].owner,d.key)
+  assert.deepEqual(shared.vehicles[id].p,v.p)
+})
+
+test('Kestrel takeoff frees the pad for everyone and stale seat choices cannot steal the aircraft',()=>{
+  const {state,a,b}=pair(),client=player(null,'guest'),tx={},rx={}
+  const id='kestrel/1:0/01',pad=[128,0]
+  for(const g of [a,b,client]){
+    const d=flat(1,0)
+    d.planes=[{id,type:'kestrel',paint:0,p:pad.slice(),u:[0,-1],yaw:0}]
+    g.integrate(d)
+    g.p=[131,0];g.y=0
+    aimAt(g,pad,1.62)
+    assert.equal(g.prompt?.action,'pilot')
+    assert(g.space.solid(pad,0,.32,1.7))
+  }
+  const expected='pick/'+choiceKey(b.prompt)
+  a.interact()
+  state.sync()
+  assert.equal(a.pilot.id,id)
+  assert.equal(b.interact(false,expected),false)
+  assert(!b.pilot)
+  const frame=wire(makeFrame(b,tx))
+  assert.deepEqual(frame.transport.pilots,{[id]:'host'})
+  for(const pilots of [{unknown:'host'},{[id]:'not a seat'}]){
+    const bad=wire(frame)
+    bad.transport.pilots=pilots
+    assert.throws(()=>applyFrame(client,bad,rx))
+  }
+  assert(applyFrame(client,frame,rx))
+  aimAt(client,pad,1.62)
+  assert(!client.interactionChoices.some(f=>f.action==='pilot'))
+  advance(a,2,{rise:true})
+  state.sync()
+  assert(a.y>3&&a.pilot.airborne)
+  assert(applyFrame(client,wire(makeFrame(b,tx)),rx))
+  for(const g of [b,client]){
+    assert.equal(g.driverOf(id),'host')
+    assert(!g.space.solid(pad,0,.32,1.7))
+    assert(g.space.solid(a.p,a.y,.32,1.7))
+  }
+  const {personal,shared}=wire(state.checkpointGroup())
+  validateGroup(config,personal,shared)
+  assert(!shared.planes[0].airborne&&a.pilot.airborne)
+  assert.deepEqual(shared.planes[0].p,pad)
+  assert.equal(shared.planes[0].y,0)
+  state.unbind('host');state.sync()
+  assert(applyFrame(client,wire(makeFrame(b,tx)),rx))
+  for(const g of [b,client]){
+    assert(!g.driverOf(id))
+    assert(g.space.solid(pad,0,.32,1.7))
+    aimAt(g,pad,1.62)
+    assert.equal(g.prompt?.action,'pilot')
+  }
 })
 
 test('a passenger and companion cannot both occupy the same car seat',()=>{

@@ -8,6 +8,7 @@ import {dirtLevel} from './road-dirt.js'
 import {companies} from './companies.js'
 import {carSpec} from './range.js'
 import {fuelPercent} from './petrol.js'
+import {pumpStock} from './forecourt/stock.js'
 import {coats,visiblePaint} from './paint-range.js'
 import {change} from './items.js'
 import {roomFor} from './packing.js'
@@ -19,7 +20,7 @@ export const depotCoats=[0,3,4,6,5,7,1,7]
 export const canPaint=(g,v,brand)=>!!companies[brand]&&(v.operator===brand||!!g.shopVisits?.[brand])
 const hold=[28,47,86,72,...classics.map(v=>v.hold)],extra=[18,24,32,26,...classics.map(v=>v.extra)]
 export const luggageGain=v=>extra[v.model||0]
-export const luggageLimit=v=>isBike(v)?coachPlan(v).capacity:hold[v.model||0]+(v.rack?luggageGain(v):0)
+export const luggageLimit=v=>isBike(v)?coachPlan(v).capacity:(carSpec(v).hold??hold[v.model||0])+(v.rack?luggageGain(v):0)
 export const paintCode=v=>coats[v.finish]?16+(liveries[v.livery]?v.livery:0):
   companies[v.operator]?19+v.operator:visiblePaint(v)?16:v.model>=4?15:(hash(v.id)>>>8)%16
 
@@ -47,7 +48,7 @@ export function garageVisit(g,pump){
     g.space.cast(g.p,g.y+1.17,pump.p,pump.y,.05)<.78)return
   const v=driving||Object.values(g.vehicles).filter(v=>inBay(v,pump)&&speed(v)<=.35)
     .sort((a,b)=>dist2(a.p,pump.p)-dist2(b.p,pump.p))[0]
-  const stock=g.garages[pump.station]||{fuel:pump.reserve,repairs:pump.limit,paint:1}
+  const stock=pumpStock(g,pump)
   return {pump,v,stock,boot:v&&g.cache['boot/'+v.id]||{}}
 }
 

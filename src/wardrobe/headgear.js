@@ -1,5 +1,6 @@
-import {scale} from '../geo.js'
-import {signed} from '../infected-form.js'
+import {roll,scale} from '../geo.js'
+import {Form,ring,signed} from '../infected-form.js'
+import {watchCap} from './watch-cap.js'
 
 // Patterns use infected-head's local eye line. The fitter carries the whole
 // result into the appropriate skull frame, including asymmetric details.
@@ -76,6 +77,33 @@ function brim(h,w,d,y,band){
   h.shell(h.c,[[y-9,w,d,0,0,h.dark],[y-4,w,d],[y+12,100,125]],20)
   h.shell(band,[[y+8,102,126,0,-6],[y+31,100,124,0,-6]],16,1,0)
 }
+
+// A soft brim buckles beneath its binding. Keep the crown fitted, and
+// carry the same turn and trim across all three cuts of a street hat.
+function wornBrim(h,b){
+  const at=k=>roll(b.seed,6570+k)
+  const color=[ruby,leather,h.dark,0x394557,0x51313b][Math.floor(at(0)*5)]
+  const width=153+34*at(1),depth=width+11+12*at(2)
+  const curl=17+22*at(3),side=at(4)<.5?-1:1,slump=6+13*at(5)
+  const rows=[[27,96,118,h.dark],[20,width-5,depth-6,h.dark],[25,width,depth,h.c],[43,98,122,h.c]]
+  const bands=rows.map(([y,w,d,c],r)=>ring(b.count(24,14,8),(s,t)=>{
+    const turn=s*side
+    // The face tips down as the shoulders come forward. Leave room
+    // over the eyes even with the brim's lower side turned toward us.
+    const fold=curl*Math.max(0,turn)**3+23*Math.max(t,0)**2-slump*(t*.57+turn*turn*.4)+5*s*t
+    const edge=r===1||r===2
+    const rise=edge?fold:0
+    return b.add('Head',c,s*(w-.31*rise),1640+y+rise,t*d-4,.96+.06*t)
+  }))
+  Form.prototype.loft.call(b,bands,0)
+  const top=51+15*at(6),knot=at(7)<.5?1:-1
+  h.shell(color,[[39,102,127,0,-4],[top,100,124,0,-5]],16,.88,0)
+  // The knot lies flat against the band. A loose tail curls onto the brim.
+  if(!h.far)h.panel(color,[knot*103,top,31],[knot*99,42,39],
+    [knot*109,39,79],[knot*113,44,66])
+  if(h.near)h.shell(color,[[37,5,8,knot*98,45],[(39+top)*.5,10,12,knot*99,42],
+    [top+1,7,8,knot*98,41]],6)
+}
 function felt(h,w,d,high,band){
   h.shell(h.c,[[35,102,125,0,-6],[high-12,91,105,0,-4],[high,76,95,0,-8],
     [high+7,42,76,0,-6,h.dark]],16)
@@ -130,7 +158,7 @@ const hats={
     h.shell(h.c,[[23,97,119,0,-5],[32,100,124,0,-5],[65,97,121,0,-5]],16,1,0)
     peak(h,h.c,197,24,102)
   },
-  beanie:h=>knit(h,157),
+  beanie:(h,b)=>b.hero||b.performance?watchCap(b,h.c):knit(h,157),
   pomHat(h){
     knit(h,175)
     h.dot(ivory,0,195,-9,42,39,42)
@@ -140,8 +168,9 @@ const hats={
     h.cord(black,13,[-104,13,-12],[-98,84,-9],[-64,133,-7],[0,149,-5],[64,133,-7],[98,84,-9],[104,13,-12])
     earPads(h,h.c)
   },
-  sunHat(h){
+  sunHat(h,b){
     crown(h)
+    if(b.infectedRig)return wornBrim(h,b)
     // Roll the outer edge under so the wide underside faces down.
     h.shell(h.c,[[23,173,187,0,0,h.dark],[28,187,201],[44,100,125]],20)
     // Match the crown's section and taper, leaving 2–3 mm for the
@@ -487,7 +516,7 @@ const helmets={
     for(const s of both)h.dot(iron,68*s,-95,162,31,34,30)
   },
   powerHelmet(h){
-    sealed(h,127,174,149,-36,41,0x329eb4)
+    sealed(h,127,174,149,-36,41,0x465857)
     for(const s of both){
       h.pad(h.dark,111*s,-28,45,56,147,126,.16,0,-.22*s)
       h.pad(black,73*s,-73,134,52,109,61,-.21,0,-.54*s)
@@ -750,4 +779,4 @@ const faces={
   }
 }
 export const headgear=Object.fromEntries(Object.entries({...hats,...helmets,...faces})
-  .map(([id,draw])=>[id,(b,g)=>draw(head(b,g.color,Object.hasOwn(helmets,id)))]))
+  .map(([id,draw])=>[id,(b,g)=>draw(head(b,g.color,Object.hasOwn(helmets,id)),b)]))

@@ -59,3 +59,30 @@ export function printPanel(b,index,name,u,t){
   const f=(v-a)/(d-a)
   b.print(index,(other?1536:0)+mix(mix(l,x,f),mix(h,z,f),limit(u)),v)
 }
+
+// A lined shell gathers at the waist. Stay clear of the tight jersey
+// waistband and carry the slack back out over the thighs. Use an arc
+// around the flanks so the grain meets at the same pitch on both sides.
+export function shellPrint(b,index,u,side,across,y,hem,back,oilskin,lip){
+  const x=lip?side*.16:mix(2*u-1,side,.26)
+  const width=.92-.06*back*across
+  // The back panel is cut on a small bias. Hold the shared side
+  // texels still, without mirroring every diagonal fold across them.
+  const bias=.61*back*across*(1-across)**2
+  if(!oilskin){
+    const t=(1466-y)/(1466-hem)
+    printPanel(b,index,'jersey',.5+.5*x*width,.02+(.58+.073*across-.018*side-bias)*t)
+    return
+  }
+  // Use a continuous grain down the longer coat. Folding the swatch
+  // back up at the waist mirrors the darkest creases into black rings.
+  if(b.hero||b.performance){
+    const t=(1466-y)/(1466-hem)
+    printPanel(b,index,'jersey',.5+.5*x*width,.023+(.53-.051*side-.018*across-bias)*t)
+    return
+  }
+  const waist=962,tail=limit((waist-y)/(waist-hem))
+  const pinch=.596+.042*across-.039*side-.032*back*across-bias
+  const course=y<waist?mix(pinch,.159+.044*side,tail):mix(.024,pinch,(1466-y)/(1466-waist))
+  printPanel(b,index,'jersey',.5+x*width*(.5-.11*tail)+.03*tail,course)
+}

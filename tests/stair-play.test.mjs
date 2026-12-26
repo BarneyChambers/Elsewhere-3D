@@ -178,6 +178,30 @@ for(const name of cases){
   })
 }
 
+test('92 Green Lane · a follower rounds the newel in both directions with a mid-stair recovery',()=>{
+  for(const hz of [60,120]){
+    const g=atAddress('stair-wind'),s=g.room.stairs,a=g.partner
+    const [p,q]=route(s,1)
+    place(g,p,s.y)
+    a.p=add(p,unit(sub(p,q)),.742)
+    a.y=s.y;a.yaw=g.yaw=heading(sub(q,p))
+    assert(speak(g,'join'))
+    // Repeat the ordinary walk with a follower who missed the first
+    // few treads. The spiral folds back over itself in plan view.
+    if(hz===60)a.stagger=1.32*2.3
+    for(const sign of [1,-1]){
+      let h=a.y
+      for(const target of route(s,sign).slice(1))walk(g,target,hz,'newel',()=>{
+        assert(Math.abs(a.y-h)<.132)
+        assert(!g.space.solid(a.p,a.y,.289,1.65))
+        h=a.y
+      })
+      advance(g,2,{},hz)
+      assert(Math.abs(g.y-a.y)<.26&&dist(g.p,a.p)<1.68&&!a.stuck)
+    }
+  }
+})
+
 test('successive returns reach the third storey, then ground again, with continuous player input',()=>{
   const g=atAddress('stair-timber'),s=g.room.stairs
   assert(s.levels>=3)

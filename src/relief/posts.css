@@ -1,0 +1,80 @@
+.reliefDesk{container:post / inline-size;overflow-wrap:anywhere}
+.reliefDesk .button{min-width:0;white-space:normal;height:auto;padding:10px 13px;gap:10px;letter-spacing:.025em}
+.reliefDesk .button span{min-width:0;line-height:1.15}
+.reliefDesk .button small{color:inherit;font-size:.85em;letter-spacing:.02em}
+.reliefDesk .button svg{flex-shrink:0}
+.reliefDesk .note{font-size:16px;letter-spacing:normal;line-height:1.28}
+.reliefTabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.reliefTabs .button{flex:auto;min-height:38px;padding:7px 12px}
+.reliefTabs .button span:first-of-type{flex:initial}
+.reliefTabs .button small{font-size:inherit;font-family:inherit}
+.reliefTabs .button.active{border-color:var(--warm);color:var(--warm)}
+.reliefSpread{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:clamp(14px,2vw,32px)}
+.reliefOptions{display:flex;flex-direction:column;gap:8px;min-width:0}
+.reliefOptions .button{flex-wrap:wrap;row-gap:4px}
+.reliefOptions .button span:first-of-type{flex:1 1 min(114px,68%)}
+.reliefOptions .button small{margin-inline-start:auto;white-space:normal;text-align:end}
+.reliefOptions h3{color:var(--warm)}
+.reliefDesk .reliefNext{font-size:18px;margin-bottom:8px}
+.reliefOptions h3:not(:first-child){margin-top:8px}
+.reliefDesk .reliefStatus{border-left:3px solid var(--warm);background:#ecbc5219;padding:9px 14px;margin-bottom:14px;color:var(--paper)}
+.reliefLetter{
+ padding:clamp(14px,2cqi,26px);background:
+   linear-gradient(175deg,transparent 51%,#59381309 51.3%,#fff6dd30 51.7%,transparent 52%),
+   repeating-linear-gradient(112deg,#277073 0 18px,#f4ebd9 18px 22px,#b4412e 22px 40px,#f4ebd9 40px 44px) left top/100% 6px no-repeat,
+   linear-gradient(111deg,#f9efd7,#ede0be);
+ color:#29332e;box-shadow:inset 0 -2px 0 #54311634,0 3px 5px #0002;margin-bottom:12px
+}
+.reliefMast,.reliefLetter small,.reliefPrices small,.reliefRow small,.reliefPlace small{
+ font:600 15px/1.25 var(--body,sans-serif);letter-spacing:.055em;text-transform:uppercase
+}
+.reliefLetter .reliefMast{display:flex;gap:10px;align-items:center;margin:4px 0 13px;border-bottom:1px solid #26494570;padding-bottom:11px;color:#2d6160}
+.reliefMast span{margin-inline-start:auto;font:var(--mono);color:#853827}
+.reliefPrint{display:block;width:100%;height:auto;margin:0 0 12px;border:1px solid #3155569e}
+.reliefDesk details summary{padding-block:6px 13px;font-size:20px;color:var(--warm);cursor:pointer}
+.reliefDesk .reliefLetter h3{color:#552f22;font-size:clamp(26px,3.1cqi,37px);letter-spacing:.005em;margin:0}
+.reliefDesk .reliefLetter p{font:18px/1.45 Georgia,serif;color:#29231e;margin:7px 0 16px}
+.reliefSeals{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:12px 0 8px}
+.reliefSeals span{display:flex;justify-content:center;align-items:center;height:37px;color:#765b49;border:1px dashed #856e5eb3;font-size:18px}
+.reliefSeals .due{color:#963522;background:#fff6;border:2px solid currentColor}
+.reliefSeals .sealed{color:#15585d;border:3px double currentColor;transform:rotate(-3deg)}
+.reliefSeals .sealed:nth-child(2n){transform:rotate(4deg)}
+.reliefDesk .reliefLetter small{display:block;font-size:14px;color:#594636}
+.reliefLetter small+small{margin-top:5px}
+.reliefPlace,.reliefRow{border-top:1px solid var(--line);padding-block:10px}
+.reliefPlace{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.reliefPlace h3{margin:4px 0 0}
+.reliefPlace small,.reliefRow small,.reliefPrices small{color:var(--paper);font-size:14px}
+.reliefRow h4{color:var(--warm);font-size:21px;margin:5px 0}
+.reliefStock,.reliefPrices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(208px,100%),1fr));gap:9px}
+.reliefPrices>div{background:#fff1;padding:10px;display:grid;gap:4px}
+.reliefPrices b{font-size:23px;color:var(--warm)}
+.reliefUnavailable .button{width:100%;min-height:38px;padding-block:6px;opacity:.7}
+.groundSketch{margin:0 0 4px;border:1px solid #82aa9d;background:#eee3c3;color:#183f3c;padding:4px;line-height:1.35}
+.groundSketch svg{display:block;width:100%;height:auto;max-height:240px}
+.groundSketch figcaption{border-top:1px solid #2a625c55;padding:10px;font-size:17px}
+.groundSketch strong{font-size:20px;letter-spacing:.016em}
+:root[data-contrast=high] .groundSketch figcaption{color:#122c27}
+.reliefDesk .reliefUnavailable .note{color:var(--paper);margin-top:4px}
+@container post (max-width:680px){
+ .reliefSpread{grid-template-columns:minmax(0,1fr);gap:10px}
+ .reliefDesk:has(.reliefTabs,[data-do^="postWork:"],[data-do^="postSurvey:"],[data-do="postView:request"]) .reliefOptions{grid-row:1}
+ .reliefTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .reliefTabs .button{padding:7px 9px;gap:6px}
+ .reliefDesk .reliefLetter p{font-size:17px}
+}
+@container post (max-width:390px){
+ .reliefDesk .button{flex-wrap:wrap;gap:4px 8px}
+ .reliefDesk .button small{margin-inline-start:auto}
+ .reliefTabs svg{display:none}
+ .reliefSeals{gap:2px}
+ .reliefSeals span{height:30px}
+ .reliefMast{flex-wrap:wrap}
+}
+@container post (max-width:315px){
+ .reliefTabs{gap:4px;margin-bottom:8px}
+ .reliefTabs .button{padding:4px 1px;justify-content:center;font-size:16px;letter-spacing:0;min-height:32px}
+ .reliefTabs .button small{display:none}
+ .reliefDesk .reliefStatus{padding:5px 7px;font-size:16px;margin-bottom:8px}
+ .reliefDesk .button:not(.reliefTabs .button){padding:8px}
+}

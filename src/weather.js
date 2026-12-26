@@ -1,3 +1,6 @@
+import {militaryRoof} from './military-roofs.js'
+import {approachingRoof,cabinMask,cabinUniforms,roofLimit,writeDeck,writeOutline} from './weather-cover-view.js'
+import {coveredWalk} from './weather-walks.js'
 import {flashesAllowed} from './display-options.js'
 import {tunnelRoof} from './mountain-pass.js'
 import {waterCycle} from '../Elsewhere/src/waterscapes.js'
@@ -31,19 +34,20 @@ const cover=[0xb3bfc2,0x30495c,0xc9d7e0,0x394756,0xc1cacc].map(rgb)
 const storm=[0x77838e,0x182837,0x9daebf,0x202934,0x7d8c99].map(rgb)
 const frost=[0xc4d4da,0x5e788c,0xe2ecfa,0x506883,0xe6e8f2].map(rgb)
 const names=['horizon','zenith','tintSun','cloudBase','cloudEdge']
-const roofLimit=16
 
 // Clip precipitation to the actual footprint of the occupied building.
 // Rain and snow outside remain visible through windows and open doors.
 export const shelterMask=`
+${cabinMask}
 uniform int roofCount;
 uniform vec4 roofBounds,roofEdges[${roofLimit}];
+uniform vec2 roofGrade;
 uniform float roofHeight;
 float exposed(vec3 p){
- if(roofCount==0||p.y>=roofHeight)return 1.;
+ if(inCabin(p))return 0.;
+ if(roofCount==0||p.y>=roofHeight+dot(roofGrade,p.xz-roofBounds.xy))return 1.;
  vec2 inset=min(p.xz-roofBounds.xy,roofBounds.zw-p.xz);
  if(min(inset.x,inset.y)<.0)return 1.;
- if(roofCount<0)return 0.;
  bool inside=false;
  for(int i=0;i<${roofLimit};i++){
    if(i>=roofCount)break;
@@ -59,31 +63,32 @@ const lastRoof=new WeakMap()
 function setShelter(u,g,origin){
   u.roofCount.value=0
   const active=g.room||(g.flight&&u.rain.value>.01?g.space?.room(g.p):null)
+  const sector=g.localWeather?.sector
   let room=active?.shelter||active||tunnelRoof(g)
+  if(!room&&sector?.garrison)room=militaryRoof(g,sector,true)
+  if(!room&&sector?.isles&&!g.flight&&!g.pilot&&!g.helm&&(u.rain.value>.01||u.wet.value>.42||u.powder.value>.023))
+    room=coveredWalk(sector,g.p,g.y,g)
+  writeDeck(u,g,room,origin)
   // Walking out of a building puts the body outside before the trailing
   // camera. Keep the same roof through the stair hall and the open door.
   const prior=lastRoof.get(g)
-  if(!room&&prior&&!prior.tunnel&&(inShape(g.p,prior)||g.aim?.p&&inShape(g.aim.p,prior)))room=prior
+  if(!room&&prior&&!prior.tunnel&&!prior.military&&!prior.walk&&
+    (inShape(g.p,prior)||g.aim?.p&&inShape(g.aim.p,prior))&&
+    (!prior.owner||g.space?.sectors?.get(prior.owner)?.rooms?.some(f=>f.p===prior.p)))room=prior
+  if(!room&&u.rain.value>.01&&!g.flight&&!g.pilot&&!g.helm)room=approachingRoof(g)
   if(!room?.box||!room.p||g.y>room.top+6){
     if(prior)lastRoof.delete(g)
     return
   }
   if(prior!==room)lastRoof.set(g,room)
-  const [x,z]=origin,b=room.box,ring=room.p
-  u.roofBounds.value.set(b[0]-x,b[1]-z,b[2]-x,b[3]-z)
-  u.roofHeight.value=room.top
-  // Very complex footprints fall back to their bounds, keeping an upper
-  // limit on the work per visible drop.
-  u.roofCount.value=ring.length>roofLimit?-1:ring.length
-  for(let i=0;i<u.roofCount.value;i++){
-    const a=ring[i],b=ring[(i+1)%ring.length]
-    u.roofEdges.value[i].set(a[0]-x,a[1]-z,b[0]-x,b[1]-z)
-  }
+  writeOutline(u,room,origin)
 }
 
 export function weatherUniforms(){
   return {weatherField:U(weatherTexture()),cloudUV:U(new Vector4()),windVelocity:U(new Vector2()),windOffset:U(new Vector2()),
-    roofCount:U(0),roofBounds:U(new Vector4()),roofHeight:U(0),roofEdges:U(Array.from({length:roofLimit},()=>new Vector4())),
+    ...cabinUniforms(),roofCount:U(0),roofBounds:U(new Vector4()),roofHeight:U(0),roofEdges:U(Array.from({length:roofLimit},()=>new Vector4())),
+    roofGrade:U(new Vector2()),walkAxis:U(new Vector4()),walkOrigin:U(new Vector4()),walkBranch:U(new Vector4()),
+    groundFill:U(new Vector3()),skyFill:U(new Vector3()),lowMist:U(new Vector2()),
     cloudBase:U(new Vector3()),cloudEdge:U(new Vector3()),skyCover:U(0),mistLevel:U(0),storm:U(0),deck:U(new Vector2()),
     moon:U(new Vector3()),moonlight:U(0),twilight:U(0),directSun:U(0),sidereal:U(new Vector2()),
     lightning:U(new Vector4()),flash:U(0),steadyLights:U(0)}
@@ -148,6 +153,19 @@ export function applyWeather(u,g,origin,settings){
     color.lerp(frost[j],f.day*clamp(snow+.126*g.packSnow))
     color.multiplyScalar(1+(1-f.day)*(.138*moonlight-.14*squall))
   }
+  // Precompute the two ends of the diffuse gradient once per view.
+  // Snow returns cool skylight to downward faces. Wet ground absorbs
+  // bounce, while low sunlight warms the horizon-facing fill.
+  const ground=u.groundFill.value,sky=u.skyFill.value
+  const ice=clamp(g.packSnow||0)*(1-above)
+  const damp=clamp(g.wet||0)*(1-ice)
+  ground.set(mix(.181*.761,.424,day),mix(.258*.761,.366,day),mix(.366*.761,.411,day))
+  sky.set(mix(.181*1.182,.69,day),mix(.258*1.182,.803,day),mix(.366*1.182,.92,day))
+  sky.lerp(u.horizon.value,.19*twilight).multiplyScalar(1-.14*squall)
+  ground.lerp(sky,.46*ice).multiplyScalar(1-.17*damp)
+  // Keep the original street-level extinction. Lift only the local
+  // mist above the slowly varying terrain datum, never rain or darkness.
+  u.lowMist.value.set(f.elevation+2.5,.0082*haze)
   u.fog.value=.00273+rain*.00681+(1-day)*.00495+haze*.0137+squall*.00355
   return f
 }
@@ -220,13 +238,19 @@ export class LampHalos extends Points{
         }
       }
     }
-    // Unused points can light the paired brass shades on a storefront.
+    // Unused points can light the brass shades on a shop or a house.
     // Street and harbour lights retain first claim on the full budget.
     if(pool&&this.material.uniforms.day.value<.69&&count<pos.count){
       const energy=this.material.uniforms.pools.value
-      for(let i=0;i<pool.slots.length&&count+1<pos.count;i++){
+      for(let i=0;i<pool.slots.length&&count<pos.count;i++){
         const l=pool.slots[i].lamp
-        if(l?.kind!=='fascia'||!energy[i].w)continue
+        if(!l||!energy[i].w)continue
+        if(l.kind==='porch'&&l.out){
+          pos.setXYZ(count,energy[i].x,l.y-.021,energy[i].z)
+          marine.setX(count++,-energy[i].w)
+          continue
+        }
+        if(l.kind!=='fascia'||count+1>=pos.count)continue
         const dx=l.out[1]*l.gap,dz=-l.out[0]*l.gap
         for(let j=-1;j<=1;j+=2){
           pos.setXYZ(count,energy[i].x+j*dx,l.y-.021,energy[i].z+j*dz)

@@ -1,0 +1,89 @@
+/* The field map shares its places, notes and inputs across all sizes.
+   Only the section under the reader's hand scrolls in the short layout. */
+.fieldShell,#fieldTools,.fieldModes{display:contents}
+#fieldName,.fieldStamp{display:none}
+#panel:has(>.sheet[data-field-size]){padding-inline:3vw}
+#panel>.sheet[data-field-size]{
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);
+ width:calc(94vw / var(--menu-scale));height:calc(92dvh / var(--menu-scale));
+ padding:clamp(7px,1.2vw,13px);overflow:hidden;gap:7px
+}
+#panel .sheet[data-field-size] header{margin:0;min-width:0;gap:8px}
+[data-field-size] header .mapSeed{display:none}
+[data-field-size] header>div{min-width:0}
+#panel [data-field-size] #panelTitle{
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;
+ font:600 clamp(19px,4.8cqw,26px)/1.08 Barlow,sans-serif;margin:0;letter-spacing:.016em;
+ color:var(--warm);text-shadow:none;text-transform:none;text-wrap:balance
+}
+#panel [data-field-size] header .square{width:33px;height:33px;flex:none}
+[data-field-size] .fieldShell{
+ display:grid;min-width:0;min-height:0;gap:7px;
+ grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,50fr) auto minmax(0,50fr);
+ grid-template-areas:"chart" "tabs" "page"
+}
+[data-field-size=across] .fieldShell{
+ grid-template-areas:"chart tabs" "chart page";grid-template-rows:auto minmax(0,1fr);
+ grid-template-columns:minmax(0,1fr) minmax(174px,41%);column-gap:11px
+}
+#panel [data-field-size] .mapGrid{display:contents}
+#panel [data-field-size] .mapFrame{grid-area:chart;min-height:0;min-width:0;box-shadow:0 0 0 1px var(--line)}
+#panel [data-field-size] #fieldmap:focus-visible{outline-width:2px;outline-offset:1px}
+#fieldbar{
+ grid-area:tabs;display:flex;gap:3px;background:#04121d;border-bottom:1px solid var(--line);
+ padding:0 0 3px
+}
+#fieldbar button{
+ flex:1 1 0%;min-width:0;min-height:34px;padding:4px 1px;border:0;
+ color:var(--paper);background:#213d48;font:500 clamp(15px,4.5cqw,19px)/1.09 Barlow,sans-serif;
+ cursor:pointer;overflow-wrap:anywhere;text-align:center
+}
+#fieldbar button:hover{background:#28525d}
+#fieldbar button[aria-pressed=true]{color:#101d1e;background:var(--warm)}
+#fieldbar button:focus-visible{outline:2px solid var(--paper);outline-offset:-3px}
+#fieldbar button[aria-pressed=true]:focus-visible{outline-color:#122633}
+#panel [data-field-size] :is(#fieldTools,#mapControls,#surfaceRoute){
+ grid-area:page;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;
+ scrollbar-width:thin;scroll-padding:6px;overflow-wrap:anywhere;
+ padding:5px;background:#05121b80;border:1px solid var(--line)
+}
+[data-field-size] .fieldShell:not([data-view=more]) #fieldTools,
+[data-field-size] .fieldShell:not([data-view=route]) #surfaceRoute,
+[data-field-size] .fieldShell:is([data-view=more],[data-view=route]) #mapControls,
+[data-field-size] .fieldShell[data-view=map] #mapControls :is(.mapPlaces,#floorKey),
+[data-field-size] .fieldShell[data-view=find] #mapControls>:is(.mapNudge,#mapPosition,#mapKeys,#floorKeys){display:none}
+[data-field-size] .fieldShell[data-view=more] #fieldTools{display:block}
+[data-field-size] #fieldName{display:block;color:var(--warm);font-size:19px;margin-bottom:7px}
+[data-field-size] .fieldStamp{display:block;user-select:text;font:500 14px/1.33 Mono,monospace}
+[data-field-size] #mapControls>*{flex-shrink:0}
+#panel [data-field-size] #mapControls .mapPlaces{margin:0;gap:5px}
+#panel [data-field-size] #mapControls #mapStep{max-width:100%}
+[data-field-size] #mapControls{container:field-controls / inline-size}
+[data-field-size] #mapControls .mapNudge:has(#mapStep){display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto}
+[data-field-size] #mapControls .mapNudge label{flex-wrap:nowrap;gap:5px}
+@container field-controls (max-width:238px){
+ #panel [data-field-size] #mapControls .mapNudge:has(#mapStep){grid-template-columns:repeat(4,minmax(0,1fr))}
+ #panel [data-field-size] #mapControls .mapNudge label{grid-column:1/-1;width:100%}
+ #panel [data-field-size] #mapControls #mapStep{flex:1}
+}
+#panel [data-field-size] .mapNudge .square{width:30px;height:33px;min-width:0}
+#panel [data-field-size] #mapControls .mapNudge:has(#mapStep) .square{width:100%}
+#panel [data-field-size] #mapControls .mapNudge{gap:4px;align-items:end}
+#panel [data-field-size] :is(#mapControls,#fieldTools,#surfaceRoute) .button{min-width:0;padding:6px 8px;min-height:34px;font-size:17px;max-width:100%;white-space:normal}
+#panel [data-field-size] #fieldTools .tools{flex-wrap:wrap;width:100%;gap:6px}
+#panel [data-field-size] #mapNote{flex:1 1 100%;min-width:0}
+#panel [data-field-size] .mapRoute,#panel [data-field-size] .mapRoute .tools{min-width:0;max-width:100%;margin:0;gap:5px}
+#panel [data-field-size] #surfaceRoute select{min-width:0;max-width:100%;width:100%;font-size:16px;height:32px;padding:3px 5px}
+[data-field-size] #mapLegend{line-height:1.15}
+[data-field-size] #routestatus{width:100%;line-height:1.16;color:var(--warm);padding:4px}
+[data-field-size] #routestatus:focus-visible{outline:1px solid var(--warm);outline-offset:-1px}
+[data-field-size] #surfaceRoute #mapLegend{margin:9px 0 0;padding-top:8px;border-top:1px solid var(--line)}
+[data-field-size] #surfaceRoute .fieldModes{display:flex;flex:1 0 100%;flex-wrap:wrap;min-width:0;gap:5px}
+[data-field-size] #surfaceRoute .fieldModes .button{width:100%;justify-content:center}
+[data-field-size] #surfaceRoute .tools>.button{flex:1 1 auto}
+[data-field-size] #surfaceRoute :is(.tools>.button,.fieldModes .button) span{flex:none}
+[data-field-size] #mapPosition{font-size:16px}
+[data-field-size] :is(#fieldmode,#fieldfloor,#mapGroup,#mapPlace){text-overflow:ellipsis}
+@media (pointer:coarse){
+ #panel [data-field-size] :is(.mapNudge .square,#fieldbar button,header .square){min-height:39px}
+}

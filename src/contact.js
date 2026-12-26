@@ -1,9 +1,15 @@
 import {separation} from './reunion.js'
 import {roundDistance,roundNote} from './last-round.js'
+import {firstLightJournal,firstLightOptions,firstLightWords} from './first-light-panel.js'
+import {firstLightEnding,shelterAid} from './first-light-story.js'
+import {reaction} from './crew/reactions.js'
+import {meeting} from './crew/meet-record.js'
+import {meetingArchive,meetingCard,meetingOptions,meetingProgress} from './crew/meet-panel.js'
+import {ticketJournal,ticketOptions,rideJournal} from './crew/ticket-panel.js'
 import {formatMessage} from './message-format.js'
 import {lines,missionRules,replies} from './mission-rules.js'
 import {keyName} from './key-bindings.js'
-import {companionGoal,profile,status} from './company.js'
+import {companionGoal,deliveryOffer,profile,status} from './company.js'
 import {items,weight} from './items.js'
 import {esc,button} from './icons.js'
 
@@ -17,16 +23,19 @@ const action=(id,enabled=true,primary=false,values)=>{
 const shift=missionRules.lastRound
 const duty=(id,label,icon,primary=false)=>button('contactAction:'+id,label,icon,primary?'primary':'')
 
-function wordsFor(a){
+function wordsFor(g,a){
   const v=shift.voices[a.outfit],r=a.round,m=a.memory
   if(!a.joined)return formatMessage(v.meet||lines.meet,{home:a.home.name})
   if(!a.health)return v.down||lines.down
   if(a.health<35)return v.hurt||lines.hurt
-  if(m?.event==='rescued')return v.recovered
-  if(m?.event==='travel')return formatMessage(v.travel,{town:m.town})
-  if(!a.settled)return formatMessage(a.follow?v.guiding||lines.guiding:v.waiting||lines.waiting,{home:a.home.name})
+  if(m?.event==='rescued')return m.rescues>1?reaction(g,a,profile(a)):v.recovered
   if(a.health<58)return v.hurt
+  const response=reaction(g,a,profile(a))
+  if(response)return response
+  if(m?.event==='travel'&&!a.firstLight?.job&&a.passbook?.event!=='ride')return formatMessage(v.travel,{town:m.town})
+  if(!a.settled)return formatMessage(a.follow?v.guiding||lines.guiding:v.waiting||lines.waiting,{home:a.home.name})
   if(!r)return v.settled
+  if(a.firstLight)return firstLightWords(a)
   if(r.ending)return v[r.ending]
   if(r.call)return 'Keep close to the radio. If we move away we’ll need to come back to finish the call.'
   return r.read.length===2?v.choice:v.search
@@ -38,11 +47,7 @@ function shiftOptions(g,reply){
     reply.push(duty('round','Walk the last round together','compass',true))
     return 'Check two local stops in either order. You can keep travelling while the search is open.'
   }
-  if(r.ending){
-    const item=items[shift.reserve[r.ending]].name.toLowerCase()
-    if(a.shared!==g.day)reply.push(duty('reserve','Ask for '+item,'plus'))
-    return 'Choose one daily supply from your companion or the shelter.'
-  }
+  if(r.ending)return firstLightEnding(a)?ticketOptions(g,reply,duty):firstLightOptions(g,reply,duty)
   if(r.call){
     reply.push(duty('silence','End the call and keep both notes','radio'))
     return 'Stay on foot together within '+shift.radius+' m. '+Math.ceil(shift.seconds-r.call.elapsed)+' seconds left. Ending now resets the timer.'
@@ -62,7 +67,9 @@ function journal(g){
   const a=g.partner,r=a.round,m=a.memory
   if(!a.joined)return ''
   const history=['Met at '+a.post.name,m?.town&&'Travelled to '+m.town,m?.rescues&&'Rescues '+m.rescues]
-  const head='<p class="note">'+esc(history.filter(Boolean).join(' · '))+'</p>'
+  const past='<p class="note">'+esc(history.filter(Boolean).join(' · '))+'</p>'
+  if(meeting(a))return past+meetingProgress(a)+rideJournal(g,profile(a))
+  const head=past+ticketJournal(g)+rideJournal(g,profile(a))
   if(!r)return head+(a.settled?'<p>'+esc(profile(a).line)+'</p><p>Ask '+esc(a.name)+' about the last round.</p>':'')
   const report=r.ending?'Day '+r.day+' · '+(r.ending==='radio'?'Shelter reached on 88.4 FM':'Relief delivery complete')+
       '. Daily alternative · '+items[shift.reserve[r.ending]].name:
@@ -77,36 +84,59 @@ function journal(g){
   })
   const pin=r.call?button('crewMap:call','Return to radio','radio'):''
   const after=r.ending?'<p class="dialogue">“'+esc(shift.voices[a.outfit][r.ending])+'”</p>':''
-  return head+'<section class="lastRound"><h3>Last round · '+r.read.length+' / 2</h3><p>'+esc(report)+'</p>'+
+  return head+(r.ending?firstLightJournal(g):'')+'<section class="lastRound"><h3>Last round · '+r.read.length+' / 2</h3><p>'+esc(report)+'</p>'+
     after+pin+'<ol>'+rows.join('')+'</ol></section>'
 }
 
+function deliveries(g){
+  const a=g.partner
+  if(a.shared===g.day)return action('share',false)
+  const offers=[]
+  for(const key of ['lightShare','reserve','share']){
+    const offer=deliveryOffer(g,key)
+    if(!offer)continue
+    const item=items[offer.item]
+    const label=formatMessage(replies.share.label,{item:item.name.toLowerCase()})+' · '+item.weight+' kg'
+    const row=duty(key,offer.fits?label:label+' · Make room first',replies.share.icon)
+    offers.push(offer.fits?row:row.replace('<button ','<button disabled '))
+  }
+  const title=offers.length>1?'Choose one delivery today':'Daily delivery'
+  return '<div class="responses deliveryChoices" role="group" aria-label="'+title+'"><b>'+title+'</b>'+offers.join('')+'</div>'
+}
+
 export function conversation(g){
-  const a=g.partner,trade=profile(a),reply=[],words=wordsFor(a)
+  const a=g.partner,reply=[],words=wordsFor(g,a)
+  const warning=g.messages?.find(m=>m.group==='crewAction'&&m.until>g.time)
   let note=''
   if(!a.joined){
     reply.push(action('join',!!g.bag[replies.join.cost],true))
   }else{
     if(a.health<100)reply.push(action('aid',!!g.bag[replies.aid.cost],true))
-    if(a.health&&a.settled)note=shiftOptions(g,reply)
-    if(a.health)reply.push(action(a.follow?'wait':'follow',true,!a.follow))
-    reply.push(action('packs',true,false,{weight:weight(g.cache[a.id]).toFixed(1),capacity:missionRules.lostPack.capacity}))
-    if(a.health&&a.settled)reply.push(action('share',a.shared!==g.day,a.shared!==g.day&&!!a.round?.ending,{item:items[trade.supply].name.toLowerCase()}))
+    if(shelterAid(g,a))reply.push(duty('shelterAid','Use today’s delivery for first aid','health',true))
+    if(a.health&&meeting(a))note=meetingOptions(g,reply,duty)
+    else{
+      if(a.health&&a.settled)note=shiftOptions(g,reply)
+      if(a.health)reply.push(action(a.follow?'wait':'follow',true,!a.follow))
+    }
+    reply.push(action('packs',true,false,{weight:g.cache[a.id]?weight(g.cache[a.id]).toFixed(1):'–',capacity:missionRules.lostPack.capacity}))
+    if(a.health&&a.settled)reply.push(deliveries(g))
   }
   reply.push(button('resume',a.joined?'Back':'Maybe later','back'))
-  return `<p class="dialogue">“${esc(words)}”</p>${a.joined?health(a):''}${note?'<p class="note">'+esc(note)+'</p>':''}<div class="responses">${reply.join('')}</div>`
+  return `<p class="dialogue">“${esc(words)}”</p>${a.joined?health(a):''}${note?'<p class="note">'+esc(note)+'</p>':''}
+    ${warning?'<p class="crewWarning" role="status">'+esc(warning.text)+'</p>':''}<div class="responses">${reply.join('')}</div>`
 }
 
 export function crewTab(g){
   const a=g.partner,goal=companionGoal(g)
-  const split=separation(g,true)||separation(g)
+  const split=separation(g,true,true)||separation(g),card=meetingCard(g)
   const label=a.joined&&a.settled?'Recovered the pack at '+a.home.name+'. Ask for supplies each day.':
     !a.joined?'Bring a bottle of spring water.':'Walk together to '+a.home.name+' to find the missing pack.'
   return `<div class="crew"><div class="split"><h3>${esc(a.name)} · ${esc(profile(a).trade)}</h3><small>${esc(status(g))}</small></div>
     ${a.joined?health(a):''}
-    <p>${esc(label)}</p>
-    ${split?'<p class="note" role="status">'+esc(split.hint)+'</p>':''}
-    <p class="note">${a.joined?'Talk nearby to exchange supplies, give a bandage or ask them to stay. Keep them close to travel together.':'Look for the green marker on the local map. Talk with '+keyName('use')+'.'}</p>
-    <div class="actions">${button('crewMap:friend','Locate '+a.name,'pin')}${split&&split.kind!=='distance'?button('crewMap:meet','Find a meeting point','compass'):''}${a.joined&&!a.settled&&goal&&a.health?button('crewMap:home','Find the pack','map'):''}</div>${journal(g)}</div>`
+    ${card}
+    ${meeting(a)?'':'<p>'+esc(label)+'</p>'}
+    ${split&&!meeting(a)?'<p class="note" role="status">'+esc(split.hint)+'</p>':''}
+    <p class="note">${meeting(a)?'You can still exchange supplies or give aid in person.':a.joined?'Talk nearby to exchange supplies, give a bandage or ask them to stay. Keep them close to travel together.':'Look for the green marker on the local map. Talk with '+keyName('use')+'.'}</p>
+    <div class="actions">${button('crewMap:friend','Locate '+a.name,'pin')}${!card&&split&&split.kind!=='distance'?button('crewMap:meet','Find a meeting point','compass'):''}${a.joined&&!a.settled&&goal&&a.health?button('crewMap:home','Find the pack','map'):''}</div>${meetingArchive(g)}${journal(g)}</div>`
 }
 

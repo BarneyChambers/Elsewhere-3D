@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene} from 'three'
 import {RoadEffects} from '../src/road-effects.js'
+import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
+import {coachPlan} from '../src/coach/plan.js'
+import {restAngle,tipPose} from '../src/cycles/balance.js'
 import {world} from './fixture.mjs'
 
 function fixture(slip=0){
@@ -69,4 +72,37 @@ test('one contact sprays fragments only once even if the same event is drawn aga
   go(110);assert.equal(fx.drops.length,0)
   v.hp=10;go(4)
   assert.ok(fx.drops.length>0)
+})
+
+test('a sliding motorbike scrapes at the low peg with weather and reduced effects respected',()=>{
+  for(const mode of ['dry','rain','snow','reduced','quiet']){
+    const {fx,view,g,v,go}=fixture()
+    view.settings={flashMode:mode==='reduced'?1:0,motion:mode!=='quiet'}
+    g.driving=null
+    g.wet=mode==='rain'?1:0;g.packSnow=mode==='snow'?1:0
+    const bike={...v,...orderVehicle(buildOrder('Skid','superbike'),'test')}
+    const p=coachPlan(bike)
+    g.rolling.set(bike.id,bike)
+    go(3)
+    assert.equal(fx.drops.length,0)
+    bike.tip=restAngle(p,-1)
+    const {along,across}=tipPose(p,bike.tip)
+    go(5)
+    assert.equal(fx.marks.length,4)
+    const mark=fx.marks.at(-1)
+    assert(Math.abs(mark.b.p[0]-bike.p[0]-across)<.001&&Math.abs(mark.b.p[1]-bike.p[1]+along)<.001)
+    assert.equal(mark.kind,mode==='snow'?2:0)
+    assert.equal(fx.drops.some(p=>p.shape===3),mode==='dry')
+    assert.equal(fx.drops.some(p=>p.shape===1),mode==='snow'||mode==='rain')
+    assert.equal(fx.drops.length===0,mode==='quiet')
+    const count=fx.drops.length
+    fx.draw(view,g);fx.draw(view,{p:g.p,photo:{game:g}})
+    assert.equal(fx.drops.length,count)
+    bike.p[1]-=9;go()
+    assert.equal(fx.marks.length,4)
+    bike.tip=restAngle(p,1);go()
+    assert.equal(fx.marks.length,4)
+    g.rolling.clear();g.time+=42;go()
+    assert(!fx.tracks.visible&&!fx.spray.visible)
+  }
 })

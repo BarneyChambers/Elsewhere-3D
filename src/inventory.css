@@ -230,9 +230,51 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .needLink:hover,.needLink:focus-visible{background:#bd80461c;color:var(--warm)}
 .craftDetail .actions,.sheet:has(.recipes)>.actions{margin-top:14px}
 .craftDetail .blocked{display:flex;align-items:center;min-height:36px;line-height:1.3;color:#ccb58d}
-.sheet:has(.recipes){padding-block:clamp(17px,3vh,36px)}
+.sheet:has(.recipes){container:sheet / inline-size;padding-block:clamp(17px,3vh,36px)}
 .sheet:has(.recipes) header{margin-bottom:16px}
 .recipes .list{max-height:min(53vh,646px)}
+.recipes>*,.craftHeading>div,.craftDetail .needItem>span{min-width:0;overflow-wrap:anywhere}
+.craftDetail :is(.button,.invButton){white-space:normal;max-width:100%;min-width:0}
+.craftDetail :is(.button,.invButton)>svg,.recipeRoutes svg{flex:none}
+.craftDetail :is(summary,button):focus-visible{outline:2px solid var(--warm);outline-offset:-2px}
+.recipeSizes,.recipeViews{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.recipeSizes{margin:8px 0}
+.recipeSizes strong{color:var(--paper);font:var(--mono);font-size:13px;line-height:1.3;flex:auto;text-align:center}
+.recipeSizes button,.recipeViews button{padding:5px 9px;min-height:34px;border:1px solid var(--line);background:#111b198c}
+.recipeSizes button{font-size:20px;color:var(--warm);min-width:36px;text-align:center;line-height:1.1}
+.recipeSizes button:disabled{opacity:.38;cursor:default}
+.recipeViews{margin-bottom:10px}
+.recipeViews button,.recipeSizes :is([data-do="recipeSize:one"],[data-do="recipeSize:max"]){font-size:15px;line-height:1.2}
+.recipeViews button{flex:auto;text-align:center}
+.recipeSizes button:enabled:hover,.recipeViews button:hover{border-color:var(--warm)}
+.recipeViews [aria-pressed=true]{background:var(--warm);color:#151e18;border-color:var(--warm)}
+@container sheet (max-width:300px){
+ .recipeSizes{display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+ .recipeSizes :is([data-do="recipeSize:one"],[data-do="recipeSize:max"]){grid-column:1/-1}
+ .recipes .needItem{gap:6px}
+ .recipes .needItem b{white-space:nowrap}
+}
+.recipePrice,.recipeMaximum,.recipeOrder>p[role=status]{margin-top:10px;background:#11323b6b;border-left:2px solid #81aa97;padding:8px 10px}
+.recipePrice,.recipeRoutes small,.craftDetail :is(.recipeOrder,.recipePrice,.recipeMaximum) p{font-size:15px;line-height:1.3;color:#d3ded7}
+.craftDetail summary{font-size:16px;cursor:pointer;color:var(--warm);padding:4px 0}
+.craftDetail summary:hover{color:var(--paper)}
+.recipeMaximum{border-color:#d5b87c}
+.recipeMaximum .recipePrice{background:transparent;border:0;padding:0;margin:4px 0}
+.craftDetail .recipeDetails{max-height:clamp(170px,34dvh,415px);overflow:auto;scroll-padding:4px;scrollbar-width:thin}
+.recipeOrder h4{font:var(--mono);font-size:13px;line-height:1.25;color:var(--warm);margin:14px 0 6px;text-transform:uppercase}
+.recipeRoutes>:is(button,div){display:flex;width:100%;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);text-align:left;font-size:17px}
+.recipeRoutes button:hover{background:#ffffff0f}
+.recipeRoutes .painted{width:32px;aspect-ratio:1;margin:0;flex:none}
+.recipeRoutes span{flex:1;min-width:0}
+.recipeRoutes small{display:block}
+.recipeRoutes small.canMake{color:#afe3bb}
+.recipeRoutes strong{font-weight:600}
+.recipeShortcut{padding:11px 13px;margin-top:12px;background:#11382f7a;border:1px solid #82b99470;overflow-wrap:anywhere}
+.recipeShortcut strong{font:var(--mono);font-size:13px;line-height:1.2;text-transform:uppercase;color:#baedc7}
+.recipeShortcut .invButton{max-width:100%;white-space:normal}
+.craftDetail .recipeShortcut p,.shoppingBody .recipeShortcut p{margin:5px 0 10px}
+@media(max-width:650px){.craftDetail .recipeDetails{max-height:none}}
+@media(pointer:coarse){.craftDetail :is(.recipeSizes,.recipeViews) button{min-height:44px;min-width:44px}}
 @media(max-height:720px){
  .recipes .itemInfo{padding:12px 16px}
  .recipes .needItem{min-height:32px;font-size:16px}
@@ -443,18 +485,25 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .searchCount span{color:var(--warm);visibility:hidden}
 [data-more]>.searchCount span{visibility:visible}
 .amountRow .searchItem:disabled{cursor:default;background:#131c22;border-color:#9b775f;opacity:1}
-.item.searchItem .packLimit{font-weight:600;color:#ffc196}
-.amountRow .moveCount:disabled{cursor:default;opacity:.65}
+.item.searchItem .packLimit,.vicTake .packLimit{font-weight:600;color:#ffc196}
+.item.searchItem .gearCompare,.invFacts .gearCompare,.vicTake .gearCompare,.craftDetail .gearCompare{color:#b6e5ca;line-height:1.18;overflow-wrap:anywhere;letter-spacing:normal;text-transform:none}
+.amountRow .moveCount:disabled,.depositRow .moveCount:disabled{cursor:default;opacity:.65}
+.depositRow .deposit:disabled{cursor:default;color:#d4d1bd;opacity:1}
+.depositRow .deposit>span{min-width:0;overflow-wrap:anywhere}
+.depositRow{margin-bottom:5px}
+.depositRow .deposit{margin-top:0;padding:5px 6px}
+.lootMass{white-space:nowrap}
+.vicinity[data-more]>.invHead h2::after,.carried[data-more]>.invGauge>span:first-child::after{content:' ↓';color:var(--warm);font:600 16px/1.1 Barlow,sans-serif}
 #panel[data-panel-kind=loot]>.sheet{container:sheet / inline-size}
 :root[data-contrast=high] #panel :is(.amountRow button,.packSlot,.vicTake,.invFacts):focus-visible{
  outline-offset:-3px!important;box-shadow:inset 0 0 0 5px #05131a!important
 }
 @media(max-width:760px){
- /* A transfer notice needs its own line outside the title and stack count. */
- #panel[data-panel-kind=loot]{padding-block:2vh 56px}
- #panel[data-panel-kind=loot]>.sheet{max-height:calc((98dvh - 56px) / var(--menu-scale))}
- #panel[data-panel-kind=loot]:not([hidden])~#messages{top:auto;bottom:4px;right:4vw;max-width:92vw;zoom:1;font-size:min(20px,16px * var(--hud-scale))}
- #panel[data-panel-kind=loot]~#messages span{padding:4px 8px}
+ /* A transfer or craft receipt needs its own line outside the controls. */
+ #panel:is([data-panel-kind=loot],[data-panel-kind=craft]){padding-block:2vh 56px}
+ #panel:is([data-panel-kind=loot],[data-panel-kind=craft])>.sheet{max-height:calc((98dvh - 56px) / var(--menu-scale))}
+ #panel:is([data-panel-kind=loot],[data-panel-kind=craft]):not([hidden])~#messages{top:auto;bottom:4px;right:4vw;max-width:92vw;zoom:1;font-size:min(20px,16px * var(--hud-scale))}
+ #panel:is([data-panel-kind=loot],[data-panel-kind=craft])~#messages span{padding:4px 8px}
 }
 @container sheet (max-width:330px){
  #panel[data-panel-kind=loot] .sheet>header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -489,7 +538,7 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .countAdjust{display:grid;grid-template-columns:44px minmax(3em,1fr) 44px minmax(50px,.65fr);gap:6px;margin:7px 0}
 .countAdjust input{width:100%;padding-inline:3px}
 .countAdjust input[aria-invalid=true]{border-color:#ffb495}
-#moveHint{color:#f7ce94;min-height:2.7em}
+#moveHint{color:#f7ce94;min-height:2.7em;white-space:pre-line;overflow-wrap:anywhere}
 .countActions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .moveQuantity .confirmCount{background:#f5b342;color:#21190e;border-color:#ffc978}
 

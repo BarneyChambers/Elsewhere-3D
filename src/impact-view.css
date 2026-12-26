@@ -1,0 +1,120 @@
+/* One short entry in the existing Condition sheet. */
+.impactReview{
+ padding:0 13px;box-sizing:border-box;border-left:3px solid var(--warm);
+ overflow-wrap:anywhere;background:#09161b78
+}
+.impactReview[open]{padding-bottom:8px}
+.impactReview .impactOrigin{font-weight:600;margin:3px 0;color:#beecff}
+.impactReview .button{max-width:100%;white-space:normal;text-align:left;margin:8px 0}
+.impactReview .button span{min-width:0}
+
+/* Damage cues are opaque marks and text, independent of flash, camera
+   movement, blood and sound. The untouched centre remains the aiming point. */
+#impacts{
+ --wound:#ffbf79;--guard:#95f8ed;--paper:#fff8e8;--ink:#071820;
+ --reach:clamp(120px,min(15vw,21vh),194px);
+ pointer-events:none;position:absolute;inset:0;z-index:2;text-shadow:none;
+ font:500 clamp(17px,1.13vw,23px)/1.15 Barlow,sans-serif
+}
+#impacts:empty{display:none}
+#impacts .stopped{--tone:var(--guard)}
+#impacts .impactArcs{
+ position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--reach);height:var(--reach);
+ overflow:visible;stroke:#121b1d;stroke-width:2.1;stroke-linejoin:round;fill:var(--wound)
+}
+.impactArcs .stopped{fill:var(--guard)}
+.impactArcs path:not(:first-child){stroke-width:1.7}
+.impactCard{
+ position:absolute;left:2.8%;top:44%;transform:translateY(-50%);max-width:min(36%,23em);
+ padding:.45em .7em .48em;box-sizing:border-box;border-left:3px solid var(--tone,var(--wound));
+ background:#081921ed;color:var(--paper);box-shadow:0 2px 6px #0004;overflow-wrap:anywhere
+}
+.impactLine,.impactAdvice{display:flex;align-items:baseline;flex-wrap:wrap;gap:.12em .55em}
+.impactLine{--tone:var(--wound)}
+.impactLine b{font-weight:600}
+.impactLine strong{margin-left:auto;font-weight:650;font-variant-numeric:tabular-nums}
+.impactLine strong,.impactLine.stopped b{color:var(--tone,var(--wound))}
+.impactLine span{color:#c6ecff}
+.impactCard .guardMiss{display:block;font-weight:600;color:var(--wound);margin-top:.2em}
+.impactLine+.impactLine{margin-top:.19em}
+.impactAdvice{margin-top:.36em;font-size:.94em;color:#eaf2f0}
+.impactAdvice kbd{
+ align-self:center;margin:0;padding:.02em .32em .11em;box-sizing:border-box;text-align:center;max-width:100%;
+ font:600 .91em/1.04 Barlow,sans-serif;white-space:normal;
+ background:#d6eff1;border:1px solid var(--paper);border-radius:3px;color:var(--ink);text-shadow:none
+}
+.impactAdvice span{color:var(--wound)}
+:root[data-contrast=high] #impacts{--wound:#ffdc77;--guard:#9cfff4;--paper:white;--ink:black}
+:root[data-contrast=high] .impactCard{background:#010c13;border:1px solid white;border-left:4px solid var(--tone,var(--wound))}
+:root[data-contrast=high] .impactArcs{stroke-width:2.5}
+@container hud (width>0px){
+ #impacts{--reach:clamp(92px,min(16cqw,22cqh),154px);font-size:16px}
+ .impactCard{left:2%;max-width:36%}
+}
+@container hud (max-width:790px) or (max-height:475px){
+ #impacts{font-size:14px}
+ .impactCard{max-width:37%;padding:.34em .47em}
+ .impactLine,.impactAdvice{gap:.1em .4em}
+}
+/* Short desktop layouts dock the map above the supplies. When sighted,
+   warnings stack under the objective, leaving the far side of the
+   sight free beneath the clock. Never move the reticle or hit arcs. */
+@container hud (min-width:791px) and (max-height:740px){
+ .impactCard{top:29%}
+}
+@container hud (min-width:491px){
+ #hud:has(> #reticle:is(.eye,.shoulder)) #impacts .impactCard{
+  inset:calc(3% + 66px) 2% auto auto;max-width:34%;transform:none
+ }
+ #hud:has(> #reticle:is(.eye,.shoulder)):has(#impacts:not(:empty)) .hudReports{top:calc(3% + 143px)}
+ #hud:has(> #reticle:is(.eye,.shoulder)):has(#impacts :is(.guardMiss,.impactLine+.impactLine)) .hudReports{top:calc(3% + 165px)}
+}
+@container hud (min-width:491px) and (max-height:650px){
+ #hud:has(#impacts:not(:empty)) #soundCaptions li{padding-block:2px}
+ #hud:has(#impacts:not(:empty)):not(:has(> #reticle:is(.eye,.shoulder),#playMessages:not(:empty),#telemetry:not(:empty)))
+   #raidAlert:not([hidden])~#soundCaptions{
+  top:calc(3% + 64px);left:auto;right:2%;width:max-content;max-width:29%;transform:none;justify-items:end
+ }
+}
+@container hud (max-width:560px){
+ #impacts{font-size:clamp(13px,3.95cqw,16px)}
+ .impactCard{left:50%;top:auto;bottom:calc(50% + var(--reach)/2 + 6px);
+  transform:translateX(-50%);width:max-content;max-width:96%}
+}
+/* With the largest HUD and captions, replace the compass row briefly.
+   The card pushes sound and injury notices down without covering them. */
+@container hud (max-width:490px) and (orientation:portrait){
+ #hud:has(#impacts:not(:empty)){
+  #compass,#intro{display:none}
+  #impacts{position:static}
+  #impacts .impactArcs{z-index:2}
+  #impacts .impactCard{position:relative;inset:auto;transform:none;margin:4px auto 0;z-index:3}
+  #raidAlert:not([hidden]){
+   position:relative;inset:auto;transform:none;max-width:96%;margin:4px auto 0;
+   display:flex;align-items:center;gap:5px;padding:3px 5px 5px
+  }
+  #raidAlert:not([hidden]) .raidSignal{display:flex;gap:3px;align-items:center}
+  #raidAlert:not([hidden]) #raidBearing{width:15px;height:15px}
+  #raidAlert:not([hidden]) #raidTitle{margin:0;letter-spacing:.025em}
+  #raidAlert:not([hidden])~#soundCaptions{top:auto}
+ }
+}
+@container hud (max-width:490px) and (max-height:620px) and (orientation:portrait){
+ #hud #impacts{--reach:69px;font-size:13px}
+ #hud:has(#impacts:not(:empty)) #soundCaptions li{padding-block:1px}
+ #hud:has(#impacts:not(:empty)):has(#raidAlert:not([hidden])){
+  #objective small,#time .tiny,#directions{display:none}
+  #raidAlert:not([hidden]){font-size:12px}
+  #soundCaptions{width:43%;max-width:43%;margin:3px 14% 0 0;gap:1px}
+  .hudReports{width:39%;max-width:39%}
+ }
+}
+@container hud (max-height:380px) and (orientation:landscape){
+ #impacts{--reach:78px;font-size:13px}
+ .impactCard{top:41%;left:2%;bottom:auto;transform:translateY(-50%);max-width:36%}
+}
+@media (forced-colors:active){
+ #impacts .impactArcs{forced-color-adjust:none;stroke:Canvas;fill:CanvasText}
+ .impactArcs .stopped{fill:LinkText}
+ .impactCard{border:1px solid CanvasText;border-left-width:4px}
+}

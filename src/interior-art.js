@@ -6,6 +6,7 @@ import {companies} from './companies.js'
 import {mural,poster} from './frontage.js'
 import {reserved} from './stairs.js'
 import {homeStory,placeKind} from './places.js'
+import {plateFor,goldCorner} from './neighbourhood/plates.js'
 
 // The address and storey seed the design independently of the floor plan,
 // saves and loot rolls. Thread a single accent through linen, paint and print.
@@ -201,9 +202,22 @@ export function framedPrint(m,p,u,y,w,h,style,r,scene){
   }
 }
 
+export const markedPicture=(room,spots)=>plateFor(room,()=>spots||pictureSpots(room))
+
+// This is the subject of the first print, even if a notice or clock also
+// hangs in the room. Village pubs have a marked menu on their second pier.
+export function pictureSubject(room){
+  const village=room.finish.shire
+  if(village)return village==='home'?'pastoral':'menu'
+  if(room.company!=null)return 'mural'
+  const {scene}=interiorStyle(room)
+  return chalkboard[scene]||(['traveller','transit','hotel'].includes(scene)?'sail':'pines')
+}
+
 export function hangPictures(m,room,style){
   const r=random(hash('frames',room.salt))
-  for(const [i,spot] of pictureSpots(room).entries()){
+  const spots=pictureSpots(room),plate=markedPicture(room,spots)
+  for(const [i,spot] of spots.entries()){
     // Give the second solid pier to the clock in a clerical office.
     if(room.office&&i===1)return spot
     const {p,u}=spot,pt=basis(p,u),notice=i===1&&style.scene==='radio'
@@ -221,5 +235,6 @@ export function hangPictures(m,room,style){
     else if(bill)poster(m,pt(0,.026),u,y+.0425,w-.085,style.print,1,0xdfccaf)
     else if(notice)interiorNotice(m,pt(0,.027),u,y+.048,w-.096,h-.096,0xead7b5)
     else framedPrint(m,pt(0,.026),u,y+.051,w-.102,h-.102,style,r,clock?'clock':i?'traveller':tall||style.scene)
+    if(i===plate?.index)goldCorner(m,spot,w,h,plate.y)
   }
 }

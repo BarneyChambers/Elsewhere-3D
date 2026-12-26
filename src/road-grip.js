@@ -1,8 +1,12 @@
+import {militarySurvey} from './military-plan.js'
 import {structureAt} from '../Elsewhere/src/grade.js'
-import {springDrop,tread} from './tyre-condition.js'
+import {supportPoint} from './levels.js'
+import {pressureLoss,springDrop,tread} from './tyre-condition.js'
 import {portalLength,roadSurface} from './road-profile.js'
 import {add,clamp,dist2,dot,mix,normal,sub,unit,width,segDist2,inShape,roadLayer,surface as coverAt} from './geo.js'
 import {roadEdge,onGravel} from './road-edge.js'
+import {overrun} from './cycles/overrun.js'
+import {roadWetness,poolAt,pooledTyre} from './road-water.js'
 
 // The road paint is generated in a worker, never read back from the GPU.
 // Cache a few metres of the underlying mapped ways at a time instead. A car
@@ -29,6 +33,13 @@ function patch(d,p){
   for(const f of d.features){
     if(f.kind!=='area'||!f.box)continue
     const t=f.tags
+    if(f.militaryRing){
+      // Match the worker's 8.6 m painted service roads. The surrounding
+      // area is deliberately left off road, including forest and cut tracks.
+      for(const {a,b} of militarySurvey(f).lanes)if(segDist2(p,a,b)<(r+4.3)**2)
+        roads.push({a,b,half:4.3,verge:0,material:tarmac,layer:0})
+      continue
+    }
     if(!(t.amenity==='parking'||t.landuse==='industrial'||t.landuse==='commercial'||t.landuse==='retail'||t.highway==='pedestrian'||t.aeroway==='apron'||t.natural==='beach'||t.natural==='sand'))continue
     if(p[0]<f.box[0]-r||p[0]>f.box[2]+r||p[1]<f.box[1]-r||p[1]>f.box[3]+r)continue
     land.push(f)
@@ -65,6 +76,16 @@ const materials={
   clay:{name:'gravel',label:'Clay',grip:.714,drag:2.12,bump:.026},
   sand
 }
+// A clear strip can reproduce a uniform road finish. A mixed verge
+// or terrain outside the road needs an explicitly labelled substitute.
+export function stripSurface(ground,finish){
+  if(finish){
+    for(const [key,t] of Object.entries(materials))if(t.label===finish)return key
+  }
+  if(ground==='gravel'||ground==='sand'||ground==='asphalt')return ground
+  if(ground==='snow')return 'asphalt'
+  if(ground==='mud')return 'dirt'
+}
 // Cache the whole progression to dry soil for each weather state. All
 // four wheels and their tread variants can reuse stable patch identities.
 function verge(to){
@@ -81,6 +102,11 @@ const trailPatches=new Map([...Object.values(materials),...sheltered.values(),se
   grip:s.grip*(s.name==='asphalt'?.967:1.225),drag:s.drag*(s.name==='asphalt'?1.091:.819)}]))
 export function roadContact(space,p,winter,soaked,y){
   const d=space.get(p)
+  // The Signals Command slab may be directly under a snowy road. Only
+  // tyres on the actual service floor get dry concrete grip.
+  if(y!=null&&d?.underground)for(const f of d.underground){
+    if(f.military&&Math.abs(y-f.structure.start)<.4&&supportPoint(f,p)!=null)return sheltered.get(materials.concrete)
+  }
   if(!d||(!d.env&&!d.roads.length))return winter?snow:tarmac
   let c=patches.get(d)
   if(!c||(c.p[0]-p[0])**2+(c.p[1]-p[1])**2>30)c=patch(d,p)
@@ -113,6 +139,21 @@ export function roadContact(space,p,winter,soaked,y){
     }
   }
   if(surface)return winter?snow:surface.name==='gravel'&&soaked?mud:surface
+  if(d.garrison?.lots){
+    // Outlying stations have a short cross street off the main route.
+    const east=Math.abs(p[0]-d.origin[0]),south=Math.abs(p[1]-d.origin[1])
+    if(Math.min(east,south)<4.3&&Math.max(east,south)<=51)return winter?snow:tarmac
+    for(const lot of d.garrison.lots){
+      const x=p[0]-lot.p[0],z=p[1]-lot.p[1]
+      const span=Math.max(Math.abs(x),Math.abs(z))
+      if(span>21)continue
+      if(lot.type==='hangar'){
+        const across=x*lot.u[0]+z*lot.u[1],along=z*lot.u[0]-x*lot.u[1]
+        if(Math.abs(across)<13.38&&along>=-13&&along<=9)return sheltered.get(materials.concrete)
+      }
+      return winter?snow:lot.type==='landing'&&span<=15?tarmac:materials.concrete
+    }
+  }
   if(d.shopAprons?.some(f=>inShape(p,f))||c.courts?.some(f=>inShape(p,f))||
     c.walks?.some(f=>inShape(p,f)))return winter?snow:setts
   for(const f of c.land)if((winter||!d.cover||!f.tags.natural)&&inShape(p,f))return winter?snow:f.tags.natural?sand:f.tags.landuse?setts:tarmac
@@ -140,15 +181,18 @@ function trailContact(s,scale){
 }
 export function roadSamples(g,v,fit,roughGrip=1){
   const sp=g.space,side=normal(v.u),half=fit.z-.11
-  const winter=g.packSnow>.48,wet=clamp(((g.wet||0)-.25)*1.42),soaked=wet>.66
+  const frontTrack=fit.single?0:half
+  const winter=g.packSnow>.48,wet=roadWetness(g),soaked=wet>.66,loss=winter?.038:.178
   const xy=[],height=[],patch=[]
   let traction=0,resistance=0,roughness=0,exposed=0
   for(const x of fit.axle)for(const sign of [-1,1]){
-    const p=add(add(v.p,v.u,x),side,sign*half)
+    const p=add(add(v.p,v.u,x),side,sign*(height.length<2?half:frontTrack))
     const y=sp.get(p)?sp.height(p,v.y):undefined
-    const lane=roadContact(sp,p,winter,soaked,y)
+    const pool=poolAt(g,p,y)
+    const lane=roadContact(sp,p,winter,soaked||pool>.66,y)
     if(!lane.covered)exposed++
-    const s=tread(trailContact(v.trail?trailPatches.get(lane):lane,roughGrip),v.chains,v.flats?.[height.length])
+    const rubber=tread(trailContact(v.trail?trailPatches.get(lane):lane,roughGrip),v.chains,pressureLoss(v,fit,height.length))
+    const s=pooledTyre(rubber,pool,wet,loss)
     xy.push(p);patch.push(s)
     height.push(y==null?v.y:y+rough(p,lane.bump))
     traction+=s.grip;resistance+=s.drag;roughness+=s.bump
@@ -156,23 +200,35 @@ export function roadSamples(g,v,fit,roughGrip=1){
   const [a,b,c,d]=height,[rear,front]=fit.axle
   const rise=(c+d-a-b)*.5/(front-rear)
   const pitch=clamp(Math.atan(rise),-.585,.585)
-  const bank=clamp(Math.atan((a-b+c-d)*.25/half*Math.cos(pitch)),-.443,.443)
+  const bank=clamp(Math.atan((a-b+c-d)*.5/(half+frontTrack)*Math.cos(pitch)),-.443,.443)
   const ground=v.y+clamp((a+b+c+d)*.25-rise*(front+rear)*.5-v.y,-.43,.43)-.013
   let ridePitch=pitch,rideBank=bank,rideGround=ground
   // Vibrations from links and collapsed sidewalls move the sprung body.
   // They do not tilt the underlying highway or add gravity to the motor.
-  if(v.flats||v.chains){
-    for(let i=0;i<4;i++){
-      const vibration=(v.chains?.009:0)+.014*(v.flats?.[i]||0)
-      height[i]+=rough(xy[i],vibration)-springDrop(v,fit,i)
-    }
+  const lifted=g.rolling?.size&&!v.tumble&&overrun(g,v,xy,height)
+  if(v.flats||v.chains)for(let i=0;i<4;i++){
+    const vibration=(v.chains?.009:0)+.014*pressureLoss(v,fit,i)
+    height[i]+=rough(xy[i],vibration)-springDrop(v,fit,i)
+  }
+  if(lifted||v.flats||v.chains){
     const [rl,rr,fl,fr]=height
     const grade=(fl+fr-rl-rr)*.5/(front-rear)
     ridePitch=clamp(Math.atan(grade),-.585,.585)
-    rideBank=clamp(Math.atan((rl-rr+fl-fr)*.25/half*Math.cos(ridePitch)),-.443,.443)
+    rideBank=clamp(Math.atan((rl-rr+fl-fr)*.5/(half+frontTrack)*Math.cos(ridePitch)),-.443,.443)
     rideGround=v.y+clamp((rl+rr+fl+fr)*.25-grade*(front+rear)*.5-v.y,-.43,.43)-.013
   }
-  const grip=1-(winter?.038:.178)*wet*(exposed*.25)
+  // In a portal the leading axle can already be dry while the rear is
+  // still braking in the rain. Apply weather to the exposed patches
+  // before load transfer. The usual open road keeps a single multiplier.
+  const grip=exposed===4?1-loss*wet:1
+  if(wet&&exposed&&exposed<4)for(let i=0;i<4;i++){
+    const s=patch[i]
+    if(!s.covered){
+      const grip=s.grip*(1-loss*wet)
+      patch[i]={...s,grip}
+      traction+=grip-s.grip
+    }
+  }
   const frontGrip=(patch[2].grip+patch[3].grip)*.5*grip
   const rearGrip=(patch[0].grip+patch[1].grip)*.5*grip
   // Do not let a flat tyre (a distinct object) or just the rear axle
@@ -180,6 +236,6 @@ export function roadSamples(g,v,fit,roughGrip=1){
   const surface=patch[0]
   const label=surface.name!==patch[1].name||surface.name!==patch[2].name||surface.name!==patch[3].name?'Mixed':
     surface.label===patch[1].label&&surface.label===patch[2].label&&surface.label===patch[3].label?surface.label:undefined
-  return {xy,height,patch,pitch,bank,ground,ridePitch,rideBank,rideGround,friction:grip,grip:traction*.25*grip,frontGrip,rearGrip,
+  return {xy,height,patch,pitch,bank,ground,ridePitch,rideBank,rideGround,single:fit.single,friction:grip,grip:traction*.25*grip,frontGrip,rearGrip,
     surface:surface.name,label,drag:resistance*.25,rough:roughness*.25}
 }

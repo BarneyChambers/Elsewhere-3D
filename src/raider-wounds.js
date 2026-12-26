@@ -48,7 +48,10 @@ function cut(source,bit){
       const start=vertices[i]*stride+(attr.offset||0)
       for(let j=0;j<n;j++)data[i*n+j]=attr.array[start+j]
     }
-    geometry.setAttribute(name,new T.BufferAttribute(data,n,attr.normalized))
+    // The copy retains the encoded bits. Preserve their half-float type
+    // for both CPU clearance and the borrowed pose in the vertex shader.
+    geometry.setAttribute(name,attr.isFloat16BufferAttribute?
+      new T.Float16BufferAttribute(data.buffer,n,attr.normalized):new T.BufferAttribute(data,n,attr.normalized))
   }
   return geometry
 }

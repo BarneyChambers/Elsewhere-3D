@@ -4,14 +4,15 @@ import {CoopWorld} from '../src/coop-world.js'
 import {coveringLight} from '../src/camp-light.js'
 import {planCamp} from '../src/camp-plan.js'
 import {checkpoint,restoreCheckpoint} from '../src/coop-save.js'
-import {rightArm} from '../src/injury.js'
+import {head,rightArm} from '../src/injury.js'
+import {shotPower} from '../src/fire-control.js'
 import {infected} from '../src/horde.js'
 import {attireCode} from '../src/wardrobe/encounters.js'
 import {useDoor} from '../src/interaction.js'
 import {items} from '../src/items.js'
 import {packing} from '../src/packing.js'
 import {action,packAction} from '../src/server-actions.js'
-import {moveAmount} from '../src/transfer-plan.js'
+import {moveAmount,takeContainer} from '../src/transfer-plan.js'
 import {vicinity,takeNearby,wearSet,collectNearby} from '../src/vicinity.js'
 import {transcribe} from '../src/finds.js'
 import {outfitPlan} from '../src/wardrobe/dressing.js'
@@ -102,6 +103,25 @@ test('host clock and nearby doors converge, including denied and simultaneous us
   useDoor(b,door);useDoor(a,door)
   step()
   assert.ok(a.space.open.has(door.id)&&b.space.open.has(door.id))
+})
+
+for(const stock of [
+  {id:'post/military/hq',military:'command',militarySite:'post'},
+  {id:'post/maze/vault/reserve/arsenal',metro:true,reserve:'military',depth:40,stock:'arsenal'}
+])test('a guest cannot privately claim '+stock.id+' while outside the shared radius',()=>{
+  const f={...stock,p:[1,-1],kind:'crate',y:1}
+  const {a,b,step}=pair('survival',d=>d.containers.push({...f}))
+  const gun=Object.keys(a.peekLoot(f)).find(id=>id.startsWith('fw'))
+  assert(gun)
+  a.p=[128,0];step()
+  takeNearby(b,f.id,gun)
+  assert.equal(b.cache[f.id][gun],1)
+  assert(!b.bag[gun]&&!b.coopDirty.stock.has(f.id))
+  a.p=[0,0];step()
+  takeNearby(b,f.id,gun);step();step()
+  assert.equal(b.bag[gun],1)
+  assert(!takeNearby(a,f.id,gun)&&!a.bag[gun])
+  assert(!a.cache[f.id][gun]&&!b.cache[f.id][gun])
 })
 
 test('guest only receives committed stock, even across a simultaneous search and packet replay',()=>{
@@ -260,6 +280,77 @@ test('a backpack filled in transit leaves only the accepted overflow at the gues
   assert.equal(b.bag.wood,undefined)
   assert.equal(b.drops.length,1)
   assert.equal(b.cache[b.drops[0].id].wood,2)
+  assert.deepEqual(a.cache[f.id],{})
+})
+
+test('a stale Qty leaves the surviving lot untouched while ordinary pickups settle and retry',()=>{
+  for(const stall of [false,true]){
+    const {a,b,step,guest,host,intents,snapshots}=pair('explore')
+    const f=a.space.nearby(a.p,'containers',4)[0]
+    a.bag={};b.bag={};a.equip={};b.equip={}
+    a.cache[f.id]={milk:4,wire:2,wood:3}
+    const late=a.clock+80
+    a.storedExpiry[f.id]={milk:[[a.clock+40,2],[late,2]]}
+    step()
+    assert.equal(b.transfer(f,'wire',2),0)
+    assert.equal(moveAmount(b,f,'milk',3),0)
+    assert.equal(b.transfer(f,'wood',3),0)
+    if(stall){
+      const send=guest.send
+      let held
+      guest.send=packet=>{if(packet.exact)held=wire(packet);return false}
+      step()
+      guest.send=send
+      assert.deepEqual(held.exact,[2])
+      const seen=host.seen
+      for(const exact of [[0],[2,2],['2'],[81],Array(13).fill(1),true]){
+        host.receive({...held,exact})
+        assert.equal(host.seen,seen)
+        assert.equal(host.requests.length,0)
+      }
+    }
+    assert.equal(a.transfer(f,'milk',2),2)
+    assert.equal(a.transfer(f,'wood',1),1)
+    step()
+    assert.deepEqual(intents.at(-1).exact,[2])
+    assert.deepEqual(snapshots.at(-1).receipts,[[1,2,null],[2,0,null],[3,2,null]])
+    assert.equal(b.bag.milk,undefined)
+    assert.equal(b.bag.wire,2)
+    assert.equal(b.bag.wood,2)
+    assert(b.messages.some(m=>/quantity and retry/.test(m.text)))
+    assert.equal(a.cache[f.id].milk,2)
+    assert.equal(a.storedExpiry[f.id].milk,late)
+    assert.equal(b.cache[f.id].milk,2)
+    assert.equal(guest.pending.size,0)
+    assert.equal(takeContainer(b,f),0)
+    assert.match(b.messages.at(-1).text,/Waiting for supplies/)
+    step()
+    assert.equal(b.bag.milk,2)
+    assert.equal(b.perishable.milk,late)
+    assert.equal(b.bag.wire,2)
+    assert.deepEqual(a.cache[f.id],{})
+    assert.equal(intents.at(-1).exact,undefined,'bulk requests keep their original wire shape')
+  }
+})
+
+test('a guest honours and explains a smaller receipt from a legacy host exactly once',()=>{
+  const {a,b,guest,host,step,snapshots}=pair('explore')
+  const f=a.space.nearby(a.p,'containers',4)[0]
+  a.cache[f.id]={wire:3}
+  a.bag={};b.bag={}
+  step()
+  guest.send=packet=>{
+    const legacy=wire(packet)
+    delete legacy.exact
+    host.receive(legacy)
+  }
+  assert.equal(moveAmount(b,f,'wire',3),0)
+  assert.equal(a.transfer(f,'wire',1),1)
+  step()
+  assert.equal(b.bag.wire,2)
+  assert(b.messages.some(m=>/received 2 of 3/.test(m.text)))
+  guest.receive(snapshots.at(-1))
+  assert.equal(b.bag.wire,2)
   assert.deepEqual(a.cache[f.id],{})
 })
 
@@ -1032,6 +1123,74 @@ test('shared infected use host movement and health, then resume local simulation
   assert.ok(!guest.following)
   guest.dispose()
   assert.ok(!b.coopWorld)
+})
+
+test('private guests deliver full hits to heavy guards and retain fractional wounds on promotion',()=>{
+  for(const preset of [48,49,60]){
+    const {a,b,guest,step,snapshots,intents}=pair()
+    const z=infected('guard',[3,0],a.seedInt)
+    z.attire=attireCode(a.seedInt,z.id,{preset})
+    z.hp=98
+    a.enemies.push(z)
+    step()
+    const power=shotPower('warden',3,head)
+    assert(power>140)
+    b.horde.hurt(b.enemies[0],power,1,null,false,false,{id:'warden',part:head})
+    step()
+    assert.equal(intents.at(-1).commands[0][2],power)
+    assert.equal(z.hp,98-power/5)
+    assert.equal(b.enemies[0].hp,z.hp)
+    assert.equal(snapshots.at(-1).actors[0][6],Math.ceil(z.hp))
+    // A small second hit changes only the fractional health channel.
+    a.horde.hurt(z,.25)
+    step()
+    assert.equal(snapshots.length,3)
+    assert.equal(b.enemies[0].hp,z.hp)
+    guest.dispose()
+    const saved=b.snapshot()
+    assert.equal(saved.enemies[0].hp,z.hp)
+    assert.equal(saved.injuredInfected[z.id].hp,z.hp)
+    b.horde.hurt(b.enemies[0],z.hp*5)
+    assert.equal(b.stats.kills,1)
+  }
+})
+
+test('only a confirmed heavy can accept an extended guest hit and legacy leaders keep their old cap',()=>{
+  const {a,b,host,guest,step,snapshots,intents}=pair()
+  const heavy=infected('heavy',[3,0],a.seedInt),scout=infected('scout',[2,1],a.seedInt)
+  heavy.attire=attireCode(a.seedInt,heavy.id,{preset:49})
+  heavy.hp=98
+  a.enemies.push(heavy,scout)
+  step()
+  const hp=scout.hp
+  for(const value of [-1,Infinity,NaN,491,'300'])host.command(['hit',heavy.id,value,false])
+  host.command(['hit',scout.id,141,false])
+  assert.equal(heavy.hp,98)
+  assert.equal(scout.hp,hp)
+  const first=wire(snapshots[0])
+  first.seq++
+  for(const armourHP of [null,{},[[0,scout.hp-.5]],[[1,95.2]],[[1,98.5]],[[1,97.1],[1,97.1]],[[2,97.1]],[[1,'97.5']]])
+    guest.receive({...first,armourHP})
+  assert.equal(guest.seen,first.seq-1)
+  delete first.armourHP
+  guest.receive(first)
+  assert.equal(guest.seen,first.seq)
+  b.horde.hurt(b.enemies[1],700,1,null,false,true)
+  step()
+  assert.equal(intents.at(-1).commands[0][2],140)
+  assert.equal(heavy.hp,70)
+  // A fresh compatible session can relay a lethal blast in one command.
+  const next=pair()
+  const guard=infected('heavy',[3,0],next.a.seedInt)
+  guard.attire=heavy.attire
+  guard.hp=98
+  next.a.enemies.push(guard)
+  next.step()
+  next.b.horde.hurt(next.b.enemies[0],700,1,null,false,true)
+  next.step()
+  assert.equal(next.intents.at(-1).commands[0][2],490)
+  assert.equal(guard.hp,0)
+  assert.equal(next.a.stats.assists,1)
 })
 
 test('host pursuit can target and injure a nearer guest without hurting the host',()=>{

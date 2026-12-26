@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import {flat,world} from '../tests/fixture.mjs'
+import {advance,flat,world} from '../tests/fixture.mjs'
+import {startRoadWork} from '../src/road-recovery.js'
+import {remainingLitres} from '../src/petrol.js'
 import {profession,outfitLoot} from '../src/professions.js'
 import {infectedGear} from '../src/infected-gear.js'
 import {attireCode,unpackAttire} from '../src/wardrobe/encounters.js'
@@ -92,7 +94,23 @@ export function checkedRecipes(){
   shore.bag={empty:1}
   assert.ok(shore.use('empty'))
   assert.deepEqual(shore.bag,{dirty:1})
-  const actions=[{kind:'fill',id:'waterjar',n:1,cost:{water:2,crock:1}},
+  const camp=world({testKit:false})
+  camp.bag={fire:1}
+  assert.ok(camp.use('fire'))
+  assert.ok(camp.advance(420))
+  assert.ok(camp.useBuild(camp.structures[0],true))
+  assert.deepEqual(camp.bag,{coldFire:1})
+  const yard=world({testKit:false})
+  const donor=yard.vehicles.donor={id:'donor',model:0,p:[2,0],u:[0,-1],yaw:0,v:0,y:0,hp:100,fuel:25}
+  const litres=remainingLitres(donor)
+  yard.bag={scrap:1};yard.cache['boot/donor']={};yard.reindex()
+  assert(startRoadWork(yard,yard.boot(),'draw'))
+  advance(yard,4)
+  assert.deepEqual(yard.bag,{roadTin:1})
+  assert(Math.abs(litres-remainingLitres(donor)-1)<.000001)
+  const actions=[{kind:'pack',id:'coldFire',n:1,cost:{fire:1}},
+    {kind:'fill',id:'roadTin',n:1,cost:{scrap:1},station:'vehicle'},
+    {kind:'fill',id:'waterjar',n:1,cost:{water:2,crock:1}},
     {kind:'fill',id:'dirty',n:1,cost:{empty:1},station:'shore'}]
   for(const r of preparations){
     const tile=flat()

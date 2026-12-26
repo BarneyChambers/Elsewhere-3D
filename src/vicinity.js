@@ -3,13 +3,19 @@ import {privateParcel} from './stock/parcels.js'
 import {campSource} from './caravan.js'
 import {dist2} from './geo.js'
 import {autoWear,items} from './items.js'
-import {fits,roomFor} from './packing.js'
-import {inScope,pickupOrder,validAmount,validScope,neededItems,listedUnits} from './transfer-plan.js'
+import {roomFor} from './packing.js'
+import {phrase} from './message-format.js'
+import {inScope,takeStacks,validAmount,validScope,neededItems,listedUnits} from './transfer-plan.js'
 import {outfitPlan,putOnSet} from './wardrobe/dressing.js'
 
 export const reachRadius=2.75
+// A stopped driver can still use their own boot. Seated passengers,
+// pilots and travellers cannot forage along a moving route. During a
+// dismount only the explicitly opened boot of that vehicle is eligible.
+export const canSearch=(g,vehicle)=>!g.flight&&!g.dead&&!g.passenger&&!g.pilot&&!g.helm&&!g.trainTrip&&
+  (!g.board||!!vehicle&&g.board.id===vehicle&&g.board.exit&&g.board.elapsed>=0&&!g.board.pickup)
 export function withinReach(g,f,room=g.space.room(g.p,g.y)){
-  if(!f||g.flight||g.driving||g.board||g.dead||f.room&&f.room!==room?.id)return false
+  if(!f||!canSearch(g)||g.driving||f.room&&f.room!==room?.id)return false
   if(g.vault||g.descent||f.support&&f.support!==g.support)return false
   if(f.type==='stash')return g.structures.includes(f)&&campContact(g,f)
   if(dist2(g.p,f.p)>reachRadius**2)return false
@@ -22,6 +28,7 @@ export function withinReach(g,f,room=g.space.room(g.p,g.y)){
 }
 
 export function vicinity(g){
+  if(!canSearch(g))return []
   const {space,p}=g,room=space.room(p,g.y)
   const sources=new Map()
   const add=f=>{
@@ -30,7 +37,7 @@ export function vicinity(g){
     if(!f.storage&&!Object.keys(bag).length)return
     sources.set(f.id,{f,bag,distance:Math.sqrt(dist2(p,f.p))})
   }
-  if(!g.driving&&!g.dead&&!g.flight&&!g.board){
+  if(!g.driving){
     for(const list of [space.nearby(p,'containers',reachRadius,room),g.drops,g.structures.filter(b=>b.storage)]){
       for(const f of list)if(withinReach(g,f,room)){
         add(privateParcel(g,f))
@@ -41,7 +48,7 @@ export function vicinity(g){
   const camper=campSource(g)
   if(camper)add(camper)
   const boot=g.bootSource()
-  if(boot&&!g.flight&&!g.board&&!g.dead)add(boot)
+  if(boot)add(boot)
   return [...sources.values()].sort((a,b)=>a.distance-b.distance||a.f.id.localeCompare(b.f.id))
 }
 
@@ -71,7 +78,6 @@ export function wearSet(g,sourceId,key){
 
 export function collectNearby(g,sourceId,scope){
   if(!validScope(scope))return 0
-  let count=0,remaining=0
   const needed=scope==='needed'?neededItems(g):null
   const nearby=vicinity(g).filter(s=>(!sourceId||sourceId===s.f.id)&&
     (!scope||Object.keys(s.bag).some(id=>inScope(id,scope,needed))))
@@ -80,15 +86,12 @@ export function collectNearby(g,sourceId,scope){
   // Leave duplicate sources sealed when the nearer stack covers the goal.
   const sources=nearby.filter(s=>!needed||listedUnits(needed,s.bag)).map(s=>s.f)
   for(const f of sources)g.reveal(f)
-  for(const [f,id,n] of pickupOrder(g,sources,scope)){
-    const fit=fits(g,id,n),accepted=fit?g.transfer(f,id,fit):0
-    count+=accepted;remaining+=n-accepted
-  }
+  const {moved:count,left:remaining,reason,waiting}=takeStacks(g,sources,scope)
   for(const f of sources)g.cleanDrop(f)
-  if(needed&&g.coopWorld?.pending?.size)g.message('Waiting for supplies')
+  if(waiting)g.message('Waiting for supplies')
   else if(!count&&!remaining&&needed)g.message('Nothing on the list in reach')
   else if(!count&&!remaining)g.message(scope==='clothing'?'No clothing in reach':'No supplies in reach')
-  else g.message('Took '+count+(count===1?' item':' items')+(remaining?' · '+remaining+' left behind · storage full':''))
+  else g.message('Took '+count+(count===1?' item':' items')+(remaining?' · '+phrase('inventory.leftBehind','{remaining} left behind',{remaining})+(reason?' · '+reason:''):''))
   return count
 }
 

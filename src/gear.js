@@ -1,9 +1,14 @@
 import {rationBatch} from './food-props.js'
+import {packed} from './food/packed.js'
+import {Batch} from './mesh.js'
+import {firstAid} from './item-models/care.js'
+import {pieces} from './item-models/shapes.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {compressed} from './files.js'
 import {firePlume} from './fire.js'
 import {geometry} from './actors.js'
+import {ServiceTools} from './service-tools.js'
 
 // Depth at a stitch on the front of the fitted shirt, including
 // pockets, harnesses and outer layers. Probe in the bind pose only
@@ -48,11 +53,30 @@ async function loadProp(view,key){
   return m
 }
 
-function ration(name,view){
-  const obj=new T.Mesh(geometry(rationBatch(name)),view.mat)
-  obj.layers.enable(1);obj.layers.enable(3)
+function heldItem(name,view,companion=false){
+  let shape
+  if(companion){
+    // The open bottle is slimmer than a sealed inventory bottle.
+    const batch=new Batch()
+    const aid=name==='bandage'
+    if(aid)firstAid(pieces(batch),name)
+    else packed(pieces(batch),name,true)
+    shape=geometry(batch.bake())
+    if(aid)shape.translate(0,-.047,0)
+    const radius=aid?.78:.73
+    shape.scale(radius,aid?1.11:1,radius)
+  }else shape=geometry(rationBatch(name))
+  const obj=new T.Mesh(shape,view.mat)
+  obj.layers.enable(1)
+  if(!companion)obj.layers.enable(3)
   view.scene.add(obj)
   return obj
+}
+function fitItem(prop,grip){
+  prop.visible=true
+  prop.position.copy(grip.position)
+  prop.quaternion.copy(grip.rotation)
+  prop.scale.setScalar(grip.scale)
 }
 export class Gear{
   async init(view){
@@ -93,15 +117,26 @@ export class Gear{
   sync(view,g){
     const actor=view.player
     const visible=actor.root.visible&&!g.driving&&!g.board&&!g.helm
+    if(actor.service?.visible||this.service){
+      this.service??=new ServiceTools()
+      this.service.sync(view,visible&&actor.service)
+    }
     const grip=actor.grip
     for(const m of this.rations.values())m.visible=false
     if(visible&&grip.enabled&&grip.scale>.001){
       const key=grip.item
-      if(!this.rations.has(key))this.rations.set(key,ration(key,view))
-      const prop=this.rations.get(key)
-      prop.visible=true;prop.position.copy(grip.position)
-      prop.quaternion.copy(grip.rotation)
-      prop.scale.setScalar(grip.scale)
+      if(!this.rations.has(key))this.rations.set(key,heldItem(key,view))
+      fitItem(this.rations.get(key),grip)
+    }
+    const friend=view.friend,drink=friend?.grip,pose=friend?.face?.conversation
+    if(this.water)this.water.visible=false
+    if(this.bandage)this.bandage.visible=false
+    if(friend?.root?.visible&&drink?.enabled&&drink.item==='water'&&drink.scale>.001){
+      this.water??=heldItem('water',view,true)
+      fitItem(this.water,drink)
+    }else if(friend?.root?.visible&&pose?.active&&pose.aid!=null&&pose.bandage?.scale>.001){
+      this.bandage??=heldItem('bandage',view,true)
+      fitItem(this.bandage,pose.bandage)
     }
     // Clothing, scarves and luggage are part of the fitted body.
     // The light is a separate prop attached to the animated spine.

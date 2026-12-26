@@ -1,22 +1,37 @@
 import {spokenLine} from './raid-lines.js'
 import {bikeSound} from './cycles/sound.js'
 import {isBike,isPedal} from './cycles/catalogue.js'
-import {revs} from './engine-sound.js'
+import {passingEngines,revs} from './engine-sound.js'
+import {tyres} from './road-sound.js'
 import {airframes} from './airframes.js'
-import {worstTyre} from './tyre-condition.js'
+import {worstTyre,wheelAt} from './tyre-condition.js'
 import {clamp} from './geo.js'
 import {sampleAtmosphere} from './climate.js'
-import {cues,handling,material,minimumCueGain,planCue,wallEvents} from './audio-cues.js'
+import {rainGain} from './weather-cover.js'
+import {channelOf,cues,handling,material,minimumCueGain,planCue,wallEvents} from './audio-cues.js'
 import {Captions,captionRule} from './captions.js'
 import {weaponCues,reportLayers,actionFoley} from './audio-fire.js'
 import {TapePlayer} from './tape-player.js'
 import {Mixer} from './audio-mixer.js'
 import {Field} from './audio-field.js'
-import {centre,distant,spatial,closestThreats,shore,hearth,drivingMix,trafficMix} from './audio-space.js'
+import {centre,distant,spatial,closestThreats,sourceFloor,shore,hearth,drivingMix,ignition,ringingLure,insideCab,occupiedVehicle,contactVehicle} from './audio-space.js'
 
 // A stopped or denied device may reject or throw synchronously. Even
 // closing a lost device is best effort. Never change the user's mute state.
 const unavailable='Audio output unavailable. Retry sound or turn on Sound captions below.'
+const paused='The browser paused sound. Retry sound or enable Sound captions below.'
+const directionalAlerts=new Set(['warning','doorBreak','shatter','crash','boardKnock','windowKnock','bash'])
+const placedSounds=new Set(['lure','chargeTick','raidInvestigate','raidSearch','raidReturn','warning','packCall','investigate','spotted'])
+const chassis=new Set(['flatBeat','crash','scrape','suspension'])
+const powered=['motor','drive','throat','transmission','coil']
+const rolling=['air','road','shoulder','rubber','links','freewheel']
+function alertLane(event,g,p){
+  if(!p||!g?.p)return event+'/here'
+  // Use the source bearing, independent of camera turns. Front and back
+  // both pan centrally but may be two distinct attackers.
+  const x=p[0]-g.p[0],z=p[1]-g.p[1]
+  return event+(Math.abs(x)>Math.abs(z)?x>0?'/east':'/west':z>0?'/south':'/north')
+}
 function device(ctx,method){
   try{ctx?.[method]?.()?.catch?.(()=>{})}catch{}
 }
@@ -28,13 +43,15 @@ export class Sound{
     this.opts=settings;this.random=random
     this.captions=new Captions(settings)
     this.cool=new Map()
+    this.alerts=new Map()
     this.arrivalHorns=new WeakMap()
     this.live=true;this.issue='';this.reset()
   }
   reset(){
     this.tapes?.stop()
-    this.cool.clear();this.raidShots=new WeakMap();this.timers={};this.shore=null;this.fire=null
+    this.cool.clear();this.alerts.clear();this.raidShots=new WeakMap();this.timers={};this.shore=null;this.fire=null
     this.car=null;this.rideId=null;this.throttle=null;this.lastDrive=undefined;this.motorSpeed=0;this.sliding=false;this.last=undefined
+    this.vehicleId=null;this.fastPass=false;this.lastPass=undefined
     this.tension=0;this.side=false;this.crowd=null;this.motif=0;this.reel=null
     this.lastBolt=null;this.lure=null;this.field=new Field(this)
     this.action=this.strokes=null
@@ -61,12 +78,43 @@ export class Sound{
   }
   disconnect(reason=unavailable){
     this.cancelResume()
+    clearTimeout(this.suspendTimer)
     const {ctx,tapes,mixer}=this
+    try{ctx?.removeEventListener?.('statechange',this.stateChanged)}catch{}
+    this.suspending=this.stateChanged=null
+    this.interrupted=this.retryDevice=this.parked=false
     this.ctx=this.tapes=this.mixer=null
     try{tapes?.stop()}catch{}
     try{mixer?.dispose()}catch{}
     if(ctx?.state!=='closed')device(ctx,'close')
     this.issue=reason
+    this.announce()
+  }
+  observeDevice(){
+    const {ctx,mixer}=this
+    if(!ctx?.state||!mixer)return
+    if(ctx.state==='closed'){this.disconnect();return}
+    if(ctx.state==='running'){
+      this.started=true
+      if(!this.suspending)this.parked=false
+      if(this.interrupted||this.issue===paused){
+        this.interrupted=this.retryDevice=false
+        this.issue=''
+        this.last=this.lastDrive=undefined
+        mixer.volume()
+        this.announce()
+      }
+      return
+    }
+    // A tab hide is intentional. Device loss while playing is separate
+    // from a new context still waiting for its first user gesture.
+    if(!this.started||!this.live||this.opts.mute||this.interrupted||this.suspending||this.parked)return
+    this.interrupted=true
+    this.retryDevice=!this.issue&&!this.resuming
+    this.issue=paused
+    mixer.interrupt()
+    this.cool.clear();this.alerts.clear();this.raidShots=new WeakMap()
+    this.crowd=null
     this.announce()
   }
   resume(){
@@ -84,7 +132,8 @@ export class Sound{
       if(this.resuming!==job)return
       this.resuming=null
       if(this.ctx!==ctx||!this.live||this.opts.mute)return
-      this.issue=ctx.state==='running'?'':'The browser paused sound. Retry sound or enable Sound captions below.'
+      this.issue=ctx.state==='running'?'':paused
+      this.stateChanged?.()
       this.announce()
     })
     return job.done
@@ -92,11 +141,13 @@ export class Sound{
   unlock(){
     if(!this.live||this.opts.mute)return
     if(this.ctx?.state==='closed')this.disconnect('')
+    this.stateChanged?.()
     if(this.ctx?.state==='running'){
       if(this.issue){this.issue='';this.announce()}
       return
     }
-    if(this.issue)return
+    if(this.issue&&!this.retryDevice)return
+    this.retryDevice=false
     if(!this.ctx){
       const Context=globalThis.AudioContext
       if(!Context||!globalThis.GAME_FILES?.audio){this.issue=unavailable;this.announce();return}
@@ -122,13 +173,27 @@ export class Sound{
     }
   }
   attach(ctx,assets){
+    if(this.ctx&&this.ctx!==ctx)this.disconnect('')
+    else if(this.ctx){
+      ctx.removeEventListener?.('statechange',this.stateChanged)
+      this.tapes?.stop()
+      this.mixer?.dispose()
+    }
     this.cancelResume()
     this.ctx=ctx;this.issue=''
+    this.started=ctx.state==='running'
+    this.interrupted=this.retryDevice=this.parked=false
     const mixer=this.mixer=new Mixer(ctx,this.opts,assets,this.random)
+    this.stateChanged=()=>{
+      if(this.ctx!==ctx)return
+      try{this.observeDevice()}catch{this.disconnect()}
+    }
+    ctx.addEventListener?.('statechange',this.stateChanged)
     mixer.onStatus=()=>{if(this.mixer===mixer)this.announce()}
     this.tapes=new TapePlayer(this.mixer)
     this.mixer.activate(this.live)
     this.reset()
+    if(this.game)this.silentVehicle(this.game)
     this.announce()
     return this.mixer.ready
   }
@@ -149,16 +214,30 @@ export class Sound{
     }else{
       // Let the master fader close before pausing the device. A stale
       // timer must not suspend a tab that has just regained focus.
-      this.suspendTimer=setTimeout(()=>{
-        if(!this.live&&this.ctx?.state==='running')device(this.ctx,'suspend')
-      },155)
+      this.suspendTimer=setTimeout(()=>this.suspend(),155)
     }
+  }
+  async suspend(){
+    const ctx=this.ctx
+    if(this.live||ctx?.state!=='running')return
+    const job=this.suspending={}
+    try{await ctx.suspend()}catch{}
+    if(this.ctx!==ctx||this.suspending!==job)return
+    this.suspending=null
+    this.parked=ctx.state==='suspended'
+    // Focus may have returned while the browser was still switching
+    // devices. Complete that one transition without retrying a denial.
+    if(this.live&&!this.opts.mute&&ctx.state==='suspended')this.unlock()
   }
   volume(){
     if(this.opts.mute)this.cancelResume()
     try{
       if(this.opts.mute||!this.opts.music)this.tapes?.stop()
       this.mixer?.volume()
+      if(this.opts.effects===0){
+        this.mixer?.cancelCue('engineStart')
+        this.mixer?.cancelCue('engineStop')
+      }
     }catch{this.disconnect();return}
     if(!this.opts.mute)this.unlock()
     this.announce()
@@ -188,7 +267,10 @@ export class Sound{
       this.arrivalHorns.set(g,{car:follow,amp})
       return false
     }
-    try{return this.emit(event,g,p,amp,y,follow,rel)}
+    try{
+      if(this.interrupted||this.ctx&&this.ctx.state!=='running')this.observeDevice()
+      return this.emit(event,g,p,amp,y,follow,rel)
+    }
     catch{this.disconnect();return false}
   }
   emit(event,g,p,amp,y,follow,rel){
@@ -198,39 +280,63 @@ export class Sound{
     // the player have the same weapon. Retired actors don't leave IDs behind.
     const shooter=follow?.gun===event&&Object.hasOwn(weaponCues,event)?follow:null
     const cool=shooter?this.raidShots:this.cool
-    const ready=this.mixer&&!this.issue&&!this.opts.mute&&t>=(cool.get(shooter||event)??0)
+    const ready=this.mixer&&!this.issue&&!this.opts.mute&&this.opts.volume!==0&&this.opts[channelOf(event)]!==0&&
+      (!this.ctx?.state||this.ctx.state==='running')&&t>=(cool.get(shooter||event)??0)
     const away=this.opts.captionMode&&p&&g?.p&&Math.hypot(p[0]-g.p[0],p[1]-g.p[1])>.94
     const rule=this.opts.captionMode&&g?.p&&captionRule(event,away,follow)
     const caption=this.captions.wants(rule)
     if(!ready&&!caption)return false
-    if(follow&&y==null&&p)y=g?.space?.height?.(p)
-    const wall=wallEvents.has(event)
-    if(wall&&p)follow={p,y,wall:true}
+    if(follow&&y==null&&p)y=follow.floorY??follow.y??g?.space?.height?.(p)
+    const door=event==='door'||event==='doorShut'
+    if(door&&p)y=(y??g?.y??0)+1.21
+    const wall=wallEvents.has(event)||door
+    if(wall&&p){y??=(g?.y??0)+1.21;follow={p,y,wall:true}}
+    const broken=event==='shatter'||event==='doorBreak'
+    if(broken&&p&&this.mixer)this.releaseFrame(follow,t)
     const signal=event==='raidWarning'||event==='raidHostile'
     const speech=signal&&spokenLine(follow?.line)
+    const critical=event==='warning'||event==='doorBreak'||event==='getawayHorn'||signal
+    // A stationary alarm or call still moves relative to a turning or
+    // driving listener. Keep the sampled point, not the speaker's pose.
+    const anchor=p&&(signal||shooter||!follow&&placedSounds.has(event))?{p:p.slice(),y}:null
     if(signal)follow=null
-    rel??=spatial(g,p,y,event==='warning'||signal,wall)
+    rel??=spatial(g,p,y,critical,wall,follow?.id)
     if(event==='boom')rel={...rel,gain:rel.gain**.57}
-    if(g?.driving){
-      const car=g.vehicles[g.driving]
-      if(event==='flatBeat'&&car)rel={...rel,pan:worstTyre(car)%2?.57:-.57}
+    // Driver feedback belongs to the local chassis. A distant collision
+    // or loose vehicle retains its own level and direction.
+    const car=(g?.driving||g?.passenger)&&chassis.has(event)&&contactVehicle(g,p,y)
+    if(car){
+      if(event==='flatBeat')rel={...rel,pan:wheelAt(car,worstTyre(car))?.pan??0}
       if(event==='crash')rel={...rel,pan:rel.pan*.72,cutoff:5240,gain:Math.max(.82,rel.gain)}
-      if(event==='scrape')rel={...rel,pan:clamp((car?.lateral||0)*.118,-.659,.659)}
-      if(event==='suspension')rel={...rel,pan:clamp((car?.sideLoad??.5)-.5,-.4,.4)}
+      if(event==='scrape')rel={...rel,pan:clamp((car.lateral||0)*.118,-.659,.659)}
+      if(event==='suspension')rel={...rel,pan:clamp((car.sideLoad??.5)-.5,-.4,.4)}
     }
     // Muting or exhausting the hardware voice budget does not suppress
     // warnings. Apply the same source and propagation threshold first.
     if(caption&&clamp(amp,0,1.75)*cues[event][1]*rel.gain>=minimumCueGain)
       this.captions.hear(g,rule,p,wall?y-1.21:y)
     if(!ready)return false
+    // Don't lose a second lunge across the listener to one global timer.
+    // At most one close attack can overtake a soft one on the same side.
+    let lane,previous
+    const level=clamp(amp,0,1.75)*rel.gain
+    if(directionalAlerts.has(event)){
+      lane=alertLane(event,g,p)
+      previous=this.alerts.get(lane)
+      if(previous&&t<previous.until&&(previous.overtook||rel.distance>5.2||level<previous.level*2))return false
+    }
     const plan=planCue(event,g,rel,amp,this.random,follow)
     if(!plan||t<(cool.get(shooter||plan.key)??0))return false
-    cool.set(shooter||plan.key,t+plan.spacing)
-    const room=g?.space?.metro?.(g.p,g.y)?.924:g?.room?(g.room.hall?.811:g.room.store?.649:.467):g?.driving&&!isBike(g.vehicles?.[g.driving])?.146:.031
+    if(lane)plan.key=lane
+    const room=g?.space?.metro?.(g.p,g.y)?.924:g?.room?(g.room.hall?.811:g.room.store?.649:.467):g&&insideCab(g)?.146:.031
     plan.room=room
+    if(anchor)plan.anchor=anchor
+    if(critical)plan.critical=true
     if(event==='bodyFall')plan.delay=.209
     const ok=this.mixer.play(plan,rel,shooter?null:follow)
     if(!ok)return false
+    if(lane)this.alerts.set(lane,{level,until:t+plan.spacing,overtook:t<previous?.until})
+    else cool.set(shooter||plan.key,t+plan.spacing)
     if(Object.hasOwn(weaponCues,event)){
       reportLayers(this,g,plan,rel,amp,shooter&&{p,y})
       return true
@@ -242,15 +348,15 @@ export class Sound{
       const warn=event==='raidWarning'
       const heard=speech&&this.mixer.play({family:speech,gain:(warn?.89:.77)*amp,
         rate:warn?.962+this.random()*.044:.968,delay:warn?.31:.087,
-        channel:'effects',priority:9,room:Math.max(.181,room)},rel)
+        channel:'effects',critical:true,priority:9,anchor,room:Math.max(.181,room)},rel)
       if(!heard)this.mixer.play({family:'call',gain:(warn?.45:.51)*amp,rate:warn?1.109:1.26,
-        delay:warn?.357:.082,clip:.27,channel:'effects',priority:7,room},rel)
+        delay:warn?.357:.082,clip:.27,channel:'effects',critical:true,priority:7,anchor,room},rel)
       if(warn)layer('gear',.14,.01,.91)
     }
     if(event==='raidInvestigate')layer('gear',.134,.083,1.04)
     if(event==='raidSearch'){
       this.mixer.play({family:'call',gain:.29*amp,rate:plan.rate*1.23,delay:.229,
-        clip:.171,channel:'effects',priority:4,room},rel)
+        clip:.171,channel:'effects',priority:4,anchor,room},rel)
     }
     if(event==='raidReturn')layer('cloth',.124,.153,.916)
     if(event==='raiderHit'&&follow&&this.due('raidGasp',t,.25)){
@@ -259,7 +365,7 @@ export class Sound{
     }
     if(event==='getawayHorn'){
       this.mixer.play({family:'horn',gain:.508*amp,rate:plan.rate*.941,delay:.295,
-        channel:'effects',priority:6,room},rel,follow)
+        channel:'effects',critical:true,priority:6,room},rel,follow)
       this.field.disturb(g,t)
     }
     if(event==='meleeSwing'||event==='meleeHit'){
@@ -299,7 +405,7 @@ export class Sound{
     if(event==='doorBreak'||event==='shatter'||event==='boom'||event==='horn'||event==='airhorn'){
       this.field.disturb(g,t)
     }
-    if(wall&&p)this.pressure(event,t,rel,follow,room,amp)
+    if(wall&&!door&&!broken&&p)this.pressure(event,t,rel,follow,room,amp)
     if(event==='groan'&&follow?.press?.reach>0&&this.due('sill',t,.94,1.91))
       layer('scratch',.221,.061,this.randomBetween(.714,.916))
     if(plan.localFoot&&g){
@@ -317,14 +423,13 @@ export class Sound{
     if(event==='aimIn'&&g?.equip?.back)layer('gear',.042,.037,1.087)
     return true
   }
+  releaseFrame(anchor,t){
+    // The frame is gone even if a neighbouring break just spent the
+    // cooldown. Do not leave its delayed scrape or silence other floors.
+    for(const v of this.mixer.voices)if(v.plan.contact&&v.follow?.p&&Math.abs(v.follow.y-anchor.y)<1.4&&
+      Math.hypot(v.follow.p[0]-anchor.p[0],v.follow.p[1]-anchor.p[1])<1.63)this.mixer.stop(v,v.start>t?0:.047)
+  }
   pressure(event,t,rel,anchor,room,amp){
-    // Delayed scuffs and rattles follow the actual contact. Cancel only
-    // the damaged frame's tail if it breaks before the scrape can start.
-    if(event==='shatter'||event==='doorBreak'){
-      for(const v of this.mixer.voices)if(v.plan.contact&&v.follow?.p&&
-        Math.hypot(v.follow.p[0]-anchor.p[0],v.follow.p[1]-anchor.p[1])<1.63)this.mixer.stop(v,.047)
-      return
-    }
     if(rel.distance>16||!this.due('pressure',t,.441,.916))return
     if(event==='boardKnock'&&!this.due('flex',t,1.38,2.17))return
     const glass=event==='windowKnock'
@@ -341,6 +446,7 @@ export class Sound{
   update(g,playing,listen=playing){
     this.captions.advance(g,this.live&&playing)
     try{
+      this.observeDevice()
       this.mix(g,playing,listen)
       const pending=playing&&this.live&&this.arrivalHorns.get(g)
       if(pending){
@@ -351,29 +457,36 @@ export class Sound{
     }catch{this.disconnect()}
   }
   mix(g,playing,listen){
-    if(!this.live||!this.mixer||this.opts.mute||this.ctx.state!=='running'){
+    if(!this.live||!this.mixer||this.opts.mute||this.opts.volume===0||this.ctx?.state!=='running'){
       if(this.game&&this.game!==g){this.game=undefined;this.reset()}
+      // The player can board before the browser ever creates a device.
+      // On first attach, restore that seat without starting a parked car.
+      if(g&&playing&&(g.driving||g.passenger||this.vehicleId)){
+        this.game=g
+        if(this.mixer)this.silentVehicle(g)
+      }
       return
     }
     const m=this.mixer,t=this.ctx.currentTime
     if(g!==this.game){
       // A previous horde must not bleed through a new survivor's menu.
-      for(const v of m.voices)if(v.channel!=='interface')m.stop(v,.143)
+      m.stopWorld()
       this.game=g;this.reset()
     }
     if(playing&&g)actionFoley(this,g)
     if(playing===this.playing&&this.last!=null&&t-this.last<.095){
       // Follow a clutch cut without running the weather and AI audio
       // directors at the same rate. The regular frame still retires loops.
-      if(playing&&g?.driving&&this.lastDrive!=null&&t-this.lastDrive>=.029)
+      if(playing&&g&&(g.driving||g.passenger||this.vehicleId)&&this.lastDrive!=null&&t-this.lastDrive>=.029)
         this.vehicle(g,t,t-this.lastDrive)
+      if(playing&&g&&this.fastPass&&t-this.lastPass>=.029)passingEngines(this,g,t)
       return
     }
     const dt=clamp(t-(this.last??t),.025,.33)
     if(this.playing&&!playing){
       // Fade the simulated world promptly but let a just-triggered menu
       // transition, last radio message or end-of-run sting finish.
-      for(const v of m.voices)if(v.channel!=='interface'&&!['death','radio','sleep','boot'].includes(v.plan.event))m.stop(v,.164)
+      m.stopWorld(true)
     }
     this.playing=playing;this.last=t
     m.begin()
@@ -387,7 +500,7 @@ export class Sound{
       this.environment(g,t,air)
       this.survivor(g,t)
       this.infected(g,t)
-      for(const v of trafficMix(g))m.loop(v.id,'motor',v.gain,v.rate,v.cutoff,v.pan,'effects',0,.083)
+      passingEngines(this,g,t)
     }else if(!g){
       // A restrained outdoor bed behind the illustrated title.
       m.loop('west','wind',.063,.877,1880,-.482)
@@ -407,7 +520,7 @@ export class Sound{
       if(this.due('railTick',t,14,32))this.play('yard',g,this.field.point(g,9),.78,g.y)
       return
     }
-    const indoor=!!g.room,cab=!!g.driving&&!isBike(g.vehicles?.[g.driving])
+    const indoor=!!g.room,cab=insideCab(g)
     const elevation=g.flight?g.flight.y-air.elevation:0,low=elevation<73
     if(low&&this.due('local',t,.496)){
       this.shore=shore(g);this.fire=hearth(g)
@@ -428,9 +541,13 @@ export class Sound{
     const rain=air.rain*surface
     if(rain>.01){
       const cut=indoor?1840+5180*open:cab?1770:9870
-      m.loop('rainL','rain',.153*rain*shelter*(1-.647*aperture),.97,cut,-.649)
-      m.loop('rainR','rain',.139*rain*shelter*(1+.647*aperture),1.011,cut,.658,'ambience',1)
-      if(indoor||cab)m.loop('roofRain','roofRain',rain*(cab?.104:.122),cab?1.164:.92,cab?4210:3550)
+      const gain=rainGain(g,shelter)
+      m.loop('rainL','rain',.153*rain*gain*(1-.647*aperture),.97,cut,-.649)
+      m.loop('rainR','rain',.139*rain*gain*(1+.647*aperture),1.011,cut,.658,'ambience',1)
+      if(indoor||cab){
+        const roofGain=indoor?.122:.104
+        m.loop('roofRain','roofRain',rain*roofGain,cab?1.164:.92,cab?4210:3550)
+      }
     }
     const bolt=air.bolt
     if(bolt&&bolt.age>=bolt.delay&&bolt.age<bolt.delay+.59&&this.lastBolt!==bolt.id){
@@ -451,37 +568,51 @@ export class Sound{
       m.loop('fire','fire',.211*r.gain,1,r.cutoff,r.pan)
     }
   }
+  silentVehicle(g){
+    // Follow the seat and ignition while muted. Unmuting a rolling car
+    // should restore the loops without replaying the last stop or start.
+    if(!g.driving&&!g.passenger&&!this.vehicleId)return
+    const v=occupiedVehicle(g),mix=drivingMix(v)
+    this.vehicleId=v&&(g.driving||g.passenger)
+    this.car=mix?.running&&!isBike(v)?this.vehicleId:null
+    this.motorSpeed=Math.abs(v?.v||0)
+    this.startTime=-2;this.sliding=!!mix?.skid;this.throttle=null
+  }
   vehicle(g,t,dt){
     this.lastDrive=t
-    const m=this.mixer,v=g.vehicles[g.driving]
-    const mix=drivingMix(v,((v?.v||0)-this.motorSpeed)/dt)
-    this.motorSpeed=v?.v||0
+    if(this.opts.effects===0){this.silentVehicle(g);return}
+    const m=this.mixer,v=occupiedVehicle(g),id=v&&(g.driving||g.passenger)
+    if(!v&&!this.vehicleId)return
+    const changed=this.vehicleId!==id,speed=Math.abs(v?.v||0)
+    const mix=drivingMix(v,changed?0:(speed-this.motorSpeed)/dt)
+    if(changed){
+      if(this.vehicleId){
+        for(const key of powered)m.releaseLoop(key)
+        for(const key of rolling)m.releaseLoop(key)
+      }
+      this.vehicleId=id;this.sliding=false;this.throttle=null
+    }
+    this.motorSpeed=speed
     if(isBike(v)){
+      if(this.car)m.cancelCue('engineStart')
       this.car=this.throttle=null;this.sliding=false
       bikeSound(this,g,v,mix,t)
       return
     }
     this.rideId=null
-    if(mix?.running){
-      if(this.car!==v.id){
-        if(mix.speed<1)this.play('engineStart',g)
-        this.startTime=t;this.car=v.id
-      }
-      const warm=clamp((t-this.startTime-.58)*1.54+mix.speed*.227)
-      revs(this,g,v,mix,warm,t)
-    }else if(this.car){
-      this.play('engineStop',g)
-      this.car=null;this.throttle=null;this.sliding=false
+    const engine=mix?.running?id:null
+    if(this.car!==engine){
+      const cue=ignition(g,v,mix,this.car,!changed)
+      m.cancelCue('engineStart');m.cancelCue('engineStop')
+      if(!engine)for(const key of powered)m.releaseLoop(key)
+      const source=engine?v:g.vehicles?.[this.car]
+      const heard=cue&&this.play(cue,g,source?.p,1,source?.y,source)
+      this.startTime=heard&&engine?t:t-2
+      this.car=engine;this.throttle=null
     }
-    if(mix){
-      const wet=g.wet||0
-      if(mix.road>.008)m.loop('road',mix.family,mix.road*(1+.28*wet)*(g.cockpit?.77:1),mix.roadRate,
-        (mix.roadCut+wet*1750)*(g.cockpit?.58:1),mix.pan*.36,'effects',0,.102)
-      m.loop('rubber','rubber',mix.squeal*(g.cockpit?.78:1),.812+.228*mix.slide+.194*clamp(mix.speed/28),
-        2150+mix.slide*2040,mix.pan,'effects',0,.042)
-      if(mix.skid&&!this.sliding)this.play('skid',g,null,.369*mix.slide)
-      this.sliding=mix.skid
-    }
+    if(mix)revs(this,g,v,mix,mix.running?clamp((t-this.startTime-.58)*1.54+mix.speed*.227):0,t)
+    else m.releaseLoop('air')
+    tyres(this,g,v,mix)
   }
   watercraft(g){
     const b=g.helm,p=b.plan,m=this.mixer
@@ -520,24 +651,25 @@ export class Sound{
   survivor(g,t){
     if(g.flight||g.dead)return
     if(g.health<34&&this.due('heart',t,.638+g.health*.009))this.play('heart',g)
-    if((!g.driving||isPedal(g.vehicles?.[g.driving]))&&g.stamina<43&&this.due('breath',t,.753+g.stamina*.009,1.031+g.stamina*.014)){
+    if(!g.passenger&&(!g.driving||isPedal(g.vehicles?.[g.driving]))&&g.stamina<43&&this.due('breath',t,.753+g.stamina*.009,1.031+g.stamina*.014)){
       this.play('breath',g,null,clamp((54-g.stamina)/40))
     }
-    if(g.lure?.until>g.time){
-      if(this.lure!==g.lure){this.lure=g.lure;this.timers.lure=t+.831}
-      if(this.due('lure',t,.911,1.232))this.play('lure',g,g.lure.p,.776)
+    const alarm=ringingLure(g)
+    if(alarm){
+      if(this.lure!==alarm){this.lure=alarm;this.timers.lure=t+.831}
+      if(this.due('lure',t,.911,1.232))this.play('lure',g,alarm.p,.776,alarm.y)
     }
   }
   threat(g,t,dt){
     if(g.flight||!g.enemies.length)this.crowd=null
-    else if(!this.crowd||this.due('crowd',t,.212))this.crowd=closestThreats(g)
+    else if(!this.crowd||this.due('crowd',t,g.speed>12?.095:.212))this.crowd=closestThreats(g)
     const q=this.crowd
     const target=g.flight?0:clamp((q?.count||0)*.112+(g.horde?.pressure||0)*.114)
     this.tension+=(target-this.tension)*(1-Math.exp(-dt*(target>this.tension?1.375:.187)))
     if(q?.within>=5){
       const approach=clamp(1-q.distance/54),density=clamp((q.within-4)/16)
-      const level=(.039+.127*approach)*Math.sqrt(density)*(g.room?.58:g.driving?.49:1)
-      this.mixer.loop('mob','mob',level,.826+.174*approach,g.room?1230:868+1460*approach,
+      const level=(.039+.127*approach)*Math.sqrt(density)*(g.room?.58:insideCab(g)?.49:1)*(q.nearest.transmission??1)
+      this.mixer.loop('mob','mob',level,.826+.174*approach,Math.min(q.nearest.cutoff,g.room?1230:868+1460*approach),
         q.pan*.57,'effects',0,.411)
     }
   }
@@ -546,12 +678,12 @@ export class Sound{
     if(!q?.count)return
     const z=q.moving
     if(z?.hp>0&&this.due('rush',t,q.count>9?.146:.213,q.count>9?.252:.394)){
-      this.play('pursuit',g,z.p,.827,z.floorY,z)
+      this.play('pursuit',g,z.p,.827,sourceFloor(g,z),z)
     }
     if(q.count>1&&this.due('voices',t,.847,q.count>8?1.477:2.747)){
       this.side=!this.side
       const a=(this.side?q.left:q.right)||q.left||q.right
-      if(a?.hp>0)this.play('swarm',g,a.p,.9,a.floorY,a)
+      if(a?.hp>0)this.play('swarm',g,a.p,.9,sourceFloor(g,a),a)
     }
   }
   tape(t){

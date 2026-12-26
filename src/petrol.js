@@ -1,7 +1,7 @@
 import {coachPlan} from './coach/plan.js'
 import {isBike} from './cycles/catalogue.js'
 import {motorTank} from './cycles/transmission.js'
-import {range,series} from './range.js'
+import {range,series,carSpec,militarySpecs} from './range.js'
 import {clamp} from './geo.js'
 
 // Reference economy in UK mpg on a level road, tank litres and idling
@@ -22,7 +22,20 @@ const ratings=range.map(({model,tune,style,number})=>{
   const litres=Math.round(capacity*(1+.45*mass+.12*power))
   return {mpg,litres,idle:idle*demand,perMetre:gallon/(mile*mpg),kg:tune.kg}
 })
-export const petrolSpec=v=>isBike(v)?motorTank(coachPlan(v)):ratings[series(v).number]
+// The field trucks carry long-range tanks and their own kerb weights.
+// Applying civilian fuel tables would charge for the generator as cargo.
+const service=new Map()
+for(const [type,mpg,litres,idle] of [
+  ['troop',12.9,194,2.13],['power',10.7,209,2.38],
+  ['carrier',15.8,128,1.61],['forklift',10.4,38,1.08]
+]){
+  const spec=militarySpecs[type]
+  service.set(spec,{mpg,litres,idle,perMetre:gallon/(mile*mpg),kg:spec.kg})
+}
+export function petrolSpec(v){
+  if(isBike(v))return motorTank(coachPlan(v))
+  return v?.military&&service.get(carSpec(v))||ratings[series(v).number]
+}
 export const remainingLitres=v=>petrolSpec(v).litres*v.fuel/100
 export const rangeKm=v=>remainingLitres(v)/petrolSpec(v).perMetre/1000
 export const fuelPercent=v=>v.fuel>0&&v.fuel<.1?'<0.1':String(Math.round(v.fuel*10)/10)

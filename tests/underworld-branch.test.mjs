@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Batch} from '../src/mesh.js'
+import {spawnAttire,restoredAttire} from '../src/wardrobe/encounters.js'
 import {Space} from '../src/space.js'
 import {GRID,add,basis,centerBox,dir,dist,lerp,rect,sub,tileAt} from '../src/geo.js'
 import {buildTunnel} from '../src/underworld-tunnel.js'
@@ -15,7 +16,7 @@ function compound(lining,side,depth,type,loop){
     const origin=[x,z],key=tileAt(origin)
     const d={origin,key,box:centerBox(origin,64),seed:7,heights:new Float32Array((GRID+1)**2).fill(44),
       owns:p=>tileAt(p)===key,solids:[],rooms:[],wrecks:[],features:[],base:new Batch(origin),near:new Batch(origin),
-      underground:[],lights:[],spawns:[],metroSites:[],fixtures:[],label(){},
+      underground:[],lights:[],spawns:[],metroSites:[],fixtures:[],vehicles:[],label(){},
       solid(a,b,y,h,door=null,r=.055){this.solids.push({a,b,y,h,door,r})},
       obstacle(p,u,w,d,y,h){
         const ps=rect(p,u,w,d)
@@ -79,6 +80,21 @@ for(const [i,type] of ['bunker','drain','lab','military','depot','power'].entrie
       const near=add(b.p,sub(q(0,0),q(1,0)),1.2)
       assert.ok(!space.solid(near,y,.33,1.74))
       assert.ok(space.project(near,y+1.25,b.p,b.y)>.99)
+    }
+    if(type==='military'){
+      const game={mode:'survival',space,seedInt:7}
+      for(const [id,preset] of [['detail5',49],['watch4',48],['black6',60]]){
+        const f=guards.find(s=>s.id.endsWith('/'+id)),d=space.get(f.p)
+        const attire=spawnAttire(game,d,f.id,f.p,'CIV-04',undefined,f.p,f)
+        assert.equal(attire&1023,preset)
+        const guard={...f,home:f.p,attire,outfit:'CIV-04'}
+        assert.equal(restoredAttire(game,d,guard,f.p),attire)
+        const street=spawnAttire(game,d,f.id,f.p,'CIV-04')&1023
+        assert(street<41||street>60)
+      }
+      assert.ok(space.solid(q(61.88,30),low,.33,1.74),'console wall blocks passage')
+      assert.ok(!space.solid(q(61.36,30),low,.33,1.74),'inspection aisle')
+      assert.ok(space.project(q(58,30),low+1.4,q(62.7,30),low+1.4)<.95)
     }
     if(type==='bunker'){
       const shelter=doors.find(d=>d.id.endsWith('/shelter'))

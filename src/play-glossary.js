@@ -39,6 +39,7 @@ export function settingTerms(keys=bindings){
     ['flightMouse','Aircraft controls','Choose the pitch direction or keep the mouse for looking around.'],
     ['motionMode','Camera movement','Reduce camera bob, shake and speed zoom, or match the system preference.'],
     ['flashMode','Flash effects','Reduce sudden flashes or follow the camera movement setting.'],
+    ['impactMode','Incoming hits','Show where a blow came from and what it cost. Review the last hit for 45 seconds in Journal → Condition. Sound direction also sets hit bearings.'],
     ['blood','Blood effects','Control visible blood effects.'],
     ['hints','Show controls','Show action and shortcut hints during play.'],
     ['fps','Performance display','Show frames per second, resolution, graphics quality and active infected.'],
@@ -46,10 +47,13 @@ export function settingTerms(keys=bindings){
     ['minimap','Minimap','Show a north-up map of the immediate area.']
   ])
   add('Hold and toggle controls',[
+    ['shortcutMode','Shift shortcuts','Use the shortcut list without holding Shift. You can dedicate one Shift key to the list or turn the list off. The other Shift still works for movement and steady aim.'],
     ['aimMode','Aim with '+keys.label('aim',0,true)+' or right mouse','Pick tap or hold, toggle shoulder aim, toggle first person or hold for shoulder aim.'],
     ['aimTiming','Tap duration for tap or hold','Set the longest press that counts as a tap in tap or hold mode.'],
     ['guardMode','Guard','Choose how to raise and lower your guard with hands or a blade.'],
     ['dodgeTiming','Double-tap dodge','Adjust the time between movement presses or use only the dedicated dodge.'],
+    ['dodgeMode','Dodge direction','Choose a direction after pressing Dodge, or reuse your last movement. Holding a direction still works immediately.'],
+    ['helmMode','Boat controls','Toggle ahead, harbour speed, brake and rear view at the helm. Match your movement settings or toggle all four. Steering and astern stay held.'],
     ['toggleForward','Toggle forward or accelerator','Press to move and press again to stop applying power. A vehicle can still coast.'],
     ['toggleSprint','Toggle sprint','Press to start or stop sprinting instead of holding the key. Stamina still limits a sprint.'],
     ['toggleWalk','Toggle slow walk or creep','Press to switch between slow and normal walking or driving.'],

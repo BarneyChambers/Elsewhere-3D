@@ -21,6 +21,7 @@ import {transportFor} from '../src/stock/transport.js'
 import {guns} from '../src/field-kit.js'
 import {ordnance} from '../src/ordnance.js'
 import {issue,implementsByUse,implementUse} from '../src/stock/equipment.js'
+import {militaryLine} from '../src/stock/military.js'
 import {acceptsClothes,uniformStock} from '../src/stock/workwear.js'
 import {specialtyFor,specialties} from '../src/stock/specialties.js'
 import {gatheringFor} from '../src/stock/gathering.js'
@@ -32,6 +33,31 @@ import {stockFor,restricted} from '../src/local-stock.js'
 const groceries=new Set(Object.values(markets).flat())
 export function checkSource(f,bag,seed=0){
   const check=(valid,id)=>assert.ok(valid,f.id+' · '+f.name+' · '+id)
+  // Bakeries have both a stocked public counter and an empty drawer
+  // for the player's loaves, including on generated upper floors.
+  if(f.fitting==='breadBox'){
+    check(f.storage&&f.capacity===6&&f.id===f.room+'/breadBox','invalid bread box')
+    check(!Object.keys(bag).length&&!surfaceGoods(f),'private bread box advertised or prefilled')
+    return
+  }
+  if(f.military){
+    const line=militaryLine(f)
+    check(line,'invalid military case')
+    for(const [id,n] of Object.entries(bag)){
+      check(Object.hasOwn(items,id)&&line.ids.includes(id)&&n===(line.fixed[id]??1),id)
+      if(issue.bottom.includes(id)||issue.deep.includes(id)||id==='vaultRation')check(f.military==='command',id)
+      check(id!=='vaultSerum'&&!issue.heavy.includes(id),id)
+      if(issue.demolition.includes(id)){
+        // Only the two compatible single-stack reloads leave the deep
+        // issue pool. Verify the precise bay separately from the manifest.
+        const bays=id==='fw172'?['centre/3','inner0/0','inner3/0']:id==='fw174'?['inner0/0','inner1/2']:[]
+        check(f.military==='arms'&&n===3&&bays.some(key=>f.id===f.militarySite+'/military/'+key+'/arms'),id)
+      }
+    }
+    for(const id of Object.keys(line.fixed))check(bag[id]===line.fixed[id],id)
+    for(const group of line.draws)check(group.filter(id=>bag[id]).length===1,'missing or duplicate military draw')
+    return
+  }
   if(f.pickup){
     check(Object.keys(bag).length===1&&bag[f.pickup]===1,'loose item mismatch')
     if(f.place==='civic')check(f.pickup!=='ticket','railway ticket on a public desk')
@@ -181,7 +207,7 @@ export function survey(radius,examples){
         report.workwear[f.workwear]=(report.workwear[f.workwear]||0)+1
       }
       report.containers++
-      const group=f.issue||f.stock||f.fitting||f.kind
+      const group=f.military?'military/'+f.military:f.issue||f.stock||f.fitting||f.kind
       const source=report.sources[group]??={fixtures:0,units:0,guns:0,ammo:0,explosives:0,launchers:0}
       source.fixtures++
       for(const [id,n] of Object.entries(bag)){
@@ -238,6 +264,6 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     console.table(s.workwear)
     console.log(Object.keys(s.transport).length+' vehicle assortments sampled')
     console.log(Object.keys(s.displays).length+' worktop assortments sampled')
-    console.log(`${s.launchers.length} launchers · all in reserve armouries at 32 m or deeper`)
+    console.log(`${s.launchers.length} launchers · command reserves or underground armouries at 32 m or deeper`)
   }
 }

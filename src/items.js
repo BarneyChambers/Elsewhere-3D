@@ -74,7 +74,7 @@ med('salve','Herbal salve',.09,'Eases pain and reduces infection.',{infection:11
 med('serum','Inhibitor',.22,'Reduces the fever by 65 points.',{infection:65})
 med('tonic','Electrolyte salts',.11,'Helps with sickness and fatigue.',{illness:48,energy:12})
 provision('vaultRation','Thermal field ration',.42,72,48,
-  'A self-heating meal from a deep reserve. Restores 40 warmth and 35 energy.',
+  'A self-heating meal from a deep reserve or military HQ. Restores 40 warmth and 35 energy.',
   {exclusive:'reserve32',value:20,warmth:40,energy:35,mood:20})
 med('vaultSerum','Trauma capsule',.19,
   'Sealed in the lowest reserve. Restores 75 health, stops bleeding and clears infection.',
@@ -93,6 +93,8 @@ for(const [id,name,w,note,icon='box'] of [
   ['matches','Matches',.03,'For lighting a campfire.','fire'],['rag','Old shirt',.26,'Can be torn into cloth.'],
   ['token','Station log',.03,'A page left by a radio operator.','book']
 ])item(id,name,'Supplies',w,icon,{note})
+item('roadTin','Reserve petrol tin','Supplies',1.05,'fuel',{action:'Add 1 L',value:2,
+  note:'Exactly one litre. Fill beside a parked petrol vehicle using 1 scrap. On foot, use at a stopped petrol vehicle with room in its tank.'})
 for(const [id,name,slot,note,carry=0] of [
   ['satchel','Canvas satchel','back','An extra row of pockets. Easy to carry.',3],
   ['pack','Trail pack','back','A sturdy walking pack with three rows of storage.',8],
@@ -109,7 +111,9 @@ for(const [id,name,w,note] of [
   ['wall','Barricade',2.1,'Block a path. Infected can break through.'],['board','Door boards',1.26,'Seal a closed door or patch a broken window.'],
   ...Object.entries(lamps).map(([id,l])=>[id,l.name,l.weight,
     'No new infected within '+l.radius+' m on this level. Stays lit without fuel. Infected can still walk in.']),
-  ['fire','Campfire',1.25,'Cook, boil water and keep warm. While lit, prevents infected spawning within '+fireRadius+' m.'],['bedroll','Bedroll',.94,'Sleep up to 4 hours without using food or water. Cold can wake you early.'],
+  ['fire','Campfire',1.25,'Burns for 7 hours. Cook, boil water and keep warm. While lit, prevents infected spawning within '+fireRadius+' m.'],
+  ['coldFire','Cold fire ring',.59,'Place outdoors. Add one timber to cook and keep warm for 7 hours. No matches needed.'],
+  ['bedroll','Bedroll',.94,'Sleep up to 4 hours without using food or water. Cold can wake you early.'],
   ['stash','Storage crate',1.45,'Leave supplies in a persistent container.'],['collector','Rain barrel',1.72,'Collect fresh water in rain.'],
   ['plot','Vegetable plot',.83,'Grow food and harvest seeds.'],['snare','Hindrance mat',1.13,'Slows the infected and wears down.']
 ])item(id,name,'Camp',w,'camp',{note,place:true})

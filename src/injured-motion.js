@@ -1,6 +1,7 @@
 import {Vector3 as V} from 'three'
 import {clamp,TAU} from './geo.js'
 import {arms,leftArm,leftLeg,legs,crawling,disarmed} from './injury.js'
+import {crawlRate,injuredRate} from './infected-motion.js'
 
 // Reuse the measured lengths of each of the four skeletons. A two-link
 // chain allows a planted wrist or ankle to drive the rest of the pose.
@@ -28,8 +29,18 @@ export function lowPosture(src,phase=0,drive=1,bite=0,down=0){
     p[leg].copy(p[0]).add(new V(.104*side,-.015,-.08))
     for(let j=1;j<=3;j++)p[leg+j].copy(p[leg]).add(new V(.024*side*j,-.019*j,-.28*j))
     p[arm].copy(p[1]).add(new V(w*side,.017*side*pull,.067*side*reach))
-    const wrist=new V((w+.104+.056*down)*side,.092+Math.max(0,side*pull)*.13,p[1].z+.111+.23*side*reach+.108*bite)
-    chain(src,p,arm,wrist,new V(side*.73,-.88,-.69),new V(-side*.13,-.365,1))
+    // A planted hand pulls the body over it, so its local velocity
+    // must oppose travel. Lift before the return stroke. Measure palm
+    // depth from the actor, including the shorter fallback skeleton.
+    const u=(phase/TAU+(side>0?1:1.5)+.036)%1
+    const stroke=(.286-u+easy((u-.572)/.428))*TAU/crawlRate
+    const palm=src[arm+2].distanceTo(src[arm+3])
+    const clear=.107*drive*(Math.max(0,.34-side*s)/1.34)**2
+    const pad=.039+.411*palm+.345*Math.max(0,palm-.174)
+    const wrist=new V((w+.104+.056*down)*side,pad+clear,
+      torso-.109-.034*drive+.208*bite+stroke*drive*drive)
+    // An outward elbow pole stays clear of the tucked wrist on recovery.
+    chain(src,p,arm,wrist,new V(side*.991,.367,-.545),new V(-side*.13,-.365,1))
   }
   return p
 }
@@ -59,9 +70,9 @@ function lurch(src,f,side,swing=0){
 }
 function hobble(src,f,side){
   const p=src.map(v=>v.clone()),angle=f*TAU,s=Math.sin(angle),c=Math.cos(angle)
-  const hop=Math.max(0,-c),weight=(1+c)*.5
+  const hop=Math.sin(Math.PI*clamp((f-.087)/.826))**2,weight=(1+c)*.5
   const good=side>0?7:3
-  const x=side*(.066+.054*weight),h=.856+.089*hop-.07*weight
+  const x=side*(.078-.039*weight+.013*hop),h=.846+.063*hop-.056*weight
   const dy=h-src[0].y,dz=-.123-src[0].z
   for(let i=0;i<p.length;i++){
     p[i].x+=x;p[i].y+=dy;p[i].z+=dz
@@ -71,14 +82,42 @@ function hobble(src,f,side){
       p[i].y-=.055*weight
     }
   }
-  const stride=.137*s
-  chain(src,p,good,new V(-.04*side,.13+.145*hop,-.057-stride),new V(-.07*side,.39,1),new V(-.12*side,-.52,1))
+  // Carry the remaining shoe with the road until take-off. Preserve the
+  // planted ankle height and toe direction of this particular skeleton.
+  const stride=(f-easy((f-.161)/.678))*TAU/injuredRate
+  const ankle=new V(-.026*side,src[good+2].y+.146*hop,-.079-stride)
+  const span=src[good].distanceTo(src[good+1])+src[good+1].distanceTo(src[good+2])
+  const d=p[good].clone().sub(ankle)
+  const excess=d.y-Math.sqrt(Math.max(0,(span-.012)**2-d.x*d.x-d.z*d.z))
+  if(excess>-.028){
+    const sink=excess>.028?excess:(excess+.028)**2/.112
+    for(const joint of p)joint.y-=sink
+  }
+  const tip=src[good+3].clone().sub(src[good+2])
+  chain(src,p,good,ankle,new V(-.07*side,.39,1),tip)
   for(const d of [1,-1]){
     const arm=d===1?11:15
     const target=new V(d*(.33+.115*hop),.742+.17*weight+.17*d*side,.243+.223*d*side*s)
     chain(src,p,arm,target,new V(d*.43,-1,-.77),new V(-d*.08,-.78,.5))
   }
   return p
+}
+
+// A single ankle-to-toe axis leaves the foot free to twist with the
+// supporting knee. Translate the planted heel and toe rows together
+// to retain the original sole plane, including its two skin weights.
+function plantedBoot(atlas,idle,model,side,p,row){
+  const {stride,texture}=atlas,data=texture.image.data
+  const ankle=side>0?9:5
+  const d=p[ankle].clone().sub(idle.points[ankle])
+  for(let i=ankle;i<=ankle+1;i++){
+    const offset=idle.layout.lookup[i]*16
+    const source=model*atlas.rows*stride+offset,dest=row*stride+offset
+    data.copyWithin(dest,source,source+16)
+    data[dest+12]+=d.x
+    data[dest+13]+=d.y
+    data[dest+14]+=d.z
+  }
 }
 
 // Brace on the sill, pull the chest through, tuck one knee at a time
@@ -121,12 +160,25 @@ export function injuryRow(base,model,name){
 export function bakeInjuries(atlas,base,steps){
   for(let model=0;model<atlas.rigs.length;model++){
     const z={model:model+1},idle=atlas.capture(z,true)
+    // The arm-loss loops share 24 keys with a 36-key walk. Use the
+    // palette's ordinary subframes rather than alternating long and
+    // short steps. Capture once for all three arm combinations.
+    const pose={from:0,blend:0}
+    atlas.blends.set(z,pose)
+    const walk=Array.from({length},(_,i)=>{
+      const key=i*(steps-1)/sampleCount
+      pose.last=model*atlas.rows+steps+Math.floor(key)
+      pose.fraction=key%1
+      return atlas.capture(z)
+    })
+    atlas.blends.delete(z)
     for(const name of names){
       const start=injuryRow(base,model,name)
+      const hop=name.startsWith('hop'),arm=name.startsWith('arm')
+      const side=name.endsWith('L')?1:name.endsWith('R')?-1:0
       for(let i=0;i<=sampleCount;i++){
         const f=i/sampleCount,phase=f*TAU,swing=easy((f-.23)/.31)*(1-easy((f-.58)/.39))
-        const arm=name.startsWith('arm'),side=name.endsWith('L')?1:name.endsWith('R')?-1:0
-        const source=arm?atlas.capture(z,false,model*atlas.rows+steps+Math.round(f*(steps-1))):idle
+        const source=arm?walk[i]:idle
         const src=source.points
         let p
         if(name==='window')p=windowPosture(src,f,model%2?1:-1)
@@ -134,27 +186,32 @@ export function bakeInjuries(atlas,base,steps){
         else if(name==='rest')p=lowPosture(src,phase,.28)
         else if(name==='snap')p=lowPosture(src,0,.82,swing)
         else if(name==='expire')p=lowPosture(src,0,.32,0,easy(f*1.61))
-        else if(name.startsWith('hop'))p=hobble(src,f,side)
+        else if(hop)p=hobble(src,f,side)
         else p=lurch(src,f,side,arm?0:swing)
         atlas.storePose(source,p,start+i)
+        if(hop)plantedBoot(atlas,idle,model,side,p,start+i)
       }
     }
   }
 }
 
-export function injuryClip(z,clip,time){
+export function injuryClip(z,clip,time,phase=z.phase,seed=(phase||0)/TAU){
   if(z.ingress&&z.hp>0)return ['window',z.ingress.progress]
   if(!z.missing||z.vault||z.descent)return
   if(crawling(z)){
     if(z.hp<=0)return ['expire',z.fall]
     if(z.attack>0)return ['snap',1-z.attack]
-    if(z.speed<.064)return ['rest',time*.39%1]
-    return ['crawl',z.phase/TAU]
+    // Resting crawlers breathe and shift their weight independently.
+    // Preserve the travel phase and the snap's contact clock.
+    if(z.speed<.064)return ['rest',(seed+time*(.27+.193*seed))%1]
+    return ['crawl',phase/TAU]
   }
   if(z.hp<=0||z.press||clip===5)return
   if(z.attack>0&&(z.missing&arms)){
     return [disarmed(z)?'bite':z.missing&leftArm?'swingL':'swingR',1-z.attack]
   }
-  if(z.missing&legs)return [z.missing&leftLeg?'hopL':'hopR',z.speed<.1?.06:z.phase/TAU]
-  if(z.speed>.1&&z.missing&arms)return [disarmed(z)?'arms':z.missing&leftArm?'armL':'armR',z.phase/TAU]
+  // A one-legged attack still needs its warning and contact. Use the
+  // planted scratch for two intact arms and mask the missing leg.
+  if(z.missing&legs&&!z.attack)return [z.missing&leftLeg?'hopL':'hopR',clip?phase/TAU:.023+.065*seed]
+  if(z.speed>.1&&z.missing&arms)return [disarmed(z)?'arms':z.missing&leftArm?'armL':'armR',phase/TAU]
 }

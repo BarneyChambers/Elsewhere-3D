@@ -106,7 +106,7 @@ test('circuit training spends surviving world minutes, pauses under pressure and
   assert.equal(g.clock,start+15)
   assert.equal(g.skills.fitness,8)
   assert.equal(g.stamina,75)
-  assert(g.energy<82)
+  assert.equal(g.energy,82)
   assert(staminaRecovery(g)<1)
   assert(personalAction(g,'exercise'))
   assert(!personalAction(g,'exercise'))

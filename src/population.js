@@ -1,10 +1,33 @@
-import {clamp,dist2,facing} from './geo.js'
+import {clamp,dist2,facing,HALF,hash,roll} from './geo.js'
 
 // Seed a whole strip of road beyond the last visible silhouette. The outer
 // edge of the two-sector streaming ring is at least 192 m from the player.
 export const populateAt=180
 export const crowdRange=[100,126,150]
 export const lastVisible=crowdRange.at(-1)
+
+// Keep the same presence roll on every visit, including a co-op handover.
+export const presentAt=(g,f)=>!(g.rules?.population<1&&roll(hash(f.id,g.seedInt),731)>=g.rules.population)
+
+// Roamers have no authored floor. Check the first few strides where
+// streamed land ends and reject steep banks under the contact capsule.
+export function roamingGround(space,p,y){
+  const d=space.get(p)
+  if(!d)return false
+  for(let axis=0;axis<2;axis++){
+    const offset=p[axis]-d.origin[axis]
+    const q=p.slice()
+    if(Math.abs(offset)>HALF-5){
+      q[axis]+=Math.sign(offset)*5
+      if(!space.get(q))return false
+    }
+    q[axis]=p[axis]-.46
+    if(Math.abs(space.height(q,y)-y)>.4)return false
+    q[axis]=p[axis]+.46
+    if(Math.abs(space.height(q,y)-y)>.4)return false
+  }
+  return true
+}
 
 export function crowdPresence(distance,quality,variation){
   // Each figure emerges separately through the haze, without a hard line

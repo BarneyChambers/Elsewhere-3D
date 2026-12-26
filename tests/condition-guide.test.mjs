@@ -76,6 +76,16 @@ test('journal warnings follow actual injury, sickness, fever, cold, treatment an
   assert.doesNotMatch(conditionAdvice(g).join(' '),/Fever|Cold exposure|is draining/)
 })
 
+test('the journal explains recovery on the move and treats sleep as a choice',()=>{
+  const g=world({testKit:false})
+  g.energy=9
+  const panel=conditionPanel(g)
+  assert.match(panel,/Sleep is optional/)
+  assert.match(panel,/Walking and travel restore energy up to 90%/)
+  assert.match(panel,/walk to recover/)
+  assert.doesNotMatch(panel,/Sleep somewhere safe/)
+})
+
 test('exploration never claims passive damage or healing',()=>{
   const g=world({testKit:false,mode:'explore'})
   g.infection=100;g.illness=65;g.health=52
@@ -83,6 +93,23 @@ test('exploration never claims passive damage or healing',()=>{
   assert.equal(g.health,52)
   assert.doesNotMatch(conditionAdvice(g).join(' '),/draining|is recovering/)
   assert.match(consumptionWarning(g,items.dirty),/damage is off/)
+})
+
+test('a safe but salty serving warns when it would empty the last water. Spoiled portions are called out',()=>{
+  const g=world({testKit:false})
+  g.water=4
+  g.bag={fish:1}
+  assert(bindAction(g,0,'fish'))
+  assert.equal(riskyShortcut(g,0),'fish')
+  assert.match(consumptionWarning(g,items.fish),/Drink first/)
+  g.water=5
+  assert.equal(riskyShortcut(g,0),undefined)
+  assert.equal(consumptionWarning(g,items.fish),'')
+  g.bag={milk:3}
+  g.perishable.milk=[[g.clock,2],[g.clock+30,1]]
+  assert.match(consumptionWarning(g,items.milk),/2 spoiled.*1 still usable/)
+  g.clock+=30
+  assert.match(consumptionWarning(g,items.milk),/stack has spoiled/)
 })
 
 test('fever predictions use the game clock and carry rounded hours into days',()=>{

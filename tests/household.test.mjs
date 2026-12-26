@@ -98,6 +98,23 @@ test('sleep crosses a blackout exactly and opening or moving a stack never reset
   assert(h.cache[f.id].spoiled)
 })
 
+test('a chilled stack quotes accrued and remaining cooling before a reopened fridge settles its dates',()=>{
+  const {g,f}=house()
+  g.clock=utilityCutoff(g,'power')-140
+  g.reveal(f)
+  const last=g.clock+90
+  g.cache[f.id]={milk:2}
+  g.storedExpiry[f.id]={milk:[[last,1],[last+400,1]]}
+  g.clock+=100
+  const dates=g.storedExpiry[f.id].milk
+  // 90 - 100 + 75 elapsed credit + 30 remaining credit = 95 minutes.
+  assert.equal(freshnessHours(g,f.id,dates),2)
+  assert.equal(g.storedExpiry[f.id].milk[0][0],last)
+  g.checkStorage(f.id)
+  assert.equal(g.storedExpiry[f.id].milk[0][0],last+75)
+  assert.equal(freshnessHours(g,f.id,g.storedExpiry[f.id].milk),2)
+})
+
 test('a battery operates one fridge for twelve hours, accounting for unpowered gaps and absence',()=>{
   const {g,f}=house()
   g.clock=utilityCutoff(g,'power')

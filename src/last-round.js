@@ -2,6 +2,7 @@ import {add,dist2,facing,hash,readableDistance} from './geo.js'
 import {formatMessage} from './message-format.js'
 import {missionRules} from './mission-rules.js'
 import {walkingRoute} from './walking-route.js'
+import {clearMemory,endWatch} from './crew/passbook.js'
 
 const rules=missionRules.lastRound
 const near=(p,q,d)=>dist2(p,q)<=d*d
@@ -74,6 +75,7 @@ export function roundGoal(g){
 }
 
 export function recall(a,kind,town){
+  if(kind==='rescued')clearMemory(a)
   const memory=a.memory??={}
   if(kind==='rescued')memory.rescues=(memory.rescues||0)+1
   if(kind==='travel')memory.town=town
@@ -84,7 +86,7 @@ function finish(g,a,ending){
   const r=a.round
   delete r.call
   r.ending=ending
-  if(a.memory)delete a.memory.event
+  clearMemory(a)
   r.day=g.day
   const result=ending==='radio'?'The shelter answered on 88.4 FM.':'The relief crew collected your food and water.'
   g.log(a.name+'  ·  '+result)
@@ -101,10 +103,12 @@ export function roundAction(g,option,addresses){
   const a=g.partner,r=a.round
   if(!a.joined||!a.settled||!awake(g,a)||r?.ending)return false
   if(option==='round'&&!r||option==='redirect'&&r&&r.read.length<2){
+    if(g.serverReplica)return true
     const sites=stops(g,addresses(g,true),r?.sites||[],r?1:2)
     if(!sites){g.message('No clear path here. Walk onto an open street or trail together and ask again.',6);return false}
     if(!r)a.round={sites,read:[]}
     else r.sites[pending(r)]=sites[0]
+    endWatch(g,a)
     a.follow=true;a.trail=[];a.stuck=0
     const target=sites[0].name
     g.log((r?'New stop on the last round':'Started the last round')+'  ·  '+target)
@@ -114,11 +118,13 @@ export function roundAction(g,option,addresses){
   }
   if(r?.read.length!==2)return false
   if(option==='silence'&&r.call){
+    if(g.serverReplica)return true
     delete r.call
     g.message('Radio off  ·  Both notes kept')
     return true
   }
   if(r.call)return false
+  if(g.serverReplica)return option==='transmit'||option==='deliver'
   if(option==='transmit'){
     r.call={p:g.p.slice(),y:g.y,elapsed:0}
     g.log('Started a call to the night shelter. Stay together within '+rules.radius+' m.')
@@ -144,7 +150,7 @@ function onAir(g,a,call){
 
 export function tickRound(g,dt){
   const a=g.partner,r=a?.round
-  if(!r||r.ending||!awake(g,a)||!(dt>0))return
+  if(!r||r.ending||g.serverReplica||!awake(g,a)||!(dt>0))return
   if(r.call){
     const call=r.call
     if(!onAir(g,a,call))return
@@ -161,7 +167,7 @@ export function tickRound(g,dt){
   for(let i=0;i<r.sites.length;i++){
     if(r.read.includes(i)||!atStop(g,a,r.sites[i]))continue
     r.read.push(i)
-    if(a.memory)delete a.memory.event
+    clearMemory(a)
     const note=roundNote(a,i)
     g.log(note);g.sound('page')
     const hint=r.read.length===2?'Talk to '+a.name:'Next stop in Crew'

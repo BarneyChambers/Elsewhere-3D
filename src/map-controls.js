@@ -1,51 +1,23 @@
-import {clamp,dist,heading,readableDistance,sub} from './geo.js'
+import {clamp,dist,readableDistance} from './geo.js'
+import {mapPlaces,placeGroups} from './map-places.js'
+import {facingText,relativePlace} from './map-bearing.js'
 import {esc} from './icons.js'
 import {bindings} from './key-bindings.js'
 import {phrase} from './message-format.js'
 import {ariaKeys,keyName} from './control-labels.js'
+import {fieldTabs} from './field-layout.js'
 import {$,update} from './hud.js'
 
+export {mapPlaces,relativePlace}
+
 // The map always has north at the top, independently of the camera.
-const compass=['north','north east','east','south east','south','south west','west','north west']
 const moves={north:[0,-1],west:[-1,0],south:[0,1],east:[1,0]}
 const keys={ArrowUp:'north',ArrowLeft:'west',ArrowDown:'south',ArrowRight:'east',
   Home:'home',Equal:'in',NumpadAdd:'in',Minus:'out',NumpadSubtract:'out',
   Enter:'pin',NumpadEnter:'pin',Delete:'clear'}
-const valid=p=>Number.isFinite(p?.[0])&&Number.isFinite(p?.[1])
-
-export function relativePlace(origin,p){
-  const metres=dist(origin,p)
-  return metres<.5?'Here':phrase('map.relative','{distance} {heading}',{
-    distance:readableDistance(metres),heading:compass[Math.round(heading(sub(p,origin))*4/Math.PI)&7]})
-}
-
-export function mapPlaces(g,center,objective,labels,pinName){
-  const seen=new Set(),places=[]
-  function add(name,p){
-    if(!name||!valid(p))return
-    const key=p[0].toFixed(2)+','+p[1].toFixed(2)
-    if(seen.has(key))return
-    seen.add(key)
-    places.push({name,key,p:[p[0],p[1]],location:relativePlace(g.p,p)})
-  }
-  add(objective.title||'Objective',objective.p)
-  add(pinName||'Current waypoint',g.marker)
-  if(g.partner&&!g.partner.ride)add(g.partner.name,g.partner.p)
-  for(const note of g.fieldNotes||[])add(note.text,note.p)
-  // Use the same visible extent as painted labels. Retain a small, stable
-  // neighbourhood in dense cities. Panning exposes the next group.
-  const near=labels.filter(l=>valid(l.p)).map(l=>({...l,d:dist(center,l.p)}))
-  near.sort((a,b)=>a.d-b.d||b.priority-a.priority)
-  const limit=places.length+32
-  for(const l of near){
-    if(places.length>=limit)break
-    add(l.text,l.p)
-  }
-  return places
-}
 
 const arrow=(action,text,name)=>`<button type="button" class="square" data-map="${action}" aria-label="${name}" title="${name}">${text}</button>`
-export const mapHint='Choose a place or pin a point on the map. Drag to pan or scroll to zoom.'
+export const mapHint='View a place without changing your route. Drag to pan or scroll to zoom.'
 export function mapControls(floorKey){
   const keys=phrase('map.keyboard','On the map, move with {move}. Use {closer} / {further} to zoom, {pin} to pin, {home} to centre on you and {clear} to clear.',{
     move:['west','north','south','east'].map(keyName).join(' '),closer:keyName('zoomIn'),further:keyName('zoomOut'),
@@ -57,6 +29,7 @@ export function mapControls(floorKey){
       <canvas id="fieldmap" tabindex="0" role="group" aria-label="Local street map, north up" aria-describedby="mapKeys mapPosition routestatus" aria-keyshortcuts="${ariaKeys(['north','west','south','east','pin','home','unpin','zoomIn','zoomOut'])}">Use the map controls to choose a destination.</canvas>
       <span class="mapCursor" aria-hidden="true"></span>
     </div>
+    ${fieldTabs()}
     <div id="mapControls" role="group" aria-label="Map navigation">
       <div id="mapPosition"></div>
       <div class="mapNudge" role="group" aria-label="Move map centre">
@@ -70,8 +43,18 @@ export function mapControls(floorKey){
       </div>
       ${floorKey?floorKey+floorKeys:''}
       <div class="note" id="mapKeys">${esc(keys)}</div>
-      <label>Nearby and saved places<select id="mapPlace"></select></label>
-      <button type="button" class="button" id="mapPinPlace" data-map="place">Pin selected place</button>
+      <div class="mapPlaces">
+        <select id="mapGroup" aria-label="Place list">${Object.entries(placeGroups).map(([key,row])=>
+          '<option value="'+key+'">'+esc(row.name)+'</option>').join('')}</select>
+        <button type="button" class="button" id="mapCommand" data-map="commands" hidden>Find Command within 80 km</button>
+        <select id="mapPlace" aria-label="Choose a place" aria-describedby="mapSelection"></select>
+        <div class="note" id="mapSelection"></div>
+        <div class="mapNudge">
+          <button type="button" class="button" id="mapPreview" data-map="preview" aria-label="View selected place">View</button>
+          <button type="button" class="button" id="mapPinPlace" data-map="place" aria-label="Pin selected place">Pin place</button>
+        </div>
+        <button type="button" class="button" id="mapResume" data-map="resume" hidden>Resume trip</button>
+      </div>
     </div>
     <div class="srOnly" id="mapUpdates" role="status" aria-atomic="true"></div>
   </div>`
@@ -81,6 +64,7 @@ export class MapControls{
   constructor(map){
     this.map=map
     this.places=[]
+    this.group='nearby'
   }
   bind(canvas,schedule){
     this.schedule=schedule
@@ -92,8 +76,24 @@ export class MapControls{
       e.stopPropagation()
       if(!e.repeat||Object.hasOwn(moves,action)||action==='in'||action==='out')this.act(action)
     }
-    const choices=$('mapPlace')
-    if(choices)choices.onchange=()=>this.updatePin()
+    const choices=$('mapPlace'),group=$('mapGroup')
+    if(group){
+      group.value=this.group
+      group.onchange=()=>{
+        if(this.map.onFloor||!Object.hasOwn(placeGroups,group.value))return
+        this.stopSearch()
+        this.group=group.value
+        choices.value=''
+        this.map.preview=null
+        this.map.draw()
+        this.announce(this.listSummary(),160)
+      }
+    }
+    if(choices)choices.onchange=()=>{
+      this.stopSearch()
+      this.map.preview=null
+      this.updatePin()
+    }
     const controls=$('mapControls')
     if(controls)controls.onclick=e=>{
       const action=e.target.closest('[data-map]')?.dataset.map
@@ -102,18 +102,21 @@ export class MapControls{
   }
   dispose(){
     clearTimeout(this.speech)
+    this.stopSearch()
     const controls=$('mapControls')
     if(this.map.app.map===this.map){
       if(controls)controls.onclick=null
       const choices=$('mapPlace')
       if(choices)choices.onchange=null
+      const group=$('mapGroup')
+      if(group)group.onchange=null
     }
     this.places=[]
     this.schedule=null
   }
   position(visual=false){
     const m=this.map
-    return 'Centre · '+relativePlace(m.g.p,m.center)+(visual?'\n':' · ')+readableDistance(m.w/m.k)+' across'
+    return 'Centre · '+relativePlace(m.g.p,m.center)+(visual?'\n':' · ')+readableDistance(m.w/m.k)+' across · '+facingText(m.g.camYaw)
   }
   announce(text,delay=0){
     clearTimeout(this.speech)
@@ -130,14 +133,16 @@ export class MapControls{
   refresh(objective,labels){
     const choices=$('mapPlace')
     if(!choices)return
-    const m=this.map,previous=choices.value
-    this.places=mapPlaces(m.g,m.center,objective,labels,m.pinName)
-    const options=this.places.map(v=>`<option value="${v.key}">${esc(v.name)} · ${v.location}</option>`)
+    const m=this.map,previous=this.restoreKey??choices.value
+    this.restoreKey=null
+    this.places=mapPlaces(m.g,m.center,objective,labels,m.pinName,this.group,this.commands)
+    const options=this.places.map(v=>`<option value="${esc(v.key)}">${esc(v.name)} · ${esc(v.location)}</option>`)
     // Never treat the first nearby vehicle as a deliberate selection.
-    const prompt=options.length?'Choose a place…':'Move to see nearby places'
+    const prompt=options.length?'Choose a place…':this.group==='nearby'?'Move to see nearby places':'No places in this list'
     update('mapPlace','<option value="">'+prompt+'</option>'+options.join(''))
     const active=m.g.marker&&this.places.find(v=>dist(v.p,m.g.marker)<.01)
     choices.value=previous&&this.places.some(v=>v.key===previous)?previous:active?.key||''
+    if(m.preview?.key!==choices.value)m.preview=null
     this.updatePin()
     update('mapPosition',esc(this.position(true)))
   }
@@ -145,9 +150,94 @@ export class MapControls{
     const key=$('mapPlace')?.value
     return this.places.find(v=>v.key===key)
   }
+  stopSearch(){
+    const busy=this.request&&this.map.searching===this.request
+    if(busy)this.map.searching=null
+    this.request=null
+    this.commandNote=''
+    if(busy&&this.map.app.map===this.map&&this.map.app.panelId==='map')this.updatePin()
+  }
+  // Opening a result is a preview. Never replace a route or pull the
+  // camera back if the player has already moved on to another action.
+  async findCommand(){
+    const m=this.map,{g,app,center,zoom}=m,world=app.world
+    if(m.onFloor||this.group!=='military'||m.searching)return
+    const request=this.request=m.searching={}
+    const active=()=>this.request===request&&m.searching===request&&app.map===m&&
+      app.panelId==='map'&&app.world===world&&m.g===g&&app.game===g&&!m.onFloor
+    this.commandNote='Looking for a Command post near you…'
+    this.updatePin()
+    this.announce(this.commandNote)
+    let sites
+    try{sites=await world.ask('commands',{p:g.p.slice()})}
+    catch{sites=null}
+    if(!active()){
+      if(this.request===request)this.stopSearch()
+      return
+    }
+    this.stopSearch()
+    if(!sites){
+      this.commandNote='Could not check military areas. Try again or use the World atlas.'
+      this.updatePin()
+      this.announce(this.commandNote)
+      return
+    }
+    this.commands=sites
+    const places=mapPlaces(g,center,{},[],'','military',sites)
+    const place=places.find(v=>sites.some(site=>dist(site.p,v.p)<.01))
+    if(!place){
+      this.commandNote='No Command post within 80 km of you. Move the World atlas and search from there.'
+      this.announce(this.commandNote)
+    }else if(m.center===center&&m.zoom===zoom){
+      this.restoreKey=place.key
+      m.preview=place
+      m.center=place.p.slice();m.zoom=.59
+      this.announce('Viewing '+place.name+' · '+place.location+'. Waypoint unchanged. Choose Pin place to mark it.')
+    }
+    m.draw()
+  }
+  cancelPreview(){
+    this.stopSearch()
+    if(this.map.onFloor||!this.map.preview)return
+    this.map.preview=null
+    const choices=$('mapPlace')
+    if(choices)choices.value=''
+  }
+  listSummary(){
+    if(!this.places.length)return placeGroups[this.group].hint
+    const count=this.places.length
+    return count===1?'1 place':phrase('map.placeCount','{count} places',{count})
+  }
   updatePin(){
-    const pin=$('mapPinPlace')
-    if(pin)pin.disabled=!this.selectedPlace()
+    const place=this.selectedPlace(),resume=$('mapResume')
+    const command=$('mapCommand')
+    if(command){
+      command.hidden=this.group!=='military'
+      const busy=!!this.request&&this.map.searching===this.request
+      const text=busy?'Searching 80 km…':'Find Command within 80 km'
+      if(command.textContent!==text)command.textContent=text
+      command.setAttribute('aria-busy',String(busy))
+    }
+    const mode=place?.trip&&this.map.resumeMode(place.trip)
+    for(const button of [$('mapPinPlace'),$('mapPreview')]){
+      if(!button)continue
+      if(!place&&button===document.activeElement)$('mapPlace')?.focus()
+      button.disabled=!place
+    }
+    if(resume){
+      if(!mode&&!resume.hidden&&resume===document.activeElement)$('mapPlace')?.focus()
+      resume.hidden=!mode
+      if(mode){
+        const text=place.trip.parked&&place.trip.mode==='walk'&&dist(this.map.g.p,place.p)<=180?
+          'Walk to vehicle':phrase('map.resume','Resume · {mode}',{mode})
+        if(resume.textContent!==text)resume.textContent=text
+      }
+    }
+    if($('mapSelection')){
+      const info=place?(this.map.preview?'Viewing · ':'')+place.name+' · '+place.location+(place.trip?.note?' · '+place.trip.note:''):
+        this.places.length&&this.group==='nearby'?'':this.listSummary()
+      update('mapSelection',esc(this.group==='military'&&this.commandNote||info))
+    }
   }
   zoom(next){
     const m=this.map,value=clamp(next,.46,4)
@@ -162,8 +252,10 @@ export class MapControls{
   }
   act(action){
     const m=this.map
+    if(action==='commands')return this.findCommand()
+    this.stopSearch()
     if(m.onFloor){
-      if(action==='pin'||action==='clear'||action==='place')return
+      if(['pin','clear','place','preview','resume'].includes(action))return
       if(action==='fit'){
         m.center=m.bunker.centre.slice();m.zoom=1
         m.draw();this.announce('Whole floor. '+this.position())
@@ -171,22 +263,30 @@ export class MapControls{
       }
     }
     if(Object.hasOwn(moves,action)){
+      this.cancelPreview()
       const step=Number($('mapStep')?.value)||25
       m.center=m.center.map((x,i)=>x+moves[action][i]*step)
       this.schedule()
       this.announce(this.position(),240)
     }else if(action==='in'||action==='out')this.zoom(m.zoom*(action==='in'?1.35:1/1.35))
-    else if(action==='pin')m.pin(m.center)
+    else if(action==='pin')m.pin(m.center,m.preview?.trip?.name||m.preview?.name)
     else if(action==='clear')m.clearPin()
     else if(action==='home'){
+      this.cancelPreview()
       m.center=m.g.p.slice()
       m.draw()
       this.announce('Centred on survivor. '+this.position())
-    }else if(action==='place'){
+    }else if(['place','preview','resume'].includes(action)){
       const place=this.selectedPlace()
       if(!place){this.announce('No place selected. Move the map or use Pin centre.');return}
+      if(action==='resume')return m.resumeTrip(place.trip)
       m.center=place.p.slice()
-      m.pin(place.p,place.name)
+      if(action==='preview'){
+        m.preview=place
+        m.draw()
+        $('fieldmap')?.focus?.()
+        this.announce('Viewing '+place.name+' · '+place.location+'. Inspect or save in Field notes. Waypoint unchanged.')
+      }else m.pin(place.p,place.trip?.name||place.name)
     }
   }
 }

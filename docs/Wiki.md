@@ -204,6 +204,8 @@ The eight super-rare occupations together have a one in 1,000 chance per infecte
 
 ## Rest and recovery
 
+Sleep is optional. Staying awake costs no energy. Lower your weapon and walk, stand still or take a trip to regain six energy points per game hour up to 90%. Food, sitting and sleep can raise it to 100%. Sprinting and hard pedalling still use stamina.
+
 Sit on a chair, bench or sofa with **E** and press **Space** to rest for 30 minutes. A bed or bedroll gives up to four hours. In a pinch, stop in an upright car, wait until you are seated and press **Shift+O**. Alternatively, open the boot with **O** and choose **Sleep in car** for up to two hours.
 
 A nearby infected or active bleeding blocks rest. In Survival, check thirst, hunger, warmth and illness before trying again. A pocket watch alarm or worsening infection can wake you early.

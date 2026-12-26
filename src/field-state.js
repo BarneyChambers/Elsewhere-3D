@@ -5,6 +5,8 @@ import {ordnance} from './ordnance.js'
 import {clamp} from './geo.js'
 import {updateBreath} from './field-motion.js'
 import {tapTimes} from './effort.js'
+import {impactNoise} from './impact-noise.js'
+import {cancelInteraction,reachBusy} from './interaction.js'
 
 // The pouch owns every unit, including the ones assigned to the
 // quick slots. This keeps the existing weight, transfers, old saves and
@@ -89,7 +91,15 @@ export function selectGun(g,id){
 }
 
 export const heldProp=g=>!!g.equip.gun&&!g.dead&&!g.flight&&!g.driving&&!g.board&&!g.swimming&&!g.vault&&!g.seat&&!g.evading&&!g.attack&&!g.effects?.toss
-export const fieldReady=g=>heldProp(g)&&!!g.bag[g.equip.gun]&&!g.interaction&&!g.air&&g.stagger<=0&&!(g.handBusy>g.time)
+const readyWithHands=(g,busy)=>heldProp(g)&&!!g.bag[g.equip.gun]&&!g.air&&g.stagger<=0&&!(busy>g.time)
+export const fieldReady=g=>!g.interaction&&readyWithHands(g,g.handBusy)
+// Only a successful spend or reload may interrupt a reach. Aiming and
+// ordinary readiness checks still wait for both hands to become free.
+export function fieldInterruptible(g){
+  const f=g.interaction
+  if(f&&(!f.markers||g.gesture&&g.gesture!==f.gesture))return false
+  return readyWithHands(g,reachBusy(g))
+}
 export const holdThreshold=tapTimes[0]
 
 function focus(g,on,first=false){
@@ -157,11 +167,14 @@ function noReserve(g){
   return !alternate?'Out of ammo':'No spare ammo · Switch to '+guns[alternate].name
 }
 export function reloadField(g){
-  const id=g.equip.gun,style=guns[id]
-  if(!style||g.reload||!fieldReady(g))return false
+  const id=g.equip.gun,style=guns[id],reach=g.interaction
+  // A legal reload can take over a reaching hand, never another gesture.
+  // Validate the weapon and reserve before releasing any commitment.
+  if(!style||g.reload||!fieldInterruptible(g))return false
   const available=reconcileLoads(g)
   if(g.loaded[id]===style.size){g.message('Already full',1.3);return false}
   if(!available){empty(g,noReserve(g));return false}
+  if(reach)cancelInteraction(g)
   g.reload={id,elapsed:0,length:style.reload,progress:0}
   g.holdingBreath=false
   g.breathAmount=0
@@ -192,7 +205,10 @@ export function updateField(g,dt,input){
   const before=r.progress
   r.elapsed+=dt
   r.progress=clamp(r.elapsed/r.length)
-  if(before<.54&&r.progress>=.54)g.sound('refill')
+  if(before<.54&&r.progress>=.54){
+    g.sound('refill')
+    impactNoise(g,g.p,g.y,4)
+  }
   if(r.progress>=1){
     g.reload=null
     const n=Math.min(guns[r.id].size-g.loaded[r.id],reserve(g))
@@ -204,9 +220,10 @@ export function updateField(g,dt,input){
 }
 export function spendField(g){
   const id=g.equip.gun
-  if(!fieldReady(g)||g.reload||g.cooldown>0)return false
+  if(!fieldInterruptible(g)||g.reload||g.cooldown>0)return false
   const available=reconcileLoads(g)
   if(!g.bag.ammo){
+    if(g.interaction)return false
     cancelField(g)
     empty(g,'Out of ammo · returning to hands')
     delete g.equip.gun
@@ -218,6 +235,7 @@ export function spendField(g){
   }
   g.loaded[id]--
   if(!g.give('ammo',-1)){g.loaded[id]++;return false}
+  if(g.interaction)cancelInteraction(g)
   g.emptyUntil=0
   return true
 }

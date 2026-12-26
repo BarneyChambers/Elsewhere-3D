@@ -12,8 +12,9 @@ export function localStamp(at){
 
 export function saveReference(record,short=false){
   // Older catalogue rows store the copy identifier only in the key.
+  // Complete survivor files have their own validated slot and savedAt.
   let slot=record.slot
-  if(!slot&&typeof record.id==='string'){
+  if(!slot&&!record.format&&typeof record.id==='string'){
     try{slot=JSON.parse(record.id)?.[3]}catch{}
   }
   if(typeof slot==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(slot))return 'Copy '+(short?slot.slice(0,8):slot)
@@ -29,7 +30,33 @@ export function bankChoice(s){
 }
 
 export function checkpointName(record){
-  return [saveReference(record),localStamp(record.savedAt??record.at)].filter(Boolean).join(' · ')
+  const at=record.savedAt??(record.format?undefined:record.at)
+  return [saveReference(record),localStamp(at)].filter(Boolean).join(' · ')
+}
+
+// Two copies with the same date, health and world time may differ only by
+// a transfer. Pick the same detail for every page of the comparison. Never
+// show internal container IDs or the contents of private notes.
+export function checkpointDifference(choices,index,items){
+  const states=choices.map(c=>c.saved)
+  const supplies=(stores,label)=>{
+    for(const bag of stores)for(const id in bag){
+      if(stores.some(s=>s[id]!==bag[id])&&stores.every(s=>Number.isSafeInteger(s[id]??0)))
+        return label+' · '+(items[id]?.name||'Legacy item')+' × '+(stores[index][id]??0)
+    }
+  }
+  const pack=supplies(states.map(s=>s.bag),'Pack')
+  if(pack)return pack
+  for(const [field,label] of [['searched','Searched'],['crafted','Crafted'],['built','Built']]){
+    const n=states[index].stats[field]
+    if(states.some(s=>s.stats[field]!==n))return label+' · '+n
+  }
+  const stored=states.map(({cache})=>{
+    const totals=Object.create(null)
+    for(const key in cache)for(const id in cache[key])totals[id]=(totals[id]??0)+cache[key][id]
+    return totals
+  })
+  return supplies(stored,'Saved containers')
 }
 
 export function worldTime({clock}){

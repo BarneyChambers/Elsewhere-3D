@@ -1,13 +1,17 @@
 import {Helmet} from './cycles/helmet.js'
 import {fitSurvivor,hasFittedHelmet} from './wardrobe/live.js'
 import {FieldPose} from './field-pose.js'
+import {WeaponHands} from './combat-grip.js'
+import {ServicePose} from './service-pose.js'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {seatedPose} from './seating.js'
+import {seatFit,seatHands} from './seat-contact.js'
 import {Grip,fingerArcs} from './grip.js'
 import {sitAboard} from './boats/seating.js'
 import {Driver} from './driver.js'
 import {ArmSwing} from './swing.js'
+import {RestingArm} from './resting-arm.js'
 import {FightPose,fitSleeves} from './fight-pose.js'
 import {fistShape} from './fist.js'
 import {motionClips} from './stride.js'
@@ -17,9 +21,10 @@ import {walkingStride} from './ground-motion.js'
 import {BodyMotion} from './body-motion.js'
 import {ShelterEyes} from './shelter-eyes.js'
 import {braceLedge} from './climb-pose.js'
+import {climbLadder,ladderYaw} from './ladder-pose.js'
 import {Expression} from './expression.js'
 import {compressed} from './files.js'
-import {clamp,decay,turn,heading,sub,TAU} from './geo.js'
+import {clamp,decay,turn,heading,sub,mix,TAU} from './geo.js'
 
 export const outfits={hiker:'Hiker', 'female-mechanic':'Mechanic',fisherman:'Fisherman'}
 export async function loadRig(name){
@@ -73,14 +78,16 @@ export class Survivor{
     this.hand=root.getObjectByName('LeftHand')
     this.elbow=root.getObjectByName('LeftForeArm')
     this.lowerBack=root.getObjectByName('Spine02')
-    this.fieldPose=new FieldPose(this)
     this.grip=new Grip(this)
+    this.restingArm=new RestingArm(this)
     this.driver=new Driver(this)
+    this.weaponHands=new WeaponHands(this)
+    this.fieldPose=new FieldPose(this)
     this.helmet=new Helmet(this,view.mat)
     this.balance=new BodyMotion(this)
     this.shade=new ShelterEyes(this)
     this.fight=new FightPose(this)
-    this.feet=new Footing(root,mesh)
+    this.feet=new Footing(root,mesh,this.clips.Standing.ankles)
     // Three skips writes for constant animation tracks. Preserve the sampled
     // pose so secondary motion never accumulates on a held keyframe.
     this.restorable=mesh.skeleton.bones.map(b=>[b,b.quaternion.clone()])
@@ -99,6 +106,9 @@ export class Survivor{
   }
   reset(){
     this.treads=null
+    if(this.clothWeather)this.clothWeather.time=-Infinity
+    this.seatRelease=false
+    this.service?.reset()
     this.helmet.fit(null)
     this.restore();this.feet.reset();this.face.reset();this.balance.reset()
     this.drive=0;this.exertion=0;this.breath=0;this.rest=0;this.lastSpeed=0
@@ -111,6 +121,7 @@ export class Survivor{
     this.previousHit=0;this.strike='Punch_Jab';this.lastInteraction=null
   }
   restore(){
+    this.weaponHands.restore()
     this.feet.restore()
     if(!this.poseSaved)return
     for(const [bone,q] of this.restorable)bone.quaternion.copy(q)
@@ -120,18 +131,32 @@ export class Survivor{
   pose(g,t,dt){
     const mounting=g.board?.bike
     const ride=mounting?g.vehicles[g.board.id]:g.driving?g.vehicles[g.driving]:null
-    this.helmet.fit(ride&&!hasFittedHelmet(g.wardrobe)?ride:null)
+    this.helmet.fit(ride&&!g.board?.hand&&!hasFittedHelmet(g.wardrobe)?ride:null)
     fitSurvivor(this,g,this.helmet.coverage)
+    if(g.roadWork||g.roadPose||this.service?.active){
+      this.service??=new ServicePose()
+      this.service.begin(this,g)
+      if(!this.service.active&&this.motion===this.service)this.motion=null
+    }
+    const service=this.service?.active&&this.service
+    if(g.air&&!this.air&&this.poseSaved&&!g.vault)this.balance.depart(this)
+    this.weaponHands.select(this,g)
     this.restore()
     this.fist.value=0
+    const ladder=g.vault?.kind==='ladder'
+    const previous=this.balance.facing
     this.balance.prepare(this,g,dt)
+    if(!this.balance.release.weight)this.seatRelease=false
+    if(ladder)this.balance.facing=this.poseYaw=ladderYaw(g.vault,previous??this.poseYaw,dt)
+    if(service)service.face(this)
     this.root.rotation.set(0,Math.PI-this.poseYaw,0)
-    const speed=g.melee?.active?Math.min(g.speed,Math.hypot(...g.velocity)):g.speed
+    const speed=ladder?0:g.melee?.active?Math.min(g.speed,Math.hypot(...g.velocity)):g.speed
     this.speed=decay(this.speed,speed,speed>this.speed?15:18,dt)
     this.move=decay(this.move,smooth(this.speed/1.09),18,dt)
     this.jog=decay(this.jog,smooth((this.speed-1.75)/1.07),17,dt)
     this.sprint=decay(this.sprint,smooth((this.speed-3.69)/1.51),12,dt)
-    this.swim=decay(this.swim,g.air?0:smooth(((g.immersion||0)-.36)/.59),12,dt)
+    const surface=ladder?1+23*smooth(g.vault.progress/.18):12
+    this.swim=decay(this.swim,g.air?0:smooth(((g.immersion||0)-.36)/.59),surface,dt)
     this.time+=dt
     this.face.animate(this.time,dt,g,this)
     // Camera-relative locomotion uses actual directional clips. Square the
@@ -147,8 +172,9 @@ export class Survivor{
     const forward=Math.max(0,1-this.back-side)
     const lowRun=this.crouch*this.jog
     this.stride=walkingStride(this,forward,side)
-    const phase=this.balance.phase(this,speed,this.stride)
-    this.phase=phase*TAU
+    const contact=this.balance.phase(this,speed,this.stride,dt)
+    this.phase=contact*TAU
+    const phase=contact+this.balance.phaseOffset
     const layers=[]
     const loop=(name,weight,at=this.time/this.clips[name].duration)=>{
       if(weight>.00001)layers.push({name,weight,f:mod(at)})
@@ -172,7 +198,7 @@ export class Survivor{
     loop('Crouch_Idle_Loop',this.crouch*(1-this.move))
     loop('Crouch_Fwd_Loop',this.crouch*this.move*(1-this.back),phase+.402)
     loop('Crouch_Fwd_Loop',this.crouch*this.move*this.back,.402-phase)
-    this.treads=stairGait(g,this.treads)
+    this.treads=stairGait(g,this.treads,.34)
     if(this.treads){
       const a=this.treads
       const weight=a.amount*this.move*(1-this.crouch*.57)
@@ -182,18 +208,40 @@ export class Survivor{
     this.balance.jump(this,g,dt,overlay)
     const seated=g.seat&&g.seat.phase!=='approach'
     const fold=this.balance.ambient(this,g,dt)
-    // Carry the release into the first step. Urgent actions still take priority.
-    this.fold=decay(this.fold,fold,fold>0||this.move>.001&&!pinned&&!g.vault&&!g.evading&&!g.interaction?9:17,dt)
+    // Folded arms can come straight up to guard. Keep the elbows bent
+    // until the fight pose takes their weight, bypassing the hanging pose.
+    const unarmed=!g.equip.gun&&!g.equip.blade&&!g.melee?.active&&!g.attack
+    const guarding=g.focus&&unarmed
+    let unfold=fold>0||this.move>.001&&!pinned&&!g.vault&&!g.evading&&!g.interaction?9:17
+    if(guarding)unfold=1.8+14*this.fight.guard**2
+    else if(unarmed&&this.fight.guard>.001)unfold=3.6+7*(1-this.fold)
+    this.fold=decay(this.fold,fold,unfold,dt)
     this.foldTime+=dt
     if(this.fold>.001)overlay('Idle_FoldArms_Loop',this.fold,mod(this.foldTime/this.clips.Idle_FoldArms_Loop.duration))
-    this.talk=decay(this.talk,g.talking?1-.86*this.face.listening:0,g.talking?11:6,dt)
-    if(this.talk>.002)overlay('Idle_Talking_Loop',this.talk,mod(this.time/this.clips.Idle_Talking_Loop.duration))
-    if(g.gesture&&g.gesture!==this.lastInteraction){
-      this.lastInteraction=g.gesture
-      this.motion={...g.gesture,start:this.time}
+    const exchange=this.face.conversation
+    const dialogue=exchange?.active?exchange:null
+    const talking=dialogue?dialogue.gesture:g.talking?1-.86*this.face.listening:0
+    this.talk=decay(this.talk,talking,g.talking?11:6,dt)
+    if(this.talk>.002){
+      const phase=exchange?.visits&&(dialogue||!g.talking)?exchange.clip:mod(this.time/this.clips.Idle_Talking_Loop.duration)
+      overlay('Idle_Talking_Loop',this.talk,phase)
     }
-    if(g.attack||this.motion?.reach&&!g.interaction)this.motion=null
-    if(this.motion){
+    if(service){
+      this.lastInteraction=g.gesture
+      this.motion=service
+      overlay('Fixing_Kneeling',service.weight,service.clip)
+    }else if(g.gesture&&g.gesture!==this.lastInteraction){
+      this.lastInteraction=g.gesture
+      // A restored companion may still carry the original water gesture.
+      // Play it once, on the observed change from waiting to joined.
+      const welcome=g.post&&g.joined&&g.gesture.name==='Consume'&&g.gesture.item==='water'
+      if(!welcome||this.face.conversation?.joinedNow){
+        this.motion={...g.gesture,start:this.time}
+        if(welcome)this.motion.welcome=g.time+g.gesture.length
+      }
+    }
+    if(g.attack||this.motion?.reach&&!g.interaction||this.motion?.welcome&&g.time>=this.motion.welcome)this.motion=null
+    if(this.motion&&!service){
       const {name,start,length}=this.motion,f=this.motion.reach?g.interaction.progress:(this.time-start)/length
       overlay(name,smooth(f*6)*smooth((1-f)*3)*(1-.62*this.move),f)
       if(f>=1)this.motion=null
@@ -210,7 +258,7 @@ export class Survivor{
     }else if(blade){
       // The travelling sword clips contain their own steps. Keep the
       // locomotion under the strike and let the contact solver place it.
-      overlay('Sword_Idle',.85*(1-this.move)*(1-this.crouch),.27)
+      overlay('Sword_Idle',(.85-.598*this.balance.lowered)*(1-this.move)*(1-this.crouch),.27)
     }
     if(seated){
       const {phase,time}=g.seat
@@ -231,7 +279,7 @@ export class Survivor{
       const f=g.evading.progress
       overlay(g.evading.clip,smooth(f*7)*smooth((1-f)*5),f)
     }
-    if(g.vault){
+    if(g.vault&&!ladder){
       const f=g.vault.progress
       overlay('ClimbUp_1m',smooth(f*7.5)*smooth((1-f)*7),f)
     }
@@ -242,13 +290,13 @@ export class Survivor{
       loop('Swim_Fwd_Loop',this.swim*this.move)
     }
     if(g.board){
-      const {exit,stepping,travelled,progress:f}=g.board
+      const {exit,exitClip=exit,stepping,travelled,progress:f}=g.board
       if(stepping)overlay('walk',stepping,mod(travelled/1.43+.54))
       if(mounting)overlay('Driving_Loop',smooth((f-.067)/.669),mod(t/this.clips.Driving_Loop.duration))
       else{
         const weight=smooth(f/.128)
         const seated=smooth((f-.167)/.646)
-        overlay(exit?'Sitting_Exit':'Sitting_Enter',weight,exit?1-seated:seated)
+        overlay(exitClip?'Sitting_Exit':'Sitting_Enter',weight,exitClip?1-seated:seated)
         const stance=g.passenger?'Sitting_Idle_Loop':'Driving_Loop'
         overlay(stance,smooth((f-.566)/.399),mod(t/this.clips[stance].duration))
       }
@@ -296,7 +344,10 @@ export class Survivor{
     const nearby=clamp((4.54-(g.horde.nearest??Infinity))/3.52)
     const attacking=g.melee?.active,held=g.melee?smooth((g.melee.readyUntil-g.time)/.414):0
     const alert=ready?Math.max(g.focus?1:held,nearby*.898)*(1-.78*this.sprint):0
-    this.brace=decay(this.brace,attacking?1:alert,attacking?29:g.focus?22:ready?10:21,dt)
+    // Let the free hand leave the conversation before the guard takes
+    // its full weight. Actual attacks and player aim keep priority.
+    const guard=dialogue&&g.foe?5+6*smooth(this.brace/.32):10
+    this.brace=decay(this.brace,attacking?1:alert,attacking?29:g.focus?22:ready?guard:21,dt)
     const yawRate=turn(this.lastYaw??g.yaw,g.yaw)/Math.max(dt,.0001)
     this.lastYaw=g.yaw
     const active=!!g.seat&&g.seat.phase!=='idle'||g.air||g.vault||g.evading||g.swimming||g.stagger>0||g.attack>0
@@ -306,11 +357,15 @@ export class Survivor{
     const settle=free&&!g.seat&&!g.down&&!this.treads?(1-this.move)*(1-this.talk)*(1-this.fold)*(1-this.brace)*(1-this.crouch):0
     this.relaxed=decay(this.relaxed,settle,settle>this.relaxed?7.6:20,dt)
     const curl=g.attack>0?1:g.vault||g.swimming||this.motion?.095:
-      .326+.116*this.relaxed+.32*this.jog+.139*this.sprint+.07*this.crouch
+      .326+(this.fittedHero?-.124:.116)*this.relaxed+.32*this.jog+.139*this.sprint+.07*this.crouch
     const fist=attacking?.kind==='shove'?.13:Math.max(curl,this.brace,clamp((6-g.degrees)/16)*.43)
-    const swing=attacking?0:Math.sin(this.phase)*this.move*.081
-    this.bend.set(decay(this.bend.x,clamp(fist+swing),attacking?34:18,dt),
-      decay(this.bend.y,clamp(fist-swing),attacking?34:18,dt))
+    const swing=attacking?0:Math.sin(this.phase)*this.move*.081+
+      this.relaxed*(.054*Math.sin(this.breath*.73+this.face.offset)+.021*Math.sin(this.time*2.31))
+    const hold=this.motion?.welcome?exchange?.voice.curl:dialogue?.aid!=null?dialogue.voice.press:0
+    const left=hold&&(this.motion?.welcome||dialogue.sign===1)
+    const palm=ready?mix(clamp(fist+swing),.123,this.balance.repose):clamp(fist+swing)
+    this.bend.set(decay(this.bend.x,left?hold:palm,attacking?34:18,dt),
+      decay(this.bend.y,hold&&!left?hold:clamp(fist-swing),attacking?34:18,dt))
     const accel=(this.speed-this.lastSpeed)/Math.max(dt,.0001)
     this.lastSpeed=this.speed
     this.drive=decay(this.drive,free?clamp(accel*.0091,-.096,.18):0,11,dt)
@@ -326,13 +381,17 @@ export class Survivor{
     // Let the head lead a turn briefly, then face along the stride. Ease
     // the camera's influence across a half turn as movement starts or ends.
     const travelling=walk>.001&&free&&ready&&!pinned&&!attacking&&!g.down&&!g.talking&&!g.interaction
-    if((this.balance.idle||travelling)&&Math.abs(aim)>2.1)aim*=smooth((Math.PI-Math.abs(aim))/(Math.PI-2.1))
+    if((this.balance.idle||travelling||free&&this.balance.lowered>.5)&&Math.abs(aim)>2.1)aim*=smooth((Math.PI-Math.abs(aim))/(Math.PI-2.1))
     if(travelling)aim+=(clamp(yawRate*.045,-.25,.25)-aim)*walk
     const glance=this.balance.scan+.063*smooth((this.rest-2)/1.6)*Math.sin(t*1.17)
-    this.look=decay(this.look,clamp(browsing?lookAt*.67+aim*.33+(g.talking?0:glance*.59):aim+glance,-.81,.81),10,dt)
+    let look=clamp(browsing?lookAt*.67+aim*.33+(g.talking?0:glance*.59):aim+glance,-.81,.81)
+    if(service)look*=1-service.weight*.93
+    if(ladder)look*=.19
+    this.look=decay(this.look,look,10,dt)
     const conversation=!!g.talking||g.prompt?.action==='partner'
     const high=conversation?(g.talking?-.139:-.079):browsing?.154:0
-    this.tilt=decay(this.tilt,clamp(g.pitch-.12+high,-.54,.52),10,dt)
+    const tilt=clamp(g.pitch-.12+high,-.54,.52)
+    this.tilt=decay(this.tilt,service?mix(tilt,.058,service.weight):ladder?tilt*.32:tilt,10,dt)
     if(g.interaction){
       const v=g.interaction.target
       const h=Math.hypot(v.p[0]-g.p[0],v.p[1]-g.p[1])
@@ -351,8 +410,9 @@ export class Survivor{
     this.lowerBack.rotateX(upright+this.drive+this.exertion*.069+(free?winded:0))
     this.lowerBack.rotateZ(this.lean*.74)
     this.chest.rotateZ(this.lean*.3)
-    this.chest.rotateY(-this.look*.31)
-    if(g.interaction?.weight>.001&&!g.interaction.door){
+    this.chest.rotateY(-this.look*.31*(1-this.fieldPose.raise))
+    if(service)service.posture(this)
+    else if(g.interaction?.weight>.001&&!g.interaction.door){
       const {name,weight:w}=g.interaction
       const low=name==='Fixing_Kneeling'
       if(low||name==='Chest_Open'){
@@ -376,27 +436,56 @@ export class Survivor{
       const line=.124+Math.sin(t*5.1)*.017
       this.hips.position.y+=clamp((line-air)*.83,-.343,.49)*smooth((this.swim-.08)/.77)
     }
-    this.balance.apply(this,g,free)
-    this.balance.posture(this,g)
+    this.travelHeight=this.hips.position.y
+    this.balance.apply(this,g,free||guarding&&ready||this.motion?.welcome||this.fieldPose.show&&!active,dt)
+    this.balance.posture(this,g,guarding&&ready)
+    this.balance.carry(this,g)
     if(this.fold>.001&&this.fold<.999)this.clips.Standing.clearPouches(this.swing.arms,this.fold)
-    seatedPose(g,this)
+    if(seated)seatedPose(g,this,seatFit(this))
     if(blade)this.fight.weapon.body(this,g,dt)
     else if(toss)this.fight.reset()
-    else this.fight.fit(this,g)
-    this.balance.release.apply(this,g)
+    else this.fight.fit(this,g,dt)
+    if(!this.seatRelease)this.balance.release.apply(this,g)
     this.feet.step(g,this,dt)
     const arms=ready?(1-this.talk)*(1-this.fold)*(1-this.brace)*(1-this.fieldPose.blend)*(1-this.crouch):0
     this.swing.fit(this,arms*(1-this.balance.release.weight),dt)
+    if(ready&&this.balance.repose>.001&&!g.down&&!g.interaction)this.restingArm.fit(this,this.balance.repose)
     this.fight.hands(this,g)
     this.fieldPose.fit(this,g)
+    if(seated)seatHands(g,this)
     if(blade)this.fight.weapon.fit(this,g)
+    // The outgoing grip must not turn a newly fired weapon back toward
+    // its previous bearing during a quick exchange.
+    if(this.fieldPose.shot)this.weaponHands.remaining=0
+    this.weaponHands.settle(this,g,dt)
     if(toss)this.bend.y=!toss.released?.94:.08
-    if(g.vault)braceLedge(this,g)
+    if(ladder)climbLadder(this,g)
+    else if(g.vault)braceLedge(this,g)
     else if(arms>.1&&!g.interaction&&this.balance.shield>.001)this.shade.fit(this,this.balance.shield*arms)
-    if(g.interaction?.weight>.0001&&!active&&!carrying)this.grip.touch(this,g)
-    this.balance.release.save(this,g.interaction)
+    if(service)service.fit(this,g)
+    else{
+      if(g.interaction?.weight>.0001&&!active&&!carrying)this.grip.touch(this,g)
+      // Before the seat takes any weight, input may release the action
+      // outright. Ease out of the last solved step, including its hands.
+      if(seated&&g.seat.phase==='enter'&&g.seat.time<.22&&!this.motion){
+        this.balance.release.capture(this,this.poseYaw,g.seat.depth<0?.216:.157)
+        this.seatRelease=true
+      }else if(this.seatRelease&&!this.motion&&!g.talking&&!g.down){
+        // Let Footing remember the real standing stance before blending
+        // off the interrupted step, never an ankle still in mid-swing.
+        this.balance.release.apply(this,g)
+        this.hips.updateMatrixWorld(true)
+        for(const {boot,shadow,profile} of this.feet.legs)if(shadow){
+          shadow.x=boot.matrixWorld.elements[12]
+          shadow.z=boot.matrixWorld.elements[14]
+          shadow.opacity*=1-smooth((boot.matrixWorld.elements[13]-shadow.y-profile.bottom)/.132)
+        }
+      }else this.balance.release.save(this,g.interaction)
+    }
+    if(dialogue)dialogue.pose(this,g,dt)
     if(this.motion?.name==='Consume'&&!active&&!carrying){
-      this.grip.update(this,this.motion,(this.time-this.motion.start)/this.motion.length)
+      this.grip.update(this,this.motion,(this.time-this.motion.start)/this.motion.length,
+        this.motion.welcome?this.face.conversation?.water:undefined)
     }
   }
   dispose(){

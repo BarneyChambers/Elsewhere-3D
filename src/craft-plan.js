@@ -1,10 +1,34 @@
 import {sewingTable,sewAtTable,needlework} from './wardrobe/pattern-book.js'
+import {splitDyes,joinDyes} from './wardrobe/fabric-stack.js'
 import {items} from './items.js'
 import {trades} from './trade-goods.js'
-import {roomFor} from './packing.js'
+import {packingAfter} from './packing.js'
 import {withinReach,reachRadius} from './vicinity.js'
+import {expiredCount,packAt} from './food/freshness.js'
 
 export const craftLimit=12
+export const craftXP=count=>4*count
+export const wornPart=(g,id)=>!!items[id]?.slot&&g.equip?.[items[id].slot]===id
+export function craftStock(g,id){
+  if(id==='spoiled')return packAt(g).bag.spoiled||0
+  const n=g.bag[id]||0
+  return Math.max(0,n-expiredCount(g.perishable?.[id],n,g.clock)-Number(wornPart(g,id)))
+}
+
+// The first dye in a worn stack belongs to the survivor. Consume spare
+// copies in pocket order, even when several go into the same batch.
+export function spareFabrics(g,delta){
+  if(!g.fabrics)return
+  let saved
+  for(const [id,n] of Object.entries(delta)){
+    if(n>=0||!wornPart(g,id)||!g.fabrics[id]?.spares)continue
+    const count=g.bag[id]-1
+    const {taken,left}=splitDyes(g.fabrics[id],count+1,1)
+    saved??={}
+    saved[id]=joinDyes(taken,1,splitDyes(left,count,-n).left,count+n)
+  }
+  return saved
+}
 
 // Resolve both stations once for an open catalogue. Check again at the
 // moment of crafting, including for a machine whose loose goods are gone.
@@ -30,13 +54,16 @@ export function stationFor(place,r){
 
 // Both the menu and the action price the whole exchange. A larger batch can
 // free a stack slot that a single item would leave occupied.
-export function craftPlan(g,r,count=1,fire=g.atFire,bench,recovered){
+export function craftPlan(g,r,count=1,fire=g.atFire,bench,recovered,preview=false){
   if(!r||!Number.isInteger(count)||count<1||count>craftLimit)return {reason:'Invalid batch'}
   const delta={...recovered}
-  let missing=0,have=0
+  let missing=0,have=0,worn
   for(const [id,n] of Object.entries(r.cost)){
-    const held=(g.bag[id]||0)+(delta[id]||0)
-    if(held<n*count)missing++
+    const held=craftStock(g,id)+(delta[id]||0)
+    if(held<n*count){
+      missing++
+      if(wornPart(g,id))worn=id
+    }
     if(held)have++
     delta[id]=(delta[id]||0)-n*count
   }
@@ -45,13 +72,15 @@ export function craftPlan(g,r,count=1,fire=g.atFire,bench,recovered){
   const cold=r.fire&&!fire
   const needsBench=!!r.bench&&!stationFor(bench??stations(g),r)
   const lesson=r.lesson&&!g.tradeskills?.known.includes(r.lesson)
-  const reason=lesson?'Study '+trades[r.lesson][0]+' in Journal → Trades':missing?'Missing '+missing+(missing===1?' ingredient':' ingredients'):
+  const blocked=r.trade&&g.mode==='horde'?'Trades unavailable in Horde':lesson?'Study '+trades[r.lesson][0]+' in Journal → Trades':
+    worn?'Take off '+items[worn].name+' or use a spare':missing?'Missing '+missing+(missing===1?' ingredient':' ingredients'):
     cold?'Find a fire, canteen or caravan':needsBench?
-      sewAtTable(r)?'Stand by a sewing table or workbench':'Stand beside a workbench':roomFor(g,delta)
-  return {r,reason,cold,needsBench,missing,have,total,delta}
+      sewAtTable(r)?'Stand by a sewing table or workbench':'Stand beside a workbench':''
+  const after=(!blocked||preview&&!missing)&&packingAfter(packAt(g),delta)
+  return {r,reason:blocked||after.reason,cold,needsBench,missing,have,total,delta,...(preview&&{after:after||null})}
 }
 export function maxBatch(g,r){
-  const ceiling=Math.min(craftLimit,...Object.entries(r.cost).map(([k,n])=>Math.floor((g.bag[k]||0)/n)))
+  const ceiling=Math.min(craftLimit,...Object.entries(r.cost).map(([k,n])=>Math.floor(craftStock(g,k)/n)))
   if(ceiling<2)return 0
   const fire=g.atFire,bench=r.bench&&stations(g)
   for(let n=ceiling;n>=2;n--)if(!craftPlan(g,r,n,fire,bench).reason)return n

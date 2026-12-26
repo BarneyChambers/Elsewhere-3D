@@ -10,7 +10,7 @@ import {roofClear,roofHeight} from './roof-height.js'
 import {inWell} from './stairs.js'
 import {cancelField} from './field-state.js'
 import {immersion} from './swim.js'
-import {together} from './company.js'
+import {setDownCompanion,together} from './company.js'
 import {seedClimate,setWeather} from './climate.js'
 
 // A landing request may be retried. It must never outlive the player's
@@ -164,15 +164,7 @@ function land(g){
   }
   g.pitch=clamp(g.pitch,-.76,.75);g.flight=null
   g.y=immersion(g,0)
-  if(f.crew&&g.partner){
-    const a=g.partner
-    const side=add(g.p,right(g.camYaw),-1.79)
-    const y=g.space.ground(side,g.y)
-    const clear=g.space.get(side)&&Math.abs(y-g.y)<.8&&!g.space.solid(side,y,.36,1.79)
-    a.p=clear?side:g.p.slice();a.y=clear?y:g.y
-    a.trail=[];a.ride=a.board=a.approach=a.vault=null;a.speed=a.stuck=0
-    a.velocity=[0,0]
-  }
+  if(f.crew&&g.partner)setDownCompanion(g,g.partner)
   g.navVersion++
   g.reindex();g.updateContext()
   if(g.mode==='survival'){

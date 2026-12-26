@@ -37,7 +37,7 @@ export const lastRound={
       meet:'When the depot went dark I took my tools to {home}. I need that pack. Have you got water?',
       guiding:'Head for {home}. I can pick out that tool roll in the dark.',
       waiting:'I’ll wait here. We’ll get the tools from {home} when you’re ready.',
-      down:'Hand me a bandage. I can’t even put weight on this foot.',
+      down:'Hand me a bandage. I can’t hold anything in this hand.',
       hurt:'I can still work the radio if you wrap my hand.',
       recovered:'Good knot on that dressing. I can turn a spanner again.',
       travel:'I used to read the timetable on every break. I remember seeing {town} on it.',

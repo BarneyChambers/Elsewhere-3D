@@ -1,8 +1,11 @@
+import {closedRide,streetCover} from './weather-cover.js'
+import {exerting,movingOnFoot} from './condition-guide.js'
 import {supplied,washSource,showerRunning,runShower} from './shower.js'
 import {textiles} from './wardrobe/textiles.js'
 import {issued} from './wardrobe/ratings.js'
 import {button} from './icons.js'
 import {weatherOutfit} from './wardrobe/gameplay.js'
+import {garments} from './wardrobe/catalogue.js'
 import {costumeCare,costumes,costumeWorn} from './wardrobe/costume-loot.js'
 
 // The backpack counts copies by item type. Keep one care record per type
@@ -30,33 +33,44 @@ export function garmentFit(g,id){
   const r=g.garments?.[id]
   return r?1-Math.max(0,r.wet-25)*.003-Math.max(0,r.dirt-25)*.002-Math.max(0,r.wear-10)*.003:1
 }
+export const dryingRate=(g,sheltered,travel=false,heated)=>travel?1.5:(heated??g.atFire)?4:sheltered?1.5:.85
+export function wornMoisture(g){
+  if(g.mode!=='survival')return 0
+  let wet=0
+  for(const [id,r] of Object.entries(g.garments||{})){
+    if(g.bag[id]&&Object.hasOwn(clothing,id)&&wearing(g,id))wet=Math.max(wet,r.wet)
+  }
+  if(g.wardrobe)for(const i of g.wardrobe.items)if(!garments[i.id].stagewear)wet=Math.max(wet,(i.condition.wet||0)*100)
+  return wet
+}
 
-export function advanceGarments(g,start,activity){
+export function advanceGarments(g,start,activity,heated){
   const minutes=Math.floor(g.clock)-Math.floor(start)
   if(minutes<=0||g.mode!=='survival'||g.benchmark)return
-  const sheltered=g.room||g.driving||g.pilot||g.flight||g.trainTrip
+  const travel=activity==='travel',submerged=!travel&&g.swimming
+  const sheltered=travel||g.room||g.pilot||g.flight||g.trainTrip||closedRide(g)||streetCover(g)
   const rain=sheltered?0:g.rain+.45*g.snow
-  const walking=activity==='awake'&&!g.driving&&!g.pilot&&!g.helm&&!g.flight&&!g.trainTrip&&!g.swimming&&g.speed>.36
-  const effort=walking?(g.speed>3||g.sprint?2:1):0
+  const walking=activity==='awake'&&movingOnFoot(g)
+  const effort=walking?(exerting(g)?2:1):0
   let drying
   if(g.wardrobe){
-    drying=g.atFire?4:sheltered?1.5:.85
-    weatherOutfit(g,minutes,rain,drying,effort)
+    drying=dryingRate(g,sheltered,travel,heated)
+    weatherOutfit(g,minutes,rain,drying,effort,submerged)
   }
   let update=false
   for(const id in g.bag){
     if(!Object.hasOwn(clothing,id)||!g.bag[id])continue
     const worn=wearing(g,id)
-    const soak=worn&&(g.swimming||rain>.08)
+    const soak=worn&&(submerged||rain>.08)
     let r=g.garments[id]
     if(!soak&&!(worn&&effort)&&!r?.wet)continue
     if(worn&&clothing[id].preset)update=true
     if(!r)r=g.garments[id]={...fresh}
     if(soak){
       const gain=id==='coat'?.36:clothing[id].soak??1.18
-      r.wet=g.swimming?100:Math.min(100,r.wet+rain*gain*minutes)
+      r.wet=submerged?100:Math.min(100,r.wet+rain*gain*minutes)
     }else if(r.wet){
-      drying??=g.atFire?4:sheltered?1.5:.85
+      drying??=dryingRate(g,sheltered,travel,heated)
       r.wet=Math.max(0,r.wet-drying*minutes*(worn?1:.65))
     }
     if(!worn||!effort)continue

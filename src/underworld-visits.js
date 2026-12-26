@@ -26,7 +26,7 @@ const visits={
   'metro-transfer':{seed:'Survey-5e84131d',point:[5278.354,303.413],destination:'Липинск U11 interchange'}
 }
 
-export const {open:openMetroPicker,choose:chooseMetro,selected:selectedMetro,run:metroVisit}=visitPicker(visits)
+export const {open:openMetroPicker,choose:chooseMetro,selected:selectedMetro,run:metroVisit,lookup:metroStart}=visitPicker(visits)
 
 // No arbitrary depth or teleport in a live game. Field visits start fresh
 // offline runs. Only explicit combat scenarios start Survival.

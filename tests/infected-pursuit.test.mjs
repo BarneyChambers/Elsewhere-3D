@@ -5,7 +5,8 @@ import {Matrix4,Quaternion,Vector3 as V} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {bake,FRAMES,library,rows,slotStart,stanceKeys} from '../src/crowd.js'
 import {bodyGeometry} from '../src/infected-body.js'
-import {chaseBlend,gait,gaitSlot,motionTrack,reachPair,strideRate,strides,transitionPose} from '../src/infected-motion.js'
+import {infectedFemale} from '../src/infected-identity.js'
+import {chaseBlend,chooseCue,gait,gaitSlot,motionTrack,reachPair,restPhase,shuffle,strideRate,strides,transitionPose} from '../src/infected-motion.js'
 import {outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {TAU} from '../src/geo.js'
@@ -25,6 +26,25 @@ test('idles mix slow slumps and quick glances reproducibly per infected',()=>{
   })
   assert(Math.min(...rates)<.18&&Math.max(...rates)>.33)
   assert(rates.every(r=>r>=.16&&r<=.38))
+})
+
+test('a simultaneous obstruction spreads the first and second recovery steps over the crowd',()=>{
+  const first=new Set(),second=new Set(),poses=new Set()
+  for(let i=0;i<120;i++){
+    const id='rail/'+i,track=motionTrack({id})
+    let initial=0
+    poses.add(Math.floor(restPhase(track,0)*FRAMES))
+    for(let j=0;j<=120;j++){
+      const t=j/60
+      const cue=chooseCue(Object.freeze({speed:0,hp:1,stuck:t}),track,t)
+      if(!cue)continue
+      assert(cue===shuffle||cue===shuffle+1)
+      if(!initial){first.add(j);initial=cue}
+      else if(cue!==initial){second.add(j);break}
+    }
+    assert.equal(restPhase(track,17.1),restPhase(motionTrack({id}),17.1))
+  }
+  assert(poses.size>29&&first.size>=12&&second.size>=20)
 })
 
 test('close-up motion matches distance through both gait boundaries in both directions',()=>{
@@ -63,7 +83,7 @@ async function sample(model){
   // The studio reuses the live baker, starting each individual rig at row 0.
   bake({mesh,root,animations},model,data,0)
   assert(data.every(Number.isFinite))
-  const frames=slot=>keys.map(k=>{
+  const frames=(slot,count=FRAMES)=>Array.from({length:count},(_,k)=>{
     const matrices=sk.bones.map((b,j)=>new Matrix4().fromArray(data,((slotStart(slot)+k)*sk.bones.length+j)*16))
     return {
       matrices,
@@ -83,8 +103,19 @@ function soles(geometry){
     const v=new V().fromBufferAttribute(position,i)
     if(v.y<.025)feet[v.x>0?0:1].push({v,heel:rigJoints.getX(i),toe:rigJoints.getY(i),w:rigJoints.getZ(i)})
   }
-  return (poses,side)=>poses.map(({matrices:m})=>Math.min(...feet[side].map(({v,heel,toe,w})=>
-    v.clone().applyMatrix4(m[heel]).lerp(v.clone().applyMatrix4(m[toe]),w).y)))
+  return (poses,side,travel)=>{
+    const samples=poses.map(({matrices:m})=>feet[side].map(({v,heel,toe,w})=>
+      v.clone().applyMatrix4(m[heel]).lerp(v.clone().applyMatrix4(m[toe]),w)))
+    return samples.map((points,k)=>{
+      const prior=samples[(k+samples.length-1)%samples.length]
+      for(const [i,p] of points.entries()){
+        const q=prior[i]
+        if(travel&&Math.max(p.y,q.y)<.018)assert(Math.hypot(p.x-q.x,p.z-q.z+travel)<.011,
+          sides[side]+' tread slipped between loaded keys at '+k)
+      }
+      return Math.min(...points.map(p=>p.y))
+    })
+  }
 }
 
 for(const [model,name] of library.entries()){
@@ -94,6 +125,25 @@ for(const [model,name] of library.entries()){
     const idle=frames(0)
     const hand=sides[model%2?0:1]+'Hand'
     assert(Math.max(...idle.map(p=>p.position(hand).z))>.27,name+' idle never feels forward')
+    assert(idle[9].position(hand).distanceTo(idle[27].position(hand))>.29)
+    const atRest=p=>p.matrices.every((m,j)=>m.elements.every((v,k)=>
+      Math.abs(v-idle[0].matrices[j].elements[k])<.00001))
+    assert(atRest(idle[18]),name+' gestures disagree at the idle seam')
+    for(const slot of [4,5,13,15,16,17,18,19,20]){
+      const poses=frames(slot,slot===13?8:slot<13?37:19)
+      if(slot!==13)assert(atRest(poses[0])&&atRest(poses.at(-1)),name+' visible cue seam '+slot)
+      for(const [i,side] of sides.entries()){
+        const ankle=side+'Foot',wrist=side+'Hand'
+        const travel=poses.map(p=>p.position(ankle).distanceTo(idle[0].position(ankle)))
+        if(slot===shuffle+i)assert(Math.max(...travel)>.086)
+        else assert(Math.max(...travel)<.001,name+' drifting support in '+slot)
+        for(let k=1;k<poses.length;k++){
+          const p=poses[k],q=poses[k-1]
+          assert(p.position(wrist).distanceTo(q.position(wrist))<.255,name+' abrupt reach in '+slot)
+          assert(p.rotation(wrist).angleTo(q.rotation(wrist))<.69,name+' wrist flip in '+slot)
+        }
+      }
+    }
     for(const style of [0,1,2]){
       const walk=frames(gaitSlot(style,1))
       const ahead=walk.map(p=>Math.max(p.position('LeftHand').z,p.position('RightHand').z))
@@ -120,13 +170,25 @@ for(const [model,name] of library.entries()){
     const {sk,frames}=await sample(model)
     const boots=soles(bodyGeometry(sk,model,0))
     const shoes=soles(outfitMesh(sk,model,dress(1,182,3)))
+    const uniforms=[0,1,2].map(lod=>soles(outfitMesh(sk,model,dress(1,182,3),{
+      lod,crowd:true,female:infectedFemale(model)
+    })))
+    for(const style of [0,1,2]){
+      const walk=frames(gaitSlot(style,1))
+      for(const tread of [boots,...uniforms]){
+        const floor=sides.map((_,i)=>tread(walk,i,strides[1]/FRAMES))
+        assert(floor[0].every((v,k)=>Math.abs(Math.min(v,floor[1][k]))<.019),name+' missed walk support')
+        for(const foot of floor)assert(range(foot)>.042,name+' no swing')
+      }
+    }
     for(const style of [0,1,2])for(const clip of [2,3]){
       const slot=gaitSlot(style,clip),poses=frames(slot)
       const label=name+' slot '+slot,head=poses.map(p=>p.position('Head'))
       const height=[],reach=[],floor=[]
       for(const [i,side] of sides.entries()){
         const hands=poses.map(p=>p.position(side+'Hand'))
-        const tread=boots(poses,i),shoe=shoes(poses,i)
+        const tread=boots(poses,i,strides[clip]/FRAMES),shoe=shoes(poses,i)
+        for(const uniform of uniforms)assert(Math.abs(Math.min(...uniform(poses,i,strides[clip]/FRAMES)))<.016,label+' fitted shoe')
         floor.push(tread)
         assert(Math.abs(Math.min(...tread)-.003)<.001,label+' boot misses floor')
         assert(tread.filter(y=>y<.021).length>=8,label+' stance too brief')

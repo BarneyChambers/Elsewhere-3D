@@ -25,6 +25,19 @@ function harness(t,prepare=async()=>'test'){
   return {world,workers}
 }
 
+test('regional Command results are checked against the position at request time',async t=>{
+  const {world,workers}=harness(t)
+  await world.init()
+  const p=[8221257.9,-12566063.7],sites=[{id:'military',name:'Çamköy',p:[8285440,-12605824]}]
+  const found=world.ask('commands',{p})
+  p[0]=0
+  workers[0].send(sites)
+  assert.deepEqual(await found,sites)
+  const far=assert.rejects(world.ask('commands',{p}),/unexpected data/)
+  workers[0].send(sites,1)
+  await far
+})
+
 test('a mismatched generator cannot start a game or supply a replacement worker sector',async t=>{
   const {world,workers}=harness(t)
   await world.init()

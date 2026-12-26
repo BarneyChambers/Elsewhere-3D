@@ -84,6 +84,15 @@ export const cityFinish=`
    vec2 mortar=smoothstep(s-.42*f,s+.58*f,gap);
    float joint=min(mortar.x,mortar.y);
    float bevel=(1.-smoothstep(s.y,s.y+.048,1.-uv.y))*.114;
+   // The bevel follows the same mortar mask as the colour. Turn its
+   // normal towards the joint so the sun and torch catch opposite edges
+   // from opposite directions. Fade before a course reaches a few pixels.
+   if(stone&&quality>0&&rolloff>.0){
+     vec2 rim=1.-smoothstep(s,s*2.8+f*.5,gap);
+     vec2 slope=sign(uv-.5)*rim*(joint*rolloff);
+     n=normalize(n+.286*(slope.x*vec3(n.z,0.,-n.x)+vec3(0.,slope.y,0.)));
+     bevel*=.33;
+   }
    float stain=(1.-smoothstep(.0,.19,gap.x))*(1.-uv.y);
    vec3 paint=vc;
    if(fired){
@@ -229,7 +238,12 @@ export const localPavers=`
        vec2 seam=abs(fract(courses+.5)-.5);
        vec2 rim=1.-smoothstep(-blur,width+blur,seam);
        float strength=1.-smoothstep(.108,.53,max(blur.x,blur.y));
-       float joint=.474*max(rim.x,rim.y)*strength;
+       // Use the existing stone grain to vary worn edges. Fade the
+       // small chips with the joint so they do not shimmer at range.
+       float edgeMask=max(rim.x,rim.y)*strength;
+       float chip=(1.-smoothstep(.365,.407,grain))*edgeMask*(1.-edgeMask);
+       float joint=.474*edgeMask+.39*chip;
+       stoneFace=1.-clamp(edgeMask+chip,0.,1.);
        float chips=.697+grain*.419+tex(3,uv*.434).g*.275+.102*(hash2(floor(courses))-.5)*strength;
        albedo=mix(pigment*chips*(1.-cut-joint),albedo,smoothstep(.02,.35,abs(enamel)));
      }

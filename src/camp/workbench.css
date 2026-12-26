@@ -1,0 +1,138 @@
+/* Keep the shelter alarms visible while a different job is selected. */
+.campSearch{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.campSearch h3,.groundReadout h3{font-size:22px;color:var(--warm)}
+.groundReadout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,328px),1fr));gap:20px;overflow-wrap:anywhere}
+.groundReadout>div{display:flex;flex-direction:column;gap:9px;min-width:0}
+.groundReadout .button,.campSearch .button{white-space:normal;min-height:42px;height:auto;padding:8px 12px;min-width:0;max-width:100%;justify-content:start}
+.campSearchLinks{display:flex;flex-wrap:wrap;gap:7px;flex:1 1 250px}
+.groundReadout .campSearchLinks{flex:none;margin-bottom:9px}
+.campSearchLinks .active{border-color:#f4ce86;color:var(--warm)}
+.campSwitch,.campDesk,.campRecord,.campRoster,.campInfo,.campJobs,.campNearby,.campContents{
+ display:grid;align-content:start;gap:10px;min-width:0;overflow-wrap:anywhere
+}
+.campSwitch{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));margin-bottom:14px;gap:5px}
+.campSwitch button,.campNearby button{
+ display:flex;gap:9px;align-items:center;text-align:start;color:#e5ebdd;background:#192b2d;
+ border:1px solid #91b8af45;border-radius:5px;padding:9px 12px;font:600 18px/1.2 Barlow,sans-serif;
+ min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere;cursor:pointer
+}
+.campSwitch button{justify-content:center;flex-wrap:wrap}
+.campSwitch button[aria-pressed=true],.campNearby button[aria-pressed=true]{
+ background:#25453f;border-color:#95d6bd;color:#fff1cb;box-shadow:inset 4px 0 #95d6bd
+}
+.campSwitch button:hover,.campNearby button:hover{border-color:var(--warm);background:#3a3b2e}
+.campSwitch strong{background:#702e20;color:#fff1c8;border:1px solid #ed905a;padding:2px 7px;border-radius:4px}
+.campDesk{grid-template-columns:minmax(225px,31%) minmax(0,1fr);gap:14px}
+.campRoster{gap:8px}
+.campRoster label,.campIdentity>span{
+ color:#b2e2d4;font:600 15px/1.23 Barlow,sans-serif;letter-spacing:.072em;text-transform:uppercase
+}
+.campRoster select{min-width:0;width:100%;max-width:100%;min-height:44px;text-overflow:ellipsis;font-size:17px}
+.campNearby{gap:6px}
+.campNearby button{font-size:17px}
+.campNearby button>span{min-width:0}
+.campNearby small{display:block;color:#c0d8ce;font:500 15px/1.25 Barlow,sans-serif;margin-top:3px}
+.campRecord{
+ --good:#93dbc2;--mark:var(--good);
+ grid-template-columns:minmax(74px,24%) minmax(0,1fr);gap:16px;
+ background:linear-gradient(138deg,#233d3a,#172427 75%);border:1px solid #5c7e73;
+ border-block-start:3px solid var(--mark);padding:clamp(12px,2.1cqi,24px);border-radius:6px
+}
+.campUrgent{--mark:#ffae77}
+.campPicture{
+ display:grid;place-items:center;max-width:148px;align-self:center;
+ border:1px solid #d4ebce55;border-radius:6px;
+ background:radial-gradient(closest-side,#91dcb633,transparent),
+ repeating-linear-gradient(0deg,#edfbd70b 0 1px,transparent 1px 14px),
+ repeating-linear-gradient(90deg,#edfbd70b 0 1px,transparent 1px 14px),#162c2b
+}
+.campPicture .painted{display:block;width:88%;aspect-ratio:1;margin:6%}
+.campNearby .painted,.campContents .painted{display:block;flex:0 0 38px;width:38px;height:38px}
+.campIdentity{display:grid;align-content:center;gap:7px;min-width:0}
+.sheet .campIdentity h3{font:700 clamp(23px,3cqi,31px)/1.04 Barlow,sans-serif;letter-spacing:0;color:var(--paper)}
+.campIdentity small{display:block;color:var(--mark);font:600 18px/1.21 Barlow,sans-serif;margin-top:6px}
+.campIdentity progress{display:block;max-width:100%;width:100%;height:13px;accent-color:var(--mark)}
+.campInfo{grid-column:1 / -1;gap:13px}
+.campRack{
+ display:grid;gap:9px;background:#101e20;border-inline-start:3px solid #dfa25c;
+ padding:12px 14px;overflow-wrap:anywhere;min-width:0;font:600 18px/1.25 Barlow,sans-serif
+}
+.campRack strong{font:700 20px/1.1 Barlow,sans-serif;color:#ffcf88}
+.campRack progress{width:100%;height:13px;accent-color:#edb66e}
+.rackLoad{display:flex;align-items:center;gap:12px}
+.rackLoad .painted,.rackLoad>svg{width:55px;height:55px;flex:none}
+.rackLoad small{color:#a6ecd0;font-size:17px}
+.campRack .campJobs{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}
+.campRack .campJobs .button{justify-content:start;text-align:start;min-height:50px;height:auto}
+.campRack .campJobs .button,.campRack .campJobs .rackChoice{
+ text-transform:none;font:600 17px/1.18 Barlow,sans-serif;letter-spacing:0;min-width:0
+}
+.campRack .campJobs .rackChoice{
+ display:grid;grid-template-columns:minmax(0,1fr);align-content:start;align-items:center;
+ gap:6px;background:#1c3030;border-color:#86ada46b;padding:10px 12px;color:#c8dad0
+}
+.campRack .campJobs button.rackChoice:is(:hover,:focus-visible){
+ background:#2a4641;border-color:#ffd698;color:#fff0d3
+}
+.rackFrom,.rackDish{display:flex;gap:7px;align-items:center}
+.rackFrom{flex-wrap:wrap;justify-content:space-between;color:#a6ecd0}
+.rackFrom>span{color:#ffcf88;white-space:nowrap}
+.rackDish{font-size:19px;color:#fff1cd}
+.rackDish>.painted,.rackDish>svg{display:block;width:36px;height:36px;flex:none}
+.rackChoice.campCaution>b{color:#ffc389}
+.sheet .campInfo p{font:500 17px/1.33 Barlow,sans-serif;color:#d2e1d5;margin:0}
+.campJobs{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:8px}
+.campJobs .button{justify-content:center;min-height:46px;text-align:center;white-space:normal;padding:10px 9px;line-height:1.15}
+.campJobs .button span{min-width:0}
+.campJobs [data-do^="campLift:"]{color:#ffdc9e;border-color:#daa65e99;background:#78542640}
+.campJobs [data-do^="campLift:"]:hover{color:#121d18;background:#ffdc9e}
+.campInfo .campDismantle{
+ color:#ffc79e;background:#5b302052;border-color:#cd825f;justify-self:start;
+ white-space:normal;min-height:44px;overflow-wrap:anywhere
+}
+.campInfo .campDismantle:hover{color:#22150e;background:#ffbd8a}
+.campContents{grid-template-columns:repeat(auto-fit,minmax(min(169px,100%),1fr));gap:6px;list-style:none;margin:0;padding:0}
+.campContents li{
+ display:flex;align-items:center;gap:7px;padding:6px 8px;background:#0a171a85;border-radius:4px;
+ font:500 16px/1.17 Barlow,sans-serif;color:#edf3db
+}
+.campContents small{display:block;font-size:15px;color:var(--warm)}
+.campContents li span{min-width:0}
+.campCaution{border-inline-start:3px solid #f6b36f;background:#99652d30;padding:8px 11px}
+.sheet .campInfo .campCaution,.sheet .campInfo .campCaution p{color:#ffdaa1}
+.sheet .campInfo .campMoveNote{color:#b6cfc6;font-size:16px}
+.campTouch{display:none}
+#prompts:has(.campOpen,.campTouch){width:max-content}
+#prompts .action:has(.campOpen){white-space:normal;max-width:min(94vw,800px);line-height:1.3}
+.campOpen{display:inline-flex;align-items:center;gap:6px;color:#ffda97;line-height:1.24;font:inherit;padding:0;border:0;background:transparent}
+@media(pointer:coarse){
+ .campOpen{pointer-events:auto;border:1px solid #daa65e99;background:#172920;padding:7px 10px;min-height:44px;touch-action:manipulation}
+ .campOpen kbd,.campKeys{display:none}
+ #prompts:has(.campTouch){top:auto;bottom:max(16%,72px)}
+ #prompts .siteHint{padding:4px 10px;gap:4px;line-height:1.21}
+ #prompts .campTouch{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;pointer-events:auto;touch-action:manipulation}
+ .campTouch button{min-height:44px;min-width:44px;border:1px solid #efd094;border-radius:5px;padding:6px 9px;
+   font:600 17px/1.1 Barlow,sans-serif;background:#172920;color:#fff0c1}
+ .campTouch button:disabled{opacity:.55}
+}
+@container sheet (max-width:670px){
+ .campDesk{grid-template-columns:minmax(0,1fr);gap:10px}
+ .campNearby{display:none}
+ .campRecord{gap:12px}
+ .campSwitch{margin-bottom:10px}
+ .campRoster label{font-size:14px}
+}
+@container sheet (max-width:325px){
+ .campRecord{grid-template-columns:minmax(0,1fr)}
+ .campPicture{display:none}
+ .campRack{padding:9px 6px;gap:7px}
+ .campRack .campJobs .rackChoice{padding:8px 6px}
+ .rackDish>.painted,.rackDish>svg,.rackLoad>.painted,.rackLoad>svg{display:none}
+ .rackDish{font-size:18px}
+ .rackFrom{row-gap:2px;align-items:start;flex-direction:column}
+ .campRack .rackTake{padding:8px 6px}
+}
+@media(forced-colors:active){
+ .campRecord,.campCaution,.campSwitch button,.campNearby button{border:1px solid CanvasText}
+ .campSwitch [aria-pressed=true],.campNearby [aria-pressed=true]{outline:2px solid Highlight}
+}

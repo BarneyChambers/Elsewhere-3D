@@ -10,7 +10,8 @@ import {waterscapeAt} from '../Elsewhere/src/waterscapes.js'
 import {campusWalk} from '../Elsewhere/src/university.js'
 import {structureAt} from '../Elsewhere/src/grade.js'
 import {streetFeatures} from './street-lots.js'
-import {centerBox,dist,inShape,segDist2,width,sub,add,clamp,length} from './geo.js'
+import {stationSize} from './military-plan.js'
+import {centerBox,dist,inShape,segDist2,width,sub,add,clamp,length,tile} from './geo.js'
 
 const address=t=>[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
 const kind=t=>t.building||t.shop||t.amenity||t.office||t.tourism||t.highway||t.public_transport||t.railway||t.aeroway||t.man_made||t.historic||t.place||t.water||t.waterway||t.leisure||t.landuse||t.natural||t.route||t.boundary||t.barrier||'feature'
@@ -89,7 +90,17 @@ function islandReport(world,p,fs){
     stations:route?.isle.stops.map(s=>s.name),line:route?.tags.ref,threshold:tide?.isle.inundation}
 }
 
-export function inspect(world,p){
+function postDirectory(land,p,id){
+  const post=land?.post(tile(p[0]),tile(p[1]))
+  if(!post||post.f.id!==id)return
+  const {camp}=post
+  if(Math.max(...sub(p,camp.p).map(Math.abs))>stationSize)return
+  const names={bunker:'Bunker',control:'Control tower',shelter:'Field tents',hangar:'Hangar',
+    landing:'Helipad',freight:'Stores',motor:'Vehicle bay',triage:'Triage tent',signals:'Radio mast'}
+  return {station:camp.code+' · '+camp.name,buildings:[...new Set(camp.lots.map(l=>names[l.type]))].join(' · ')}
+}
+
+export function inspect(world,p,land){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
   // The logical stop and platform live below the street. Give both the
@@ -169,7 +180,10 @@ export function inspect(world,p){
     const offset=f.kind==='line'?width(t)*.5:0,near=Math.max(0,d-offset)
     // A quay is drawn over a sea polygon. Keep the water in the feature
     // list, below the things actually occupying the deck.
-    const weight=f.waterscape?.inundation!=null ? .2 : f.waterscape?.facts ? .4 :
+    // A named installation sits above the underlying scrub or grass.
+    // Report its actual facilities only on a confirmed hardstand.
+    const post=t.landuse==='military'&&!d&&postDirectory(land,p,f.id)
+    const weight=post ? .5 : t.landuse==='military'?3:f.waterscape?.inundation!=null ? .2 : f.waterscape?.facts ? .4 :
       f.hydro?.kind==='dam'?0:f.port?.kind==='deck'?1.5:f.port&&t.name?.05:
       f.campus?.kind==='campus'?7:t.building?.1:t.shop||t.amenity?.3:t.highway||t.railway||t.aeroway?1:t.place?2:t.landuse?9:5
     const platform=f.railStop?.platforms?.[0]
@@ -177,7 +191,7 @@ export function inspect(world,p){
     const arrival=point&&{p:point.slice(),label:platform?'Platform '+platform.number:
       f.arrival?'Public frontage':'Street entrance',distance:dist(point,p)}
     features.push({id:f.id,name:f.mainline?'Railway switch · '+f.mainline.length+' routes':label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t,
-      ...(arrival&&{arrival})})
+      ...(arrival&&{arrival}),...(post&&{post})})
   }
   features.sort((a,b)=>a.rank-b.rank||a.d-b.d)
   let campus,port

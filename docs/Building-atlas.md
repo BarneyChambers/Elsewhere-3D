@@ -57,7 +57,7 @@ For a direct visit, append the query in the last column to the game URL. Walk to
 | Radio component works | 550 Rua da Escola | Salt-1XQQGTC | -5464580.2, 837133.8 | `?capture=off&visit=building-coil-shop` |
 | Communications warehouse | 580 Calle de La Vega de Abajo | Ash-3RZBLT | 4175275.9, 7537312.5 | `?capture=off&visit=building-signal-depot` |
 | Hayloft barn | Hayloft barn | Elsewhere | 21674.1, -13394.2 | `?capture=off&visit=building-gambrel` |
-| Hop kiln | Hop kiln | Halcyon | -23385.0, -7745.4 | `?capture=off&visit=building-oast` |
+| Hop kiln | Hop kiln | Halcyon | -25274.3, -9829.0 | `?capture=off&visit=building-oast` |
 | Milking parlour | Milking parlour | Halcyon | -22684.6, -2979.2 | `?capture=off&visit=building-dairy` |
 | Grain elevator | Grain elevator | Elsewhere | 21463.1, -13732.6 | `?capture=off&visit=building-elevator` |
 | Stable block | Stable block | barney | 16452.3, 18146.0 | `?capture=off&visit=building-stable` |

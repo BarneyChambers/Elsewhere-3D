@@ -1,6 +1,7 @@
 import {driveReadout} from '../road-tests.js'
 import {withinBootSpeed,withinExitSpeed} from '../chassis.js'
 import {coastDisplay} from '../coast-run.js'
+import {paceBand} from '../road-pace-panel.js'
 import {readableDistance} from '../geo.js'
 import {coachPlan} from '../coach/plan.js'
 import {powerBar} from '../motor-dash.js'
@@ -20,7 +21,7 @@ export function bikeInstruments(g,v){
   const gauge=(id,name,value,text=Math.ceil(value))=>'<span class="gauge '+(value<20?'alert':'')+'" aria-label="'+name+' '+text+'%">'+icon(id,16)+text+'%</span>'
   const level=p.pedal?gauge('bolt','Stamina',g.stamina):
     gauge(p.electric?'bolt':'fuel',p.electric?'Charge':'Fuel',v.fuel,esc(fuelPercent(v)))
-  return '<div class="dash riding">'+coastDisplay(g.roadClock)+'<strong>'+Math.round(g.speed*3.6)+'</strong><small>km/h</small><b>'+gear+'</b>'+
+  return '<div class="dash riding">'+coastDisplay(g.roadClock)+paceBand(g)+'<strong>'+Math.round(g.speed*3.6)+'</strong><small>km/h</small><b>'+gear+'</b>'+
     '<section><label>'+esc(state)+'</label>'+powerBar(rpm/turns)+'</section>'+
     '<small class="cadence">'+rpm+' rpm<br>'+(p.pedal?(v.watts||0)+' W':p.electric&&v.regen>0?'+'+(v.regen/1000).toFixed(1)+' kW':Math.round(Math.abs(v.bank||0)*180/Math.PI)+'° lean')+
     '</small><div class="dashHealth">'+level+gauge('craft','Condition',v.hp)+'</div></div>'
@@ -58,5 +59,6 @@ export function bikeKeys(g,v){
   const luggage=withinBootSpeed(v)?key(luggageName(p),keyText('boot')):''
   const stop=withinExitSpeed(v)&&!v.airborne?key('Dismount',keyText('exit'))+
     (p.sidecar?'':key('Park upright',keyText('stand'))):''
-  return input+gears+aux+luggage+stop
+  const pace=!p.pedal&&v.hp&&v.fuel&&g.speed<.35?key('Road pace',keyText('pace')):''
+  return input+gears+aux+pace+luggage+stop
 }

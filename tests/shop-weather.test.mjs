@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {BoxGeometry,MeshBasicMaterial,Scene,Vector4} from 'three'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
-import {add,dist} from '../src/geo.js'
+import {add,dist,tile} from '../src/geo.js'
 import {Batch,T} from '../src/mesh.js'
 import {sectorGeometry} from '../src/sector-culling.js'
 import {LampPool} from '../src/local-lights.js'
@@ -85,6 +85,85 @@ test('one shop circuit uses one slot and two spare halo points, never a reserved
   assert.equal(halos.visible,false)
   halos.geometry.dispose()
   halos.material.dispose()
+})
+
+test('a portico lights the real lantern as its detail streams in, including on the threshold',()=>{
+  const land=new Land(new World('Hollow-18PWFT0'))
+  const grid=[tile(-3721093.24817),tile(8773031.48564)]
+  const source=land.generate(...grid,0,'explore','coarse')
+  const door=source.doors.find(f=>f.name==='578 Prince Road'),lamp=door.porch
+  assert(lamp&&lamp.kind==='porch')
+  assert.deepEqual(lamp.out,door.out)
+  assert(!source.lights.some(l=>l.kind==='porch'),'no new gameplay sources')
+  const detail=land.generate(...grid,0,'explore','near')
+  const mesh=sectorGeometry(detail,true),{position,surfaceData}=mesh.attributes
+  const heights=[]
+  for(let i=0;i<position.count;i++){
+    if(surfaceData.getX(i)!==T.light)continue
+    const x=position.getX(i)+source.origin[0],z=position.getZ(i)+source.origin[1]
+    if(dist(lamp.p,[x,z])<.105)heights.push(position.getY(i))
+  }
+  assert(heights.length>=12)
+  assert(Math.abs((Math.min(...heights)+Math.max(...heights))*.5-lamp.y)<.001)
+  mesh.dispose()
+
+  const model=new BoxGeometry(),mat=new MeshBasicMaterial()
+  const uniforms={drawLimit:{value:146},detailFade:{value:0},powder:{value:0},day:{value:0}}
+  const view=Object.assign(Object.create(View.prototype),{
+    scene:new Scene(),mat,doorGeo:Array(5).fill(model),entranceGeo:{},tiles:new Map(),openLeaves:[],
+    quality:0,origin:source.origin,uniforms,awnings:new Awnings()
+  })
+  const empty=()=>new Batch().bake()
+  const d={...flat(...grid),labels:[],lights:[],doors:[door],mask:new Uint8Array(4),
+    base:empty(),glass:empty(),detailLayout:[0,0]}
+  const g={p:door.p,time:0,space:{open:new Set()},doorTimers:{}}
+  const visit=()=>{
+    const lights=[]
+    view.syncTiles(g,lights)
+    return lights
+  }
+  view.addTile(d)
+  assert.deepEqual(visit(),[])
+  view.addDetail(d,empty(),0)
+  assert.deepEqual(visit(),[lamp])
+  g.room={id:door.id}
+  assert.deepEqual(visit(),[lamp])
+  g.room={id:'upstairs'}
+  assert.deepEqual(visit(),[])
+  g.room=null
+  uniforms.day.value=1
+  assert.deepEqual(visit(),[])
+  mat.dispose();model.dispose()
+})
+
+test('one porch lantern reuses the last spare halo and fades across the road after a rebase',()=>{
+  const lamp={kind:'porch',p:[128,128],y:19,out:[.6,.8]}
+  const g={p:lamp.p,time:2,y:17}
+  const u={day:{value:0},lampBounds:bank(),pools:bank(),paintLight:bank()}
+  const pool=new LampPool(),halos=new LampHalos(u)
+  const street=Array.from({length:63},()=>({kind:'lamp',p:lamp.p,y:23}))
+  function draw(range){
+    g.p=add(lamp.p,lamp.out,range)
+    g.time+=1/60
+    pool.write(u,[lamp],g,[128,0])
+    halos.sync([{group:{visible:true},d:{lights:street}}],g.p,[128,0],pool)
+    return u.pools.value[0].w
+  }
+  const power=draw(0)
+  assert.deepEqual(u.lampBounds.value[0].toArray(),[.6,.8,0,0])
+  assert.equal(halos.geometry.drawRange.count,64)
+  const {position,marine}=halos.geometry.attributes
+  near(position.getX(63),0);near(position.getY(63),18.979);near(position.getZ(63),128)
+  near(marine.getX(63),-power)
+  const dim=draw(19)
+  assert(dim>0&&dim<power)
+  assert.equal(draw(25),0)
+  assert.equal(halos.geometry.drawRange.count,63)
+  street.push({kind:'lamp',p:lamp.p,y:41,marine:true})
+  draw(2)
+  assert.equal(halos.geometry.drawRange.count,64)
+  assert.equal(marine.getX(63),1)
+  halos.geometry.dispose();halos.material.dispose()
 })
 
 test('runoff orders nearby edges by the closest point, tracking slope and handedness across a rebase',()=>{

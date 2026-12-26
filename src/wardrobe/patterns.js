@@ -1,10 +1,13 @@
 import {armPanels,legPanels,bareWidth} from './limbs.js'
 import {fitUnderwear} from './underwear.js'
-import {binding,cargo,drawstring,panelPoint,sew,snap,toggle} from './stitch.js'
+import {dimThread} from './refinish.js'
+import {binding,cargo,drawstring,fieldTrim,keeper,panelPoint,sew,shirtTrim,toggle,welt} from './stitch.js'
 import {onChest} from './panels.js'
-import {printPanel} from './fabric.js'
 import {bodice} from './bodice.js'
+import {facing,stormHood,turnDown} from './collar.js'
 import {tint,limit} from './tailor.js'
+import {fieldBack,fieldKnee,stormCape,workShirt,workSeat} from './shell-seams.js'
+import {foldedHood,stormHem,winterShell,winterLayers} from './winter-shell.js'
 import {garments} from './catalogue.js'
 import {stageCuts,stageSkirts,stageBottoms,stageTorso,stageSkirt,stageLegTrim,stageWaist,fishnet} from './stagewear.js'
 
@@ -62,109 +65,20 @@ export function leaves(b,j,x,y,z,width,height,count){
   }
   b.flex=0
 }
-// A turned facing closes the distance from the hood to the neck.
-// Both edges follow the actual pattern points and joints, including
-// on the narrower skin panels. Keep a separate print inside the coat.
-function neckFacing(b,grid,c){
-  for(let side=0;side<2;side++){
-    const neck=b.base.grid[side][0],coat=grid[side].at(-1)
-    const band=(row,lift,depth,shade,v)=>row.map((i,k)=>{
-      const p=b.points[i].clone(),n=b.normals[i]
-      p.x+=depth*n.x
-      p.z+=depth*n.z
-      p.y+=lift
-      const j=b.pin(p,b.rig.slice(4*i,4*i+4),0,1,0,b.offset)
-      b.normals[j].copy(n).multiplyScalar(.55).setY(.84).normalize()
-      b.paint(c,shade)
-      printPanel(b,j,'jersey',.16+.68*k/(row.length-1),v)
-      return j
-    })
-    const edge=band(neck,0,0,.46,.09)
-    const welt=band(neck,3,5,.95,.112)
-    const inside=band(neck,-1,10,.59,.13)
-    const outside=band(coat,0,0,.4,.23)
-    b.join(edge,welt,true)
-    b.join(welt,inside,true)
-    // Ease the two extra coat segments over the facing.
-    const m=inside.length-1,n=outside.length-1
-    let i=0,j=0
-    while(i<m||j<n){
-      const a=inside[i],d=outside[j]
-      const next=(i+.5)*n<(j+.5)*m?inside[++i]:outside[++j]
-      b.triangles.push(a,d,next)
-    }
-  }
-}
-// The hood is cut from the neckline, including the upper chest
-// and shoulder weights. Ease two edges into each fold of the rim.
-function foldedHood(b,grid,c){
-  const facing=grid[0].at(-1).slice(),back=grid[1].at(-1)
-  const n=facing.length-1,mid=n/2
-  const join=(base,rim)=>{
-    for(let k=0;k<mid;k++)b.fan([base[k*2+1],base[k*2],rim[k],rim[k+1],base[k*2+2]])
-  }
-  // Split the atlas seam where the placket meets the collar.
-  facing[mid]=panelPoint(b,grid,0,.5,1466,c,0)
-  printPanel(b,facing[mid],'jersey',.5,.036)
-  const row=fn=>Array.from({length:mid+1},(_,k)=>fn(k,k/mid,k*2/mid-1))
-  const front=fold=>row((k,u,s)=>{
-    const a=Math.abs(s)
-    const i=panelPoint(b,grid,0,u,1466,fold?tint(c,.61):c,0)
-    const p=b.points[i]
-    p.y+=22+20*a*a+2*s+(fold?6:0)
-    p.x+=s*(fold?4:11)
-    p.z+=(1-a)*(fold?1:9)
-    b.normals[i].set(s,fold?.75:.06,1-a).normalize()
-    // Continue the grain of the coat through the turn at the lip.
-    const edge=facing[k*2]
-    b.texels[2*i]=b.texels[2*edge]
-    b.texels[2*i+1]=b.texels[2*edge+1]+Math.round((fold?15:11)*65535/2048)
-    return i
-  })
-  const lip=front(false),rim=front(true)
-  join(facing,lip)
-  b.join(lip,rim,true)
-  const lining=row((k,u,s)=>{
-    if(!k||k===mid)return rim[k]
-    const i=panelPoint(b,grid,1,u,1466,tint(c,.51),0)
-    const p=b.points[i]
-    p.y+=45+18*(1-s*s)
-    p.x+=10*s
-    p.z-=24*(1-s*s)
-    b.normals[i].set(-s,.5,1-s*s).normalize()
-    printPanel(b,i,'jersey',.125+.75*u,.065)
-    return i
-  })
-  join(back,lining)
-  let last=lining
-  for(const [level,drop,rise,shade] of [[1449,0,58,1.13],[1384,37,69,.92],[1353,109,16,.79],[1346,112,3,.45]]){
-    const next=row((k,u,s)=>{
-      const f=1-s*s,y=level-f*drop
-      const i=panelPoint(b,grid,1,.5+s*.295,y,tint(c,shade),rise*f+1.8)
-      const p=b.points[i]
-      if(level===1449)p.y+=32*f
-      b.normals[i].set(s,level===1449?.72:level===1384?.04:-.54,s*s-1).normalize()
-      printPanel(b,i,'jersey',.12+.76*u,(1502-y)/372)
-      return i
-    })
-    if(level===1449)for(const k of [0,mid])b.fan([lip[k],rim[k],next[k],back[k*2]])
-    b.join(last,next,true)
-    last=next
-  }
-}
 function jacketDetails(b,g,z,hem,neck,trim,inner){
   const c=g.color,dark=tint(c,.68),light=tint(c,1.21)
   const tab=(col,x,y,w,h,d=9,rz=0)=>b.box(chest,col,x,y,z+6,w,h,d,0,0,rz)
   const grid=b.outer.grid
   const fitted=b.sleeveTop===g.id
   const field=fitted&&g.id==='fieldJacket'
+  const underVest=b.underVest===g
   // Use the cut edge for ribbed and V-neck garments. A stiff raised
   // collar is reserved for a sealed or band collar.
   const bib=neck==='lapel'||neck==='wrap'||neck==='wing'
   if(bib){
     b.patch(chest,inner,[[0,neck==='lapel'?1114:1331,z+9],[-82,1410,z],[0,1457,79],[82,1410,z]])
   }
-  if(neck==='shirt'){
+  if(neck==='shirt'&&!b.outer.collar){
     // Pick up the shirt's own surface and joint weights at the two
     // collar folds. A fixed plate leaves the body on narrow shoulders.
     for(const s of sides){
@@ -205,25 +119,22 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
     b.loft(chest,seal?ink:dark,[[1420,seal?153:103,seal?128:95],[high?1497:1459,seal?154:95,seal?132:85]],16)
   }
   if(!trim||b.far)return
+  if(field){
+    fieldTrim(b,grid,c,underVest)
+    if(b.hero&&!underVest&&!b.tucked&&!b.outer.tank&&b.outer.collar&&hem<920)fieldBack(b,grid,c)
+    return
+  }
   if(['flap','pocket','rank','zip','serial'].includes(trim)){
     for(const s of sides){
-      if(trim==='pocket'&&s<0)continue
-      const u=.5+s*.177
-      if(field){
-        sew(b,grid,c,[[1227,u-.069,u+.069,2,dark],[1240,u-.094,u+.094,7],[1283,u-.094,u+.094,9],
-          [1304,u-.094,u+.094,5,tint(c,.49)],[1320,u-.094,u+.094,3,dark]])
-        sew(b,grid,light,[[1286,u-.018,u+.018,9,tint(c,.46)],[1294,u-.076,u+.076,13],
-          [1304,u-.098,u+.098,13],[1336,u-.098,u+.098,4,c]])
-        snap(b,grid,u,1304,14)
-        continue
-      }
-      sew(b,grid,c,[[1234,u-.068,u+.068,3,dark],[1243,u-.098,u+.098,6],[1303,u-.101,u+.101,7],
-        [1325,u-.101,u+.101,3]])
-      if(trim!=='pocket')sew(b,grid,light,[[1299,u-.084,u+.084,8,dark],[1306,u-.105,u+.105,11],[1337,u-.105,u+.105,3]])
       if(trim==='rank'){
         b.box(chest,ink,147*s,1417,45,83,21,80,0,0,-s*.16)
         tab(gold,s*90,1350,56,15,21)
       }
+      if(underVest||trim==='pocket'&&s<0)continue
+      const u=.5+s*.177
+      sew(b,grid,c,[[1234,u-.068,u+.068,3,dark],[1243,u-.098,u+.098,6],[1303,u-.101,u+.101,7],
+        [1325,u-.101,u+.101,3]])
+      if(trim!=='pocket')sew(b,grid,light,[[1299,u-.084,u+.084,8,dark],[1306,u-.105,u+.105,11],[1337,u-.105,u+.105,3]])
     }
   }
   if(trim==='hiVis'){
@@ -242,20 +153,18 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
   }
   if(['buttons','half','rank','tailored','brass','double','toggle','flap','pocket'].includes(trim)){
     const n=trim==='half'?2:trim==='tailored'?3:6
-    if(field)sew(b,grid,tint(c,.86),[[hem,.466,.534,3,dark],[1298,.469,.531,5],[1416,.473,.527,5]])
     if(trim==='buttons')sew(b,grid,tint(c,.8),[[hem,.470,.526,3],[1298,.474,.525,3],[1466,.466,.533,2]])
     for(const x of trim==='double'||trim==='brass'?[-68,68]:[0])for(let i=0;i<n;i++){
       const y=(n===3?1145:1353)-i*67
-      if(y<hem+7)continue
-      if(field)snap(b,grid,.5,y,6)
-      else if(trim==='toggle')sew(b,grid,0x896042,[[y-7,.448,.552,4,dark],[y+1,.445,.555,10],[y+7,.448,.552,5]])
+      if(y<hem+7||underVest&&y>=1030&&y<=1330)continue
+      if(trim==='toggle')sew(b,grid,0x896042,[[y-7,.448,.552,4,dark],[y+1,.445,.555,10],[y+7,.448,.552,5]])
       else b.ball(chest,trim==='brass'?gold:trim==='double'?ink:ivory,...onChest(b,x,y,6),7,7,3,6)
     }
   }
-  if(trim==='studs')for(const s of sides)for(let i=0;i<6;i++)
+  if(!underVest&&trim==='studs')for(const s of sides)for(let i=0;i<6;i++)
     b.ball(chest,steel,s*(103-i*14),1334-i*33,z+20,8,8,9,5)
   if(trim==='kangaroo')b.patch(chest,dark,[[-151,958,z],[151,958,z],[142,1021,z+20],[86,1122,z+12],[-86,1122,z+12],[-142,1021,z+20]])
-  if(trim==='print'||trim==='designer'){
+  if(!underVest&&(trim==='print'||trim==='designer')){
     tab(ivory,0,1267,149,149,6,.785)
     b.box(chest,0xc9563f,0,1267,z+13,113,113,6,0,0,.785)
     b.patch(chest,ink,[[-76,1230,z+18],[15,1318,z+20],[77,1230,z+18]])
@@ -288,28 +197,65 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
   if(trim==='knit'||trim==='tailored'||trim==='dive')for(const s of sides)
     tab(trim==='dive'?0x4993b5:dark,111*s,1050,98,18,11,.16*s)
 }
-export function torso(b,g,inner,skin=false,collar=false){
+export function torso(b,g,inner,skin=false,skinHem=false){
   if(!skin&&stageCuts[g.id])return stageTorso(b,g,inner)
-  const [allowance,end,neck,trim]=skin?[0,collar||925]:cuts[g.id]
+  const [allowance,end,neck,trim]=skin?[0,skinHem||925]:cuts[g.id]
   const pad=allowance+(skin?0:((g.fit||1)-1)*72)
   const vent=g.id==='raincoat'||g.id==='parka'
   const hem=vent?end:b.cropped&&!skin?Math.min(1155,end+553*(1-g.length)):
     b.tucked&&!skin?981:Math.min(skin?1466:993,end>=750?end:815)
   const hole=!skin&&cutaway(b,g,'torso')
   const oilskin=g.id==='raincoat'&&b.sleeveTop===g.id&&b.sleeveSides?.length===2
-  const surface=bodice(b,g,hem,pad,neck,skin,hole,vent?{vent:true,oilskin}:null)
+  const winter=b.hero&&winterLayers.has(g.id)&&!!b.base
+  const collar=!hole&&b.base&&b.sleeveTop===g.id&&b.sleeveSides?.length===2&&
+    (g.id==='fieldJacket'||g.id==='rolledShirt'||g.id==='dressShirt'||b.boundNeck&&neck==='shirt')
+  const surface=bodice(b,g,hem,pad,neck,skin,hole,vent||winter?{vent,oilskin,winter}:collar?{collar}:null)
   if(skin)return surface
   const {fabric}=surface
   b.outer=surface
+  // A closed coat laps well below the waistband. Cut the same trousers
+  // with a simpler rise inside it. With belt and pack the waistband is
+  // hidden even when the chest or a sleeve tears. Keep the backing.
+  const belted=b.hasPack&&b.toolRig&&hem<890
+  surface.coversWaist=(belted||!hole&&b.base?.ys[0]===1466)&&
+    (oilskin||belted&&g.id==='raincoat'||g.id==='fieldJacket'||winter&&hem<890)
+  if(b.boundNeck){
+    if(fabric==='fleece'){
+      stormHood(b,surface.grid,g.color,inner)
+      for(const s of sides)drawstring(b,surface.grid,s,ivory,ink,steel)
+    }else{
+      // A crew neck has a ribbed edge. Shirts can show another garment
+      // between the open collar points. Both end on the moving throat.
+      const layer=(collar||fabric==='knit')&&inner!==b.person.skin?inner:
+        fabric==='knit'?tint(g.color,1.26):g.color
+      const [front,back]=surface.grid.map(rows=>rows.at(-1))
+      facing(b,b.base.grid[0][0],front,layer,true)
+      facing(b,b.base.grid[1][0],back,g.color,false)
+    }
+  }
+  if(collar){
+    surface.collar=true
+    turnDown(b,g.color,g.id==='fieldJacket',inner)
+    if((g.id==='rolledShirt'||g.id==='dressShirt')&&b.underVest!==g)shirtTrim(b,surface.grid,g.color)
+    if(b.hero&&g.id==='rolledShirt'&&b.underVest!==g)workShirt(b,surface.grid,g.color)
+  }
   const z=133+pad
   if(g.condition.patched>.15)sew(b,surface.grid,0x987561,[[Math.max(hem,1120),.206,.417],[1222,.247,.447]])
+  if(b.boundNeck&&fabric==='fleece')return
+  if(winter)return winterShell(b,surface.grid,g,inner,hole)
   if(oilskin){
     const {grid}=surface
-    if(b.base?.ys[0]===1466)neckFacing(b,grid,g.color)
-    foldedHood(b,grid,g.color)
-    for(const s of sides)drawstring(b,grid,s,ivory,ink,steel)
-    // The second clasp lies on the compressing fold above the belly.
-    for(const y of [1384,1198,1076,956])toggle(b,grid,y,y===1198)
+    if(b.softVest||b.hasPack)foldedHood(b,grid,g.color,inner)
+    else stormHood(b,grid,g.color,inner)
+    if(b.hero)stormHem(b,grid,g.color)
+    if(b.hero&&!hole&&b.underVest!==g)stormCape(b,grid,g.color)
+    for(const s of sides){
+      if(!b.softVest)drawstring(b,grid,s,0xdacba8,ink,steel)
+      if(!hole)welt(b,grid,g.color,s,true)
+    }
+    // The second clasp follows the fold over the belly. Keep the lower
+    // pair above a raised knee unless they need to clear a vest instead.
+    for(const y of b.softVest?[956]:b.underVest===g?[1384,956]:[1384,1198,1099,995])toggle(b,grid,y,y===1198)
     return
   }
   if(end<750&&!vent)skirt(b,g,end,true)
@@ -423,9 +369,25 @@ export function sleeve(b,g,s,skin=false,covered=0){
     b.wrists??={}
     b.wrists[s]=[panels[0][0],panels[1][0]]
   }
+  if(panels.cuff==='buttoned'){
+    // Start the palm on the exact moving edge of the cuff. Separate
+    // vertices let the skin keep its own pigment and outward normals.
+    b.start({color:b.person.skin,condition:{}})
+    const edge=[]
+    for(const [q,rows] of panels.entries())edge.push(rows[0].map((i,k)=>{
+      if(q&&(k===0||k===rows[0].length-1))return edge[0][k]
+      const j=b.pin(b.points[i].clone(),b.rig.slice(4*i,4*i+4),0,1,0,b.offset)
+      b.paint(b.person.skin,.68)
+      return j
+    }))
+    b.wrists??={}
+    b.wrists[s]=edge
+    b.start(g)
+  }
   if(skin&&b.person?.loss)waste(b,panels,s,true)
   if(skin||b.far)return
-  if(id==='rolledShirt')binding(b,panels,tint(c,.85),hem,44)
+  if(panels.cuff==='rolled')keeper(b,panels,c,hem)
+  else if(id==='rolledShirt')binding(b,panels,tint(c,.85),hem,44)
   if(g.pattern==='reflective'||id==='spaceSuit'||id==='jersey'){
     const y=Math.max(hem+51,978)
     binding(b,panels,id==='spaceSuit'?0xb63429:id==='jersey'?ivory:reflective,y,39)
@@ -456,7 +418,7 @@ export function lower(b,g,isSkin=false){
       }
       b.ball(hip,steel,2,1010,119,6,6,4,6)
     }
-  }else if(!b.far)b.loft(hip,tint(c,.85),[[971,161,109,0,-3],[985,158,108,0,-3],[997,155,105,0,-3]],20,.94)
+  }else if(!b.far&&!b.outer?.coversWaist)b.loft(hip,tint(c,.85),[[971,161,109,0,-3],[985,158,108,0,-3],[997,155,105,0,-3]],20,.94)
   if(stage)stageWaist(b,g)
   if(trim==='bib'&&b.bibExposed){
     b.box(chest,c,0,1147,150,239,344,19)
@@ -476,6 +438,11 @@ export function hemAt(b,g,skin=false){
   const rise=skin||sock||end>210?end:Math.max(85,end-53)
   const boot=b.boot>170?b.boot-40:b.boot?Math.min(108,b.boot-15):0
   return Math.max(boot,sock?61:Math.min(845,rise+(1-length)*(913-end)))
+}
+function stripe(rgb,i){
+  rgb[3*i]=.89
+  rgb[3*i+1]=.86
+  rgb[3*i+2]=.78
 }
 export function leg(b,g,s,skin=false,underHem=0,lo=0){
   if(!skin&&g.id==='fishnets')return fishnet(b,g,s)
@@ -503,10 +470,12 @@ export function leg(b,g,s,skin=false,underHem=0,lo=0){
   if(skin&&b.stringBottom)fitUnderwear(b,panels,start,false)
   if(skin||b.far)return
   if(sock){
-    for(const side of panels)for(const i of side.at(-1))for(let k=0;k<3;k++)b.color[i*3+k]*=.76
+    for(const side of panels)for(const i of side.at(-1))b.decorate(dimThread,i,.76)
   }
   if(stageBottoms[id]&&(!sock||top>=end))stageLegTrim(b,g,s,sock?end:hem,easeAt)
   if(trim==='cargo'||trim==='tool')cargo(b,panels,c,hem)
+  if(b.hero&&(id==='cargos'||id==='workPants')&&!hole&&top>650)fieldKnee(b,panels,c,s,hem)
+  if(b.hero&&id==='workPants'&&!hole&&top>=963&&hem<800&&!b.outer?.coversWaist)workSeat(b,panels,c,s)
   if(trim==='pad')b.ball(j,tint(c,.8),s*130,697,65,74,166,73)
   if(trim==='hiVis')for(const y of [260,336]){
     // A tall boot can cover all or part of a reflective strip.
@@ -522,9 +491,8 @@ export function leg(b,g,s,skin=false,underHem=0,lo=0){
       for(let r=1;r<front.length;r++){
         const row=[outer(front[r-1]),outer(front[r]),outer(back[r]),outer(back[r-1])]
         for(const i of row){
-          const k=i*3
-          if(trim==='stripe'){b.color[k]=.89;b.color[k+1]=.86;b.color[k+2]=.78}
-          else {b.color[k]*=.91;b.color[k+1]*=.91;b.color[k+2]*=.91}
+          if(trim==='stripe')b.decorate(stripe,i)
+          else b.decorate(dimThread,i,.91)
         }
       }
     }

@@ -45,6 +45,12 @@ The [Atlas site generator](../Elsewhere/src/boat-sites.js) uses world seed and s
 | Repair | Shift + R | RB |
 | Disembark | E | X |
 
+**Settings → Hold and toggle controls → Boat controls** lets you use one hand for the keyboard. Choose **Toggle all four** to press **Z** once for harbour speed, **W** once for power, **C** once to look astern or **Space** once to brake. Press the same key again to release it. **Match movement toggles** follows your individual choices for slow walk, forward, rear view and handbrake. Steering, astern and gamepad controls keep their usual holds.
+
+**Space** or **S** cancels latched power. Ahead or astern releases a toggled brake. The boat can coast after power cuts out. A collision, empty tank or wait for terrain also releases power. Opening a menu, changing seats or switching to the gamepad clears the toggles. Check the active controls beside your condition.
+
+To rehearse before boarding, open **Try controls safely** under the same settings and choose **Boat movement**. Tab to the controls and use your keys, or tap a button for one press. The display shows which controls stay on. Press **Esc** to release them and return to the activity list. For **Shift + R** repairs or **Shift + V** Boat Yard, choose **At the helm** in practice. **Insert** then **R** or **V** works in the trial and aboard your boat.
+
 Hold the throttle gently in confined water. Harbour speed limits the engine to about 3.6 knots and takes time to slow a boat already at speed. The display shows speed through the water in knots and clearance under the keel in metres. The rudder needs flow to turn. Steering reverses when going astern. Fast hulls can take many boat lengths to stop.
 
 ## Reading the water

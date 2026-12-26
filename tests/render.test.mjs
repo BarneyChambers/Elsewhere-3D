@@ -6,7 +6,7 @@ import {doorHandle,doorHeight,doorSwing} from '../src/interaction.js'
 import {STRIDE,T} from '../src/mesh.js'
 import {patchBounds} from '../src/meadow.js'
 import {Matrix4,PerspectiveCamera,OrthographicCamera,Vector3,Vector4,LinearFilter,LessEqualCompare,WebGLRenderTarget,DepthTexture} from 'three'
-import {View,doorInView,ground,placeSun,followRoom,walkView,shadowTarget} from '../src/renderer.js'
+import {View,doorInView,ground,placeSun,followRoom,walkView,shadowTarget,companionFade} from '../src/renderer.js'
 import {groundInk,resolveSurface} from '../src/ground.js'
 import {photoOrbit} from '../src/orbit.js'
 import {world,flat} from './fixture.mjs'
@@ -137,7 +137,8 @@ function mirrorScene(){
   cam.position.y=1.6;cam.updateMatrixWorld()
   const d=flat(),group={visible:true,position:new Vector3()}
   const floor={geometry:ground(d),visible:true},events=[],render={}
-  const noop=()=>{},other={sync:noop,update:noop,draw:noop,sit:noop,hideBody:noop,colourPass:noop}
+  const noop=()=>{},other={sync:noop,update:noop,draw:noop,sit:noop,hideBody:noop,colourPass:noop,
+    drawSecondary:(v,c)=>v.gl.render(v.scene,c)}
   const view=Object.assign(Object.create(View.prototype),{
     cam,refCam:cam.clone(),scene:{updateMatrixWorld:noop},frame:{},reflect:{},quality:2,lastQ:2,count:0,
     settings:{quality:2},origin:[0,0],tiles:new Map([[d.key,{group,floor,d}]]),
@@ -156,9 +157,9 @@ function mirrorScene(){
       }}
   })
   const game={p:[0,0],space:{height:()=>0}}
-  const draw=()=>{
+  const draw=(dt=1/60)=>{
     events.length=0
-    view.draw(game,1/60)
+    view.draw(game,dt)
     return events.join(' ')
   }
   return {view,game,d,group,draw}
@@ -200,6 +201,7 @@ test('reflection reuse survives snow, turns, world rebasing, photos and room cha
   assert.equal(draw(),'reflected screen')
   assert.equal(view.mirrorPass,'reused')
   assert.equal(view.mirrorCalls,0)
+  assert.equal(draw(),'reflected screen','stable land view can reproject once more')
   assert.equal(draw(),'mirror reflected screen')
   group.position.z=128
   assert.equal(draw(),'sky screen','only receiver is behind the camera')
@@ -366,6 +368,29 @@ test('fixed sun projects substeps onto the same texel grid through a 128 metre s
   assert(Math.hypot(a[0]-b[0],a[1]-b[1])<.02)
 })
 
+test('a companion crosses the shoulder smoothly without hiding targets or other floors',()=>{
+  for(const yaw of [0,1.23,-2.94])for(const shoulder of [-1,1]){
+    const x=Math.sin(yaw),z=-Math.cos(yaw)
+    const point=(depth,offset=0,y=0)=>new Vector3(11+depth*x-z*offset,223+y,-14+depth*z+x*offset)
+    const eye=point(0,0,1.84),axis=new Vector3(x,-.18,z).normalize()
+    const player=point(3.38,shoulder*.46)
+    const amount=(depth,offset=0,y=0)=>companionFade(eye,axis,player,point(depth,offset,y))
+    assert.equal(amount(1.15),1)
+    assert.equal(amount(1.15,.5*shoulder),1)
+    assert.equal(amount(1.15,1.11*shoulder),0)
+    assert.equal(amount(3.3),0)
+    assert.equal(amount(5.2),0)
+    for(const floor of [-2.54,2.54])assert.equal(amount(1.15,0,floor),0)
+    let last=1
+    for(let i=1;i<65;i++){
+      const fade=amount(1.15,i*.02*shoulder)
+      assert(fade<=last&&last-fade<.08)
+      last=fade
+    }
+    assert.equal(last,0)
+    assert.equal(companionFade(eye,axis,point(0),point(1.2)),0)
+  }
+})
 test('the follow camera blends both shoulder and distance through a threshold without forcing a motion-off sway',()=>{
   const state={}
   followRoom(state,false,false,1/60,true)
@@ -452,4 +477,75 @@ test('the optional Explore walk camera has no shoulder obstruction and yields to
   assert(!walkView({...g,equip:{gun:'rifle'}}))
   assert(!walkView({...g,equip:{blade:'axe'}}))
   assert(walkView({...g,seat:{weight:1}}))
+})
+
+test('reflection age is bounded by elapsed time, accumulated motion and lightning',()=>{
+  const {view,d,draw}=mirrorScene()
+  d.terrainMaterials=1<<5
+  assert.equal(draw(),'mirror reflected screen')
+  assert.equal(draw(1/30),'reflected screen')
+  assert.equal(draw(1/30),'mirror reflected screen')
+  view.cam.position.x+=.06
+  assert.equal(draw(),'reflected screen')
+  view.cam.position.x+=.06
+  assert.equal(draw(),'mirror reflected screen')
+  view.uniforms.flash={value:1}
+  assert.equal(draw(),'mirror reflected screen')
+  view.uniforms.flash.value=.96
+  assert.equal(draw(),'reflected screen','slow flash decay retains the normal cadence')
+  assert.equal(draw(),'mirror reflected screen','no second reuse during a flash')
+  view.uniforms.flash.value=.32
+  assert.equal(draw(),'mirror reflected screen','sharp intensity change')
+  view.uniforms.flash.value=0
+  assert.equal(draw(),'mirror reflected screen')
+  assert.equal(draw(),'reflected screen')
+  view.cam.rotation.y+=.03
+  assert.equal(draw(),'mirror reflected screen')
+})
+
+test('wet street reprojection at speed stays with the chase camera and one short interval',()=>{
+  const {game,d,draw,view}=mirrorScene()
+  d.terrainMaterials=1<<3
+  game.driving='car'
+  const advance=(metres,dt=1/60)=>{
+    view.cam.position.z-=metres
+    view.cam.updateMatrixWorld()
+    return draw(dt)
+  }
+  const fresh='mirror reflected screen',used='reflected screen'
+  assert.equal(draw(),fresh)
+  assert.equal(advance(.88),used)
+  assert.equal(advance(.88),fresh)
+  assert.equal(advance(.44,1/120),used)
+  assert.equal(advance(.44,1/120),used)
+  assert.equal(advance(.44,1/120),fresh)
+  assert.equal(advance(.89,1/30),fresh)
+  for(const key of ['cockpit','rearView','board','gunner']){
+    game[key]=true
+    assert.equal(advance(.88),fresh)
+    game[key]=false
+    assert.equal(advance(.88),fresh)
+  }
+  game.driving='truck'
+  assert.equal(advance(.88),fresh)
+  assert.equal(advance(.88),used)
+  view.origin[1]+=128
+  assert.equal(advance(.88),fresh)
+  view.uniforms.flash={value:1}
+  assert.equal(advance(.88),fresh)
+  assert.equal(advance(.88),fresh)
+  view.uniforms.flash.value=0
+  game.photo={}
+  assert.equal(advance(.88),fresh)
+  game.photo=null
+  assert.equal(advance(.88),fresh)
+})
+
+test('an opening photograph never supplies the first live reflection',()=>{
+  const {game,d,draw}=mirrorScene()
+  d.terrainMaterials=1<<5
+  game.photo={}
+  assert.equal(draw(),'mirror reflected screen')
+  game.photo=null
+  assert.equal(draw(),'mirror reflected screen')
 })

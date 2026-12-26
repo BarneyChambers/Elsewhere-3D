@@ -1,0 +1,53 @@
+.shiftLink{display:flex;margin:14px 0}
+.shiftPlan{container:shift / inline-size;overflow-wrap:anywhere;--shiftEdge:#a0cac846}
+.shiftPlan .button,.shiftLink .button{height:auto;white-space:normal;min-width:0;padding:9px 13px;gap:9px;letter-spacing:.025em}
+.shiftPlan .button svg,.shiftLink .button svg,.shiftAlert>svg{flex-shrink:0}
+.shiftPlan .button span,.shiftLink .button span{min-width:0;flex:auto;line-height:1.18}
+.shiftPlan h3{color:var(--warm);margin:8px 0}
+.shiftPlan .note{font-size:16px;letter-spacing:normal;margin:8px 0}
+.shiftHead,.shiftActions,.shiftChoices{display:flex;flex-wrap:wrap;gap:8px}
+.shiftHead{justify-content:space-between;align-items:center;margin-bottom:14px}
+.shiftHead h3{font-size:26px}
+.shiftChoices .button,.shiftActions .button{flex:auto}
+.shiftPlan .button.active{color:var(--warm);border-color:currentColor}
+.shiftAlert{display:flex;gap:12px;align-items:center;border-left:3px solid currentColor;color:#bee9ce;background:#76b8a717;padding:10px 13px}
+.shiftAlert p{margin:3px 0 0}
+.shiftAlert .button{margin-left:auto;max-width:35%}
+.shiftAlert.danger,.shiftSkip{color:#ffb19a;background:#cc573325}
+.shiftSkip{border-left:3px solid currentColor;padding:8px 12px}
+.shiftChart{padding:14px 17px 12px;background:linear-gradient(180deg,#14282d,#0c191c);border:1px solid var(--shiftEdge);color:#e6ede2}
+.shiftTurns,.shiftTicks,.shiftNumbers{display:flex;gap:6px;justify-content:space-between}
+.shiftTurns,.shiftTicks,.shiftNumbers strong,.shiftDates time{font:var(--mono);font-size:15px;letter-spacing:0}
+.shiftTurns{flex-wrap:wrap}
+.shiftTicks{color:#aec7c1}
+.shiftChart svg{display:block;width:100%;height:clamp(96px,20cqi,144px);margin-top:8px;overflow:visible}
+.shiftNumbers{margin-top:12px;border-top:1px solid var(--shiftEdge);padding:9px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));gap:8px}
+.shiftNumbers strong{display:block;font-size:16px;margin-top:4px}
+.shiftBody{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:28px;margin:20px 0}
+.shiftBody>div{border-top:1px solid var(--shiftEdge);padding-top:4px}
+.shiftBody .shiftActions{margin-top:12px}
+.shiftDates{margin:6px 0 16px;padding:0;list-style:none}
+.shiftDates li{display:flex;gap:16px;padding:8px 0;border-bottom:1px solid var(--shiftEdge)}
+.shiftDates time{color:var(--warm);min-width:55px;font-size:16px}
+.shiftDates li .note{margin:3px 0 0}
+@container shift (max-width:620px){
+ .shiftBody{grid-template-columns:1fr;gap:18px}
+ .shiftPlan .button{padding:8px}
+ .shiftChart{padding:10px 12px}
+ .shiftAlert>svg{display:none}
+ .shiftAlert{flex-wrap:wrap;gap:8px}
+ .shiftAlert .button{margin:0;max-width:100%}
+ .shiftDates li{flex-wrap:wrap;gap:4px 10px}
+}
+@container shift (max-width:380px){
+ .shiftHead h3{font-size:21px}
+ .shiftTicks span:nth-child(even){display:none}
+ .shiftActions .button,.shiftChoices .button{font-size:16px;padding:7px 5px}
+ .shiftNumbers{grid-template-columns:repeat(auto-fit,minmax(min(100%,98px),1fr))}
+ .shiftNumbers strong{font-size:15px}
+}
+@container shift (max-width:268px){
+ .shiftHead,.shiftChoices{gap:4px;margin-bottom:8px}
+ .shiftHead h3{margin:0}
+ .shiftChoices .button,.shiftHead .button{min-height:36px;padding-block:4px}
+}

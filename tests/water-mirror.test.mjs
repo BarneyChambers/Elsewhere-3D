@@ -8,7 +8,7 @@ import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 import {add,centerBox,facing,right,SIZE,tile} from '../src/geo.js'
 import {flat} from './fixture.mjs'
-import {mirrorCamera,mirrorDatum,reusableMirror} from '../src/water-mirror.js'
+import {mirrorCamera,mirrorDatum,reusableMirror,forwardMirror} from '../src/water-mirror.js'
 
 function lens(level=0,yaw=.28,pitch=.26,roll=0){
   const c=new PerspectiveCamera(68,1.72,.065,8200)
@@ -80,6 +80,35 @@ test('small movement and wrapped yaw can reuse one sampled view, camera cuts and
   cam.fov-=7
   cam.position.z+=1
   assert.ok(!reusableMirror(c,cam,0))
+})
+
+test('extra road motion must follow the original view without drifting, rocking or changing planes',()=>{
+  for(const yaw of [-3.14,-.81,0,1.36,Math.PI]){
+    const cam=lens(660,yaw),c=cam.clone(),axis=facing(yaw)
+    mirrorCamera(c,cam,660,false)
+    const shift=(step,lateral=0)=>{
+      cam.position.x=c.position.x+step*axis[0]-lateral*axis[1]
+      cam.position.z=c.position.z+step*axis[1]+lateral*axis[0]
+    }
+    shift(.94)
+    assert(!reusableMirror(c,cam,660))
+    assert(forwardMirror(c,cam,660))
+    assert(!forwardMirror(c,cam,660.1))
+    shift(.9,.23)
+    assert(!forwardMirror(c,cam,660))
+    shift(-.9)
+    assert(!forwardMirror(c,cam,660))
+    shift(1.2)
+    assert(!forwardMirror(c,cam,660))
+    shift(.94)
+    for(const k of ['x','y','z']){
+      cam.rotation[k]+=.024
+      assert(!forwardMirror(c,cam,660))
+      cam.rotation[k]-=.024
+    }
+    cam.fov+=1
+    assert(!forwardMirror(c,cam,660))
+  }
 })
 
 test('steep, skyward and barely emerged views retain invertible finite projection matrices',()=>{

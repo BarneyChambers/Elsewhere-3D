@@ -1,8 +1,9 @@
 import {rideStep} from './cycles/riding.js'
 import {isBike} from './cycles/catalogue.js'
 import {add,normal,clamp,facing,dist,decay,turn,mix} from './geo.js'
-import {vehicleFit} from './vehicle-surface.js'
+import {runningGear} from './vehicle-surface.js'
 import {moveCar,looseStep} from './car-impact.js'
+import {beginDrive,captureStep} from './crash/record.js'
 import {rollStep,poseRoll} from './rollover.js'
 import {roadSamples} from './road-grip.js'
 import {swingMirror} from './pendant.js'
@@ -31,7 +32,7 @@ function tyre(angle,limit,k){
   const slip=angle*k
   return -limit*slip/Math.sqrt(1+slip*slip)*(1-.139*clamp(Math.abs(angle)-.205))
 }
-function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
+function planar(g,v,tune,road,kg,cargo,controls,dt,tow,fit){
   const speed=roadSpeed(v),long=Math.abs(v.v),rolling=clamp(speed/2.3)
   const {steer,gas,lock,opposed,slow}=controls
   const rearLock=lock?clamp((speed-2)/5.9):0
@@ -81,7 +82,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const raw=grounded?pulling+slope:0
   const forward=approach(v.v+raw*dt,0,(grounded?brakeForce+drag:.16)*dt)
   const ax=(forward-v.v)/dt
-  const fit=vehicleFit[v.model||0],[rear,nose]=fit.axle,span=nose-rear
+  const [rear,nose]=fit.axle,span=nose-rear
   const staticFront=tune.front-cargo/kg*.47
   const wanted=clamp(staticFront-(ax*(ax<0?.86:.63)+9.81*Math.sin(road.pitch))*tune.cg/(9.81*span),.241,.815)
   v.frontLoad=decay(front,wanted,10.7,dt)
@@ -133,7 +134,10 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   // on drift setups and release it under handbrake.
   const settle=clamp((long-9-9*Math.max(0,rotationBias))/10)*(1-rearLock)
   const centre=Math.max(0,rear+span*(staticFront+.95*Math.max(0,front-staticFront)))*settle
-  const turnTorque=((nose-centre)*frontForce+(rear-centre)*rearForce+scrub+tug*1.74)/tune.inertia
+  // A full-length coach has a much larger yaw inertia than the short
+  // donor with the same engine. Service vehicles are already calibrated.
+  const inertia=tune.inertia*(v.military?1:fit.yawScale??1)
+  const turnTorque=((nose-centre)*frontForce+(rear-centre)*rearForce+scrub+tug*1.74)/inertia
   // A small restoring moment keeps released keyboard steering stable.
   const yawDamp=(mix(1.54,.574,rearLock)+clamp(speed/34)*.44)*(1-.184*rotationBias)
   const correcting=clamp((Math.abs(v.lateral)-1)/5)*clamp(speed/5)*(1-rearLock)
@@ -166,7 +170,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const sin=Math.sin(v.spin*dt),cos=Math.cos(v.spin*dt)
   v.v=forward*cos+lateral*sin
   v.lateral=lateral*cos-forward*sin
-  const old=v.p
+  const old=v.p,axis=v.u
   const last=tow&&{p:old,u:v.u,y:v.y,yaw:v.yaw}
   if(moveCar(g,v,u,p,tune)){
     v.yaw=yaw
@@ -174,7 +178,10 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   }else if(tow)tow.t.v=tow.t.lateral=tow.t.angleRate=0
   const metres=dist(v.p,old)
   const rotation=metres*(v.v<0?-1:1)
-  rollWheels(v,fit,rotation,lock,grounded?Math.sign(engine)*spinSlip:0,tune.drive,dt)
+  // A broadside slide moves the odometer, but the undriven tread rolls
+  // only along its own steering direction. Use the accepted displacement.
+  const dx=v.p[0]-old[0],dz=v.p[1]-old[1]
+  rollWheels(v,fit,dx*axis[0]+dz*axis[1],lock,grounded?Math.sign(engine)*spinSlip:0,tune.drive,dt,dz*axis[0]-dx*axis[1])
   v.travel=(v.travel||0)+rotation
   spendPetrol(v,metres,dt,road.drag,kg,ax-slope)
   return metres
@@ -225,7 +232,7 @@ function suspensionStep(g,v,tune,fit,road,kg,cargo,dt){
   v.ride=v.springY-v.y
   v.heave=clamp(v.springY-road.rideGround,-.153,.78)
   for(let i=0;i<4;i++){
-    const x=fit.axle[i>>1],z=(fit.z-.11)*(i%2?1:-1)
+    const x=fit.axle[i>>1],z=fit.single&&i>=2?0:(fit.z-.11)*(i%2?1:-1)
     const delta=road.height[i]-.013-v.springY-x*Math.sin(v.pitch)+z*Math.sin(v.bank)*Math.cos(v.pitch)
     v.flex[i]=clamp(delta,-.167,.113)
   }
@@ -261,8 +268,8 @@ function slideBody(g,v,tune,road,dt){
 // accumulator, random forces or third-party physics scene to serialise.
 export function driveStep(g,input,dt){
   if(isBike(g.vehicles[g.driving]))return rideStep(g,input,dt)
-  const v=g.vehicles[g.driving],tune=handling(v),fit=vehicleFit[v.model||0]
-  const forwardYaw=v.yaw
+  const v=g.vehicles[g.driving],tune=handling(v),fit=runningGear(v)
+  const forwardYaw=v.yaw,start=v.p,axis=v.u,base=v.y+(v.ride||0)
   const controls=driveControls(input)
   const t=linked(g,v),tow=t&&towLoad(g,t)
   const tongue=tow?tow.mass*.115:0
@@ -273,8 +280,18 @@ export function driveStep(g,input,dt){
   initialise(v,road,tune)
   // Keep footprint sweeps below half a metre even with taller gearing.
   const n=Math.max(1,Math.ceil(dt*clamp(roadSpeed(v)*2.1,120,240))),step=dt/n
+  const recording=beginDrive(g,v,dt,step)
+  const impact=g.carImpact,contacts=g.horde?.contacts
   for(let i=0;i<n;i++){
-    const travel=v.tumble?slideBody(g,v,tune,road,step):planar(g,v,tune,road,rollingMass,cargo,controls,step,tow)
+    const incoming=v.v,across=v.lateral
+    const travel=v.tumble?slideBody(g,v,tune,road,step):planar(g,v,tune,road,rollingMass,cargo,controls,step,tow,fit)
+    // A rebound can reverse the velocity before the actor sweeps run.
+    // Preserve the accepted approach to the first hard contact this tick.
+    if(g.carImpact!==impact&&!v.tumble&&contacts&&contacts.rebound?.time!==g.time){
+      contacts.rebound={time:g.time,cut:(i+1)/n,
+        from:{id:v.id,p:start,u:axis,y:base,yaw:forwardYaw},
+        at:{p:v.p,u:v.u,y:v.y,yaw:v.yaw,v:incoming,lateral:across,ride:v.ride,bank:v.bank,pitch:v.pitch}}
+    }
     if(v.flats&&!v.tumble)rollFlat(g,v,travel,step,fit)
     if(!v.tumble&&v.supported)roadDirt(g,v,road,travel,step)
     metres+=travel
@@ -283,6 +300,7 @@ export function driveStep(g,input,dt){
     if(v.tumble)poseRoll(v,road.bank,road.pitch,road.ground)
     else suspensionStep(g,v,tune,fit,road,kg,cargo,step)
     if(v.charm)swingMirror(v,step)
+    if(recording)captureStep(recording,g,v)
   }
   if(v.tumble)v.supported?.fill(0)
   else contactLoads(v,road)

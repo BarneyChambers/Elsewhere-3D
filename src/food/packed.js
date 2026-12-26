@@ -10,7 +10,7 @@ const glass={
 
 // Label marks have shallow relief so their colours still read at arm's
 // length. Pull tabs, fold lines and opened wrappers use the same mesh.
-function bottle({box,disc,rod},id){
+function bottle({box,disc,rod},id,open=false){
   const [drink,r,y,cap]=glass[id]
   const label=id==='water'?0xecffff:id==='dirty'?0xba8c56:paper
   disc(0,-112,0,r-9,11,drink,r)
@@ -18,7 +18,11 @@ function bottle({box,disc,rod},id){
   disc(0,y,0,r,85-y,drink,25)
   disc(0,85,0,25,13,drink,17)
   disc(0,98,0,17,24,drink)
-  disc(0,117,0,21,12,cap,21,12,T.metal)
+  if(open){
+    disc(0,117,0,17,10,drink)
+    disc(0,125,0,19,4,drink)
+    disc(0,128,0,13,1.2,0x214051)
+  }else disc(0,117,0,21,12,cap,21,12,T.metal)
   disc(0,-52,0,r+1,74,label)
   disc(0,-48,0,r+2,6,cap)
   const mark=(x,y,size,c,z=1)=>rod([x,y,r-7],[x,y,r+2+z],size,c,size,10)
@@ -159,9 +163,9 @@ function pouch({rod,box,disc},id){
   }
 }
 
-export function packed(k,id){
+export function packed(k,id,open=false){
   const {disc,box,rod}=k
-  if(Object.hasOwn(glass,id))bottle(k,id)
+  if(Object.hasOwn(glass,id))bottle(k,id,open)
   else if(id==='waterjar'){
     disc(0,-108,0,43,34,0xba744b,65)
     disc(0,-74,0,65,110,0x518882,59)

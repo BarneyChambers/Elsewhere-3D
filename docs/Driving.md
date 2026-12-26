@@ -1,6 +1,6 @@
 # Driving and riding
 
-[Back to the game](../README.md) · [Bikes](#riding-motorbikes-and-bicycles) · [The Motor Book](#the-motor-book) · [Handling](#tune-a-car-and-measure-it) · [Repairs](#roadside-repairs) · [Motor Pool studio](Motor-pool.md)
+[Back to the game](../README.md) · [Military vehicles](#military-vehicles) · [Bikes](#riding-motorbikes-and-bicycles) · [The Motor Book](#the-motor-book) · [Handling](#tune-a-car-and-measure-it) · [Repairs](#roadside-repairs) · [Motor Pool studio](Motor-pool.md)
 
 Start with **Postcards → On the road → Motor Club** to try six cars at the same pub. The location links here need [the local server](../README.md#run-locally).
 
@@ -9,11 +9,13 @@ Start with **Postcards → On the road → Motor Club** to try six cars at the s
 | Input | Action |
 | --- | --- |
 | E, O in a car | Enter or get out, open the boot when stopped |
+| Shift+E when stopped | Request the left exit. E prefers the right. Both use the open side if only one is clear. |
 | Shift+O in a parked car | Rest for up to two hours without burning fuel |
 | W, S, A/D, Z in a car | Accelerate, brake into reverse, steer, creep |
 | Space in a car | Hold the handbrake to stop, or tap during a turn for a slide |
 | W + S or W + Space | Hold at low speed for a burnout. Release S or Space to launch. On a gamepad, hold both triggers or RT + A. |
 | X in a car | Switch between automatic and manual |
+| Shift+X while driving | Switch on Eco 64 or turn the current road pace off |
 | [ and ] in a car | Shift down or up. In manual you can also scroll |
 | C, F, Q in a car | Hold to look back, toggle headlights, sound the horn |
 | Shift + V | Open the Motor Book from play. Use the Cars page of the journal on foot or in a car |
@@ -24,7 +26,34 @@ Start with **Postcards → On the road → Motor Club** to try six cars at the s
 | T between pumps, E on foot | Stop for workshop service or collect a fuel can |
 | T at rest, Shift + T at a pump | Hitch or unhitch a caravan |
 
+You can walk around the bonnet to reach an open door. Press **E** again while the prompt says **Turn back** to retrace your steps. Wait until you’re seated to see the whole movement. Accelerating takes priority. On a motorbike with a sidecar the driver approaches the saddle and the passenger climbs over the rim of the chair.
+
+When the car stops, check the side named in the exit prompt. **Tight** means the door opens partway. **Blocked** means there’s no clear landing on that side. If neither exit is clear, move to a wider space. A warning about nearby infected only covers those visible at the door.
+
 During driving, a standard gamepad can steer and look with the two sticks. Use RT and LT for throttle and brake, A for the handbrake, B to creep, X for the transmission, LB and RB to shift and Y for the camera. Click the left stick for the horn and hold the right stick to look back. The D-pad controls the headlights, indicators and hazards. Use the keyboard and mouse to board, leave and use menus.
+
+### Pace and fuel range
+
+In a powered road vehicle, stop and open **O → Roadside**. Choose **Town 32**, **Eco 64** or **Open 80** in km/h. Keep using **W** or the right trigger. The limiter eases the throttle as the target approaches. Check the dash for a lower target on a hill, a slippery surface or a damaged tyre. **Lift** means release the accelerator. **Brake** calls for **S** or the left trigger. You control steering and braking throughout.
+
+After 100 metres, Roadside estimates range from recent consumption. A complete driving route to your current pin supplies the remaining distance. Check for a straight-line estimate if you take a detour. Coasting and charging may leave too little information to estimate range.
+
+With a pace selected, pin a destination, stop and switch on **Ease near pin**. A straight approach on the same level eases towards a crawl. Changing the pin cancels this setting. A saved roadside return allows extra space for the other vehicle. Watch for obstacles and brake early, especially downhill. After arrival, lift and press the accelerator again to leave.
+
+## Military vehicles
+
+Choose **New game → Military base → Motor pool** for a fuelled troop truck at [Glenfield](Play.md#military-bases). Face the cab and press **E**. Ease onto the apron with **W** and hold **Z** to creep through the gate. With the vehicle stopped, press **O** to stow supplies. Cargo stays with that vehicle if you switch.
+
+| Vehicle | Cargo before upgrades | Where to try it |
+| --- | ---: | --- |
+| MX-4 armoured carrier | 164 kg | Command, Airlift, Motor Pool and the underground Signals Command hall |
+| MX-6 troop truck | 228 kg | Motor Pool. Leave extra room for the rear axles on tight turns. |
+| MX-6 generator truck | 124 kg | Motor Pool. This is the heaviest truck in the yard. |
+| MX-2 forklift | 96 kg | Freight yards. Use the short body to turn between the cargo stacks. |
+
+For the MX-4 turret, take the driver’s seat of a carrier in the field or start at the wheel. Choose **Military base → Sentinel horde** in Survival or [**Horde → MX-4 Sentinel**](Play.md#glenfield-in-horde-mode) for a full round. Press **Y** for the [gunner sight](Play.md#mounted-weapons). You can keep driving while the sight tracks an infected. Stop and press **End** to transfer spare rounds and grenades from your pack.
+
+At **04 Motor Pool**, stop inside a striped bay by a **FUEL** sign and press **T** for service. Each pump starts with two tanks of fuel and spares for three repairs. Check the next bay if one runs dry.
 
 ## The streets after the outbreak
 
@@ -52,6 +81,8 @@ About seven in ten home garages with enough clearance contain a drivable car. **
 
 ## Riding motorbikes and bicycles
 
+The third wheel of a sidecar can cut across a muddy verge while the bike stays on the road. Look behind you for separate tracks. A fallen bike picks up mud or snow on the side that scrapes the ground. Run through water or use **Wash** in the garage to clean it.
+
 | **Superbike** · Motor Pool seed `2` | **City bicycle** · Motor Pool seed `5` |
 | --- | --- |
 | ![The Hiker riding a blue and white number 37 Superbike](screens/riding-superbike.jpg) | ![The Hiker pedalling a turquoise city bicycle with a front basket](screens/riding-city.jpg) |
@@ -61,6 +92,14 @@ In **Survival**, look along town streets and country verges. Open the **Motor Bo
 In **Exploration**, build one of **60 motorbike styles** or **30 bicycles** in **Motor Pool**. Choose **Customise** to change bodywork, forks, tyres and luggage. Select a rider, spin the wheels or pedals, then choose **Ride → Open Elsewhere 3D**. In an existing game, use **Shift + V → Model guide**, paste the build code and press **Apply**. Face a clear stretch of road and choose **Spawn in front of me**.
 
 ![A selection of generated motorcycles and bicycles from Motor Pool](screens/bikes.jpg)
+
+A parked bicycle or motorbike tips and slides when hit hard enough by a car, a towed caravan or another bike. Clip the end of a wheel and the frame can spin away. A touring motorbike takes more speed out of your car than a bicycle, and luggage adds weight. A sidecar slides upright on its third wheel and can trap your bumper against a wall. Wait for the bike to settle before picking it up. Its luggage travels with it.
+
+Leave extra room on wet roads and snow. A sliding machine can knock down the next bike in a row, even if your car stops first. Loose gravel slows a fallen bike down. On dry pavement, look for sparks and a short scrape trail where the frame touches the road.
+
+The tyres can snag on a kerb while the frame falls over it. In a narrow bay, a high wall may leave the bike propped against its bars. A second hit can knock it free. A bike you’re holding by hand can also be knocked out of your grasp.
+
+**Moving a disabled bike.** On foot, stand beside the bike and press **Shift + E**. Once you have hold of it, use **W** or **S** to push or pull and **A** or **D** to steer. Press **E** to park it. If the bars catch, back up and straighten the wheel. Luggage and steep slopes make the work harder.
 
 **Picking up a bike.** Press **E** beside a fallen bike. Your rider takes the bars, lifts the frame and swings a leg over. Heavier bikes take longer. Press **E** again during the lift to let go. At a stop, **Shift + E** puts the bike on its stand. Plain **E** lets it tip over if there's room. To practise, choose **On its side** in the Model guide or scrub through **Fall & lift** in Motor Pool.
 
@@ -82,6 +121,36 @@ A **Touring sidecar** or **Military sidecar** seats a companion or co-op passeng
 ## The Motor Book
 
 ![A generated vehicle in the Motor Book](screens/motor-book.jpg)
+
+### Replay an impact
+
+After hitting a parked bike in solo play, press **Shift + V → Impact replay**. Choose one of your last three hits. **Track** shows how the car and bike moved relative to each other. Switch to **Bike** and select **Landing** to see which side struck the road. The replay uses the actual contact and the bike’s path, including time spent pushed along by the bumper. If you leave the car, the replay follows the moving bike. Travel to a different town interrupts any unfinished clip. Street clips last for this session.
+
+### Watch a pile-up
+
+Open **Impact replay → Pile-up → Play from start** after hitting several parked bikes in a single pass. Select a number on the scene or a bike in the list to jump to its first strike. Drag to turn the camera. The time and distances come from the recorded run. **Car** identifies a direct impact. **Via 1** means bike 1 knocked that bike over.
+
+Each scene can show up to eight bikes, including secondary impacts. Those secondary impacts leave all three direct replay slots available. The test button names the direct hit it will repeat. **Together** instead lines up separate replays by their first contact.
+
+### Test your own hit
+
+Open **Impact replay**, select a hit and choose **Test this hit**. The three views start at the first touch. **Street** shows the recorded collision. **Coast** repeats it on an empty strip while the driver coasts. **Your test** starts at half speed for most hits. Change the speed, braking delay, surface or slope, then press **Run test**. The comparison measures how much farther the bike moved than in the coasting run, including turns and sideways travel.
+
+The two strip runs use the same vehicle designs, impact angle, point of contact and starting lean as the street hit. They scale the car’s forward and sideways motion and spin together. The cars and bikes start undamaged with empty luggage compartments. The strip is clear of other vehicles, kerbs and walls. It uses a single road surface and a local slope, limited to 28%. A mixed verge may use a substitute surface. A long slide can reach the 24 second recording limit. The three street recordings stay available through **Back to replay**.
+
+In any comparison, choose **Paths** to watch all the vehicles from above. The bikes start at the same marker at impact. The coloured line follows each bike and the grey line follows its car. Dashes show travel still to come. Drag across the view to seek or press an arrow to move one sample. **Follow pairs** keeps the vehicles in view at a shared scale.
+
+### Try it on the private strip
+
+Choose a design in **My cars** or **Model guide**, then select **Impact tests**. The strip uses fresh copies with no luggage. It leaves street replays, fuel, vehicle condition and supplies alone.
+
+1. Select the estate and **80 km/h** on dry asphalt. Set the bike to **0° ahead**, **Centre** and the slope to **Level**.
+2. Choose **Compare three → Together**. The three bikes share a clock and a scale. Watch the bars for distance and the readings for speed and tilt. **First landing** pauses at the first bike to touch down. The sidecar can roll upright on its third wheel.
+3. Choose **Graze left** or **Graze right** under **Position** and run the comparison again. The strip lines up just 10 cm of each bike with the edge of the car. Try a crosswise bike or reverse the approach. Select one result and open **Pair** for a closer look.
+
+At night, press **F** and steer a parked motorbike to see its beam follow the front wheel. Try braking in rain. With a caravan attached, watch the red light move across the road as the trailer swings behind the car.
+
+### Find a car
 
 Press **Shift + V**. Under **Model guide**, select a car, open **Classifieds** and pick **Locate**. Choose a walking or driving route on the map, then close it for directions. The car button brings you back to the same listing. Check the registration when you arrive. A second car can have the same plate elsewhere.
 
@@ -179,6 +248,10 @@ On the road, **Shift + P** shows current measurements. **Shift + V → My cars �
 Courses, gradients, fuel, damage, loads and tyre choice vary during play. The Motor Book records actual runs and keeps the setup, date and location of each best result.
 
 ### Roadside repairs
+
+From the kerb, look for a business name on the cargo panel of a van or box truck. The emblem gives a clue to the delivery. A suitcase belongs to Petrel Air Tours and a wrench to Sunray Motors. The sign stays after someone empties the boot.
+
+Use the roadside jobs on foot to work with a ratchet, lever parts from a wreck or transfer petrol into a one-litre tin. A close side view in third person shows the grip and the contact with the panel. Walking away still interrupts the work.
 
 ![The Scout at Sunray with wheel instruments enabled and dice over the dashboard](screens/roadside.jpg)
 

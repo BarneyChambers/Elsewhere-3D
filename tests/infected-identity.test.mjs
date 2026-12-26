@@ -78,12 +78,31 @@ test('live horde fittings use the same sex, proportions and hair as the studio o
     room.begin()
     assert(room.show(game,actor,rig,0,band,rig,new Matrix4()))
     const state=actorOutfit(game,actor,true),female=rig===1||rig===3
-    const expected=outfitMesh(mesh.skeleton,rig,state,{female})
+    const expected=outfitMesh(mesh.skeleton,rig,state,{female,crowd:true})
+    const studio=outfitMesh(mesh.skeleton,rig,state,{female})
     const live=room.cache.get(id)
     for(const attr of ['position','dye','rigJoints','finish','faceMotion'])
       assert.deepEqual(live.mesh.geometry.attributes[attr].array,expected.attributes[attr].array)
+    // Only fitted crowd cheeks have fewer samples. Every non-face
+    // vertex must still match the studio, except for hair roots that
+    // follow the smoothed surface by less than one millimetre.
+    const body=(geo,key)=>{
+      const {finish}=geo.attributes,a=geo.attributes[key]
+      return a.array.filter((_,j)=>finish.getZ(Math.floor(j/a.itemSize))>=0)
+    }
+    const fitted=live.mesh.geometry
+    assert.equal(studio.attributes.position.count-fitted.attributes.position.count,272)
+    for(const key of ['dye','rigJoints','finish','faceMotion'])
+      assert.deepEqual(body(fitted,key),body(studio,key))
+    const a=body(fitted,'position'),b=body(studio,'position'),finish=body(studio,'finish')
+    assert.equal(a.length,b.length)
+    for(let j=0;j<a.length;j+=3){
+      const diff=Math.hypot(a[j]-b[j],a[j+1]-b[j+1],a[j+2]-b[j+2])
+      assert(diff===0||finish[j/3*4]===-3&&diff<.001)
+    }
     if(female)assert(!features(state,female).stubble)
     expected.dispose()
+    studio.dispose()
     room.release(id,live)
     room.materials[rig].dispose()
   }

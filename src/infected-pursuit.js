@@ -45,10 +45,12 @@ export function preparePursuit(body,model){
   const bind=b=>inverse(b).clone().invert()
   body.height=new V().setFromMatrixPosition(bind(hips)).y
   for(const leg of legs){
+    const ankle=bind(leg.foot)
     leg.toe=leg.foot.children.find(b=>b.name.endsWith('ToeBase'))
-    leg.neutral=new Q().setFromRotationMatrix(bind(leg.foot))
+    leg.neutral=new Q().setFromRotationMatrix(ankle)
     leg.toeRest=leg.neutral.clone().invert().multiply(new Q().setFromRotationMatrix(bind(leg.toe)))
     leg.length=leg.foot.position.length()+leg.knee.position.length()
+    leg.radius=ankle.elements[13]
     // Capture the actual replacement tread, including the toe weights.
     // Old GLB heels can also be weighted to a moving shin, so measuring
     // their bounds before IK can leave a visible gap after retargeting.
@@ -58,6 +60,10 @@ export function preparePursuit(body,model){
     for(const [i,p] of form.points.entries())if(p.y<12){
       leg.tread.push({point:p.multiplyScalar(.001),toe:form.rig[i*4+2]})
     }
+    // Alternate footwear can overhang the shorter soles. Reserve
+    // clearance on the return swing only, never on the loaded shoe.
+    const tip=Math.max(...leg.tread.map(p=>p.point.z))-ankle.elements[14]
+    leg.guard=clamp((.19-tip)*.47,.009,.022)
     leg.footInverse=inverse(leg.foot)
     leg.toeInverse=inverse(leg.toe)
   }
@@ -98,6 +104,110 @@ function footArc(t){
   return {z:a[1]*(1-d)+b[1]*d+out*a[2]+into*b[2],lift:Math.max(0,sample(3)),pitch:sample(4)}
 }
 
+// Measure the actual replacement shoe after heel roll and toe flex.
+// Carry this rotation through the two-bone solve, even at a hand-off
+// between the ankle and toe. All of this runs in the shared baker.
+function bootLevel(leg,angle,yaw){
+  const {foot,toe,rotation}=leg
+  rotation.copy(axis(Y,yaw)).multiply(axis(X,angle)).multiply(leg.neutral)
+  orient(foot,rotation)
+  toe.quaternion.copy(leg.toeRest).premultiply(leg.neutral.clone().invert()
+    .multiply(axis(X,-.38*smooth(angle/.8))).multiply(leg.neutral))
+  toe.updateMatrixWorld(true)
+  const heelPose=foot.matrixWorld.clone().multiply(leg.footInverse)
+  const toePose=toe.matrixWorld.clone().multiply(leg.toeInverse)
+  const v=new V()
+  let floor=Infinity
+  for(const probe of leg.tread){
+    const heel=v.copy(probe.point).applyMatrix4(heelPose).y
+    floor=Math.min(floor,heel+probe.toe*(v.copy(probe.point).applyMatrix4(toePose).y-heel))
+  }
+  return at(foot).y-floor
+}
+
+// Yield at the hips before the knee reaches full extension. An ankle
+// clamp alone would lift a planted heel on the shorter skeletons.
+function support(body){
+  let sink=0
+  for(const leg of body.legs){
+    const d=at(leg.thigh).sub(leg.goal)
+    const height=Math.sqrt(Math.max(0,(leg.length-.009)**2-d.x*d.x-d.z*d.z))
+    const excess=d.y-height
+    if(excess>-.036)sink=Math.max(sink,excess>.036?excess:(excess+.036)**2/.144)
+  }
+  body.hips.position.y-=sink
+  body.hips.updateMatrixWorld(true)
+  for(const {side,thigh,knee,foot,goal,rotation} of body.legs){
+    reach(thigh,knee,foot,goal,new V(side*.117,0,.62))
+    orient(foot,rotation)
+  }
+}
+
+// All stationary reactions start and return on the same two planted
+// boots. Vary the leading foot and stance by rig. Only a released shoe
+// may move when the actor tries to step around a blockage.
+export function stand(body,model,free=0,lift=0,pass=0){
+  const [width,split,angle,step]=rest[model]
+  body.hips.updateWorldMatrix(true,true)
+  for(const leg of body.legs){
+    const side=leg.side,loose=free===side
+    const t=loose?lift:0
+    const slide=t*smooth(t/.68)
+    const yaw=side*(angle+slide*(.18+.037*model))
+    const pitch=loose?.21*pass:0
+    const floor=bootLevel(leg,pitch,yaw)
+    leg.goal.set(
+      side*(width+slide*(model===1?.127:.086)),
+      floor+.005+t*step,
+      -.062+side*split-slide*(side*split>0?.142:.072)+.049*pitch)
+  }
+  support(body)
+}
+const rest=[[.172,.122,.146,.078],[.132,-.104,.061,.133],
+  [.176,-.131,.108,.096],[.118,.078,.083,.067]]
+
+// A slow shamble has double support. Hold the loaded shoe at road
+// speed, roll off the ball, pass the other ankle and unload the heel.
+// The swing starts after lift-off, never by pulling the sole forward
+// out of a captured pose that is still planted on the ground.
+function walk(body,style,lead,key,delay){
+  const {hips,height}=body
+  const heavy=style===0,uneven=style===1
+  const beat=key*TAU/36,load=Math.cos(beat)
+  hips.position.x=(heavy?.055:uneven?.067:.021)*Math.cos(beat-.13)
+  hips.position.y=height*(heavy?.856:uneven?.898:.927)-.048*Math.sin(beat)**2
+  hips.position.z=-.062-.012*Math.sin(beat*2)
+  if(uneven){
+    const catchUp=Math.max(0,-lead*Math.sin(beat-.056))**3
+    hips.position.y-=.031*lead*load+.014*catchUp
+    hips.position.z+=.013*lead*load+.046*catchUp
+  }
+  hips.updateWorldMatrix(true,true)
+  for(const leg of body.legs){
+    const side=leg.side,weak=uneven&&lead===side
+    const t=(key+(side>0?36:54))%36
+    const span=heavy?10.45:uneven?(weak?9.31:10.85):9.76
+    const u=clamp((t-span)/(36-2*span))
+    const swing=Math.sin(Math.PI*u)**2
+    const unload=weak?2.4:1.52
+    const rise=Math.sin(Math.PI*clamp((t-span+unload)/(36-2*span+2*unload)))**2
+    const guard=leg.guard*smooth((Math.min(t,36-t)-span+.83)/2.36)
+    const push=smooth((t-3)/10)*smooth((24-t)/8)
+    const catchHeel=smooth((t-18)/7)*smooth((33-t)/7)
+    const pitch=(weak?.51:heavy?.723:.876)*push-(weak?.106:.21)*catchHeel
+    const yaw=side*((heavy?.114:.054)+swing*(weak?.253:.089))
+    const floor=bootLevel(leg,pitch,yaw)
+    // As the ankle rolls around its load point it also moves forward.
+    const roll=(leg.radius*Math.sin(pitch)+.086*(1-Math.cos(pitch)))*(1-.82*swing)
+    const z=(36*smooth(u)-t+side*delay*.61)*strides[1]/36
+    const width=(heavy?.17:uneven?.125:.083)+swing*(weak?.078:heavy?.028:.014)
+    leg.goal.set(side*width+roll*Math.sin(yaw),
+      floor+.004+rise*(weak?.052:heavy?.073:.1)+guard,
+      -.063+z+roll*Math.cos(yaw))
+  }
+  support(body)
+}
+
 function footwork(body,style,clip,lead,key,beat,delay){
   const {legs,hips,height}=body
   const heavy=style===0,uneven=style===1,fast=clip===3
@@ -107,12 +217,15 @@ function footwork(body,style,clip,lead,key,beat,delay){
   const weak=uneven?lead*load:0
   hips.position.x=(heavy?.053:uneven?.066:.016)*load
   const neutral=(heavy?.812:uneven?.857:.865)+push*(fast?.087:.069)
-  hips.position.y=height*(neutral-.034*weak)
+  // On the long recovery step, load the strong heel before the hip
+  // passes over it. A rigid pelvis here lifts that heel on short legs.
+  const catchStep=fast&&uneven?Math.max(0,-lead*Math.cos(beat+.49))**4:0
+  hips.position.y=height*(neutral-.034*weak)-.024*catchStep
   hips.position.z=-.057-.018*Math.sin(beat*2-.11)+weak*.019
   hips.updateWorldMatrix(true,true)
   const stride=strides[clip]/36
   for(const leg of legs){
-    const {side,foot,toe,goal,rotation,thigh}=leg
+    const {side,goal,thigh}=leg
     const t=(key-(side<0?18:0)-side*delay+40)%36-4
     const {z,lift,pitch}=footArc(t)
     // The hitching leg catches late, barely clearing the street. Keep the
@@ -121,29 +234,19 @@ function footwork(body,style,clip,lead,key,beat,delay){
     const free=smooth((Math.min(t,36-t)-4)/7)
     const flick=free*(scuff?-.41:fast?.067:-.135)
     const angle=pitch+flick
-    rotation.copy(axis(Y,side*((heavy?.102:.044)+free*(scuff?.257:.07))))
-      .multiply(axis(X,angle)).multiply(leg.neutral)
-    orient(foot,rotation)
-    toe.quaternion.copy(leg.toeRest).premultiply(leg.neutral.clone().invert()
-      .multiply(axis(X,-.38*smooth(angle/.8))).multiply(leg.neutral))
-    toe.updateMatrixWorld(true)
-    // Measure the skinned heel and toe *after* roll, before the two-bone
-    // solve. Carry the rotation through the solver to preserve that contact.
-    let floor=Infinity
-    const heelPose=foot.matrixWorld.clone().multiply(leg.footInverse)
-    const toePose=toe.matrixWorld.clone().multiply(leg.toeInverse)
-    const v=new V()
-    for(const probe of leg.tread){
-      const heel=v.copy(probe.point).applyMatrix4(heelPose).y
-      floor=Math.min(floor,heel+probe.toe*(v.copy(probe.point).applyMatrix4(toePose).y-heel))
-    }
+    const base=bootLevel(leg,angle,side*((heavy?.102:.044)+free*(scuff?.257:.07)))
     // Tuck the heel as the body passes over the toes. A long, straight
     // trailing leg would lift both feet too far for the apex of the run.
     const tuck=smooth((t-4)/4)*smooth((18-t)/6)
     const pass=smooth((t-12)/5)*smooth((26-t)/5)
+    const distance=Math.min(Math.abs(t),36-t)
+    // Lift the unloaded shoe before its fore/aft speed diverges from
+    // travel. Keep both the support beat and the apex of flight intact.
+    const unload=.021*smooth((distance-3.42)/2.1)*smooth((8-distance)/2.5)
     const clearance=lift*(fast?1:.71)*(scuff?.43:heavy?.71:.83)
-      +pass*(scuff?0:heavy?.012:.061)
-    goal.y=at(foot).y-floor+.003+clearance
+      +pass*(scuff?0:heavy?.012:.061)+unload
+    const guard=leg.guard*smooth((t-4.1)/2.28)*smooth((17-t)/4.2)*smooth((.09-clearance)/.041)
+    goal.y=base+.003+clearance+guard
     goal.x=side*(width+free*(scuff?.079:heavy?.036:.017))
     const roll=clamp(angle,-.17,.39)*.126*(1-free)
     goal.z=-.059+z*stride+free*(scuff?.062:.015)+roll+tuck*(heavy?.052:.087)
@@ -162,12 +265,13 @@ function footwork(body,style,clip,lead,key,beat,delay){
 // Author the reach in a shoulder-relative frame. The hands fire in
 // opposition to the loaded leg, but the elbow opens before the wrist
 // catches up. The weak arm in a hitch swings by its own momentum.
-function grasp(arm,style,side,lead,beat,clip,accent){
-  const {upper,elbow,hand,span}=arm
+function grasp(arm,style,side,lead,beat,clip,form){
   const main=side===lead
+  const hook=style===1?!main:main
   // The carried arm hangs on the catch, the other comes through late.
   // Warp just the reach. The feet stay on the distance clock.
-  const swing=beat+(side>0?Math.PI:0)
+  const lag=form.lag*(hook?1:-.69)*(clip===1?1:.54)
+  const swing=beat+(side>0?Math.PI:0)+lag
   const drive=swing+(main?.16:-.21)+.23*Math.sin(swing-.9)
   const wind=Math.sin(drive+.45)
   const sweep=Math.cos(drive+.43)
@@ -196,47 +300,75 @@ function grasp(arm,style,side,lead,beat,clip,accent){
     forward=(main?.846:.802)+.168*sweep
     droop=.604+.19*wind
   }
-  const hook=style===1?!main:main
-  high+=accent+(clip===3?.062:-.046)
+  high+=(main?form.accent:-form.accent)+(clip===3?.062:-.046)
   if(clip===1){
     // Feel ahead with a bent wrist. Let the other hand hang by the
     // thigh on the heavy walk. Keep both out in the grasping gait.
     high=.69*high+(hook?.026:style===2?-.188:-.304)
-    if(hook)forward=.64+.38*forward
-    else forward*=.831
-    droop+=hook?.243:.086
+    if(hook){
+      const sag=(1-open)**2
+      high+=form.height+form.lag*.291*wind-.116*sag
+      spread+=form.splay*(1-.48*sweep)
+      forward=.637+.38*forward-.129*sag
+      droop+=.243-.27*lag*recoil
+    }else{
+      high-=.113*open
+      forward*=.831
+      droop+=.086
+    }
   }else if(hook){
     forward+=.096
-    droop+=.125*recoil
-  }
+    droop+=.125*recoil+.23*lag
+  }else if(style!==2)high-=.053
+  reachHand(arm,side,new V(side*spread,high,forward),open,droop,wind,recoil)
+}
+
+export function extend(arm,side,offset,open){
+  const {upper,elbow,hand,span}=arm
   const shoulder=at(upper)
-  const offset=new V(side*spread,high,forward)
   // Ease to a bent-arm limit, never through a straight elbow.
   const r=offset.length()
   if(r>.837)offset.multiplyScalar((.837+.122*Math.tanh((r-.837)/.122))/r)
   const target=shoulder.clone().addScaledVector(offset,span)
   reach(upper,elbow,hand,target,new V(side*(.75-.29*open),-.53,-.676))
-  const fingers=at(hand).sub(at(elbow)).normalize()
-  fingers.add(new V(-side*(.146+.054*wind),-droop,.106*recoil)).normalize()
-  const palm=new V(-side,-.38*open,.189*wind)
-  palm.addScaledVector(fingers,-palm.dot(fingers)).normalize()
-  const basis=new Matrix4().makeBasis(fingers,palm,new V().crossVectors(fingers,palm))
-  orient(hand,new Q().setFromRotationMatrix(basis).multiply(arm.palmBind))
+  return at(hand).sub(at(elbow)).normalize()
 }
 
+export function turnPalm(arm,fingers,palm){
+  fingers.normalize()
+  palm.addScaledVector(fingers,-palm.dot(fingers)).normalize()
+  const basis=new Matrix4().makeBasis(fingers,palm,new V().crossVectors(fingers,palm))
+  orient(arm.hand,new Q().setFromRotationMatrix(basis).multiply(arm.palmBind))
+}
+
+export function reachHand(arm,side,offset,open,droop,wind,recoil){
+  const fingers=extend(arm,side,offset,open)
+  fingers.add(new V(-side*(.146+.054*wind),-droop,.106*recoil))
+  turnPalm(arm,fingers,new V(-side,-.38*open,.189*wind))
+}
+
+// The taller silhouettes trail their supporting shoulder by different
+// amounts. Keep arm timing separate from the distance-driven ankle clock.
+const carriage=[
+  {accent:.031,lag:-.429,height:-.114,splay:.091},
+  {accent:-.027,lag:.36,height:.073,splay:-.083},
+  {accent:-.072,lag:-.195,height:-.156,splay:.135},
+  {accent:.074,lag:.573,height:.047,splay:-.029}
+]
 export function pursue(body,style,model,clip,key,delay){
   const {head,neck,lower,back,arms}=body
   const lead=leadSide(style,model),fast=clip===3
   const beat=TAU*(key-delay*Math.cos(key*TAU/36))/36
-  if(clip!==1)footwork(body,style,clip,lead,key,beat,delay)
-  const accent=[.031,-.027,-.072,.074][model]
+  if(clip===1)walk(body,style,lead,key,delay)
+  else footwork(body,style,clip,lead,key,beat,delay)
+  const form=carriage[model],{lag,accent}=form
   const drop=Math.cos(2*beat-.51)
-  const catchUp=Math.sin(beat+.53)
+  const catchUp=Math.sin(beat+.53+.54*lag)
   const strain=lead*Math.cos(beat-.34)
   // Buckle once per stride. The head pitches down *after* the chest,
   // then fixes on the target while the shoulder is still recovering.
   const buckle=Math.max(0,lead*Math.cos(beat-.2))**4
-  const chin=Math.max(0,lead*Math.cos(beat-.67))**4
+  const chin=Math.max(0,lead*Math.cos(beat-.67+.47*lag))**4
   const pitch=[.493,.581,.735][style]+(fast?.114:clip===1?-.026:0)+.058*drop-.42*accent+.136*buckle
   const list=[.102,.258,-.096][style]*lead+.138*catchUp+lead*.09*buckle
   // Retain the source pelvis and thoracic twist. Distribute the hunch
@@ -247,19 +379,19 @@ export function pursue(body,style,model,clip,key,delay){
   const early=new Q().slerp(bend,.59)
   turnBone(lower,early)
   turnBone(back,bend.multiply(early.invert()))
-  turnBone(back,axis(Y,.194*Math.cos(beat+.7)+(style===1?.193:.066)*lead))
+  turnBone(back,axis(Y,.194*Math.cos(beat+.7+.41*lag)+(style===1?.193:.066)*lead))
   for(const [i,arm] of arms.entries()){
     const side=i?-1:1
-    const pull=-side*Math.cos(beat+.81)
+    const pull=-side*Math.cos(beat+.81+.54*lag)
     const hitch=lead===side?(style===1?-.31:.11)+.118*buckle:-.106*buckle
     turnBone(arm.upper.parent,axis(Y,-side*(.231+.146*pull))
       .multiply(axis(Z,side*(.088*drop+.144*pull+hitch))))
-    grasp(arm,style,side,lead,beat,clip,side===lead?accent:-accent)
+    grasp(arm,style,side,lead,beat,clip,form)
   }
   // The chin dips after the shoulder takes the load, then reacquires
   // the target. Roll around the actual sightline, not the rig's local Z.
-  const aim=new V(.126*Math.sin(beat-.64)+lead*(.054-.19*chin),
-    -.08-.059*Math.cos(2*beat-1.19)-.23*chin-(style===1?.051*strain:0),1).normalize()
+  const aim=new V(.126*Math.sin(beat-.64+lag)+lead*(.054-.19*chin),
+    -.08-.059*Math.cos(2*beat-1.19+lag)-.23*chin-(style===1?.051*strain:0),1).normalize()
   followGaze(body,aim)
   const frame=head.matrixWorld.clone().multiply(body.inverse)
   const right=X.clone().transformDirection(frame)

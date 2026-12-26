@@ -2,6 +2,7 @@ import {keyText} from './control-labels.js'
 import {button,esc,icon} from './icons.js'
 import {domestic,species} from './habitats.js'
 import {speciesOrder} from './observations.js'
+import {printPlate,trackGuide} from './wild-sign-guide.js'
 import {validPrint} from './finds.js'
 import {dist,readableDistance,pad2} from './geo.js'
 
@@ -40,9 +41,9 @@ export function wildlifePanel(app,g){
       ${button('wildMap:'+selected,'Map · '+readableDistance(dist(g.p,record.p)),'map')}</div>`:
     '<div class="wildNote"><div><small>Field notes</small><strong>No sightings yet</strong><span>Your first sighting improves mood and foraging.</span></div></div>'
   return `<div class="naturalist">
-    <section class="plate"><div>${portrait(i)}</div><small>Plate ${pad2(i+1)} &nbsp; / &nbsp; ${where}</small><h3>${species[selected].label}</h3><p>${desc}${care}</p></section>
+    <section class="plate"><div>${portrait(i)}</div><small>Plate ${pad2(i+1)} &nbsp; / &nbsp; ${where}</small><h3>${species[selected].label}</h3><p>${desc}${care}</p>${g.mode==='horde'?'':printPlate(selected)}</section>
     <div class="speciesList"><div class="speciesCards">${thumbnails}</div>${detail}
     <div class="wildHelp"><div>${portrait(10)}<p><b>${g.bag.binoculars||g.bag.keeper?keyText('glasses'):'Find field glasses'}</b>Centre a species and press ${keyText('mark')} to log it.</p></div>
-    <div>${portrait(11)}<p><b>${g.bag.camera?keyText('photo')+' · Keep print':'Find a rangefinder'}</b>Open Photo mode through the glasses to keep this view.</p></div></div></div>
+    <div>${portrait(11)}<p><b>${g.bag.camera?keyText('photo')+' · Keep print':'Find a rangefinder'}</b>Open Photo mode through the glasses to keep this view.</p></div></div>${trackGuide(g)}</div>
   </div>`
 }

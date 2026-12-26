@@ -2,6 +2,8 @@ import {isBike} from './cycles/catalogue.js'
 import {add,sub,normal,facing,clamp,dot,dist,dist2,turn,decay,rect} from './geo.js'
 import {camper,hitch,socket,makeCaravan,caravanHit,onAxle,settleCaravan,insideCaravan} from './caravan.js'
 import {impact} from './car-impact.js'
+import {brushBike} from './car-pair.js'
+import {carSpec} from './range.js'
 import {coveredBridgeSupport} from './levels.js'
 import {cargoWeight} from './items.js'
 
@@ -20,12 +22,13 @@ export function followAxle(t,ball){
   return {yaw,u,p:add(ball,u,-draw)}
 }
 
-function hit(space,t,puller,pad=0,from=t.p){
+function hit(space,t,puller,pad=0,from=t.p,brush){
   let best
   space.each(t.p,2.55+pad,s=>{
     if(s.entity===t.id||s.entity===puller)return
     if(coveredBridgeSupport(space,s,from,t.y,t.p))return
     const c=caravanHit(t,s,pad)
+    if(c&&brush&&s.entity&&brush(space.decks.get(s.entity)))return
     if(c&&(!best||best.depth<c.depth))best=c
   })
   return best
@@ -200,7 +203,18 @@ export function advanceTow(g,v,tow,old,dt){
     }
     return
   }
-  const contact=hit(g.space,next,v.id,0,t.p)
+  // A reversing caravan meets the bicycle before the tow car does.
+  // Only a moving rig can shunt it. Hitch and placement probes stay pure.
+  const contact=hit(g.space,next,v.id,0,t.p,deck=>{
+    if(!deck?.plan?.cycle)return false
+    const delta=sub(next.p,t.p)
+    const body={id:t.id,v:dot(delta,next.u)/dt,lateral:dot(delta,normal(next.u))/dt,spin:turn(t.yaw,next.yaw)/dt}
+    const kg=tow.mass+carSpec(v).kg+cargoWeight(g,'boot/'+v.id)+(v.id===g.driving?g.load:0)
+    const recoil=brushBike(g,body,deck,kg,next.p,next.u,camper.x,camper.z)
+    if(recoil==null)return false
+    v.v+=recoil*dot(v.u,next.u)
+    return true
+  })
   if(contact){
     const {nx,nz,arm}=contact
     const speed=dot(sub(next.p,t.p),add([next.u[0]*nx,next.u[1]*nx],normal(next.u),nz))/dt

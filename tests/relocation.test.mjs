@@ -1,18 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld} from '../Elsewhere/src/world.js'
-import {world,flat,advance} from './fixture.mjs'
+import {world,flat,advance,aimAt} from './fixture.mjs'
 import {Game} from '../src/game.js'
 import {MAX_INFECTED} from '../src/horde.js'
 import {Land} from '../src/tiles.js'
 import {chooseSpawn,rallyPoint} from '../src/spawn.js'
-import {remoteSignal,retune} from '../src/relay.js'
-import {dist,tile,SIZE} from '../src/geo.js'
+import {remoteSignal,journalSignal,retune} from '../src/relay.js'
+import {dist,dist2,tile,SIZE} from '../src/geo.js'
+import {withinReach} from '../src/vicinity.js'
+import {walkingRoute} from '../src/walking-route.js'
 
-function travel(g,i=48000){
+function travel(g,i=48000,solids=[]){
   const p=[i*SIZE,0]
   g.relocate({p,centre:p,town:'East Bank'})
-  g.integrate(flat(i))
+  g.integrate(flat(i,0,solids))
   g.readyAtSpawn(false,true)
 }
 
@@ -40,6 +42,80 @@ test('retuning is optional and moves one unclaimed relay cache to the new region
   assert.equal(supply.length,1)
   assert(g.peekLoot(supply[0]).fuse&&g.peekLoot(supply[0]).cell)
   assert(!retune(g))
+})
+
+const x=48000*SIZE
+const fence=z=>({a:[x-SIZE/2,z],b:[x+SIZE/2,z],r:.11,h:4,y:0})
+
+for(const z of [-5,-27])test('a wall at '+z+' m leaves a walkable supply case and working mast on retune',()=>{
+  const g=world({testKit:false})
+  g.readyAtSpawn()
+  travel(g,48000,[fence(z)])
+  assert(retune(g))
+  const {mission:m,space:s}=g
+  const box=g.drops.find(d=>d.id===m.cache)
+  assert.equal(g.drops.filter(d=>d.id===m.cache).length,1)
+  const loot=walkingRoute(s,g.p,g.y,m.cachePos,(p,y)=>withinReach({space:s,p,y},box))
+  assert(loot.p)
+  g.p=loot.p;g.y=loot.y
+  g.reveal(box)
+  for(const part of ['fuse','cell'])assert(g.transfer(box,part,1))
+  const mast=walkingRoute(s,g.p,g.y,m.tower,(p,y)=>{
+    g.p=p;g.y=y
+    aimAt(g,m.tower,m.y+1)
+    return g.prompt?.action==='relay'
+  })
+  assert(mast.p&&m.tower[1]>z&&box.p[1]>z)
+  assert.equal(g.relayConnected,true)
+})
+
+test('reject a local signal trapped beyond the walls without replacing a single saved destination',()=>{
+  const g=world({testKit:false})
+  g.readyAtSpawn()
+  const walls=[-9,9].flatMap(t=>[fence(t),{a:[x+t,-64],b:[x+t,64],r:.11,h:4,y:0}])
+  travel(g,48000,walls)
+  const {mission,drops,navVersion}=g,original=structuredClone({mission,drops,cache:g.cache})
+  const marker=g.marker=mission.tower.slice(),route=g.route=[marker],directions=g.directions=['Return']
+  let saves=0
+  g.onSave=()=>saves++
+  assert(!retune(g))
+  assert.equal(saves,0)
+  assert.equal(g.navVersion,navVersion)
+  assert.equal(g.mission,mission)
+  assert.equal(g.drops,drops)
+  assert.equal(g.marker,marker)
+  assert.equal(g.route,route)
+  assert.equal(g.directions,directions)
+  assert.deepEqual({mission,drops,cache:g.cache},original)
+  assert.equal(journalSignal(g).retune,true)
+})
+
+test('an unverified pin offers a local retry in the journal while keeping the HUD destination',()=>{
+  const g=world({testKit:false})
+  g.readyAtSpawn()
+  const old=g.objective().p
+  g.relayConnected=false
+  assert.equal(remoteSignal(g),null)
+  assert.deepEqual(g.objective().p,old)
+  assert(journalSignal(g).retune)
+  assert(retune(g))
+  assert.equal(journalSignal(g),null)
+  assert(!retune(g))
+})
+
+test('the radio in a parked car uses its dry exit without ejecting or moving the driver',()=>{
+  const g=world({testKit:false})
+  g.readyAtSpawn()
+  travel(g)
+  const p=g.p.slice()
+  g.vehicles.radio={id:'radio',model:1,type:'car',p,y:0,u:[0,-1],yaw:0,hp:100,v:0}
+  g.driving='radio'
+  g.reindex()
+  assert(g.space.solid(g.p,g.y,.33))
+  assert(retune(g))
+  assert.equal(g.driving,'radio')
+  assert.equal(dist2(g.p,p),0)
+  assert.equal(g.relayConnected,true)
 })
 
 test('reusing a frequency preserves collected supplies, visited loot and a live timer',()=>{

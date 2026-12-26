@@ -2,16 +2,16 @@ import {fitHistory} from './history.js'
 import {coachLayout,upperDeck} from './proportions.js'
 import {bikeBounds} from '../cycles/balance.js'
 import {cyclePlan} from '../cycles/plan.js'
-import {cycleIndex} from '../cycles/catalogue.js'
+import {cycleIndex,isBike} from '../cycles/catalogue.js'
 import {dropAt,roofCurve} from './passenger.js'
 import {clamp} from '../../Elsewhere/src/math.js'
 import {cabins} from '../cabin.js'
 import {carBounds,series} from '../range.js'
-import {vehicleFit,hingeMounts} from './mounts.js'
+import {vehicleFit,fittedGear,hingeMounts} from './mounts.js'
 import {bodyIndex,coachID,factoryOrder,customOrder} from './catalogue.js'
 import {generation,refine,seedPart as stream} from './design.js'
 import {outfit} from './fittings.js'
-import {payload} from './clearance.js'
+import {payload,sentinelRing} from './clearance.js'
 
 // Dimensions in metres in a right-handed vehicle frame (+X forward, +Y up).
 // Full-length commissions have space for a stretcher, tandem bogie or extra
@@ -239,12 +239,24 @@ export function commissioned(v){
 export function coachPlan(v,wreck=false){
   const id=coachID(v),prev=cache.get(v)
   if(prev&&prev.id===id&&prev.model===v.model&&prev.variant===v.variant&&prev.wreck===wreck&&
-    prev.operator===v.operator&&prev.fleet===v.fleet)return prev.plan
+    prev.operator===v.operator&&prev.fleet===v.fleet&&prev.military===v.military)return prev.plan
   const custom=!wreck&&customOrder(v)
   const order=custom||factoryOrder(v,wreck)
   const plan=draft(order,{street:!custom||!!order.fit,wreck,legacy:order.fit===2||!wreck&&!Number.isInteger(v.variant)})
-  cache.set(v,{id,model:v.model,variant:v.variant,operator:v.operator,fleet:v.fleet,wreck,plan,custom:!!custom})
+  // Only the issued MX-4 carries this assembly. The same body commissioned
+  // through the coach book keeps its original equipment and clearance.
+  if(!wreck&&v.military==='carrier'&&id.startsWith('mx/carrier/')&&plan.payload.duty?.field){
+    plan.payload.duty.turret=true
+    plan.payload.top=Math.max(plan.payload.top,plan.roof+sentinelRing.top)
+  }
+  cache.set(v,{id,model:v.model,variant:v.variant,operator:v.operator,fleet:v.fleet,military:v.military,wreck,plan,custom:!!custom})
   return plan
+}
+// Numbered cars share their physical contacts with the generated body.
+// The old unnumbered platforms, survey and wrecks keep their original fit.
+export function runningGear(v){
+  if(v.wreck||!Number.isInteger(v.variant)&&!v.military||isBike(v))return vehicleFit[v.model||0]
+  return fittedGear(coachPlan(v))
 }
 export function driverMount(v){
   return coachPlan(v).hip

@@ -8,12 +8,14 @@ import {species} from './habitats.js'
 import {add,sub,dot,unit,clamp,facing,lerp,mix,dist2,hash,segDist2} from './geo.js'
 import {inWell,stairHeight} from './stairs.js'
 import {breakWindow} from './windows.js'
+import {impactNoise} from './impact-noise.js'
 import {cancelField} from './field-state.js'
 import {finishProjectile} from './shot-network.js'
 import {guns} from './field-kit.js'
 import {ordnance} from './ordnance.js'
 import {nearbyDoors} from './pocket-doors.js'
 import {doorPhase} from './interaction.js'
+import {hurtSurvivor} from './after-action.js'
 
 // Small, bounded simulation shared by the hand-thrown and propelled game
 // objects. Only objects already released enter the save. The swipe, light,
@@ -159,7 +161,8 @@ export class Effects{
     if(this.full||!g.give(id,-1))return
     const e=handThrow(g.space,g,g.camYaw,g.pitch,id)
     this.flying.push(e)
-    g.sound('throw')
+    g.sound('throw',g.p,1,g.y)
+    impactNoise(g,g.p,g.y,e.fast?14:3.4)
   }
   launch(g,point,y,id='comet',target){
     if(this.full)return
@@ -236,15 +239,17 @@ export class Effects{
       }
       if(burning&&!g.serverReplica&&!g.benchmark&&g.mode!=='explore'&&!g.dead&&
          dist2(g.p,e.p)<radius*radius&&Math.abs(g.y-e.y)<1.9&&visible(g,e,g.p,g.y+.85)){
-        g.health=Math.max(0,g.health-style.power*.28)
+        hurtSurvivor(g,style.power*.28,'Caught in the fire',e.p,e.source)
         g.damage=Math.max(g.damage,.3)
-        if(!g.health)g.deathCause='Caught in the fire'
       }
       return false
     }
     if(style.kind==='remote')return false
     if(style.category!=='Mine'){
-      if(Math.floor(e.age*2)!==Math.floor(before*2))g.sound('relayOn',e.p,1.28,e.y)
+      if(Math.floor(e.age*2)!==Math.floor(before*2)){
+        g.sound('chargeTick',e.p,1,e.y)
+        impactNoise(g,e.p,e.y,5)
+      }
       return false
     }
     if(e.age<.49||Math.floor(e.age*10)===Math.floor(before*10))return false
@@ -260,7 +265,8 @@ export class Effects{
     }
     if(!tripped)return false
     if(style.kind==='bound'){
-      e.stage='jump';e.age=0;g.sound('snapFence',e.p,.31,e.y)
+      e.stage='jump';e.age=0;g.sound('clang',e.p,.37,e.y)
+      impactNoise(g,e.p,e.y,9)
       return false
     }
     this.detonate(g,e)
@@ -273,12 +279,13 @@ export class Effects{
       e.stage=style.planted?'set':'zone'
       e.age=0;e.rise=0;e.v=[0,0]
       if(style.planted){
-        g.sound('relayOn',e.p,1.38,e.y)
+        g.sound('chargeSet',e.p,1,e.y)
+        impactNoise(g,e.p,e.y,6)
         if(style.kind==='remote')g.message('Charge ready · Use the same slot again to detonate')
       }else{
-        if(e.source==='fw156')g.sound('shatter',e.p,.57,e.y)
+        if(e.source==='fw156')g.sound('shatter',e.p,.57,e.y+1.21)
         g.sound(style.kind==='fire'?'kindle':'airRelease',e.p,1,e.y)
-        g.horde.hear(e.p,13,1.2,false,e.y)
+        g.horde.hear(e.p,e.source==='fw156'?21:13,1.2,false,e.y)
       }
       return false
     }
@@ -286,10 +293,15 @@ export class Effects{
       const id=e.source,z=e.victim
       if(z&&g.raids?.actors.get(z.id)===z)
         g.raids.hurt(z,guns[id].power,{weapon:id,part:e.part,from:add(z.p,e.v,-1)})
-      else if(z)g.horde.hurt(z,guns[id].power,guns[id].weight,null,false,false,{id,part:trunk,contact:e})
+      else if(z)g.horde.hurt(z,guns[id].power,guns[id].weight,null,false,false,
+        {id,part:trunk,contact:e,from:add(z.p,e.v,-1)})
       if(e.animal)g.wildlife.strike(g,e.animal,guns[id].power)
       if(z||e.animal)this.lastHit=g.time
-      if(e.age<1.72)g.sound('boltStrike',e.p,.83,e.y)
+      if(e.age<1.72){
+        const y=Math.max(e.y-1.21,vertical(g.space,e.p,e.y).ground)
+        g.sound('boltStrike',e.p,.83,y)
+        impactNoise(g,e.p,y,z||e.animal?6:11)
+      }
       finishProjectile(g,e,e.age>=1.72?'expired':z||e.animal?'actor':'surface',
         z||e.animal?1:0,z?.hp<=0||e.animal?.down?1:0)
       return true
@@ -388,7 +400,10 @@ export class Effects{
         e.rise*=.72
       }
       if(!trace&&bounce&&g.time>=(e.soundAt||0)){
-        g.sound('clang',e.p,.34,e.y)
+        const speed=Math.min(12,Math.hypot(...e.v,e.rise))
+        const y=Math.max(base,e.y-1.21)
+        g.sound('clang',e.p,.18+.022*speed,y)
+        impactNoise(g,e.p,y,3+.8*speed)
         e.soundAt=g.time+.18
       }
       e.bounced=true
@@ -402,7 +417,7 @@ export class Effects{
     }
     return e.age>=(e.fast?arc?2.65:1.72:style?.zone||style?.planted?1.71:style?.length??1.59)
   }
-  detonate(g,e){
+  showBlast(g,e){
     const {p,y,fast}=e,seed=hash(p.join('/')+'/'+g.time)
     // Retain the launcher's identity even after a weapon switch or save.
     // Old snapshots default to the original Comet. Never trust damage data
@@ -411,11 +426,17 @@ export class Effects{
     const {ground}=vertical(g.space,p,y),wet=g.space.water(p,y)&&y-ground<.43
     if(this.blasts.length>=limit)this.blasts.shift()
     this.blasts.push({p:[...p],y,seed,size,time:g.time,ground,wet,kind})
-    g.sound(!power?'flashPop':'boom',p,fast?1:.93,y);g.horde.hear(p,power?92:38,1.97,false,ground)
+    g.sound(!power?'flashPop':'boom',p,fast?1:.93,y)
+    return {power,radius,kind,ground}
+  }
+  detonate(g,e,covered){
+    const {p,y,fast}=e
+    const {power,radius,kind,ground}=this.showBlast(g,e)
+    g.horde.report(p,power?92:38,1.97,{source:null,y:ground,height:y})
     if(kind==='breach'&&!g.serverReplica)breached(g,e)
     const hits=[],probe=(q,h,ignore)=>{
       const d2=dist2(q,p)+(h-y)**2
-      if(d2>radius*radius||!inArc(e,q))return 0
+      if(d2>radius*radius||!inArc(e,q)||covered?.(q,h,ignore))return 0
       const panes=[],stop=g.space.cast(p,y,q,h,.022,ignore,false,panes)
       if(power)for(const pane of panes)if(pane.t<=stop+1e-6)breakWindow(g,pane)
       if(stop<.999)return 0
@@ -485,18 +506,19 @@ export class Effects{
     if(hits.length)this.lastHit=g.time
     const down=g.stats.kills-before
     finishProjectile(g,e,'blast',hits.length+animalsHit+humanHits,down+humanDown)
-    if(down)g.message(down===1?'Infected down':down+' infected down',1.68)
-    if(g.serverReplica||g.mode==='explore'||g.benchmark||g.dead)return
+    if(down&&!e.mounted)g.message(down===1?'Infected down':down+' infected down',1.68)
+    const tally={hits:hits.length,kills:down}
+    if(g.serverReplica||g.mode==='explore'||g.benchmark||g.dead)return tally
     const k=probe(g.p,g.y+.91,g.driving)
     if(k>0){
-      if(g.driving)g.damageCar(31*k)
+      if(g.driving)g.damageCar(31*k,'carBlast',p)
       else{
-        g.health=Math.max(0,g.health-k*(fast?128:99))
+        hurtSurvivor(g,k*(fast?128:99),'Caught in an explosion',p,e.source)
         g.pain=clamp(g.pain+42*k,0,100)
         g.damage=Math.max(g.damage,k)
         g.stagger=Math.max(g.stagger,k*.73)
-        if(!g.health)g.deathCause='Caught in an explosion'
       }
     }
+    return tally
   }
 }

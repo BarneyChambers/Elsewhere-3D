@@ -1,5 +1,6 @@
 import {add,at,basis,normal,random,hash,scale,TAU} from './geo.js'
 import {displayFor} from './stock/displays.js'
+import {kneadingBench} from './bakery/bench.js'
 import {items} from './items.js'
 import {drawDisplay,hasDisplayModel} from './display-models.js'
 import {counterModel,putOnCounter} from './item-models/counter.js'
@@ -569,6 +570,11 @@ export function dressFurniture(m,room,style,empty=false,shown=room.display?.item
     if((f.station||f.practical||f.careCart)&&f!==focus)continue
     const {type}=f,base=type==='wardrobe'&&!f.model?f.h:tops[type]
     if(base===undefined)continue
+    if(m.bakehouse&&type==='bench'){
+      const occupied=f===focus&&!!room.display
+      kneadingBench(m,f,room.y,occupied)
+      if(!occupied)continue
+    }
     const height=room.workplace&&type!=='fridge'?f.h:base
     const r=random(hash('details/'+i,room.salt)),s=surface(m,f,room.y+height,f===focus?r:null)
     if(type==='kitchen')kitchen(s,style,r,homeKitchen(room))

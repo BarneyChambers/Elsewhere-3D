@@ -2,9 +2,11 @@ import {isBike} from './cycles/catalogue.js'
 import {add,dist,dist2,facing,normal,sub} from './geo.js'
 import {doorHeight,doorSwing,openAmount} from './interaction.js'
 import {shutterHeight} from './garage-space.js'
+import {publicPump} from './forecourt/stock.js'
 import {carSpec} from './range.js'
 import {commissioned,footprint,reachPoint} from './coach/plan.js'
 import {reachesShower} from './shower.js'
+import {tapReach} from './household.js'
 import {writingDepth} from './fitted-seats.js'
 
 // The renderer supplies the actual centre ray, including the shoulder offset,
@@ -42,6 +44,32 @@ function hit(g,view,d,depth){
   return {tier:0,score:depth,d}
 }
 
+// The shoulder camera can look through a post which is clear of the
+// survivor's hands. Check only to the visible face. A close orbit can
+// already be inside the selected car's own collision box.
+function visiblePanel(g,view,item,depth){
+  const [x,y,z]=view.axis
+  const p=[view.p[0]+x*depth,view.p[1]+z*depth]
+  return g.space.cast(view.p,view.y,p,view.y+y*depth,.012,item.type==='seat'&&item.unit||item.id)>.988
+}
+// Reuse the actor's reach check for the headless eye. A displaced
+// camera has its own sight line, including when cycling side offers.
+function visibleHit(g,view,item,d,depth,car=false){
+  const rank=hit(g,view,d,depth)
+  if(rank&&(!car&&dist2(view.p,g.p)<1e-6||visiblePanel(g,view,item,depth)))return rank
+}
+
+// A stopped driver in view takes precedence over one at the survivor's
+// back. Otherwise use the same longitudinal reach as boarding and cargo.
+export function compareSeats(g,a,b){
+  const view=interactionView(g)
+  const aimed=v=>{
+    const rank=objectTarget(g,view,v,'car',3.74)
+    return rank?.tier===0?rank.score:Infinity
+  }
+  return aimed(a)-aimed(b)||dist2(g.p,reachPoint(a,g.p))-dist2(g.p,reachPoint(b,g.p))
+}
+
 export const doorScan=5.6 // 3.5 m to the swung leaf plus the widest shop door's offset
 export function doorTarget(g,view,f){
   if(g.space.blocked.has(f.id)||view.hiddenDoors?.has(f)||Math.abs(f.y-g.y)>1.58)return
@@ -54,6 +82,9 @@ export function doorTarget(g,view,f){
   const eye=g.y+(g.crouch?.94:1.33)
   const own=f.pocket?f.id:f
   if(g.space.cast(view.p,view.y,point,y,.008,own)<.996||g.space.cast(g.p,eye,point,y,.012,own)<.996)return
+  // Direction, distance and the selected marker belong on the leaf.
+  // An open door can swing to the other side of the player.
+  rank.doorHit={p:point,y}
   return rank
 }
 function pocketDepth(view,f,lift){
@@ -82,7 +113,10 @@ export function aircraftTarget(g,view,v,d){
   // The centre of a jet may be twenty metres from the boarding point.
   // Test the fuselage and undercarriage, then measure reach to the hit.
   if(dist2(v.p,g.p)>(d.length*.5+4.4)**2||Math.abs(v.y-g.y)>2.9)return
-  const depth=Math.min(
+  // A helicopter is parked around the mast. Its narrow tail and overhead
+  // blades are not cabin doors and cannot be used to board at a distance.
+  if(d.rotor&&v.airborne)return
+  const depth=d.rotor?boxDepth(view,add(v.p,v.u,.66),v.y+.27,v.u,6.71,2.78,d.body):Math.min(
     boxDepth(view,v.p,v.y+.23,v.u,d.length*.856,d.axis+d.body*.47,d.body+.18),
     boxDepth(view,add(v.p,v.u,d.length*.332),v.y,v.u,1.46,d.axis,1.09))
   if(!Number.isFinite(depth))return
@@ -103,18 +137,20 @@ export function objectTarget(g,view,item,action,range){
   // checked reach, including walls and floors. Give a precise aim priority
   // and a nearby body a secondary offer when no other object is aimed at.
   if(action==='search'&&item.kind==='raider'){
-    const rank=hit(g,view,d,boxDepth(view,p,y-.12,[1,0],1.01,.49,1.01))
-    if(rank)return rank
+    const depth=boxDepth(view,p,y-.12,[1,0],1.01,.49,1.01)
+    const rank=hit(g,view,d,depth)
+    if(rank)return dist2(view.p,g.p)<1e-6||visiblePanel(g,view,item,depth)?rank:undefined
     const [x,,z]=view.axis,toward=x*(p[0]-g.p[0])+z*(p[1]-g.p[1])
-    if(d<=1.56||toward>d*.43)return {tier:2,score:d-.28*toward,d}
+    if((d<=1.56||toward>d*.43)&&(dist2(view.p,g.p)<1e-6||
+      g.space.cast(view.p,view.y,p,y+.18,.012,item.id)>.988))return {tier:2,score:d-.28*toward,d}
     return
   }
   if(item.type==='shower'){
     if(!reachesShower(g,item))return
-    return hit(g,view,d,boxDepth(view,p,y-.593,item.u,.374,1.209,.179))
+    return visibleHit(g,view,item,d,boxDepth(view,p,y-.593,item.u,.374,1.209,.179))
   }
   if(item.type==='switch'){
-    const rank=hit(g,view,d,boxDepth(view,p,y-.137,item.u,.25,.274,.097))
+    const rank=visibleHit(g,view,item,d,boxDepth(view,p,y-.137,item.u,.25,.274,.097))
     if(!rank||g.space.cast(g.p,g.y+1.2,p,y,.018)<.98)return
     return rank
   }
@@ -122,7 +158,7 @@ export function objectTarget(g,view,item,action,range){
     // Stand behind the chair, never reach through a table or a wall.
     if(dist2(item.stand,g.p)>1.15**2)return
     const desk=item.place==='desk'
-    const rank=hit(g,view,d,boxDepth(view,p,item.floor+.33,normal(item.front),desk?.552:.448,desk?.763:.586,item.depth))
+    const rank=visibleHit(g,view,item,d,boxDepth(view,p,item.floor+.33,normal(item.front),desk?.552:.448,desk?.763:.586,item.depth))
     if(!rank||g.space.cast(g.p,g.y+1.2,p,y,.026,item.unit)<.99)return
     return rank
   }
@@ -134,15 +170,25 @@ export function objectTarget(g,view,item,action,range){
       const top=writingDepth(piece)
       center=add(p,normal(u),(top-depth)/2);depth=top
     }
+  }else if(item.oven){
+    // Only the service face, never a stove prompt through its rear wall.
+    base=y-1.026;h=1.685;w=1.822;depth=.145
+  }else if(item.fitting==='breadBox'){
+    // A thin brass door, proud of the public case beside it. Aim left
+    // for the shop stock and till or at the actual door for storage.
+    center=add(p,normal(u),-.389)
+    base=y-.65;h=.816;w=.763;depth=.69
   }else if(action==='car'&&commissioned(item)){
     const bounds=footprint(item)
     if(isBike(item)){
       // Give the narrow bars some leeway without selecting through a
       // wall or an object under the centre of the reticle.
       const point=bounds.offset?add(p,normal(u),bounds.offset):p
-      const rank=hit(g,view,d,boxDepth(view,point,y,u,bounds.w+.19,Math.max(bounds.h,1.44),bounds.d+.31))
-      if(rank)return rank
+      const near=boxDepth(view,point,y,u,bounds.w+.19,Math.max(bounds.h,1.44),bounds.d+.31)
+      const rank=hit(g,view,d,near)
+      if(rank)return visiblePanel(g,view,item,near)?rank:undefined
       const [x,,z]=view.axis,[a,b]=sub(p,g.p)
+      if(g.space.cast(view.p,view.y,point,y+Math.min(.84,bounds.h*.77),.012,item.id)<.988)return
       if(d<2.76&&x*a+z*b>.57*d)return {tier:2,score:d,d}
       // The player can be standing at the fallen handlebars, well over
       // a metre from the tyre line. Keep the outer edge available as a
@@ -160,6 +206,14 @@ export function objectTarget(g,view,item,action,range){
     base=y;h=model.roof;w=2*(model.halfLength||2.16);depth=model.halfWidth*2
   }else if(action==='garage'){
     base=y-1.13;h=2.1;w=.97;depth=.8
+    if(publicPump(item)){
+      // The fixture is on the hose face. Fit the pump body and its
+      // cabinet together, stopping short of the crown and hanging hose.
+      center=add(p,u,item.id.endsWith('/1')?.407:-.407)
+      h=2.64;w=.822;depth=1.216
+    }
+  }else if(action==='post'){
+    base=y;h=1.48;w=.74;depth=.54
   }else if(action==='relay'){
     base=y-1;h=2.5;w=depth=1.18
   }else if(action==='partner'||action==='feed'){
@@ -174,8 +228,10 @@ export function objectTarget(g,view,item,action,range){
   }
   // Both the centre ray and an explicit side choice must hit the object.
   // Only then trace the separate reach from the actor to the fitting.
-  const rank=hit(g,view,d,boxDepth(view,center,base,u,w,h,depth))
+  const near=boxDepth(view,center,base,u,w,h,depth)
+  const rank=visibleHit(g,view,item,d,near,action==='car')
   if(!rank)return
+  if(item.type==='water')return tapReach(g,item)?rank:undefined
   if(!['car','build','search','exchange'].includes(action)&&d>.76){
     const ratio=g.space.cast(g.p,g.y+1.2,p,y+.41,.026,item.id)
     if(ratio<1-.69/d)return

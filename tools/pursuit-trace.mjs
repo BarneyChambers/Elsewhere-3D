@@ -2,18 +2,16 @@
 // request a path here, which could evict a real clue or spend its budget.
 import {dist,dist2} from '../src/geo.js'
 import {heightOf} from '../src/injury.js'
+import {sightSubject} from '../src/horde.js'
+import {hearingEvidence} from '../src/infected-hearing.js'
+import {contact} from '../src/infected-motion.js'
+import {swipeRate,plantAt,recoverAt} from '../src/infected-commitment.js'
 
 function clue(g,z,floor){
   if(z.hp<=0)return {kind:'dead'}
   if(!(z.force||z.alert>0||z.flight))return {kind:'idle'}
-  if(z.attack>0&&z.onFriend){
-    const visitor=g.coopWorld?.pursued?.has(z)&&g.coopWorld.visitor
-    const other=visitor||g.partner
-    if(other)return {kind:visitor?'visitor':'partner',p:other.p.slice(),y:other.y}
-  }
-  if(z.see&&!z.decoy&&(!z.memory||dist2(g.p,z.p)<3.6**2))return {kind:'sight',p:g.p.slice(),y:g.y}
   if(z.search)return {kind:'search',p:z.search.slice(),y:z.memoryY??floor}
-  if(z.memory)return {kind:z.decoy?'lure':z.see?'sight':'memory',p:z.memory.slice(),y:z.memoryY??floor}
+  if(z.memory)return {kind:z.decoy?'lure':z.see?'sight':sightSubject(g,z)||'memory',p:z.memory.slice(),y:z.memoryY??floor}
   if(z.rally)return {kind:'rally',p:z.rally.slice(),y:z.rallyY??floor}
   return {kind:'home',p:z.home.slice(),y:floor}
 }
@@ -75,8 +73,25 @@ export class PursuitTrace{
       else if(!mark||at<mark.at||mark.nav!==g.navVersion||dist2(mark.p,p)>.35**2||Math.abs(mark.y-y)>.3||
           mark.target.kind!==target.kind||dist2(mark.target.p,target.p)>1)this.anchor={at,p,y,target,nav:g.navVersion}
       const stalled=this.anchor?at-this.anchor.at:0
-      Object.assign(row,{p,y,target,distance,visible:z.see,
-        clear:g.space.cast(z.p,y+heightOf(z)+.1,g.p,g.y+1.16,.069,g.driving)>=.999,
+      const heard=hearingEvidence(z)
+      if(heard)row.heard=heard
+      // No live seat, door or body references. A prospective glance is
+      // distinct from a confirmed observation and from a sound bearing.
+      if(z.focus)row.focus={p:z.focus.p.slice(),y:z.focus.y,amount:z.focus.amount,age:at-z.focus.at}
+      if(z.notice)row.glance={bearing:z.notice.bearing,remaining:Math.max(0,z.notice.duration-z.notice.age)}
+      if(z.observedAt!=null)row.seenAgo=at-z.observedAt
+      if(z.paneSight!=null)row.paneAgo=at-z.paneSight
+      if(z.runMetres)row.runMetres=z.runMetres
+      if(z.strideClue)row.stride=z.strideClue.slice()
+      if(z.peek)row.peek=z.peek.slice()
+      if(z.doorClue)row.door=z.doorClue.p.slice()
+      if(z.attack>0){
+        const untilContact=(z.attack-(1-contact))/swipeRate
+        const phase=z.attack>plantAt?'track':untilContact>0?'plant':z.attack>recoverAt?'rake':'recover'
+        row.swing={phase,untilContact,number:z.wind,speed:z.swingSpeed||0}
+      }
+      Object.assign(row,{p,y,yaw:z.yaw,target,distance,visible:z.see,
+        clear:g.space.cast(z.p,y+heightOf(z)+.1,g.p,g.y+(g.crouch?.84:1.16),.069,g.driving)>=.999,
         alert:z.alert,attack:z.attack,speed:z.speed,stuck:z.stuck,stalled,
         nav:g.navVersion,path,reachableStall:stalled>=1&&path.cost!=null})
     }else this.anchor=null

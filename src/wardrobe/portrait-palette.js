@@ -1,0 +1,6 @@
+// These swatches are indexed by saved survivor DNA. Share the exact
+// colours with the shader without pulling the mesh builder or catalogue
+// into consumers that only need lighting.
+export const skinTones=[0xc88e69,0x9e6545,0xe2aa86,0x805039,0xbe855e,0xefbd9b,0xb37556,0xd19777]
+export const hairTones=[0x39251b,0x221d1b,0x593726,0x996339,0x833e21,0x432b1e,0x272221,0xac814e]
+export const irisTones=[0x513221,0x563422,0x6b482c,0x526451,0x364e5c,0x3b281b,0x65828d,0x75552f]

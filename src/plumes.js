@@ -1,3 +1,4 @@
+import {drawMountTraces} from './mount-traces.js'
 import {flashesAllowed} from './display-options.js'
 import * as T from 'three'
 import {clamp,dist2,hash,random,TAU} from './geo.js'
@@ -280,6 +281,7 @@ export class Plumes{
     view.peerView?.drawBursts?.(this,view,g)
     for(const e of g.effects.flying)if(dist2(e.p,g.p)<140**2)this.trail(e,view)
     for(let i=this.shown;i<this.props.length;i++)this.props[i].visible=false
+    drawMountTraces(this,view,g,cap)
     let best=0
     for(const e of g.effects.blasts){
       const age=g.time-e.time,d=dist2(e.p,g.p),k=e.size

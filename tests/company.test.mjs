@@ -9,8 +9,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {people,partnerRig,canTalk,findCompany,speak,settle} from '../src/company.js'
 import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
-import {wound} from '../src/partner.js'
-import {dist,add,line,segDist2} from '../src/geo.js'
+import {wound,updatePartner} from '../src/partner.js'
+import {toggleFlight} from '../src/flight.js'
+import {planVault} from '../src/traversal.js'
+import {validateSurvivor} from '../src/survivor-save.js'
+import {withinReach} from '../src/vicinity.js'
+import {dist,add,line,segDist2,dot,rect} from '../src/geo.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
 import {startingSectors} from '../src/travel-load.js'
@@ -147,14 +151,15 @@ function afterBroadcast(){
   return g
 }
 
-async function reopen(g,tile=street()){
+async function reopen(g,tile=street(),joined=true){
   // Like a worker message, structuredClone preserves invalid undefined
   // fields that a preliminary JSON conversion would silently omit.
   const data=await saveWorld(new World(g.seed),{progress:structuredClone(g.snapshot())})
   const {progress}=await readWorldSave(data)
   assert.equal(progress.partner?.id,g.partner?.id)
   if(g.partner){
-    assert(progress.partner.joined)
+    assert.equal(progress.partner.joined,joined)
+    assert.deepEqual(progress.partner.p,g.partner.p)
     assert.equal(progress.partner.health,g.partner.health)
     assert.deepEqual(progress.partner.foe,g.partner.foe)
     assert.deepEqual(progress.cache[g.partner.id],g.cache[g.partner.id])
@@ -230,6 +235,41 @@ test('native export while driving restores the passenger in the same car and all
   restored.drive(restored.vehicles.wagon)
   advance(restored,3)
   assert(!restored.driving&&!restored.partner.ride&&!restored.partner.board)
+})
+
+test('a passing vehicle cannot take a separated follower aboard until the driver pulls up',()=>{
+  for(const stop of [false,true]){
+    const [g,a]=recruit(parkingSpace())
+    const v=g.vehicles.wagon
+    g.p=[0,-5];a.p=[-2.5,30];a.velocity=[0,0];a.speed=0
+    const at=a.p.slice()
+    g.drive(v)
+    let near=false,walked=false
+    for(let i=0;i<60*(stop?10:4);i++){
+      const brake=stop&&g.p[1]>21
+      advance(g,1/60,{w:!brake,jump:brake})
+      if(!walked&&g.speed>.54){
+        if(g.speed>10&&dist(v.p,a.p)<7)near=true
+        assert.deepEqual(a.p,at)
+        assert(!a.ride&&!a.approach&&!a.board)
+      }
+      if(a.approach)walked=true
+    }
+    assert(near)
+    assert.equal(walked,stop)
+    assert.equal(!!a.ride,stop)
+    if(stop)assert.deepEqual(a.p,v.p)
+  }
+})
+
+test('an immediate launch still takes a present companion when danger skips the driver animation',()=>{
+  const [g,a]=recruit(parkingSpace())
+  g.horde.pressure=2
+  g.drive(g.vehicles.wagon)
+  assert(!g.board)
+  advance(g,.3,{w:true},20)
+  assert(g.speed>1&&a.ride==='wagon'&&!a.board&&!a.approach)
+  assert.deepEqual(a.p,g.p)
 })
 
 test('native export also works when a wall blocks the route to the passenger door',async()=>{
@@ -319,6 +359,64 @@ test('water is spent once and both survivors have to reach the rendezvous',()=>{
   assert.deepEqual(restored.cache[a.id],g.cache[a.id])
   assert.equal(restored.partner.follow,false)
 })
+test('a waiting recruit steps clear of a sprint and returns to the same address after a mid-step save',async()=>{
+  for(const hz of [24,60,120]){
+    const g=start(),a=g.partner
+    const post=structuredClone(a.post)
+    g.p=add(post.p,[0,1],2.1)
+    g.camYaw=0
+    let closest=Infinity,during
+    for(let i=0;i<hz*1.5;i++){
+      advance(g,1/hz,{w:true,run:true},hz)
+      closest=Math.min(closest,dist(g.p,a.p))
+      if(!during&&dist(post.p,a.p)>.24)during=await reopen(g,street(),false)
+    }
+    assert(closest>.67)
+    // On the landing frame speed still reports the length of that step.
+    advance(g,1/hz,{},hz)
+    assert.deepEqual(a.p,post.p)
+    assert.deepEqual(a.post,post)
+    assert.equal(a.speed,0)
+    assert(during)
+    advance(during,1.8,{w:true,run:true},hz)
+    assert.deepEqual(during.partner.p,post.p)
+    assert.deepEqual(during.partner.post,post)
+  }
+})
+test('a recruit stays out of walls and yields on the only open side',()=>{
+  for(const sign of [1,-1]){
+    const d=street()
+    d.solids.push({a:[sign*.71,-10],b:[sign*.71,-5],r:.08,y:0,h:2.3})
+    const g=start(d),a=g.partner
+    g.p=add(a.post.p,[0,1],2.1)
+    g.shoulder=-sign
+    advance(g,.38,{w:true,run:true})
+    assert((a.p[0]-a.post.p[0])*sign<-.4)
+    assert(!g.space.solid(a.p,a.y,.29,1.74))
+    advance(g,1.26,{w:true,run:true})
+    assert.deepEqual(a.p,a.post.p)
+  }
+})
+test('a companion stays on the near shoulder during a reversal and uses the clear side of a wall',()=>{
+  for(const hz of [24,60,120])for(const sign of [-1,1]){
+    const [g,a]=recruit()
+    g.p=[0,0];g.camYaw=g.yaw=0
+    a.p=[sign*1.34,1.36];a.side=sign
+    for(let i=0;i<2*hz;i++){
+      advance(g,1/hz,{s:true,run:true},hz)
+      assert(dist(a.p,g.p)>.81)
+      assert(a.p[0]*sign>.86)
+    }
+    const streetTile=street()
+    streetTile.solids.push({a:[sign*1.19,-14],b:[sign*1.19,-1.2],r:.08,y:0,h:2.3})
+    const [h,b]=recruit(streetTile)
+    h.p=[0,0];h.camYaw=h.yaw=0
+    b.p=[sign*1.34,1.36];b.side=sign
+    advance(h,1.7,{w:true,run:true},hz)
+    assert(b.p[0]*sign<-.91)
+    assert(dist(b.p,h.p)<2.9)
+  }
+})
 test('the companion keeps pace, stays put on request and travels when close',()=>{
   const [g,a]=recruit()
   advance(g,4.6,{s:true,run:true})
@@ -336,6 +434,163 @@ test('the companion keeps pace, stays put on request and travels when close',()=
   g.integrate(flat(1));g.readyAtSpawn(false,true)
   assert(a.follow&&dist(a.p,g.p)<3)
   assert.deepEqual(a.trail,[])
+})
+test('narrow gates and bridge approaches keep a moving pair in step on dry ground',()=>{
+  for(const bridge of [false,true])for(const hz of [24,60,120])for(const run of [false,true]){
+    const d=street()
+    if(!bridge)for(let z=-5;z>=-25;z-=4)for(const sign of [-1,1])
+      d.solids.push({a:[sign*.78,z],b:[sign*21,z],r:.08,h:2.15,y:0})
+    const [g,a]=recruit(d)
+    if(bridge)g.space.water=([x,z])=>z<-2&&z>-22&&Math.abs(x)>.78
+    g.p=[0,0];g.velocity=[0,0];g.speed=0;g.camYaw=g.yaw=0
+    a.p=[1.51,1.4];a.velocity=[0,0];a.yaw=0
+    const why=[bridge?'bridge':'gates',hz,run?'run':'walk'].join(' ')
+    for(let k=0;k<12*hz&&g.p[1]>-28;k++){
+      const prev=a.velocity
+      advance(g,1/hz,{w:true,run},hz)
+      assert(!g.space.water(a.p,a.y)&&!g.space.solid(a.p,a.y,.29,1.65),why)
+      assert(dist(a.p,g.p)>.9&&dist(a.p,g.p)<2.84,why)
+      if(g.p[1]<-2){
+        assert(a.speed>1&&dot(a.velocity,prev)>0,why+' reversed or stopped')
+        assert(dist(a.velocity,prev)*hz<180,why+' snapped to a new direction')
+      }
+    }
+    assert(g.p[1]<=-28&&canTalk(g,a),why)
+  }
+})
+
+test('a closing gate at a retained turn consumes the trail once and a climb still honours its cap',()=>{
+  const d=street()
+  d.solids.push({a:[10.43,-24],b:[10.43,24],r:.08,h:2.2,y:0,door:'gate'},
+    {a:[-6,-12],b:[6,-12],r:.08,h:.87,y:0,fence:true})
+  const [g,a]=recruit(d)
+  g.p=[11,0];g.velocity=[0,0];g.speed=0
+  a.p=[10,0];a.velocity=[0,0];a.trail=[9.04,9.36,9.68,10].map(x=>({p:[x,0],y:0}))
+  updatePartner(g,1/60)
+  assert.deepEqual(a.trail.map(t=>t.p),[g.p])
+  assert.deepEqual(a.p,[10,0])
+  g.space.open.add('gate');g.navVersion++
+  g.p=[14,0];advance(g,2)
+  assert(a.p[0]>11&&canTalk(g,a))
+  g.p=[0,-11.25];g.vault=planVault(g.space,g.p,0,[0,-1])
+  assert(g.vault)
+  a.stagger=.46
+  a.trail=Array.from({length:320},(_,k)=>({p:[0,69-k*.25],y:0}))
+  updatePartner(g,1/60)
+  assert.equal(a.trail.length,320)
+  assert.deepEqual(a.trail.at(-1).over,g.vault.u)
+})
+
+test('a hit at the crest of a vault resolves on a reachable surface after native reload',async()=>{
+  const tile=()=>{
+    const d=street()
+    d.solids.push({a:[-6,-12],b:[6,-12],r:.08,h:.87,y:0,fence:true})
+    return d
+  }
+  const [g,a]=recruit(tile())
+  a.p=[0,-11.25];g.p=[0,-14]
+  const plan=a.vault=planVault(g.space,a.p,0,[0,-1])
+  assert(plan)
+  advance(g,1/3)
+  assert(g.space.solid(a.p,a.y,.29,1.65))
+  a.health=14;wound(g,a)
+  assert(!canTalk(g,a))
+  const resumed=await reopen(g,tile())
+  advance(resumed,1)
+  const friend=resumed.partner
+  assert(!friend.vault&&!friend.descent&&!friend.air&&!friend.follow)
+  assert.deepEqual(friend.p,plan.land)
+  assert(!resumed.space.solid(friend.p,friend.y,.29,1.65))
+  assert(speak(resumed,'aid'))
+  assert.equal(friend.health,48)
+})
+
+test('followers choose a second landing on fences and car roofs or wait for a narrow one',()=>{
+  for(const kind of ['fence','slot','roof','pickup']){
+    const d=street()
+    const car=['roof','pickup'].includes(kind)
+    if(car)d.vehicles.push({id:'car',p:[0,-13.62],model:kind==='pickup'?3:0,y:0,yaw:Math.PI/2})
+    else d.solids.push({a:[-7,-12.65],b:[7,-12.65],r:.055,h:kind==='slot'?.91:1.98,y:0,fence:true})
+    if(kind==='slot')for(const x of [-.73,.73])
+      d.solids.push({a:[x,-9],b:[x,-18],r:.07,h:2.5,y:0})
+    const [g,a]=recruit(d)
+    g.p=[0,-12];g.velocity=[0,0];g.yaw=g.camYaw=0
+    a.p=[0,-10.52];a.velocity=[0,0];a.trail=[]
+    let vaulted=false
+    for(let i=0;i<420;i++){
+      advance(g,1/60,{jump:i===0,w:i>=180&&i<300})
+      if(i===0)assert(g.vault,kind)
+      if(a.vault)vaulted=true
+      if(Math.abs(g.y-a.y)<.8)assert(dist(g.p,a.p)>.57,kind)
+      if(!a.vault&&!a.support&&!a.descent)assert(!g.space.solid(a.p,a.y,.289,1.65),kind)
+      if(i===179){
+        assert.equal(vaulted,kind!=='slot',kind)
+        if(car)assert(g.support==='car'&&a.support==='car')
+      }
+    }
+    assert(vaulted&&!a.support&&!a.descent&&!a.vault&&canTalk(g,a),kind)
+  }
+})
+
+test('a companion keeps their footing on a broad planter through a saved climb and a saved drop',async()=>{
+  const tile=()=>{
+    const d=street(),shape=rect([0,-13.7],[1,0],4.32,2.21)
+    for(let i=0;i<4;i++)d.solids.push({shape,a:shape[i],b:shape[(i+1)%4],r:.055,y:0,h:1.23})
+    return d
+  }
+  const [g,a]=recruit(tile())
+  g.p=[0,-12];g.velocity=[0,0];g.yaw=g.camYaw=0
+  a.p=[0,-10.52];a.velocity=[0,0];a.trail=[]
+  for(let i=0;i<120;i++){
+    advance(g,1/60,{jump:i===0})
+    if(!g.vault&&a.vault?.prop)break
+  }
+  assert(a.vault?.prop&&g.y===1.23)
+  const top=await reopen(g,tile()),friend=top.partner
+  advance(top,1.4)
+  assert(!friend.air&&!friend.vault&&friend.y===top.y&&top.y===1.23)
+  assert(dist(top.p,friend.p)>.57&&canTalk(top,friend))
+  for(let i=0;i<180&&!friend.air;i++){
+    advance(top,1/60,{w:true})
+    assert(!top.space.solid(friend.p,friend.y,.289,1.65))
+  }
+  assert(friend.air&&friend.vertical<0&&friend.y>1&&!canTalk(top,friend))
+  const off=await reopen(top,tile())
+  advance(off,1.2,{w:true})
+  assert(!off.partner.air&&!off.partner.vertical&&!off.partner.y&&canTalk(off,off.partner))
+  assert(off.partner.p[1]<-15.2&&!off.space.solid(off.partner.p,0,.29,1.65))
+})
+
+test('flight carries only reachable followers and clears obsolete support on a dry or wet landing',()=>{
+  for(const situation of ['wall','gate','other storey','coast','water']){
+    const d=street()
+    if(['wall','gate'].includes(situation))
+      d.solids.push({a:[-.81,-40],b:[-.81,40],r:.08,h:2,y:0,door:'gate'})
+    const [g,a]=recruit(d)
+    const away=['gate','other storey'].includes(situation)
+    g.p=[0,0];g.camYaw=0
+    a.p=situation==='gate'?[-2,0]:[1,0]
+    a.y=situation==='other storey'?3.12:0
+    if(situation==='water')g.space.water=([,z])=>z<-4
+    if(situation==='coast')g.space.water=([x,z])=>x<-.34&&z<-4
+    const before=a.p.slice(),pack=structuredClone(g.cache[a.id])
+    if(!away)Object.assign(a,{attack:.92,stagger:.2,foe:[1,-1],support:'lorry',air:true,vertical:-1,
+      descent:{start:a.p.slice(),y:1.11,land:[1,2],floor:0,retain:false,vertical:-1,duration:.45,progress:.06}})
+    toggleFlight(g)
+    assert.equal(g.flight.crew,!away,situation)
+    advance(g,.42,{w:true});toggleFlight(g)
+    assert(!g.flight)
+    if(away){assert.deepEqual(a.p,before);continue}
+    assert(!a.attack&&!a.stagger&&!a.foe&&!a.air&&!a.descent&&!a.support)
+    assert.equal(a.immersion,situation==='water'?1:0)
+    for(let i=0;i<45;i++){
+      advance(g,1/60)
+      assert(dist(a.p,g.p)>.75&&dist(a.p,g.p)<2.4,situation)
+      assert.equal(!!g.space.water(a.p,a.y),situation==='water')
+      assert(g.space.cast(g.p,g.y+1,a.p,a.y+1,.12)>.99)
+    }
+    assert.deepEqual(g.cache[a.id],pack)
+  }
 })
 test('a passenger walks around the car, opens the other door and exits on the other side',()=>{
   for(let k=0;k<4;k++){
@@ -415,6 +670,63 @@ test('a locked route survives native reload and opening it reunites the same inj
   assert.equal(friend.outfit,a.outfit)
   assert.deepEqual(restored.cache[a.id],items)
   assert.ok(canTalk(restored,friend),friend.p.join())
+})
+
+test('older optional motion fields and personal supplies survive the first exchange and next save',async()=>{
+  const [g,a]=recruit()
+  const saved=structuredClone(g.snapshot())
+  for(const key of ['speed','stagger','attack','wait','immersion','damp'])delete saved.partner[key]
+  saved.partner.bag={soda:1}
+  delete saved.cache[a.id]
+  saved.partner.settled=true
+  function resume(s){
+    const next=world({mode:'explore',saved:validateSurvivor(s)},street())
+    next.readyAtSpawn(true);advance(next,.45)
+    assert(Number.isFinite(next.partner.y))
+    validateSurvivor(structuredClone(next.snapshot()))
+    return next
+  }
+  const next=resume(structuredClone(saved))
+  speak(next,'share')
+  const supplies={soda:1,[people[a.outfit].supply]:1}
+  assert.equal(next.partner.shared,next.day)
+  assert.deepEqual(next.cache[a.id],supplies)
+  const resumed=await reopen(next)
+  speak(resumed,'share')
+  assert.deepEqual(resumed.cache[a.id],supplies)
+  // The current storage record wins even if every item has been removed.
+  saved.cache[a.id]={}
+  const empty=resume(saved)
+  speak(empty,'packs')
+  assert.deepEqual(empty.cache[a.id],{})
+})
+
+test('a legacy full pack overflows once within reach when a low obstacle covers its address',async()=>{
+  const tile=()=>{
+    const d=street()
+    d.solids.push({a:[35,-27.18],b:[39,-27.18],r:.18,h:.7,y:0})
+    return d
+  }
+  const [g,a]=recruit()
+  const saved=structuredClone(g.snapshot())
+  saved.partner.bag={water:24}
+  delete saved.cache[a.id]
+  const next=world({mode:'explore',saved:validateSurvivor(saved)},tile())
+  next.readyAtSpawn(true)
+  next.p=[37,-26.01];next.partner.p=[37,-25]
+  const keys=new Set(Object.keys(next.cache))
+  settle(next);settle(next);speak(next,'share')
+  assert(next.partner.settled)
+  assert.notEqual(next.partner.shared,next.day)
+  assert.deepEqual(next.cache[a.id],{water:24})
+  const overflow=next.drops.filter(f=>!keys.has(f.id))
+  assert.equal(overflow.length,1)
+  const [bag]=overflow
+  assert(withinReach(next,bag)&&!next.space.solid(bag.p,bag.y,.32,1.65))
+  assert.deepEqual(next.cache[bag.id],missionRules.lostPack.reward)
+  const restored=await reopen(next,tile())
+  assert(withinReach(restored,restored.drops.find(f=>f.id===bag.id)))
+  assert.deepEqual(restored.cache[bag.id],missionRules.lostPack.reward)
 })
 
 for(const [outfit,trade] of Object.entries(people)){

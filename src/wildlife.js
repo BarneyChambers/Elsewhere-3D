@@ -6,6 +6,8 @@ import {streamFamilies} from './husbandry.js'
 import {celestial} from './climate.js'
 import {domestic,encounters,free,populate,species} from './habitats.js'
 import {grazeCourse,grazeStep} from './shire-herds.js'
+import {browse,wildPatches} from './wild-signs.js'
+import {forgetPrints} from './wild-sign-tracks.js'
 
 export const animalLimit=32
 const crow='hooded-crow',hare='mountain-hare'
@@ -68,6 +70,18 @@ function advanceBody(a,dt){
   a.blend=Math.max(0,a.blend-dt*(a.action==='fly'||a.action==='hop'?8:4.2))
 }
 
+// Only bias an ordinary wandering decision. A survivor's daily allowance
+// is private and cannot change where the shared herd goes to feed.
+function feedingGround(g,a){
+  const crops=browse[a.kind]
+  if(!crops||!nearby(a,g.p,55))return
+  for(const f of wildPatches(g,a.p,a.kind===hare?4.5:10,true)){
+    if(!crops.includes(f.crop)||dist2(a.home,f.p)>14**2||Math.abs(a.y-f.y)>2.3)continue
+    if(g.space.cast(a.p,a.y+.32,f.p,f.y+.32,a.radius)<.999)continue
+    return f.p
+  }
+}
+
 // Ground animals choose a clear tangent a few times a second. The much
 // shorter physical step still rejects new obstacles and gaps in streaming.
 function route(g,a,want,range,animals){
@@ -97,13 +111,22 @@ function ground(g,a,animals,dt){
       a.gait=1;a.timer=hop?.52:a.r(1.9,4.68);a.scan=0
       a.wander=a.meadow?grazeCourse(a,animals):
         dist2(a.p,a.home)>11**2?heading(sub(a.home,a.p)):a.yaw+a.r(-1.53,1.53)
+      a.browse=feedingGround(g,a)
+      if(a.browse)a.wander=heading(sub(a.browse,a.p))
     }else{
       a.gait=0
       change(a,a.action===data.feed||a.r()<.31?'idle':data.feed)
     }
   }
-  if(a.alert)a.gait=2
+  if(a.alert){a.gait=2;a.browse=null}
   else if(a.gait===2){a.gait=0;change(a,'idle');a.timer=1.8}
+  if(a.browse){
+    if(!a.gait||space.water(a.browse))a.browse=null
+    else if(nearby(a,a.browse,a.radius+.86)){
+      a.browse=null;a.gait=0;a.timer=4.2
+      change(a,data.feed)
+    }else a.wander=heading(sub(a.browse,a.p))
+  }
   const target=a.gait===2?data.trot*(a.kind==='pig'?1.85:domestic(a.kind)?1.1:hop?1.21:1.68):
     a.gait===1?hop?data.trot:data.walk:0
   if(target&&a.scan<=0){
@@ -184,6 +207,7 @@ export class Wildlife{
   refresh=0
   cycle=''
   reset(){
+    forgetPrints(this)
     this.animals.length=0;this.visited.clear();this.refresh=0;this.cycle=''
   }
   strike(g,a,damage,from=g.p,impact=null){

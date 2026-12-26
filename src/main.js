@@ -1,4 +1,8 @@
-import {waitAtStop,pinMeeting} from './reunion.js'
+import {stationWait,stationRevision,pinMeeting} from './reunion.js'
+import {crewMeetCommand} from './crew/meet-panel.js'
+import {pressWear} from './household/swap.js'
+import {lookViewer,lowerViewer,useViewer,viewerKey} from './door-view/observe.js'
+import {bindViewerDrag} from './door-view/drag.js'
 import {GraphicsRecovery} from './graphics-recovery.js'
 import {LoadControl,launchDraft,prepareView,stageHud,startAgain,loadProblem} from './load-control.js'
 import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
@@ -6,23 +10,34 @@ import {parseSurvivor,starterLook,starterSelection,saveStarterLook} from './ward
 import {outfits} from './survivor.js'
 import {landingIssue} from './arrival.js'
 import {recoveryPlan,recoverSurvivor,checkMapCopy} from './recovery.js'
-import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
-import {maxBatch} from './craft-plan.js'
-import {confirmCraft} from './assembly.js'
+import {confirmCamp,refreshCamp,isCampItem,cancelCamp,campButton} from './camp-plan.js'
+import {campCommand,campChanged} from './camp/panel.js'
+import {campSurvey,surveyKit} from './camp/survey.js'
+import {campAtHand} from './camp/work.js'
+import {bindBankHold,shoreCommand,sightBank,steerBank} from './shore/controls.js'
+import {confirmRecipe} from './recipe-quote.js'
+import {makeOrderedItem} from './assembly.js'
 import {editList} from './shopping.js'
 import {confirmReclaim} from './reclaim.js'
-import {recipeFor,followRecipe,previousRecipe,revealRecipe} from './recipe-panel.js'
+import {recipeFor,editRecipe,followRecipe,previousRecipe,refreshRecipe,revealRecipe} from './recipe-panel.js'
+import {breakfastLink} from './bakery/panel.js'
 import {fieldAction} from './field-log.js'
 import {changeRule,standardRules} from './world-rules.js'
 import {closeExpedition,expeditionAction} from './expedition.js'
 import {herdAction} from './husbandry.js'
 import {shelterAction} from './shelter-care.js'
+import {postAction} from './relief/work.js'
+import {acceptSurvey,surveyPost} from './relief/survey.js'
+import {forecastModes} from './outlook/projection.js'
+import {reviewCare,returnToImpact} from './impact-review.js'
 import {pocketLink} from './stock/pocket-guide.js'
+import {occupationLink} from './infected-guide.js'
 import {unpick,unpickLots} from './wardrobe/unpick.js'
 import {applyPrint,printFabric} from './wardrobe/printing.js'
 import {garmentAction} from './garment-care.js'
 import {closetAction,closetInput} from './wardrobe/closet.js'
 import {tradeAction} from './trade-school.js'
+import {gatherAtHand,gatheringAction,receiveGathering} from './gather-guide.js'
 import {previewPack,readPackFile,packAction,downloadPack,showPackResult} from './trail-library.js'
 import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
@@ -35,10 +50,15 @@ import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
+import {paceInput,togglePace} from './road-pace.js'
 import {PlayClock,input,discardControls} from './play-clock.js'
+import {knownProfile,profiles} from './horde-rules.js'
+import {drawGunner} from './mount-hud.js'
+import {mountKey,mountButton,freeMount,readMount} from './mount-controls.js'
 import {GamePointer,reconcileMouse,bindHudTaps} from './game-pointer.js'
 import {CoopSession,inviteRoom} from './coop-session.js'
-import {menuAction,keyAction} from './server-actions.js'
+import {liveSource,menuAction,keyAction} from './server-actions.js'
+import {roadAction,roadSupply} from './road-recovery-panel.js'
 import {FrameTimes} from './frame-times.js'
 import {drawFlightStick} from './aircraft-hud.js'
 import {seaTrial,startTrial} from './boats/launch.js'
@@ -48,10 +68,11 @@ import {campSource} from './caravan.js'
 import {powerFridge} from './household.js'
 import {benchCommand} from './workshop.js'
 import {atPump,serviceBay,depotCoats} from './garage.js'
+import {exchangeCommand} from './forecourt/commands.js'
 import {indicate} from './vehicle-electrics.js'
 import {remoteSignal,retune} from './relay.js'
 import {showGarageStage} from './garage-stage.js'
-import {showPackStage} from './pack-stage.js'
+import {showPackStage,turnPackModel} from './pack-stage.js'
 import {defaultCombatKit,switchGun} from './field-kit.js'
 import {actionKeys,useAction,quickAid,riskyShortcut} from './action-bar.js'
 import {chooseAmount} from './quantity.js'
@@ -61,15 +82,18 @@ import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel,wat
 import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
 import {controlActions} from './control-actions.js'
-import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from './input-keys.js'
+import {HeldKeys,playContext,quickPackTab,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from './input-keys.js'
 import {editAction} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
-import {dodgeDirection,doubleDodge,effortDefaults,loadEffort} from './effort.js'
+import {requestDodge,doubleDodge,effortDefaults,loadEffort} from './effort.js'
+import {ShortcutList} from './shortcut-list.js'
+import {rememberPractice} from './shortcut-practice.js'
 import {Fitting} from './fitting.js'
 import {deckCommand} from './recordings.js'
 import {turnDeck,tuneDeck} from './tapes-panel.js'
 import {souvenirIds} from './souvenirs.js'
-import {alarmSetting,journalPoint} from './finds.js'
+import {alarmSetting,journalPoint,validPrint} from './finds.js'
+import {trailMenu} from './letterbox/book.js'
 import {inJournal} from './stock/parcels.js'
 import {dressingChoice,personalAction} from './wellbeing.js'
 import {finishHome} from './unfinished.js'
@@ -79,11 +103,13 @@ import {gunSight} from './weapon-design.js'
 import {checkout} from './stock/checkout.js'
 import {countersNearby,exchange} from './trade.js'
 import {Photo} from './photo.js'
+import {photoSubjects,reframeBlock} from './photo-fit.js'
 import {View} from './renderer.js'
 import {Generator} from './files.js'
 import {loadRing,SectorStream,sectorWorkers} from './sector-stream.js'
 import {Game} from './game.js'
 import {Atlas,villageHere} from './map.js'
+import {markSurvey,rememberTrip} from './map-return.js'
 import {panel,updateSaveStep,seedLinkWarning} from './panels.js'
 import {Sound} from './audio.js'
 import {showCaptions} from './captions.js'
@@ -97,12 +123,13 @@ import {onObservationDeck} from './levels.js'
 import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {FlightSurvey} from './flight-survey.js'
 import {canTravel,changeLevel} from './transit.js'
+import {journeyCheck} from './passenger/check.js'
 import {atlasRoute,journeyChange,restoreDirections} from './itinerary.js'
 import {startTrainTrip} from './train-trip.js'
 import {moveTo,returnTicket,startingSectors} from './travel-load.js'
 import {randomSeed} from './spawn.js'
 import {checkRuntime,inspectRuntime,diagnosticReport} from './runtime.js'
-import {prepareSaves,showSaves,removeSurvivor,openSelection,saveAndQuit,exportSurvivor,importSurvivor} from './save-menu.js'
+import {prepareSaves,showSaves,recoverSaves,reviewEarlier,recoveryReady,removeSurvivor,openSelection,archiveSelection,otherCheckpoint,saveAndQuit,exportSurvivor,importSurvivor} from './save-menu.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
 import {benchmarkCamera,takeCamera,interiorRun,positionInterior,visitRun,positionVisit} from './benchmark-camera.js'
 import {openMetroPicker,chooseMetro,selectedMetro} from './underworld-visits.js'
@@ -110,6 +137,7 @@ import {encounters,chooseEncounter,unpinEncounter,needsPursuit,encounterSlot} fr
 import {GraphicsProbe} from './gpu-probe.js'
 import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
+import {lightStop} from './first-light.js'
 import {TAU,clamp,dist,pad2,facing,heading,sub} from './geo.js'
 import {displayDefaults,loadDisplay,applyDisplay} from './display-options.js'
 const defaults={...displayDefaults,...effortDefaults,quality:2,brightness:1,fov:57,adaptive:true,adaptiveEffects:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
@@ -118,7 +146,9 @@ import {postcards,tripState,browseAlbum,openAlbum} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
 import {Records,runId} from './saves.js'
 import {downloadJSON,downloadNotice,copyText,fullscreen} from './browser-actions.js'
-import {panelRequest,exportProblem,stopRun,saveLocal,retryRun,claimRun,copyStart,validateLocalRun} from './run-session.js'
+import {panelRequest,stopRun,saveLocal,retryRun,restartRun,claimStart,copyStart} from './run-session.js'
+import {rememberStart} from './replay-start.js'
+import {localEndStatus} from './after-action.js'
 const lookKey='elsewhere-3d.starter-look'
 const optionKey='elsewhere-3d.options'
 const walkKey='elsewhere-3d.walkShown'
@@ -217,6 +247,7 @@ class App{
     }
   }
   releaseRun(){
+    this.shortcuts.close(false)
     this.gpuProbe?.reset()
     this.gpuProbe=null
     this.metrics.firstGraphics=null
@@ -339,8 +370,9 @@ class App{
   roomFrame(t,dt){
     const s=this.online
     if(!s||this.loading)return
-    s.step(t,dt,!this.playing)
-    if(s.dedicated&&!this.playing)s.input(this.input,true,t)
+    const menu=!this.playing||this.shortcuts.active
+    s.step(t,dt,menu)
+    if(s.dedicated&&menu)s.input(this.input,true,t)
     if(!this.game||t<this.nextCrewStatus)return
     this.nextCrewStatus=t+300
     const status=s.status,ping=s.state==='online'&&s.rtt!=null?s.rtt+' ms':''
@@ -410,8 +442,9 @@ class App{
     })
     try{
       if(signal)retry=startAgain(options)
-      const slot=encounterSlot(options,this.online)
-      const claimed=release||(!this.online&&!benchmark&&await claimRun(runId(saved||{seed,nonce,mode,slot})))
+      const fresh=!release&&!this.online&&!benchmark&&
+        await claimStart(this.records,saved||{seed,nonce,mode,slot:options.slot||encounterSlot(options,this.online)})
+      const slot=fresh?.slot,claimed=release||fresh?.release
       if(signal?.aborted){if(claimed)claimed();return}
       this.releaseSlot=claimed
       this.tileStream?.close()
@@ -419,7 +452,7 @@ class App{
       const world=this.world=new Generator()
       const outfit=benchmark?'hiker':saved?.outfit||chosen||this.outfit
       const flyTo=mode==='explore'&&!saved&&point&&point===this.link?.point&&seed===this.link.seed?this.link.view:null
-      const facing=!saved&&point===this.link?.point?this.link?.headingIn:undefined
+      const facing=!saved&&point===this.link?.point?this.link?.headingIn:options.facing
       const begin=world.init().then(()=>world.ask('start',{seed,nonce,point:saved?.p||point}))
       // WebGL setup occupies the main thread. On larger systems dispatch the
       // flight worker first. Only the upload waits for setup, never vice versa.
@@ -430,8 +463,10 @@ class App{
         if(boat&&mode==='explore'&&!saved&&!this.online){
           start.p=point.slice();start.town='Claymoor'
         }
-        const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,rules})
+        const hordeProfile=visit||this.online?undefined:options.hordeProfile
+        const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,hordeProfile,rules})
         if(slot)g.slot=slot
+        if(!saved&&!this.online)rememberStart(g,options,facing)
         if(!benchmark&&!saved)g.dna=this.online?this.online.profile?.dna:
           Object.hasOwn(options,'dna')?options.dna:this.dna
         if(boat&&mode==='explore'&&!saved&&!this.online){
@@ -473,8 +508,15 @@ class App{
       if(this.panelId)this.resume(false)
       if(!g.benchmark&&!this.online){
         if(this.saved&&runId(this.saved)===runId(g))this.saved=null
-        this.lastWrite=this.records.died(runId(g)).catch(()=>{this.saveWarning=true})
-        this.lastWrite.then(()=>prepareSaves(this))
+        g.slotEnd='pending'
+        this.lastWrite=this.records.died(runId(g)).then(()=>{g.slotEnd='closed'},()=>{
+          g.slotEnd='unconfirmed'
+          if(this.game===g)this.saveWarning=true
+        })
+        this.lastWrite.then(()=>{
+          if(this.game===g&&this.panelId==='death')$('slotEnd')?.replaceChildren(localEndStatus(g))
+          prepareSaves(this)
+        })
         this.releaseRun()
       }
       $('hud').hidden=true
@@ -506,7 +548,7 @@ class App{
         arrived(prepared[i],i)
         prepared[i]=null
       }
-    }else await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes,undefined,g.mode,signal)
+    }else await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes,undefined,g.mode,signal,g.nonce)
     signal?.throwIfAborted()
     loading(start.town,.88,'Preparing light and shadows…')
     const error=await lighting
@@ -526,6 +568,7 @@ class App{
       await restoreDirections(g,this.world)
       signal?.throwIfAborted()
       if(this.game!==g)return
+      rememberTrip(g)
     }
     if(g.firstBoat){
       const order=g.firstBoat
@@ -547,8 +590,17 @@ class App{
         const spot=g.space.safeSpot([g.p[0]+Math.cos(g.yaw)*1.85,g.p[1]+Math.sin(g.yaw)*1.85],.46,true,3,null,g.y)
         if(spot){g.p=spot;g.y=g.space.height(spot,g.y);g.room=g.space.room(spot,g.y);g.updateContext()}
       }
-      this.online.attach(g,()=>{
-        if(this.game===g&&['loot','pack'].includes(this.panelId))panel(this)
+      this.online.attach(g,reason=>{
+        if(this.game===g&&this.data?.gather?.pending&&receiveGathering(this))return panel(this)
+        if(reason==='forecourts'){
+          if(this.game===g&&this.panelId==='garage')panel(this)
+          return
+        }
+        const reading=this.panelId==='journal'&&((reason==='localStories'||reason==='trailBoxes')&&this.group==='Finds'||
+          reason==='postRun'&&this.group==='Posts')
+        const departures=reason==='crewWait'&&this.panelId==='departures'
+        const crew=reason==='crew'&&(this.panelId==='journal'&&this.group==='Crew'||this.panelId==='contact'&&g.partner||this.panelId==='departures')
+        if(this.game===g&&(reading||departures||crew||['loot','pack'].includes(this.panelId)))panel(this)
       },(id,data)=>{
         if(this.game===g&&this.playing&&!this.panelId&&!this.loading&&!g.dead)this.show(id,data)
       })
@@ -590,7 +642,7 @@ class App{
     if(g.benchmark&&this.settings.hints&&document.pointerLockElement!==canvas)
       g.message('Automatic sweep · Looking around marks this run as interactive',4)
     this.metrics.fps=this.metrics.worst=0;this.metrics.input=null
-    g.introAt=g.flight||g.pilot||g.helm||start.airfield?g.time-5:g.time
+    g.introAt=g.flight||g.pilot||g.helm||g.driving||start.airfield?g.time-5:g.time
     if((initial||resume)&&!g.benchmark&&this.view.simplifiedImages)
       g.message('Some images did not load. Using simpler textures. Save and reopen the game to retry.',9)
     if(start.airfield)g.message(start.airfield.name+'  ·  Stand '+start.airfield.stand,2.5)
@@ -598,7 +650,7 @@ class App{
     const caption=g.mode==='horde'?'Horde  /  '+g.horde.count:village?'English countryside':g.street||g.seed
     update('intro',`<small>${esc(caption)}</small><h2>${esc(village||start.town)}</h2>`)
     $('loading').hidden=true
-    if(initial&&!this.online&&!g.benchmark&&g.mode==='survival'&&this.settings.hints&&!this.walkShown&&!read(walkKey,false))
+    if(initial&&!g.driving&&!g.pilot&&!this.online&&!g.benchmark&&g.mode==='survival'&&this.settings.hints&&!this.walkShown&&!read(walkKey,false))
       g.firstWalk={p:g.p.slice(),until:g.time+12}
     if(landing){
       g.arrivalPending=true
@@ -680,7 +732,17 @@ class App{
     if(this.loading||!g)return
     const ride=g.trainTrip
     const to=ride?ride.ticket:this.data?.selected
-    if(!ride&&this.panelId!=='departures'||!to||canTravel(g,to))return
+    if(!ride&&this.panelId!=='departures'||!to||this.online?.replica?.crewWait)return
+    if(canTravel(g,to)){
+      if(!ride)panel(this)
+      return
+    }
+    if(!ride&&this.data.risk!==to&&journeyCheck(g,to)?.state.health===0){
+      this.data.risk=to
+      panel(this)
+      $('panel').querySelector('[data-do="trip:back"]')?.focus()
+      return
+    }
     const change=journeyChange(g,this.data?.fixture,to)
     if(this.online?.dedicated)return this.travel({seed:g.seed,trip:{source:this.data.fixture.id,id:to.id,line:to.line}},change)
     return moveTo(this,{to,change})
@@ -743,7 +805,7 @@ class App{
     if(this.panelId==='pack'&&['craft','journal'].includes(id)){
       this.packReturn={selected:this.selected,focus:rememberPanel($('panel'))}
     }else if(!['craft','journal'].includes(id))this.packReturn=null
-    const fromPause=this.panelId==='pause'&&['guide','settings','atlas','photo','recovery','leaveWorld'].includes(id)
+    const fromPause=this.panelId==='pause'&&['guide','settings','atlas','photo','recovery','leaveWorld','victory'].includes(id)
     if(fromPause)this.pauseFocus=rememberPanel($('panel'))
     $('home').inert=true
     this.audio.panel(id)
@@ -768,11 +830,16 @@ class App{
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
     this.clearControls()
     if(fromPause)this.parentPanel='pause'
-    if(this.panelId==='map'&&(id==='inspect'||id==='journal'||id==='shareView'))this.parentPanel='map'
+    if(this.panelId==='map'&&['inspect','journal','shareView','atlas'].includes(id)){
+      this.parentPanel='map'
+      this.map?.leave(rememberPanel($('panel')))
+      if(id==='atlas'&&!data)data={p:this.map.center.slice()}
+    }else if(this.game?.marker&&['inspect','journal','atlas'].includes(id))rememberTrip(this.game)
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
     if(id==='map'){
-      // A journal pin or a return from Inspect needs the street view.
-      // Only direct openings from play follow an underground floor.
+      data=this.map?.returning(data)??data
+      // An explicit journal or inspection pin opens on the surface.
+      // A cancelled detour keeps the previous floor and camera.
       if(this.panelId&&!data)data={surface:true}
       this.map?.dispose()
     }
@@ -782,10 +849,12 @@ class App{
     if(id==='pack'&&this.panelId!=='pack')this.packScope=null
     this.data=data;this.selected=id==='pack'||id==='craft'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
     this.recipeSearch='';this.recipeHistory=[];this.mealFilter=data?.mealFilter;this.sewingFilter=data?.sewingFilter
+    this.craftChoice=id==='craft'&&data?.recipeCount?{key:this.selected,count:data.recipeCount,view:'recipe'}:null
     $('hud').hidden=true
     if(id==='photo'){
       $('panel').hidden=true;update('messages','')
-      this.photo=new Photo(this.game,this.view,data?.telephoto,data?.fieldLens,!!this.online)
+      this.photo=new Photo(this.game,this.view,data?.telephoto,data?.fieldLens,!!this.online,data?.reference)
+      if(data?.returnAlbum)$('photoCompose').focus()
       return
     }
     if(id==='atlas'){
@@ -794,9 +863,23 @@ class App{
     }
     clearTimeout(this.menuNotice)
     update('messages','')
-    if(id==='pause'||this.packChanged){this.save();this.packChanged=false}
+    if(id==='pause'||id==='success'&&!this.online||this.packChanged){this.save();this.packChanged=false}
     if(restoreGuide)restoreGuide()
     else panel(this)
+    if(id==='pack'&&data?.inspectItem&&this.selected===data.inspectItem){
+      // A direct item link should land on its details, even when the
+      // vicinity and clothing sections stack above them at larger text.
+      const info=$('panel').querySelector('.invInspect'),title=info?.querySelector('h3')
+      if(title){
+        title.tabIndex=-1
+        title.focus({preventScroll:true})
+        info.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+      }
+    }
+    if(id==='map'&&data?.mapView){
+      restorePanel($('panel'),data.mapView.focus,false)
+      delete data.mapView
+    }
     if(id==='journal'&&this.group==='Shops'&&data?.roadbook)extendDirectory(this,panel)
     if(id==='shareView'){$('viewLink').focus();$('viewLink').select()}
   }
@@ -809,6 +892,14 @@ class App{
   close(){
     if(this.opening||this.panelId==='saving')return
     this.panelTicket=null
+    if(returnToImpact(this,$('panel')))return
+    if(this.panelId==='photo'&&this.data?.returnAlbum){
+      const {focus,pack}=this.data.returnAlbum
+      this.show('journal',{group:'Album'})
+      this.packReturn=pack
+      restorePanel($('panel'),focus,false)
+      return
+    }
     if(this.panelId==='itemStudy'&&this.itemStudy){
       const {from,focus}=this.itemStudy
       endItemStudy(this)
@@ -854,7 +945,7 @@ class App{
     }
     if(['results','death','error','startFailed'].includes(this.panelId)){this.home();return}
     this.atlas.hide()
-    if(this.parentPanel==='map'&&this.game){this.show('map',this.map?.source);return}
+    if(this.parentPanel==='map'&&this.game){this.show('map');return}
     if(this.parentPanel==='pause'&&this.game&&this.panelId!=='new'){
       this.show('pause')
       restorePanel($('panel'),this.pauseFocus,false)
@@ -905,7 +996,7 @@ class App{
     canvas.focus({preventScroll:true})
     this.pointer.resume(lock&&!this.dragOnly&&this.settings.captureMouse)
   }
-  clearControls(){discardControls(this)}
+  clearControls(){this.shortcuts.close(false);lowerViewer(this.game);discardControls(this)}
   release(){
     this.pointer.release()
   }
@@ -935,20 +1026,25 @@ class App{
     wakeControls(g)
     useAction(g,index)
   }
-  startPlacement(type){
+  startPlacement(type,source,turn=0){
     const g=this.game
-    if(!g?.bag[type]||!isCampItem(type)||g.dead||g.benchmark||g.flight||g.board||g.pilot||g.helm||g.passenger||g.driving)return false
+    if(!g||!source&&!g.bag[type]||!isCampItem(type)||g.dead||g.benchmark||g.flight||g.board||g.pilot||g.helm||g.passenger||g.driving)return false
     if(!this.playing)this.resume()
     if(!this.playing)return false
     releaseFocus(g);g.glasses=0
     $('hud').hidden=false
     this.clearControls()
-    g.placement={type,turn:0}
+    g.placement={type,turn,source}
     refreshCamp(g)
     return true
   }
   place(){
     if(confirmCamp(this.game,this.online))this.save()
+  }
+  checkCampSite(){
+    const g=this.game,type=g?.placement?.type
+    if(!this.playing||!type||g.placement.source||this.online?.dedicated||!surveyKit(g,type))return
+    this.show('journal',{group:'Shelter',campView:'bench',groundKit:type,groundPlan:campSurvey(g,type)})
   }
   async cmd(raw,amount){
     if(raw==='cancelLoad'){this.progress.stop();return}
@@ -1025,7 +1121,7 @@ class App{
     }
     if(this.panelId==='error'){
       if(cmd==='copyCode')await copyText($('failureCode'),$('codeStatus'),'Diagnostic code copied.')
-      else if(cmd==='recoverSaves'&&!this.data.room){this.home();await showSaves(this)}
+      else if(cmd==='recoverSaves'&&!this.data.room)await recoverSaves(this)
       else if(cmd==='close'||cmd==='quit')this.home()
       return
     }
@@ -1037,16 +1133,33 @@ class App{
       if(this.panelId==='settings')await this.audio.retry()
       return
     }
+    if(cmd==='pressWear'){pressWear(this,panel,k);return}
+    if(cmd==='doorView'){useViewer(this,k);return}
+    const moving=['take','stow','all','dress','takeAmount','stowAmount'].includes(cmd)
+    if(moving&&this.panelId!=='loot')return
+    // A dedicated panel is a replica. Its authority checks the original
+    // object on receipt, including the current boot and companion.
+    const live=moving&&(this.online?.dedicated?this.data:liveSource(g,this.data))
+    if(moving&&!live){
+      g.message('Source out of reach or empty');g.sound('deny');this.resume();return
+    }
     if(cmd==='takeAmount'||cmd==='stowAmount'){
-      if(this.panelId!=='loot')return
       const source=this.data,deposit=cmd==='stowAmount'
-      chooseAmount(g,source,g.cache[source.id],k,deposit,n=>{
+      chooseAmount(g,live,g.cache[live.id],k,deposit,n=>{
         if(this.game===g&&this.panelId==='loot'&&this.data===source)
           this.cmd((deposit?'stow:':'take:')+k,n).catch(err=>this.error(err))
       })
       return
     }
     if(cmd==='use'&&isCampItem(k)){this.startPlacement(k);return}
+    if(cmd==='campSet'){if(k==='check')this.checkCampSite();else campButton(this,k);return}
+    if(cmd==='shore'){shoreCommand(this,k,panel);return}
+    if(cmd==='crewMeet'){crewMeetCommand(this,panel,k);return}
+    if(cmd==='campOpen'){
+      const desk=this.playing&&campAtHand(g)
+      if(desk)this.show('journal',desk)
+      return
+    }
     if(cmd==='boats'){
       await boatAction(this,k,panel)
       return
@@ -1069,7 +1182,20 @@ class App{
       await this.start(seaTrial('EW1-skiff-bc42b05b-07'))
       return
     }
-    if(g&&this.online?.dedicated&&cmd!=='closet')this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data,amount,dye))
+    if(cmd==='reframe'||cmd==='photo'&&this.panelId==='journal'&&this.group==='Album'){
+      if(!g||this.panelId!=='journal'||this.group!=='Album')return
+      const reference=cmd==='reframe'?g.prints[Number(k)]:null
+      if(cmd==='reframe'&&(!validPrint(reference?.jpeg)||reframeBlock(g,reference,photoSubjects(g)))){
+        panel(this)
+        return
+      }
+      this.show('photo',{reference,fieldLens:reference?.frame.power,returnAlbum:{focus:rememberPanel($('panel')),pack:this.packReturn}})
+      return
+    }
+    if(cmd==='pit'||cmd==='counterParts')return exchangeCommand(this,cmd,k,panel,menuAction)
+    if(cmd==='roadWork'||cmd==='road')return roadAction(this,cmd,k,panel,menuAction)
+    if(cmd==='gatherWalk')return gatheringAction(this,k,panel,tradeAction,menuAction)
+    if(g&&this.online?.dedicated&&cmd!=='closet'&&cmd!=='crewWait'&&cmd!=='campWork')this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data,amount,dye))
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
       this.audio.play(cmd==='close'||cmd==='resume'?'back':'ui')
@@ -1089,28 +1215,27 @@ class App{
     }else if(cmd==='new'){
       if(this.cancelledSetup)this.show('new',{draft:this.cancelledSetup})
       else{
-        this.rules=standardRules;this.rulesOpen=false
+        this.rules=standardRules;this.rulesOpen=false;this.hordeProfile=undefined
         this.testKit=undefined;this.seed=randomSeed();this.point=this.link=null;this.siege=false;this.mode='survival';this.show('new')
       }
     }else if(cmd==='literalSeed'&&this.panelId==='new'&&this.unconfirmedLink){
       this.unconfirmedLink=null
       panel(this)
       $('seed').focus()
-    }else if(cmd==='begin'||cmd==='retry'){
-      if(cmd==='begin'&&this.unconfirmedLink&&$('seed')){
+    }else if(cmd==='retry'||cmd==='replayStart'||cmd==='saveReplay'){
+      const start=restartRun(this,cmd,GAME_FILES.trips)
+      if(start)await this.start(start)
+    }else if(cmd==='begin'){
+      if(this.unconfirmedLink&&$('seed')){
         $('seed').focus()
         $('seed').select()
         $('spawnNote').scrollIntoView({block:'nearest'})
         return
       }
       const nonce=crypto.getRandomValues(new Uint32Array(1))[0]
-      if(cmd==='retry'){
-        if(this.panelId==='death'&&g?.dead&&!this.online)await this.start(retryRun(g,nonce))
-      }else{
-        const run=selectedMetro(this)??encounters.selected(this)??{seed:viewSeed($('seed').value)||randomSeed(),
-          mode:this.mode,siege:this.siege,point:this.point}
-        await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce},launchDraft(this,run.seed))
-      }
+      const run=selectedMetro(this)??encounters.selected(this)??{seed:viewSeed($('seed').value)||randomSeed(),
+        mode:this.mode,siege:this.siege,point:this.point,hordeProfile:this.hordeProfile}
+      await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce},launchDraft(this,run.seed))
     }else if(cmd==='postcards')this.show('postcards',openAlbum(this.saved,GAME_FILES.buildings,GAME_FILES.districts))
     else if(this.panelId==='postcards'&&['surveyCard','surveyFamily','sectionCard','buildingCard','buildingGroup','buildingView','districtCard','districtGroup','districtTime','volume','shelf','pickCard','tripMode'].includes(cmd)){
       browseAlbum(this.data,cmd,k,GAME_FILES.formations,GAME_FILES.buildings,GAME_FILES.districts)
@@ -1146,17 +1271,9 @@ class App{
       $('panel').querySelector('.actions [data-do="close"]')?.focus()
     }
     else if(cmd==='deleteRun'&&this.panelId==='confirmDelete')await removeSurvivor(this)
-    else if(cmd==='archive'){
-      const list=this.data,entry=list?.[+k]
-      if(this.panelId!=='saves'||!entry)return
-      const current=panelRequest(this)
-      try{
-        const state=await this.records.get(entry)
-        if(current())await exportSurvivor(this,validateLocalRun(state,entry.seed),current)
-      }catch(error){
-        if(current()&&this.data===list)this.exportStatus(exportProblem(error))
-      }
-    }
+    else if(cmd==='archive')await archiveSelection(this,+k)
+    else if(cmd==='earlierRun')await reviewEarlier(this,+k)
+    else if(cmd==='otherCheckpoint')otherCheckpoint(this)
     else if(cmd==='retryStart'&&this.panelId==='startFailed'){
       const {id,options}=this.data.retry
       if(options)await this.start(options,this.data.draft)
@@ -1165,6 +1282,10 @@ class App{
     else if(cmd==='continue'||cmd==='loadRun'){
       await openSelection(this,cmd==='continue'?runId(this.saved):this.data[+k].id)
     }else if(cmd==='copyRun'&&this.panelId==='runCopy'){
+      if(this.data.locked){
+        const current=panelRequest(this)
+        if(!await recoveryReady(this,current)||!current())return
+      }
       await this.start(copyStart(this.data.saved,$('findBank')?.checked))
     }else if(cmd==='worldOnly'&&this.panelId==='runCopy'){
       const {seed,point}=this.data
@@ -1204,16 +1325,19 @@ class App{
       }
     }
     else if(cmd==='assemble'&&this.panelId==='supplies'&&this.supplyPage?.list){
-      if(confirmCraft(g,k))this.save()
+      this.supplyPage.receipt=makeOrderedItem(g,k)
+      if(this.supplyPage.receipt)this.save()
       panel(this)
     }
     else if(cmd==='shopping'&&['supplies','craft'].includes(this.panelId)){
+      if(this.supplyPage)delete this.supplyPage.receipt
       if(editList(g,k))this.save()
       panel(this)
     }
-    else if(cmd==='findGoods'&&(['pack','craft'].includes(this.panelId)||this.panelId==='loot'&&pocketLink(this.data,k)||
+    else if(cmd==='findGoods'&&(['pack','craft'].includes(this.panelId)||this.panelId==='loot'&&(pocketLink(this.data,k)||roadSupply(g,this.data,k))||
       this.panelId==='journal'&&
-      (this.group==='Keepsakes'&&souvenirIds.has(k)||this.group==='Finds'&&inJournal(g,k)))){
+      (this.group==='Keepsakes'&&souvenirIds.has(k)||this.group==='Finds'&&inJournal(g,k)||
+        this.group==='Infected'&&occupationLink(g,this.selected,k)||this.group==='Trades'&&k==='planning'))){
       // This is a reference page inside the current menu. Preserve the
       // selected recipe, search, history, focus and inventory return path.
       if(this.panelId==='loot')$('panel').querySelector('[data-do="findGoods:'+k+'"]')?.focus({preventScroll:true})
@@ -1227,10 +1351,10 @@ class App{
       if(cmd==='supplyInspect')this.show('pack',{inspectItem:k})
       else if(cmd==='supplyUses')this.show('craft',{group:'Ingredient',ingredient:k})
       else if(this.panelId==='craft'){
-        if(followRecipe(this,k,$('panel').querySelector('.recipes .list').scrollTop))panel(this)
+        if(followRecipe(this,k,$('panel').querySelector('.recipes .list').scrollTop,amount,$('panel').querySelector('.recipeDetails')?.scrollTop))panel(this)
         revealRecipe($('panel'))
       }else{
-        this.show('craft',{inspectItem:k})
+        this.show('craft',{inspectItem:k,recipeCount:amount})
         revealRecipe($('panel'))
       }
     }
@@ -1267,7 +1391,12 @@ class App{
     else if(cmd==='retune'){retune(g);this.resume()}
     else if(cmd==='findRelay')this.show('atlas',{p:remoteSignal(g)?.p})
     else if(cmd==='nextRound'){
-      g.nextRound()
+      if(this.panelId!=='victory'||!g)return
+      if(!g.nextRound(k)){
+        const course=k==='courier'||k==='breakout'
+        if(g.round.cleared&&(course||g.pilot||g.driving))this.show('victory',{noApproach:course?k:'vehicle'})
+        return
+      }
       if(g.needsRally)await this.rally(g)
       else this.resume()
     }
@@ -1276,23 +1405,29 @@ class App{
     else if(cmd==='export'&&this.panelId==='new'&&this.saved){
       this.show('exportReview',{saved:this.saved,fileOrigin:this.fileOrigin('export')})
     }
-    else if(cmd==='export')await exportSurvivor(this,this.panelId==='exportReview'?this.data.saved:null,panelRequest(this))
+    else if(cmd==='export')await exportSurvivor(this,['exportReview','runCopy'].includes(this.panelId)?this.data.saved:null,panelRequest(this))
     else if(cmd==='import')$('file').click()
     else if(cmd==='contactAction'){
       if(speak(g,k)){this.save();this.resume()}
+      else if(this.panelId==='contact'&&g.messages.some(m=>m.group==='crewAction'&&m.until>g.time))panel(this)
     }else if(cmd==='crewMap'&&g?.partner){
       const a=g.partner
       let missing=false
       if(k!=='meet'||(missing=!pinMeeting(g))){
-        const stop=k==='first'?a.round?.sites[0]:k==='second'?a.round?.sites[1]:k==='call'?a.round?.call:null
+        const stop=k==='first'?a.round?.sites[0]:k==='second'?a.round?.sites[1]:k==='call'?a.round?.call:lightStop(a,k)
         g.marker=(stop?.p||(k==='home'?a.home.p:a.p)).slice()
         g.route=g.routePlan=g.directions=null
       }
       this.show('map')
       if(missing)this.map?.routeFeedback('No dry approach found here. Showing '+a.name+' instead.')
     }else if(cmd==='crewWait'&&this.panelId==='departures'&&this.data.selected){
-      if(k==='confirm'&&waitAtStop(g,this.data.leaveCrew))this.save()
-      this.data.leaveCrew=k==='ask'
+      if(k==='confirm'&&this.data.leaveCrew&&this.data.leaveCrew===g.partner?.id){
+        if(this.online?.dedicated){
+          if(this.online.replica&&!this.online.replica.crewWait&&this.online.command(menuAction(cmd,k,this.data)))this.online.replica.crewWait=this.online.seq
+        }else if(stationWait(g,this.data.leaveCrew,this.data.fixture?.id,this.data.leaveAt))this.save()
+      }
+      this.data.leaveCrew=k==='ask'?g.partner?.id:null
+      this.data.leaveAt=k==='ask'?stationRevision(g.partner):undefined
       panel(this)
     }
     else if(cmd==='counterMap'&&this.panelId==='exchange'){
@@ -1308,8 +1443,28 @@ class App{
       if(p){g.marker=p;g.route=null;this.show('map')}
     }
     else if(cmd==='workbench'&&this.panelId==='loot')this.show('craft',{group:'Workbench'})
-    else if(cmd==='markField'&&this.panelId==='map')this.show('journal',{group:'Field'})
+    else if(cmd==='breakfast'&&this.panelId==='loot'&&breakfastLink(g,this.data,k)){
+      this.show('craft',{group:'Cooking',inspectItem:k,recipeCount:1})
+      revealRecipe($('panel'))
+    }
+    else if(cmd==='markField'&&this.panelId==='map'){
+      const view=this.map.preview
+      this.show('journal',{group:'Field',preview:view&&{p:view.p.slice(),name:view.name}})
+      $('noteText')?.focus()
+    }
     else if(cmd==='openTrades'&&this.panelId==='craft')this.show('journal',{group:'Trades'})
+    else if(cmd==='planShift'&&this.panelId==='journal'&&(this.group||'Condition')==='Condition'&&g.mode==='survival'){
+      const shift=forecastModes.includes(k)?k:null
+      this.data={...this.data,shift}
+      panel(this)
+      const page=$('panel').querySelector('.journalPage')
+      page.scrollTop=0
+      page.querySelector(shift?'.shiftChoices .active':'.shiftLink .button')?.focus({preventScroll:true})
+    }
+    else if(cmd==='impactCare')reviewCare(this,k,$('panel'))
+    else if(cmd==='outlookPack'&&this.panelId==='journal'&&this.data?.shift&&g.bag[k])this.show('pack',{inspectItem:k})
+    else if(cmd==='outlookStores'&&this.panelId==='journal'&&this.data?.shift)this.show('journal',{group:'Posts',postView:'stores'})
+    else if(cmd==='outlookCraft'&&this.panelId==='journal'&&this.data?.shift&&['fire','compost'].includes(k))this.show('craft',{inspectItem:k})
     else if(cmd==='planMeal'&&this.panelId==='journal')this.show('craft',{group:'Cooking',mealFilter:'balance'})
     else if(cmd==='tradeRecipes'&&this.panelId==='journal')this.show('craft',{group:'Trades'})
     else if(cmd==='trail'&&this.panelId==='journal'&&this.group==='Add-ons'){
@@ -1335,12 +1490,46 @@ class App{
       const y=$('panel').querySelector('.journalPage').scrollTop
       if((cmd==='trade'?tradeAction:garmentAction)(g,k))this.save()
       if(g.dead)return
+      if(cmd==='trade'&&this.data?.gather)this.data.gather=null
       panel(this)
       $('panel').querySelector('.journalPage').scrollTop=y
     }
     else if(cmd==='expedition'&&this.panelId==='journal'&&this.group==='Team'){
       await expeditionAction(g,k,()=>{if(this.game===g&&this.panelId==='journal'&&this.group==='Team')panel(this)})
     }
+    else if(this.panelId==='journal'&&this.group==='Posts'&&['postView','postWork','postPin','postSurvey'].includes(cmd)){
+      if(cmd==='postPin'){
+        const site=g.postRun?.posts.find(s=>s.no===Number(k))
+        if(site){markSurvey(g,site.p,site.name);this.show('map')}
+        return
+      }
+      if(cmd==='postWork'&&!this.online?.dedicated&&postAction(g,k))this.save()
+      if(g.dead)return
+      let postView=cmd==='postView'?k:/\/(draw|serve)\//.test(k)?'stores':k.includes('/gather/')?'yard':'request'
+      let postPlan
+      if(cmd==='postSurvey'&&!this.online?.dedicated){
+        const active=this.data?.postView==='survey'&&this.data.postPlan
+        if(k==='find'){
+          postPlan=surveyPost(g)
+          postView='survey'
+        }else if(acceptSurvey(g,active,k)){
+          if(k==='mark'){this.show('map');return}
+          this.lookAt=performance.now()
+        }else g.message('The spot changed. Check the ground again.',4,'relief')
+      }
+      this.data={...this.data,postView,postPlan}
+      panel(this)
+      const page=$('panel').querySelector('.journalPage')
+      page.scrollTop=0
+      const surveyFocus=cmd==='postSurvey'&&page.querySelector('.reliefOptions button:not(:disabled)')
+      const target=surveyFocus||page.querySelector('[data-do^="postWork:"]')||page.querySelector('.reliefTabs .active')
+      if(target){
+        target.focus({preventScroll:true})
+        if(target.getBoundingClientRect().bottom>page.getBoundingClientRect().bottom)
+          target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+      }
+    }
+    else if(['campView','campPick','campLift','campWork','campSite'].includes(cmd))campCommand(this,panel,cmd,k)
     else if(this.panelId==='journal'&&(cmd==='herd'&&this.group==='Herd'||cmd==='shelter'&&this.group==='Shelter')){
       if((cmd==='herd'?herdAction:shelterAction)(g,k))this.save()
       panel(this)
@@ -1356,6 +1545,9 @@ class App{
         if(cmd==='editNote'||cmd==='cancelEdit'||cmd==='deleteNote')$('noteText')?.focus()
       }
     }
+    else if(cmd==='boxOpen'&&this.panelId==='inspect')this.show('journal',{group:'Finds',letterbox:'intro'})
+    else if(['boxWalk','boxScout','boxLead','letterbox'].includes(cmd)&&this.panelId==='journal'&&this.group==='Finds')
+      trailMenu(this,panel,cmd,k)
     else if(cmd==='journalMap'){
       const p=journalPoint(g,k)
       if(p){g.marker=p;g.route=g.directions=null;this.show('map')}
@@ -1420,6 +1612,10 @@ class App{
     }
     else if(cmd==='group'||cmd==='training'&&this.panelId==='journal'){
       const next=cmd==='training'?'Skills':k
+      if(this.panelId==='craft')this.craftChoice=null
+      if(this.panelId==='journal'&&this.data?.postView)this.data={...this.data,postView:null,postPlan:null}
+      if(this.panelId==='journal'&&this.data?.shift)this.data={...this.data,shift:null}
+      if(this.panelId==='journal'&&this.data?.campView)this.data={...this.data,campView:null,campItem:null,groundKit:null,groundPlan:null}
       if(next!==(this.group||'Condition'))this.treated=this.circuitResult=null
       this.group=next;this.selected=null;panel(this)
       if(this.panelId==='journal')$('panel').querySelector('.journalPage').scrollTop=0
@@ -1428,38 +1624,53 @@ class App{
         $('training').scrollIntoView({block:'start',behavior:'instant'})
       }
     }
-    else if(cmd==='select'){this.selected=k;panel(this)}
+    else if(cmd==='select'){
+      if(this.panelId==='craft'&&this.selected!==k)this.craftChoice=null
+      this.selected=k;panel(this)
+    }
+    else if(this.panelId==='craft'&&(cmd==='recipeSize'||cmd==='recipeView')){
+      if(editRecipe(this,cmd,k)){
+        panel(this)
+        if(cmd==='recipeSize'&&!$('panel').querySelector('[data-do="recipeSize:'+k+'"]:enabled')){
+          const fallback=this.craftChoice.count===1?'more':'less'
+          $('panel').querySelector('[data-do="recipeSize:'+fallback+'"]')?.focus({preventScroll:true})
+        }
+      }
+    }
     else if(this.panelId==='craft'&&(this.group==='Cooking'&&cmd==='mealFilter'||this.group==='Sewing'&&cmd==='sewingFilter')){
+      this.craftChoice=null
       this[cmd]=k;this.selected=null;panel(this)
       $('panel').querySelector('.recipes .list').scrollTop=0
       $('panel').querySelector('.mealFilters [aria-pressed="true"]').focus({preventScroll:true})
     }
     else if(this.panelId==='craft'&&cmd==='recipe'){
-      if(!followRecipe(this,k,$('panel').querySelector('.recipes .list').scrollTop))return
+      if(!followRecipe(this,k,$('panel').querySelector('.recipes .list').scrollTop,amount,$('panel').querySelector('.recipeDetails')?.scrollTop))return
       panel(this)
       revealRecipe($('panel'))
     }
     else if(this.panelId==='craft'&&cmd==='recipeBack'){
+      const detailTop=this.recipeHistory?.at(-1)?.detailTop
       const top=previousRecipe(this)
       if(top===undefined)return
       panel(this)
-      revealRecipe($('panel'),top)
+      revealRecipe($('panel'),top,detailTop)
     }
     else if(cmd==='reclaim'||cmd==='reclaimChoice'){
       if(cmd==='reclaim'&&confirmReclaim(g,k))this.save()
       this.reclaimChoice=cmd==='reclaimChoice'?k:null
-      this.selected=k.split('~',1)[0]
-      panel(this)
-      if(cmd==='reclaimChoice')$('panel').querySelector('[data-do^="reclaimChoice:"]')?.focus()
-      else revealRecipe($('panel'))
+      if(cmd==='reclaimChoice'){
+        this.selected=k.split('~',1)[0]
+        panel(this)
+        $('panel').querySelector('[data-do^="reclaimChoice:"]')?.focus()
+      }else refreshRecipe(this,k.split('~',1)[0],$('panel'),panel)
     }
     else if(cmd==='make'||cmd==='batch'){
-      const r=recipeFor(k,g)
-      if(r&&g.craft(k,cmd==='batch'?maxBatch(g,r):1))this.save()
-      this.selected=k;panel(this)
-      revealRecipe($('panel'))
+      if(confirmRecipe(g,cmd,k))this.save()
+      else if(g.messages.at(-1)===prior)g.message('Supplies changed · check the recipe again')
+      refreshRecipe(this,k.split('~',1)[0],$('panel'),panel)
     }
     else if(cmd==='use'||cmd==='drop'){
+      if(this.panelId==='departures')delete this.data.risk
       const result=cmd==='use'?g.use(k):g.drop(k)
       if(g.dead)return
       if(result&&g.structures.at(-1)?.type===k)this.resume()
@@ -1485,22 +1696,25 @@ class App{
       if(salvageWheel(g,this.data.id)){this.save();panel(this)}
     }else if(cmd==='service'){
       if(this.data?.vehicle&&g.serviceVehicle(k,this.data)){this.save();panel(this)}
-    }else if(cmd==='take'||cmd==='stow'||cmd==='all'||cmd==='dress'&&this.panelId==='loot'){
-      const c=this.data
+    }else if(moving){
+      const c=live
       if(cmd==='all')takeContainer(g,c,k)
       else if(cmd==='dress')putOnSet(g,c,k)
-      else if(!moveAmount(g,c,k,amount??1,cmd==='stow'))g.sound('deny')
+      else if(!moveAmount(g,c,k,amount??1,cmd==='stow')&&!g.coopWorld?.pending?.size)g.sound('deny')
       if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}
       else panel(this)
-    }else if(cmd==='keyboard'&&this.panelId==='settings'){
+    }else if((cmd==='keyboard'||cmd==='practiceKeys')&&this.panelId==='settings'){
       const restore=rememberSettings($('panel'),cmd)
+      const practice=rememberPractice($('panel'))
       editKeys($('panel'),this.settings,keyboard=>{
         this.settings.keyboard=keyboard
         return write(optionKey,this.settings)
       },()=>{
+        if(this.panelId!=='settings')return
         panel(this)
+        practice.restore()
         restore()
-      })
+      },cmd==='practiceKeys'?practice.action:null)
     }else if(cmd==='applyDefaults'&&this.panelId==='defaults'){
       bindings.load()
       Object.assign(this.settings,defaults,{keyboard:bindings.save()})
@@ -1527,6 +1741,7 @@ class App{
     }else if(cmd==='photo'&&k==='sky'&&g.mode==='explore'){
       this.show('photo');this.photo.sky.show(true)
     }else if(cmd==='use-sky'&&this.photo?.sky.apply()){
+      if(this.data?.returnAlbum)this.data.returnAlbum=null
       this.parentPanel=null;this.close();this.save()
     }else if(cmd==='travel')await this.travel(this.atlas.destination())
     else if(cmd==='reviewTravel'&&this.panelId==='travelFailed'){
@@ -1542,17 +1757,18 @@ class App{
       }else{this.resume();g.message('Move closer to the lift or clear its landing.')}
     }
     else if(cmd==='trip'&&this.panelId==='departures'){
+      delete this.data.risk
       this.data.leaveCrew=false
       this.data.selected=this.data.trips?.[+k]
       panel(this)
     }else if(cmd==='ride'&&this.panelId==='departures'){
-      if(!this.data.selected||canTravel(g,this.data.selected))return
+      if(!this.data.selected||this.online?.replica?.crewWait||canTravel(g,this.data.selected))return
       this.save()
       if(!this.online?.dedicated&&startTrainTrip(g,this.data.id,this.data.selected))this.resume()
       else await this.board()
     }else if(cmd==='board')await this.board()
     else if(cmd==='inspect'){
-      const p=this.panelId==='map'?(g.marker||g.p).slice():inspectionPoint(g)
+      const p=this.panelId==='map'?(this.map.preview?.p||g.marker||g.p).slice():inspectionPoint(g)
       const shop=this.panelId==='map'&&this.map.source?.shop
       const request={p,shop:shop&&dist(shop.p,p)<.01?shop:undefined}
       this.show('inspect',request)
@@ -1564,21 +1780,31 @@ class App{
       }
     }else if(cmd==='showPlace')this.show('atlas',{p:this.data.p})
     else if(cmd==='markEntrance'&&this.panelId==='inspect'){
-      const arrival=this.data?.features?.[k]?.arrival
-      if(arrival){g.marker=arrival.p.slice();g.route=null;this.show('map')}
+      const feature=this.data?.features?.[k],arrival=feature?.arrival
+      if(arrival){
+        const name=[feature.name,arrival.label].filter(Boolean).join(' · ')
+        const changed=markSurvey(g,arrival.p,name)
+        this.show('map',changed?{fieldMark:true}:undefined)
+      }
     }
-    else if(cmd==='markPlace'){g.marker=this.data.p;g.route=null;this.show('map')}
+    else if(cmd==='markPlace'&&this.panelId==='inspect'){
+      const p=this.data.p,view=this.map?.preview
+      const name=view&&dist(view.p,p)<.01?view.name:this.data.shop?.name||this.data.features?.[0]?.name
+      const changed=markSurvey(g,p,name)
+      this.show('map',changed?{fieldMark:true}:undefined)
+    }
     else if(cmd==='locateAtlas')this.atlas.send('focus',{x:g.p[0],y:g.p[1]})
     else if(cmd==='pinAtlas'){
       const q=this.atlas.current()
       if(!g||!q||q.pending||q.seed!==g.seed)return
-      atlasRoute(g,q);this.resume()
+      atlasRoute(g,q);rememberTrip(g);this.resume()
     }else if(cmd==='clearPin')this.map.clearPin()
     else if(cmd==='copyView'&&g)this.show('shareView',{link:flightURL(g,location.href)})
     else if(cmd==='copyLink'&&this.panelId==='shareView'){
       await copyText($('viewLink'),$('linkStatus'),'View copied. Paste it into New game to visit.')
     }
     else if(cmd==='findFuel'&&this.panelId==='map')await this.map.findFuel()
+    else if(cmd==='findRepairs'&&this.panelId==='map')await this.map.findRepairs()
     else if(cmd==='findBoat'&&this.panelId==='map')this.map.findBoat()
     else if(cmd==='boatPage'&&this.panelId==='map')this.show('journal',{group:'Boats'})
     else if((cmd==='findAirport'||cmd==='findTerminal')&&this.panelId==='map')await this.map.findAirport(cmd==='findTerminal')
@@ -1611,7 +1837,7 @@ class App{
       clearTimeout(this.menuNotice)
       // The injury row already shows this receipt. Keep its live announcement
       // without laying a second copy over the journal tabs.
-      const treated=last.group==='treatment'
+      const treated=last.group==='treatment'||last.group==='relief'&&this.panelId==='journal'&&this.group==='Posts'
       update('messages',(treated?'<span class="srOnly">':'<span>')+esc(last.text)+'</span>')
       // The panel clock runs while simulation time is frozen. Don't
       // replay a delivered quest receipt when the player resumes.
@@ -1664,6 +1890,7 @@ class App{
     canvas.addEventListener('webglcontextrestored',()=>this.restoreGraphics())
     // A direct link, keyboard-only navigation and the first settings
     // change are all valid first gestures. Never start sound on page load.
+    bindBankHold(this,$('hud'))
     document.addEventListener('pointerdown',()=>this.audio.unlock(),{capture:true,passive:true})
     this.clock.bind(this,document,window)
     document.addEventListener('change',e=>{
@@ -1674,6 +1901,11 @@ class App{
       }
       if(this.panelId==='journal'&&e.target.id.startsWith('closet')){
         closetInput(this.game,e.target.id)
+        return
+      }
+      if(this.panelId==='new'&&e.target.id==='hordeProfile'&&knownProfile(e.target.value)){
+        this.hordeProfile=e.target.value
+        $('paceHint').textContent=profiles[this.hordeProfile].hint
         return
       }
       if(this.panelId==='new'&&e.target.dataset?.rule){
@@ -1695,6 +1927,18 @@ class App{
         return
       }
       const picker=e.target.id
+      if(this.panelId==='journal'&&picker==='campPicker'){
+        this.cmd('campPick:'+e.target.value).catch(err=>this.error(err))
+        return
+      }
+      if(this.panelId==='journal'&&picker==='journalSection'){
+        this.cmd('group:'+e.target.value).then(()=>$(picker)?.focus({preventScroll:true})).catch(err=>this.error(err))
+        return
+      }
+      if(this.panelId==='journal'&&this.group==='Infected'&&(picker==='occupationSection'||picker==='occupationSubject')){
+        this.cmd('select:'+e.target.value).then(()=>$(picker)?.focus({preventScroll:true})).catch(err=>this.error(err))
+        return
+      }
       if(this.panelId==='postcards'&&['buildingGroup','districtGroup','surveyFamily','tripShelf'].includes(picker)){
         const cmd=picker==='tripShelf'?'shelf':picker
         this.cmd(cmd+':'+e.target.value).then(()=>$(picker)?.focus({preventScroll:true})).catch(err=>this.error(err))
@@ -1710,7 +1954,13 @@ class App{
       if(!b)return
       e.preventDefault()
       if(afterCancel(b.dataset.do,e)||b.getAttribute('aria-disabled')==='true'||repeatedChoice(b.dataset.do,e))return
-      this.cmd(b.dataset.do).catch(err=>this.error(err))
+      if((this.panelId==='loot'||this.panelId==='craft')&&b!==document.activeElement)b.focus({preventScroll:true})
+      // Some touch browsers leave focus on the previous list or canvas.
+      // A return from this detour should land on the button that opened it.
+      if(this.panelId==='map'&&b!==document.activeElement&&
+        ['inspect','markField','motorsPage','shops','boatPage','copyView','atlas'].includes(b.dataset.do))
+        b.focus({preventScroll:true})
+      this.cmd(b.dataset.do+(b.dataset.craftQuote||''),b.dataset.recipeCount?Number(b.dataset.recipeCount):undefined).catch(err=>this.error(err))
     })
     document.addEventListener('input',e=>{
       const el=e.target,k=el.dataset.option
@@ -1720,7 +1970,7 @@ class App{
       }
       if(el.id==='recipeSearch'&&this.panelId==='craft'&&!e.isComposing){
         const pos=el.selectionStart
-        this.recipeSearch=el.value;this.selected=null;panel(this)
+        this.recipeSearch=el.value;this.selected=null;this.craftChoice=null;panel(this)
         const input=$('recipeSearch')
         input.focus({preventScroll:true});input.setSelectionRange(pos,pos)
         $('panel').querySelector('.recipes .list').scrollTop=0
@@ -1777,8 +2027,9 @@ class App{
     for(const type of ['gamepadconnected','gamepaddisconnected'])
       addEventListener(type,e=>this.wheel.deviceChanged(e.gamepad?.index))
     document.addEventListener('pointerlockerror',()=>{
+      if(this.pointer.locked)return
       this.pointer.cancel()
-      if(this.playing&&this.settings.hints&&!this.pointer.locked&&!this.pointer.returning)
+      if(this.playing&&this.settings.hints&&!this.pointer.returning)
         this.game.message('Mouse capture unavailable. Drag on the scene to look around.',5)
     })
     document.addEventListener('pointerlockchange',()=>{
@@ -1795,6 +2046,7 @@ class App{
       if(!released&&!document.pointerLockElement&&this.playing&&performance.now()-this.pointer.requestedAt>380&&!this.game.benchmark)this.show('pause')
     })
     addEventListener('keydown',raw=>{
+      if(this.shortcuts.down(raw))return
       if(raw.defaultPrevented||raw.ctrlKey||raw.metaKey||raw.altKey||raw.isComposing)return
       if(launchRepeat(raw,this.panelId)){raw.preventDefault();return}
       if(!raw.repeat)this.audio.unlock()
@@ -1811,12 +2063,17 @@ class App{
         action=bindings.resolve(playContext(g),raw)
         if(raw.code==='Tab')raw.preventDefault()
       }else{
-        if(cyclePanel($('panel'),raw))return
+        if(quickPackTab(this,raw)||cyclePanel(this.photo?$('photo'):$('panel'),raw))return
         action=menuActionFor(menuContext(this,raw.target),raw)
         const host=this.photo?$('photo'):this.panelId==='atlas'?$('atlas'):this.panelId?$('panel'):$('home')
         if(navigateMenu(host,action,raw))return
       }
-      if(!action||this.graphicsLost&&this.playing&&action.id!=='back')return
+      if(!action||action.id==='shiftList')return
+      press(raw,action)
+    })
+    const press=(raw,action)=>{
+      const g=this.game
+      if(this.graphicsLost&&this.playing&&action.id!=='back')return
       const e=commandEvent(raw,action),key=e.code
       if(action.id!=='confirm')e.preventDefault()
       if(e.repeat&&!this.playing&&!this.photo)return
@@ -1842,10 +2099,11 @@ class App{
         }
         if(key==='Escape'&&this.panelId){
           e.preventDefault()
-          if(!e.repeat&&!this.photo?.sky.dismiss())this.close()
+          if(!e.repeat&&!this.photo?.dismiss())this.close()
           return
         }
         if(this.photo){
+          if(key==='KeyH'&&e.repeat)return
           if(key==='KeyK'&&!e.repeat)this.close()
           else if(key==='KeyH'||!e.target.matches('input,select'))this.photo.key(key)
           return
@@ -1883,6 +2141,7 @@ class App{
         if(key==='Enter'&&e.target.id==='noteText'&&!e.repeat){this.cmd('writeNote');return}
         if(e.target.matches('input,select,textarea'))return
         if(this.panelId==='pack'&&!e.repeat){
+          if(raw.shortcut&&e.target.id==='packActor'&&turnPackModel(e.target,key))return
           if(key==='KeyF')$('panel').querySelector('[data-inv="all"]')?.click()
           if(key==='KeyB'||key==='KeyJ'){this.show(key==='KeyB'?'craft':'journal');return}
           const index=actionKeys.indexOf(key)
@@ -1897,18 +2156,20 @@ class App{
           else this.close()
           return
         }
-        if(key==='KeyF'&&this.panelId==='loot'){this.cmd('all');return}
+        if(key==='KeyF'&&this.panelId==='loot'){if(!e.repeat)this.cmd('all');return}
         if(this.panelId&&({KeyI:'pack',KeyM:'map',KeyN:'atlas',KeyL:'inspect',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
         return
       }
       this.benchmark?.flag('Player input')
+      if(!e.repeat&&viewerKey(this,action))return
       if(e.repeat||!this.keys.press(raw.code,key))return
       if(this.pointer.returning&&['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key))
         this.pointer.retryLook()
       if(g.placement){
         if(key==='Escape'||key==='Tab'){
-          e.preventDefault();delete g.placement;this.keys.clear()
-          g.message('Placement cancelled · kept in pack',2)
+          e.preventDefault();cancelCamp(g);this.keys.clear()
+        }else if(key==='KeyJ'){
+          this.checkCampSite()
         }else if(key==='KeyR'){
           g.placement.turn=(g.placement.turn+(e.shiftKey?23:1))%24
           refreshCamp(g)
@@ -1945,13 +2206,12 @@ class App{
         }
       }
       if(key==='Escape'&&cancelChoice(g))return
-      this.input.effort.press(g,key,this.settings,raw.shiftKey&&bindings.map.get(action.id).includes('Shift+'+raw.code))
+      if(action.id==='jump'&&!$('hud').hidden&&sightBank(this))return
+      this.input.effort.press(g,key,this.settings,raw.shortcut||raw.shiftKey&&bindings.map.get(action.id).includes('Shift+'+raw.code))
       if(!g.driving&&!g.flight&&!g.pilot&&!g.helm&&!g.board){
         if(key==='Backquote'){
           e.preventDefault()
-          const k=dodgeDirection(this.keys)
-          this.online?.command({cmd:'evade',k})
-          if(!g.evade(k))g.message(g.stamina<18?'Recover stamina to dodge':'Cannot dodge now',1.2)
+          requestDodge(this,raw)
           return
         }
         if(key==='Backslash'&&!g.equip.gun){this.input.shove=true;return}
@@ -1971,10 +2231,17 @@ class App{
         return
       }
       if(action.id.startsWith('slot'))return this.useBarSlot(action)
+      if(action.id==='pace'){togglePace(g,this.settings);return}
       if(g.helm&&key==='KeyV'&&e.shiftKey){
         this.show('journal',{group:'Boats'})
         return
       }
+      if(action.id.startsWith('mount')){
+        mountKey(g,this.input,action.id)
+        return
+      }
+      if(g.gunner?.sight&&(key==='KeyV'&&!e.shiftKey||key==='KeyR'&&g.pilot))
+        mountKey(g,this.input,'mountSight')
       const offer=key==='KeyE'?choiceIntent(g):undefined
       if(this.online?.dedicated)this.online.command(keyAction(key,e.shiftKey,offer))
       if(g.helm&&!['Escape','KeyM','KeyN','KeyK','KeyH','KeyP','Slash','Semicolon','Quote'].includes(key)){
@@ -2021,7 +2288,11 @@ class App{
         if(['KeyV','KeyT','KeyX','BracketLeft','BracketRight'].includes(key))return
       }
       if(key==='KeyE'){
+        const driving=g.driving
         g.interact(e.shiftKey,offer)
+        // The handbrake and jump share Space. E can arrive between
+        // the last braking tick and key-up, before controls sample it.
+        if(driving&&!g.driving)this.input.jump=false
         if(g.pilot||g.helm){this.input=input();this.lookAt=-Infinity}
       }
       if(key==='KeyK'&&!g.benchmark){
@@ -2080,16 +2351,25 @@ class App{
       if(key==='KeyP'){this.settings.fps=!this.settings.fps;write(optionKey,this.settings)}
       if(key==='Space')this.input.jump=true
       const id=({Tab:'pack',KeyI:'pack',KeyB:'craft',KeyM:'map',KeyN:'atlas',KeyJ:'journal'})[key]
-      if(id)this.show(id)
+      if(id){
+        const quick=key==='Tab'&&raw.code==='Tab'&&!raw.shiftKey&&this.pointer.canLook(canvas)
+        this.show(id,quick?{quickPack:true}:id==='journal'?campAtHand(g)??gatherAtHand(g):undefined)
+      }
       if(id==='map')$('fieldmap')?.focus()
-    })
-    addEventListener('keyup',e=>{
+    }
+    const release=e=>{
       const code=this.keys.release(e.code)
       if(code&&this.playing)this.input.effort.release(this.game,code,this.settings)
-      if(code==='KeyY'&&this.playing&&!this.game.pilot&&!this.game.helm)liftFocus(this.game,'key',e.timeStamp)
-    })
+      if(code==='KeyY'&&this.playing&&!this.game.driving&&!this.game.pilot&&!this.game.helm)liftFocus(this.game,'key',e.timeStamp)
+    }
+    this.shortcuts=new ShortcutList(this,$('shortcutList'),press,release)
+    addEventListener('keyup',e=>{this.shortcuts.up(e);release(e)})
+    addEventListener('pointerdown',()=>{this.shortcuts.pending=null},true)
+    addEventListener('blur',()=>this.shortcuts.close(false))
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.shortcuts.close(false)})
     canvas.oncontextmenu=e=>e.preventDefault()
     canvas.addEventListener('wheel',e=>{
+      if(this.shortcuts.active){e.preventDefault();return}
       if(this.graphicsLost)return
       if(this.playing)this.benchmark?.flag('Player input')
       if(this.playing&&this.game?.glasses&&!e.ctrlKey){
@@ -2113,6 +2393,7 @@ class App{
         e.preventDefault();changeFlightSpeed(this.game,e.deltaY)
       }
     },{passive:false})
+    bindViewerDrag(canvas,this)
     bindHudTaps(canvas,{map:$('minimap'),journal:$('objective'),hotbar:$('hotbar')},id=>{
       const g=this.game
       if(!this.playing||this.loading||this.graphicsLost||!g||g.dead)return
@@ -2122,9 +2403,11 @@ class App{
       this.show(id,id==='journal'?{group:g.objective().journal}:undefined)
     })
     canvas.onmousedown=e=>{
+      if(this.shortcuts.active){this.shortcuts.close();e.preventDefault();return}
       if(this.graphicsLost)return
       if(this.playing)this.benchmark?.flag('Player input')
       if(!this.playing)return
+      if(lowerViewer(this.game))return
       this.audio.unlock()
       const locked=this.pointer.locked
       if(!locked){this.lock();this.dragging=true;this.dragDistance=0}
@@ -2133,7 +2416,11 @@ class App{
           if(locked)this.place()
           else this.input.placeTap=true
         }
-        if(e.button===2)delete this.game.placement
+        if(e.button===2)cancelCamp(this.game)
+        return
+      }
+      if(mountButton(this.game,this.input,e.button)){
+        e.preventDefault()
         return
       }
       if(this.game.pilot){
@@ -2176,8 +2463,9 @@ class App{
       if(!e.relatedTarget&&!this.pointer.locked)reconcileMouse(this)
     })
     addEventListener('mousemove',e=>{
-      if(this.graphicsLost||!this.playing)return
-      const look=this.pointer.canLook(e.target)
+      if(this.graphicsLost||!this.playing||this.shortcuts.active)return
+      const optics=this.game.gunner?.sight
+      const look=this.pointer.canLook(e.target)||optics&&e.target===canvas&&document.activeElement===canvas&&this.pointer.foreground
       if(!this.dragging&&!look)return
       reconcileMouse(this,e.buttons)
       if(!this.dragging&&!look)return
@@ -2185,10 +2473,12 @@ class App{
       takeCamera(this.benchmark,e.movementX,e.movementY)
       if(this.settings.fps||this.benchmark||this.online?.dedicated)this.input.mouseAt=e.timeStamp
       if(this.dragging)this.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
-      const g=this.game,k=.0024*this.settings.sensitivity*(g.glasses?1/g.glasses:g.firstPerson?Math.min(.49,1/(gunSight(g)?.magnification||1)):g.focus?.59:1)
-      if(g.pilot&&this.input.yoke.move(g.pilot,e.movementX,e.movementY,this.keys.has('KeyW'),this.settings))return
+      const g=this.game,k=.0024*this.settings.sensitivity*(optics?(g.gunner.zoom?.285:.59):g.glasses?1/g.glasses:g.firstPerson?Math.min(.49,1/(gunSight(g)?.magnification||1)):g.focus?.59:1)
+      if(lookViewer(g,e.movementX*k*.4,e.movementY*k*.4))return
+      if(optics&&(e.movementX||e.movementY))freeMount(g)
+      if(!optics&&g.pilot&&this.input.yoke.move(g.pilot,e.movementX,e.movementY,this.keys.has('KeyW'),this.settings))return
       g.camYaw+=e.movementX*k
-      g.pitch=clamp(g.pitch+e.movementY*k,g.flight?-1.566:-1.03,g.flight?1.566:1.25);this.lookAt=performance.now()
+      g.pitch=clamp(g.pitch+e.movementY*k,g.flight?-1.566:-1.03,g.flight||optics?1.566:1.25);this.lookAt=performance.now()
     })
   }
   controls(dt){
@@ -2232,9 +2522,11 @@ class App{
     }else g.rearView=false
     i.hit=!g.placement&&!!(i.tap||i.primary||i.shove||down('KeyT'))
     i.effort.apply(g,i,this.settings,down)
+    paceInput(g,i,dt,this.settings)
     const x=Number(down('ArrowRight'))-Number(down('ArrowLeft'))||pad?.yaw||0
     const y=Number(down('ArrowDown'))-Number(down('ArrowUp'))||pad?.pitch||0
     if(x||y){
+      freeMount(g)
       takeCamera(this.benchmark,x,y)
       this.lookAt=performance.now()
     }
@@ -2243,9 +2535,12 @@ class App{
       const steering=this.settings.flightMouse&&i.yoke.active(g.pilot,i.w)
       i.looking=!!(i.yoke.look||x||y||(!steering&&i.looking))
     }
-    const turnRate=g.glasses?1/g.glasses:g.firstPerson?Math.min(.56,1/(gunSight(g)?.magnification||1)):g.equip.gun&&g.focus?.72:1
+    readMount(g,i,down)
+    const turnRate=i.mountSight?(g.gunner.zoom?.28:.57):g.glasses?1/g.glasses:g.firstPerson?Math.min(.56,1/(gunSight(g)?.magnification||1)):g.equip.gun&&g.focus?.72:1
+    if(lookViewer(g,x*dt*.65,y*dt*.52))return
     g.camYaw+=x*dt*2.11*turnRate
-    g.pitch=clamp(g.pitch+y*dt*1.39*turnRate,g.flight?-1.566:-1.08,g.flight?1.566:1.27)
+    g.pitch=clamp(g.pitch+y*dt*1.39*turnRate,g.flight?-1.566:-1.08,g.flight||i.mountSight?1.566:1.27)
+    steerBank(this,dt)
   }
   test(t){
     const b=this.benchmark,g=this.game
@@ -2268,10 +2563,15 @@ class App{
     try{
       const dt=this.clock.frame(t)
       const tapes=this.panelId==='journal'&&this.group==='Tapes'
-      if(this.online)this.roomFrame(t,dt)
-      this.audio.update(this.game,this.playing,this.playing||tapes||this.panelId==='pack'||this.panelId==='loot')
+      if(this.online){
+        this.roomFrame(t,dt)
+        if(campChanged(this,t))panel(this)
+      }
+      this.shortcuts.check()
+      const running=this.playing&&!this.shortcuts.active
+      this.audio.update(this.game,running,running||tapes||this.panelId==='pack'||this.panelId==='loot')
       if(tapes)turnDeck(this,panel)
-      if(this.playing&&dt>0){
+      if(running&&dt>0){
         const g=this.game,view=this.view
         this.frame++
         if(!this.settings.fps)this.trace=null
@@ -2303,7 +2603,8 @@ class App{
           this.frameTimes.submitted(mouse,drawn)
           this.input.mouseAt=0
         }
-        drawFlightStick($('flightStick'),g.pilot,this.input,this.settings)
+        if(g.gunner||!$('mountHud').hidden)drawGunner($('mountHud'),g,view)
+        drawFlightStick($('flightStick'),g.gunner?.sight?null:g.pilot,this.input,this.settings)
         if(this.playing)showCaptions(this.audio.captions,update)
         if(t-this.prev>42&&this.playing){
           this.prev=t

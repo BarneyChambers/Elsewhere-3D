@@ -4,6 +4,7 @@ import {souvenirs,souvenirAt} from '../souvenirs.js'
 import {venues} from '../venues/sites.js'
 import {tableItems} from './drop-table.js'
 import {roadFinder} from './road-guide.js'
+import {orders,amountText} from '../forecourt/orders.js'
 import {vehicleStock} from './transport.js'
 import {cargoFor} from '../delivery.js'
 import {mementos,homeDeliveries,travel,extrasFor,possibleExtras,privateStorage,uniformCase,extraLuggage} from './extras.js'
@@ -13,6 +14,7 @@ import {counters,specialistCounters} from './merchants.js'
 import {possibleRegion,locality,regionalTables,cuisines,cuisineNames} from './regional-food.js'
 import {displays} from './displays.js'
 import {gatheringFor,harvests} from './gathering.js'
+import {wildPicks} from '../wild-signs.js'
 import {dist2} from '../geo.js'
 import {newGrowth} from '../fieldwork.js'
 import {items,preparations} from '../items.js'
@@ -30,6 +32,7 @@ import {specialties,specialtyFor} from './specialties.js'
 import {ranges,acceptsClothes} from './workwear.js'
 import {homeSafe,safePistols} from './home-safe.js'
 import {equipmentHint,surfaceEquipment,nearbySources} from './locations.js'
+import {militaryCases,militaryLine} from './military.js'
 
 export const workplaces={
   kitchen:'Restaurant kitchens, bakeries and butchers',service:'Pubs and bars',takeaway:'Takeaways and ice cream counters',
@@ -101,6 +104,8 @@ export function sourceIndex(){
     }
   }
   for(const [key,ids] of Object.entries(harvestItems))add(ids,'Gather',harvests[key].name)
+  for(const {name,goods,where} of Object.values(wildPicks))
+    add(Object.keys(goods),'Gather',name+' '+where+' · Journal → Trades')
   for(const [key,ids] of Object.entries(uniforms))add(ids,'Clean clothing',workplaces[key])
   for(const {id,title} of venues){
     const piece=souvenirs[id]
@@ -132,6 +137,8 @@ export function sourceIndex(){
   }
   for(const [key,ids] of Object.entries(fittings))add(ids,'Look in',fittingNames[key])
   for(const [key,ids] of Object.entries(trades))add(ids,'Shops and services',tradeNames[key])
+  for(const {cost,take} of Object.values(orders))
+    add(Object.keys(take),'Parts exchange','Map → Find a stocked parts exchange · 1 repair + '+amountText(cost))
   for(const [key,ids] of Object.entries(pools))if(!oldWild.has(key))add(ids,'Look in',poolNames[key])
   for(const [key,ids] of Object.entries(wild))if(!oldWild.has(key))add(ids,'Look in',poolNames[key])
   for(const [key,ids] of Object.entries(yardItems))add(ids,'Household yards',yardFinds[key].name)
@@ -169,11 +176,16 @@ export function sourceIndex(){
   }
   add(['vaultRation'],'Sealed stores','Reserve relic cases at 32 m or deeper')
   add(['vaultSerum'],'Sealed stores','Bottom-level reserve relic cases at 40 m')
+  for(const {name,ids} of Object.values(militaryCases)){
+    add(ids.filter(id=>!equipmentHint(id)),'Sealed stores',name+' on the surface')
+  }
   add(['clay','gravel','sand','rush'],'Gather','Stand on open ground and gather through Journal → Trades')
   add(['waterjar'],'Make','Fill a stoneware jar with two bottles in Journal → Trades')
   add(['water'],'Gather','Fill an empty bottle at a clean tap')
   add(['dirty'],'Gather','Fill an empty bottle from open water')
   add(['freshfish'],'Gather','Fish with a line and worms')
+  add(['coldFire'],'Pack','Pack an extinguished campfire. Add timber after placing the ring.')
+  add(['roadTin'],'Roadside','Stand beside a parked petrol vehicle. Open its storage and use 1 scrap to draw 1 L. Leave at least 0.5 L behind.')
   add(['spoiled'],'Salvage','Let perishable provisions spoil')
   add(['orange'],'Unpack','Open a citrus crate')
   for(const [role,{id}] of Object.entries(rewards))add([id],'Rare encounter',outfits[role].role)
@@ -205,6 +217,7 @@ export function surfaceGoods(f,regrown=false){
   if(f.pickup)return [f.pickup]
   if(homeSafe(f))return [...new Set(safePistols),'ammo']
   if(privateStorage(f))return
+  if(f.military)return militaryLine(f)?.ids
   const clothes=f.workwear&&acceptsClothes(f)?uniforms[f.workwear]:null
   if(clothes&&uniformCase(f))
     return extraLuggage(f)?clothes.concat(storageDraw):clothes

@@ -132,11 +132,30 @@ export function guardRails(tile,f,u,v,q,s,e,len,k){
   }
 }
 
+// Contact strip down the middle of the drawn cap. Join straight runs
+// within 3 mm, keeping the lowered ends, bends and crossing gaps. These
+// strips only support falling actors. They never enter the movement grid.
+function kerbCap(tile,a,b,na,nb,y,h){
+  const runs=tile.kerbRuns,k=runs.length-6
+  const x=a[0]-tile.origin[0]+na[0]*.099,z=a[1]-tile.origin[1]+na[1]*.099
+  const u=b[0]-tile.origin[0]+nb[0]*.099,v=b[1]-tile.origin[1]+nb[1]*.099
+  if(k>=0&&(x-runs[k+3])**2+(z-runs[k+4])**2<.0004&&Math.abs(y-runs[k+5])<.005){
+    const dx=u-runs[k],dz=v-runs[k+1],l=dx*dx+dz*dz
+    const ax=x-runs[k],az=z-runs[k+1],t=(ax*dx+az*dz)/l
+    if(t>0&&t<1&&(ax*dz-az*dx)**2<.000009*l&&Math.abs(runs[k+2]+t*(h-runs[k+2])-y)<.003){
+      runs[k+3]=u;runs[k+4]=v;runs[k+5]=h
+      return
+    }
+  }
+  runs.push(x,z,y,u,v,h)
+}
+
 // Straight blocks and curved returns share their end heights. Adjacent arc
 // sections share the normal at each vertex, keeping their top faces joined.
 function kerbBlock(tile,a,b,na,nb,ha,hb,tint,caps,gradeA=a,gradeB=b,profile){
   const y=tile.h(gradeA),z=tile.h(gradeB),n=tile.near
   if(Math.abs(z-y)>.404)return
+  if(tile.kerbRuns)kerbCap(tile,a,b,na,nb,y+ha,z+hb)
   const span=Math.sqrt(dist2(a,b))
   const left=(d,h)=>at(add(a,na,d),y+h),right=(d,h)=>at(add(b,nb,d),z+h)
   function strip(d,h,k,l,c,skin=T.slab){

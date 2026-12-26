@@ -68,7 +68,8 @@ test('only a first-hand sighting warns neighbours and the report expires',()=>{
   g.horde.organize()
   g.horde.sense(scout,14,g)
   assert(scout.see&&neighbour.alert>0)
-  assert.deepEqual(neighbour.memory,g.p)
+  assert.deepEqual(neighbour.memory,scout.p)
+  assert.notDeepEqual(neighbour.memory,g.p)
   assert(!far.alert)
   g.p=[0,43]
   advance(g,4.7)

@@ -36,8 +36,17 @@ export function nightRunner(z){
   return z.pursuit>=RUN_SPEED*.84
 }
 
+// Count ground covered in a fast run. A blocked doorway or a long
+// investigation cannot spend the burst. Breaking away and slowing to
+// a walk gives the runner time to recover before the next encounter.
+const fullSprint=80
+export const nightSprintDistance=140
 export function pursuitLimit(z,night){
-  return night&&nightRunner(z)?RUN_SPEED*1.08+(z.pursuit-RUN_SPEED*.84)*2/3:z.pursuit
+  if(!night||!nightRunner(z)||z.runMetres>=nightSprintDistance)return z.pursuit
+  const peak=RUN_SPEED*1.08+(z.pursuit-RUN_SPEED*.84)*2/3
+  if(!z.runMetres||z.runMetres<=fullSprint)return peak
+  const t=(z.runMetres-fullSprint)/(nightSprintDistance-fullSprint)
+  return peak+(z.pursuit-peak)*t*t*(3-2*t)
 }
 
 // Rest and supply planning inspect the same broken panes, including a

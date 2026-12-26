@@ -42,6 +42,8 @@ export function bindHudTaps(canvas,{hotbar,...panels},activate){
 export function reconcileMouse(app,buttons=0){
   const {game,input}=app
   if(!buttons)app.dragging=false
+  if(input.mountMouse&&!(buttons&1))input.mountMouse=false
+  if(input.heavyButton&&!(buttons&input.heavyButton))input.heavyButton=0
   if(!(buttons&1))input.maybeTap=input.placeTap=input.primary=false
   if(!(buttons&2)){
     input.yoke.look=false
@@ -90,7 +92,7 @@ export class GamePointer{
     this.request()
   }
   request(){
-    if(!this.foreground||this.page.pointerLockElement||!this.canvas.requestPointerLock)return
+    if(this.requested||this.releasing||!this.foreground||this.page.pointerLockElement||!this.canvas.requestPointerLock)return
     const browser=this.page.defaultView?.navigator
     // A browser under test can report both focus and an active gesture.
     // Its synthetic clicks must never capture the desktop pointer.
@@ -132,7 +134,11 @@ export class GamePointer{
       else if(this.returning&&this.canLook(this.canvas))this.request()
       return false
     }
+    // A delayed change event can still report the old canvas while an
+    // unlock is draining. Preserve the return until the real unlock.
+    if(this.releasing)return false
     if(this.requested&&this.foreground){
+      this.pending=null
       this.look=null
       return true
     }

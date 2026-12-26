@@ -7,6 +7,7 @@ import {issued} from './wardrobe/ratings.js'
 // sprint, never to an instantaneous velocity that falls to zero when idle.
 export const RUN_SPEED=5.69
 export const WALK_SPEED=3.03
+export const swimSpeed=immersion=>2.03-.41*immersion
 export const CREEP_SPEED=.72
 export const CROUCH_SPEED=1.22
 export const CROUCH_RUN_SPEED=2.76

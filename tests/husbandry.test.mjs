@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {advance,flat,world} from './fixture.mjs'
 import {makeAnimal,species} from '../src/habitats.js'
-import {careHistory,finishCare,offer} from '../src/livestock.js'
+import {careHistory,farmPrompt,finishCare,offer} from '../src/livestock.js'
 import {herdAction,herdPanel,validFamilies} from '../src/husbandry.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {animalLimit} from '../src/wildlife.js'
@@ -122,6 +122,10 @@ test('feeding young changes the maturity date once, with no adult produce or sta
   next.wildlife.stream(next)
   const adult=next.wildlife.animals[0]
   next.p=[adult.p[0],adult.p[1]+2]
+  // The original harvest has expired by the time this lamb matures.
+  assert.equal(offer(next,adult),null)
+  assert(next.give('greens'))
+  assert.equal(next.bag.spoiled,greens-1)
   finishCare(next,adult)
   assert(next.bag.thread>=thread+2)
   assert.equal(next.livestock.families[0].mature,row.mature-1)
@@ -135,6 +139,8 @@ test('adults can start another generation but cannot pair with a parent',()=>{
   const unrelated=makeAnimal('sheep',[1,-1],0,9)
   g.wildlife.animals=[a,child,unrelated]
   g.p=[child.p[0],child.p[1]+2]
+  assert(g.give('greens',3))
+  assert.equal(g.bag.spoiled,3)
   finishCare(g,child)
   g.p=[0,0]
   finishCare(g,a)
@@ -148,6 +154,28 @@ test('adults can start another generation but cannot pair with a parent',()=>{
   assert.deepEqual(next.parents,[9,row.id])
   assert(next.size===row.size||next.size===unrelated.size)
   assert.deepEqual(restore(g).livestock.families,g.livestock.families)
+})
+
+test('pasture prompts skip expired feed and a change of snack requires a fresh offer',()=>{
+  const {g,a}=field()
+  g.perishable.greens=g.clock+1
+  assert(g.give('apple'))
+  const first=offer(g,a).care
+  assert.equal(first.snack,'greens')
+  g.clock++
+  const before=structuredClone(g.bag),prompts=[]
+  farmPrompt(g,(animal,action,label)=>{if(animal===a)prompts.push(label)})
+  assert.match(prompts[0],/Feed apple/)
+  finishCare(g,a,first)
+  assert.deepEqual(g.bag,before)
+  assert(!g.livestock.ids[a.id])
+  const fresh=offer(g,a).care
+  assert.equal(fresh.snack,'apple')
+  finishCare(g,a,fresh)
+  assert.equal(g.bag.apple,undefined)
+  assert.equal(g.bag.spoiled,before.greens)
+  assert.equal(g.bag.thread,before.thread+2)
+  assert(g.livestock.ids[a.id])
 })
 
 test('a local birth shares the wildlife cap without displacing nearby or tended animals',()=>{

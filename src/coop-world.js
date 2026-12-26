@@ -1,15 +1,18 @@
 import {validExpiry,splitExpiry,spoil} from './food/freshness.js'
+import {phrase} from './message-format.js'
 import {dist2,turn,clamp,hash} from './geo.js'
 import {useDoor,openAmount,slideTime} from './interaction.js'
 import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {connectFridge} from './household.js'
 import {skies} from './climate.js'
+import {heavyInfected} from './infected-identity.js'
 import {visitorSite} from './night-population.js'
+import {roadsideSites} from './road-population.js'
 import {sendLights,readLights} from './coop-lights.js'
 import {autoWear,items,change} from './items.js'
 import {infected,MAX_INFECTED,openReach,exposedSurvivor} from './horde.js'
-import {observeCondition,populateAt,restoreMetro,withInjury} from './population.js'
-import {currentCall,hearCall,signalPursuit} from './pursuit-cues.js'
+import {observeCondition,populateAt,presentAt,restoreMetro,withInjury} from './population.js'
+import {currentCall,hearCall} from './pursuit-cues.js'
 import {outfits} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
 import {confirmedPieces,maxSelection,receiveSet,requestedSet} from './wardrobe/dressing.js'
@@ -18,7 +21,7 @@ import {dyeLots,splitDyes} from './wardrobe/fabric-stack.js'
 import {RaidRelay,validRaidProjection} from './raid-relay.js'
 import {privateSignals,hearVisitor} from './raid-signals.js'
 import {observeThrows} from './raid-throws.js'
-import {guestRaids} from './coop-save.js'
+import {adoptRoomClock,guestRaids,remainingDates} from './coop-save.js'
 import {hasRegrown,pickedClean} from './fieldwork.js'
 import {reserveParcel} from './stock/parcels.js'
 
@@ -33,7 +36,23 @@ const sequence=n=>integer(n,1,Number.MAX_SAFE_INTEGER)
 // the worst-case channel sizes remain within the room frame budget.
 const key=s=>typeof s==='string'&&/^[A-Za-z0-9_.,:+/#@|=() ~-]{1,96}$/.test(s)&&s!=='prototype'&&!Object.hasOwn(Object.prototype,s)
 const list=(a,n)=>Array.isArray(a)&&a.length<=n
+// Only a unique, multi-unit withdrawal can carry an exact Qty. This
+// optional annotation never grants stock or changes an item or amount.
+function exactRequests({commands,exact}){
+  if(!list(commands,maxCommands)||!list(exact,maxCommands))return
+  const tickets=new Set()
+  for(const ticket of exact){
+    if(!sequence(ticket)||tickets.has(ticket))return
+    const rows=commands.filter(c=>list(c,5)&&(c[0]==='take'||c[0]==='outfit')&&c[4]===ticket)
+    if(rows.length!==1||rows[0][0]!=='take'||!integer(rows[0][3],2,10000))return
+    tickets.add(ticket)
+  }
+  return tickets
+}
 const quantize=n=>Math.round(n*100)
+// The legacy ceiling exceeds an unarmoured actor's full health. A guard
+// takes just one fifth of the hit, so carry up to one full heavy defeat.
+const hitLimit=z=>heavyInfected(z.attire)?98*5:140
 const groundDrop=(g,f)=>key(f.id)&&f.id.startsWith('drop/')&&
   (/^drop\/[0-9]+$/.test(f.id)||Object.hasOwn(g.killed,f.id.slice(5)))
 // Keep story supplies and private lockers available to both survivors.
@@ -84,7 +103,7 @@ function sharedLayer(g,peer,other=!!g.space.metro(peer.p,peer.y)){
   const below=!!g.space.metro(g.p,g.y)
   return below===other?below:null
 }
-function actors(g,peer,metro,below){
+function actors(g,peer,metro,below,armourHP){
   const p=peer.p
   const visible=g.enemies.filter(z=>dist2(z.p,p)<=visibility**2&&key(z.id)&&(z.hp>0||g.time-z.deadTime<4))
   // Keep the normal nearest-first order when everything fits. If the
@@ -94,6 +113,7 @@ function actors(g,peer,metro,below){
   return visible.sort((a,b)=>(full&&tier(a)-tier(b))||nearest(p,a,b)).slice(0,maxActors)
     .map((z,i)=>{
       if(z.metro)metro.push(i)
+      if(heavyInfected(z.attire)&&z.hp>0&&!Number.isInteger(z.hp))armourHP.push([i,z.hp])
       return [z.id,z.outfit,quantize(z.p[0]),quantize(z.p[1]),z.floorY===undefined?null:quantize(z.floorY),
         quantize(turn(0,z.yaw)),Math.ceil(Math.max(z.hp,0)),quantize(z.speed),quantize(z.attack),quantize(z.fall),z.missing||0,
         ...(z.attire?[z.attire]:[])]
@@ -113,6 +133,7 @@ function validActor(row){
 function findSpawn(g,id){
   if(id.startsWith('night/'))return visitorSite(g,id)
   for(const d of g.space.sectors.values()){
+    if(id.startsWith('verge/'+d.key+'/'))return roadsideSites(d).find(f=>f.id===id&&presentAt(g,f))
     const slot=d.spawns.find(f=>f.id===id)||d.cluster?.spots.find(f=>f.id===id)
     if(slot)return slot
   }
@@ -163,6 +184,21 @@ function validActorMetro(indices,count){
   return true
 }
 
+// Keep the integer health column for older peers. Fractional wounds travel
+// beside the sorted rows so promoting a guest cannot heal an armoured guard.
+function validArmourHP(values,actors){
+  if(!list(values,actors.length))return false
+  let previous=-1
+  for(const pair of values){
+    if(!list(pair,2)||pair.length!==2)return false
+    const [i,hp]=pair
+    if(!integer(i,previous+1,actors.length-1)||!number(hp,0,98)||Number.isInteger(hp)||
+      !heavyInfected(actors[i][11])||Math.ceil(hp)!==actors[i][6])return false
+    previous=i
+  }
+  return true
+}
+
 export class CoopWorld{
   constructor(game,{host,send,refresh=()=>{}}){
     this.g=game
@@ -184,6 +220,7 @@ export class CoopWorld{
     for(const note of game.finds||[])reserveParcel(game,note)
   }
   stale(){
+    this.lastClock=undefined
     this.raids.release()
     this.release()
     const changed=this.clearDrops()
@@ -296,6 +333,10 @@ export class CoopWorld{
   intent(signals){
     const commands=this.outbox.slice(0,maxCommands),ordinary=commands.length
     const packet={kind:'intent',seq:this.sent+1,commands}
+    // Keep the five-field command readable by older hosts. Tie Qty to
+    // its ticket, not a queue position that can change across retries.
+    for(const c of commands)if(c[0]==='take'&&c[3]>1&&this.pending.get(c[4])?.mode==='exact')
+      (packet.exact??=[]).push(c[4])
     // An enqueued wound can beat the pose that proves the split. Retry
     // absolute conditions alone until the leader observes them. Tickets
     // travel beside the unchanged five-field commands for older readers.
@@ -337,12 +378,12 @@ export class CoopWorld{
       if(full||next[name]!==this.previous[name]||name==='stock'&&(packet.receipts||
         packet.confirmed?.some(([,status])=>status==='claimed')))packet[name]=data
     }
-    const actorMetro=[]
+    const actorMetro=[],armourHP=[]
     if(this.confirmations.size)packet.confirmed=[...this.confirmations]
-    const crowd=layer===null?null:actors(g,peer,actorMetro,layer)
+    const crowd=layer===null?null:actors(g,peer,actorMetro,layer,armourHP)
     const call=crowd&&currentCall(g,peer.p,this.lastCall)
     if(call)packet.call=call.row.slice()
-    channel('actors',crowd,[layer,crowd,actorMetro])
+    channel('actors',crowd,[layer,crowd,actorMetro,armourHP])
     channel('doors',nearby?standing(g,peer):[])
     channel('stock',nearby?stock(g,peer,reserved):[])
     if(full)packet.clock=[g.clock,g.climateControl?.sky||'',g.climateControl?.rate??1]
@@ -352,7 +393,11 @@ export class CoopWorld{
       packet.bite=this.bitten
       packet.actors=crowd
     }
-    if(packet.actors)packet.actorMetro=actorMetro
+    if(packet.actors){
+      packet.actorMetro=actorMetro
+      // An empty list still tells the guest this leader accepts full hits.
+      if(crowd.some(row=>heavyInfected(row[11])))packet.armourHP=armourHP
+    }
     const raid=this.raids.prepare(packet,channel,layer===false&&!peer.dead&&!g.dead)
     if(Object.keys(packet).length===2||this.send(packet)===false)return
     this.sent++
@@ -387,16 +432,21 @@ export class CoopWorld{
       this.lights=lights
       return
     }
-    if(!this.host&&!validRaidProjection(packet))return
+    const exact=this.host&&packet.exact!==undefined?exactRequests(packet):null
+    if(exact===undefined||!this.host&&!validRaidProjection(packet))return
     const live=!this.host&&this.g.mode==='survival'&&list(packet.actors,maxActors)&&packet.actors.every(validActor)
     if(!this.host&&packet.actorMetro!==undefined&&(!live||!validActorMetro(packet.actorMetro,packet.actors.length)))return
+    if(!this.host&&packet.armourHP!==undefined&&(!live||!validArmourHP(packet.armourHP,packet.actors)))return
     this.seen=packet.seq
     if(this.host){
       if(!list(packet.commands,maxCommands))return
-      if(packet.signals&&this.nearby&&sharedLayer(this.g,this.peer)===false)hearVisitor(this,packet.signals)
+      if(packet.signals&&this.nearby){
+        const layer=sharedLayer(this.g,this.peer)
+        if(layer!==null)hearVisitor(this,packet.signals,layer)
+      }
       const tickets=list(packet.reports,maxCommands)&&packet.reports.length===packet.commands.length?packet.reports:null
       for(const [i,c] of packet.commands.entries()){
-        const ticket=tickets?.[i],result=this.command(c,ticket)
+        const ticket=tickets?.[i],result=this.command(c,ticket,exact)
         if(result&&sequence(ticket)&&this.confirmations.size<2*maxCommands)
           this.confirmations.set(ticket,result)
       }
@@ -404,7 +454,8 @@ export class CoopWorld{
     }
     const g=this.g,clock=packet.clock
     if(this.peer&&list(clock,3)&&number(clock[0],0,1e9)&&(clock[1]===''||skies.includes(clock[1]))&&number(clock[2],0,60)){
-      g.clock=clock[0]
+      adoptRoomClock(g,clock[0],this.lastClock)
+      this.lastClock=clock[0]
       if(g.mode==='explore')g.climateControl={sky:clock[1],rate:clock[2]}
     }
     let refresh=false,taken=false
@@ -419,7 +470,7 @@ export class CoopWorld{
       if(list(packet.doors,20))this.applyDoors(packet.doors)
       if(list(packet.stock,16))refresh=this.applyStock(packet.stock)||refresh
       const layer=live?sharedLayer(g,this.peer):null
-      if(layer!==null)this.follow(packet.actors,packet.actorMetro,layer)
+      if(layer!==null)this.follow(packet.actors,packet.actorMetro,layer,packet.armourHP)
       else if(live||packet.actors===null)this.release()
       this.raids.receive(packet,!this.peer.dead&&!g.dead&&sharedLayer(g,this.peer)===false)
       if(packet.call&&this.following)hearCall(g,packet.call)
@@ -428,7 +479,7 @@ export class CoopWorld{
         // t.p is the contact sample. The animated mesh may still be
         // interpolating from the other side of a newly closed door.
         if(z?.hp>0&&dist2(t.p,g.p)<2.4**2&&g.space.get(t.p)&&openReach(g,z,t.p,z.floorY??g.space.height(t.p),g)){
-          g.bite(z);this.lastBite=g.time+.4
+          g.bite(z,t.p);this.lastBite=g.time+.4
         }
       }
     }
@@ -458,7 +509,7 @@ export class CoopWorld{
       if(dist2(f.p,g.p)<12**2)g.sound(open?'door':'doorShut',f.p,1,f.y)
     }
   }
-  command(c,ticket){
+  command(c,ticket,exact){
     if(!list(c,5)||!key(c[1]))return
     const g=this.g,p=this.peer,[kind,id,value]=c
     const tick=sequence(c[4])&&c[4]>this.lastTicket
@@ -468,7 +519,7 @@ export class CoopWorld{
     const outfit=kind==='outfit'&&integer(value,0,0xffffffff)&&integer(c[3],1,maxSelection)
     if(tick&&(take||outfit)){
       this.lastTicket=c[4]
-      const wanted=take?{item,n:c[3],swatch:dyed?value[1]:undefined}:{set:{stamp:value,selection:c[3]}}
+      const wanted=take?{item,n:c[3],swatch:dyed?value[1]:undefined,exact:exact?.has(c[4])}:{set:{stamp:value,selection:c[3]}}
       if(this.requests.length<24)this.requests.push({id,...wanted,ticket:c[4],cancelled:!this.nearby||p.dead||!!p.car})
       return
     }
@@ -482,12 +533,12 @@ export class CoopWorld{
     }else if(kind==='door'&&typeof value==='boolean'){
       const f=nearbyDoors(g.space,p,6).find(d=>d.id===id)
       if(f&&Math.abs(p.y-f.y)<2&&g.space.open.has(id)!==value&&
-        (!f.pocket||canReachPanel(g.space,p,f,!value)))useDoor(g,f)
+        (!f.pocket||canReachPanel(g.space,p,f,!value)))useDoor(g,f,null,p)
       // Echo even a denied or simultaneous action to correct prediction.
       delete this.previous.doors
-    }else if(kind==='hit'&&this.shared.has(id)&&number(value,0,140)&&typeof c[3]==='boolean'){
+    }else if(kind==='hit'&&this.shared.has(id)&&typeof c[3]==='boolean'){
       const z=g.enemies.find(z=>z.id===id)
-      if(!z||z.hp<=0||dist2(z.p,p.p)>(c[3]?5:visibility)**2)return
+      if(!z||z.hp<=0||!number(value,0,hitLimit(z))||dist2(z.p,p.p)>(c[3]?5:visibility)**2)return
       const y=z.floorY??g.space.height(z.p)
       if(g.space.cast(p.p,p.y+1,z.p,y+1,.025)<.98)return
       g.horde.hurt(z,value,1,{p:p.p,name:p.name},c[3])
@@ -503,6 +554,12 @@ export class CoopWorld{
     if(!remote&&!shared(this.g,f))return false
     if(this.waiting){this.g.message('Waiting for a connection');return true}
     if(!this.nearby){
+      // Legacy peer play allows independent foraging outside the shared
+      // radius. Command stock on both levels always needs a host receipt.
+      if(f.military==='command'||f.reserve==='military'&&f.metro&&f.id.includes('/maze/')){
+        this.g.message('Move within '+radius+' m of the host to take command supplies.')
+        return true
+      }
       this.g.coopDirty.stock.add(f.id)
       return false
     }
@@ -525,7 +582,7 @@ export class CoopWorld{
     }
     return true
   }
-  reserve({id,item,n,ticket,cancelled,set,swatch},reserved){
+  reserve({id,item,n,ticket,cancelled,set,swatch,exact},reserved){
     const g=this.g,p=this.peer
     let amount=0,expiry=null
     if(!cancelled&&this.nearby&&!p.dead&&!p.car){
@@ -552,7 +609,9 @@ export class CoopWorld{
           }
           reserved.set(id,{f,bag,fabrics,dates})
           amount=1
-        }else if(!set&&(amount=Math.min(n,bag[item]||0))){
+        // A concurrent pickup or expiry must not silently reduce a
+        // confirmed Qty. Ordinary stack pickups still take what fits.
+        }else if(!set&&(!exact||bag[item]>=n)&&(amount=Math.min(n,bag[item]||0))){
           const dye=fabrics?.[item]
           if(swatch!==undefined?(!dye||n!==amount||fabricKey(dye,bag[item],n)!==swatch):dye)
             return [ticket,0,null]
@@ -600,7 +659,10 @@ export class CoopWorld{
     if(expiry!==null&&(!items[request.id]?.perish||!validExpiry(expiry,amount,t=>number(t,0,1e9))))return
     this.pending.delete(ticket)
     const {f,id,mode,fabric}=request,g=this.g
-    if(!amount){g.message('Supplies unavailable');return true}
+    if(!amount){
+      g.message(mode==='exact'&&request.n>1?phrase('inventory.sharedRetry','{name} unavailable · check the quantity and retry',{name:items[id].name}):'Supplies unavailable')
+      return true
+    }
     const mirror=f.id.startsWith('drop/party/')
     if(!mirror)g.coopLive.stock.add(f.id)
     this.settling=true
@@ -636,6 +698,10 @@ export class CoopWorld{
       }
     }finally{
       this.settling=false
+      // An older host can still grant a partial receipt. Honour its
+      // payment exactly once and explain the smaller delivery.
+      if(mode==='exact'&&amount<request.n)g.message(phrase('inventory.sharedPartial','{name} · received {amount} of {requested}',
+        {name:items[id].name,amount,requested:request.n}))
       if(mirror&&!this.drops?.has(f.id)){
         delete g.cache[f.id]
         delete g.storedExpiry[f.id]
@@ -693,25 +759,14 @@ export class CoopWorld{
         changed=true
       }
       if(JSON.stringify(g.cache[id])!==JSON.stringify(bag)){
+        const dates=remainingDates(g.storedExpiry[id],g.cache[id],bag)
+        if(dates)g.storedExpiry[id]=dates
+        else delete g.storedExpiry[id]
         g.cache[id]=bag
         changed=true
       }
     }
     return this.clearDrops(keep)||changed
-  }
-  // A guest in view can draw pursuit. Reuse the horde's staggered vision
-  // schedule instead of doing another visibility pass over every actor.
-  sense(z,ground,distance,aggression=1){
-    const p=this.peer,g=this.g
-    if(this.shared.has(z.id)&&dist2(z.p,p.p)<Math.min(distance,z.decoy?3.6:(p.crouch?7:17)*aggression)**2&&Math.abs(ground-p.y)<1.08&&
-      g.space.cast(z.p,ground+1,p.p,p.y+1,.065)>.99&&!g.effects.obscured(z.p,p.p,p.y)){
-      if(!this.pursued.has(z))signalPursuit(g.horde,z,'spotted',ground)
-      this.pursued.add(z)
-      z.sight=Math.min(z.sight,.16)
-      z.alert=5;z.decoy=false
-      z.memory=p.p.slice();z.memoryY=p.y
-      z.search=z.searchUntil=undefined
-    }else this.pursued.delete(z)
   }
   bite(id){
     if(this.shared.has(id)&&this.g.time>=this.lastBite){
@@ -769,10 +824,10 @@ export class CoopWorld{
   }
   hit(z,power,melee){
     if(!this.following)return false
-    if(this.outbox.length<24)this.outbox.push(['hit',z.id,clamp(power,0,140),!!melee])
+    if(this.outbox.length<24)this.outbox.push(['hit',z.id,clamp(power,0,this.armourHits?hitLimit(z):140),!!melee])
     return true
   }
-  follow(rows,actorMetro,layer){
+  follow(rows,actorMetro,layer,armourHP){
     const g=this.g,next=new Map()
     if(this.following&&this.followedMetro!==layer)this.release()
     if(!this.following){
@@ -780,11 +835,13 @@ export class CoopWorld{
       this.followedMetro=layer
       this.following=true
     }
-    let mark=0
+    this.armourHits=armourHP!==undefined
+    let mark=0,wound=0
     for(const [i,row] of rows.entries()){
       const below=actorMetro?.[mark]===i
       if(below)mark++
-      const [id,outfit,x,z,y,yaw,hp,speed,attack,fall,missing,attire]=row
+      const [id,outfit,x,z,y,yaw,rounded,speed,attack,fall,missing,attire]=row
+      const hp=armourHP?.[wound]?.[0]===i?armourHP[wound++][1]:rounded
       const p=[x/100,z/100]
       if(dist2(p,g.p)>(visibility+20)**2||next.has(id)||hp>0&&Object.hasOwn(g.killed,id))continue
       const a=this.targets?.get(id)?.actor||infected(id,p,g.seedInt,false,outfit)

@@ -71,6 +71,24 @@ test('the player checklist uses real settings, menu choices and the backup downl
   assert(menu.includes('helpPanel()'))
 })
 
+test('field guide routes, work orders and replay controls are also available offline',()=>{
+  for(const [key,words] of Object.entries({
+    military:['Military areas','80 km','00 · COMMAND','Step-free','Return trips'],
+    sets:['Kestrel gunship','Streak','Save and replay','Horde pace','Practice','Build up','Courier'],
+    'return-ticket':['favour','The street answers','Two tickets home','Crew'],
+    relief:['home pennant','Carry the dispatch','three-hour window','21st signature'],
+    corners:['Gold corners','Map door','rubbing'],
+    'first-light':['The last round','3.5 m','6 m','green brackets'],
+    'work-order':['Twine','Work order','Other methods'],
+    tracks:['Wildlife','Trades','128 m'],
+    checkpoints:['Review earlier checkpoint','Replay start','New survivor']
+  })){
+    const body=topicBody(topics.get(key))
+    assert(sheet.includes(body)&&inside.includes(body),key)
+    for(const word of words)assert(body.includes(word),word)
+  }
+})
+
 test('Nightfall instructions appear in the field guide and the offline launch sheet',()=>{
   const body=topicBody(topics.get('nightfall'))
   assert(sheet.includes(body)&&inside.includes(body))

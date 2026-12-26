@@ -1,5 +1,6 @@
 import {groundStep} from './ground-motion.js'
-import {inPassage,passageObstructed,pocketPull} from './pocket-doors.js'
+import {strideNoise} from './action-noise.js'
+import {inPassage,nearbyDoors,passageObstructed,pocketPull} from './pocket-doors.js'
 import {finishCare} from './livestock.js'
 import {inWell} from './stairs.js'
 import {add,sub,clamp,clip,dist,dist2,dot,facing,right,normal,unit,heading,turn,lerp} from './geo.js'
@@ -45,7 +46,7 @@ function obstructed(g,f){
   return false
 }
 
-export function useDoor(g,f,squad){
+export function useDoor(g,f,squad,operator=g){
   const before=openAmount(g,f)
   const open=g.space.open.has(f.id)
   if(g.space.blocked.has(f.id))return false
@@ -53,14 +54,17 @@ export function useDoor(g,f,squad){
     if(obstructed(g,f))return false
     g.space.open.delete(f.id)
   }else g.space.open.add(f.id)
-  const length=f.roller?1.186:f.pocket?slideTime:squad?.32:g.speed>1?.185:.409
+  const quiet=!squad&&!f.roller&&operator.crouch&&!(operator.speed>1.5)
+  const rush=!squad&&!f.roller&&operator.speed>2.4
+  const length=f.roller?1.186:f.pocket?slideTime:squad?.32:!quiet&&operator.speed>1?.185:.409
   g.doorTimers[f.id]={from:before,to:open?0:1,until:g.time+length,length}
   if(f.pocket){
     if(open)g.closingPanels.set(f.id,f)
     else g.closingPanels.delete(f.id)
   }
-  g.sound(open?'doorShut':'door',f.p,1,f.y);g.navVersion++
-  g.horde?.hear(f.p,f.roller?24:12,.74,false,f.y,squad)
+  g.sound(open?'doorShut':'door',f.p,quiet?.56:rush?1.26:1,f.y);g.navVersion++
+  const cue=g.horde?.hear(f.p,f.roller?24:quiet?7:rush?18:12,.74,false,f.y,squad)
+  if(cue?.p)cue.door=f.id
   g.raids?.doorChanged?.(f,!open,squad)
   g.coopWorld?.door(f.id,!open)
   return true
@@ -83,10 +87,54 @@ export const reachMarkers={
   PickUp_Table:{length:.746,approach:.047,contact:.322,hold:.464,release:.654},
   Interact:{length:.656,approach:.044,contact:.322,hold:.466,release:.651}
 }
+// Only a pending reach can release its own hand clock. A separate item
+// gesture, including one playing before the reach began, keeps its cost.
+export function reachBusy(g){
+  const f=g.interaction
+  return f?.gesture&&g.gesture===f.gesture&&g.lastHandGesture===f.gesture?f.previousBusy:g.handBusy
+}
+export function cancelInteraction(g){
+  const f=g.interaction
+  if(!f)return
+  if(f.gesture&&g.gesture===f.gesture){
+    g.handBusy=reachBusy(g)
+    g.gesture=null
+  }
+  g.interaction=null
+  g.speed=g.volume=0
+}
+function changed(g){
+  cancelInteraction(g)
+  g.message('Target changed · Choose again',1.8)
+  g.updateContext()
+  return false
+}
+function contact(g,f){
+  const {obj}=f
+  if(f.door){
+    const handle=doorHandle(obj,openAmount(g,obj),f.side)
+    if(Math.abs(g.y-obj.y)>1.58||!nearbyDoors(g.space,g,5.6).includes(obj))return
+    if(g.space.cast(g.p,g.y+1.33,handle.p,handle.y,.012,obj.pocket?obj.id:obj)>.995)return obj
+    return
+  }
+  if(obj.feedTarget){
+    const a=obj.feedTarget
+    if(Math.abs(g.y-a.y)<1.2&&g.space.cast(g.p,g.y+1.2,a.p,obj.y,.012,a.id)>.985)return obj
+    return
+  }
+  return g.searchAtContact(f)
+}
 function finish(g,f){
   if(f.done)return
+  // Instant actions were checked at key-down. A delayed action must
+  // still reach the original source, even after a panel or peer moved.
+  if(f.from){
+    const live=contact(g,f)
+    if(!live)return changed(g)
+    f.obj=live
+  }
   f.done=true
-  if(f.door)useDoor(g,f.obj)
+  if(f.door)useDoor(g,f.obj,null,f.operator)
   else if(f.obj.feedTarget)finishCare(g,f.obj.feedTarget,f.obj.care)
   else{
     g.openLoot(f.obj)
@@ -132,7 +180,7 @@ function findApproach(g,obj,door,side,wasOpen,contact,clip){
   }
   return spot
 }
-export function startInteraction(g,obj,door){
+export function startInteraction(g,obj,door,label){
   if(g.interaction||g.driving||g.vault||g.evading)return
   const wasOpen=door&&g.space.open.has(obj.id)
   if(door&&obj.roller){
@@ -144,6 +192,9 @@ export function startInteraction(g,obj,door){
   const name=door?'Interact':height<.43?'Fixing_Kneeling':height<.79?'Chest_Open':height<1.16?'PickUp_Table':'Interact'
   const markers=reachMarkers[name]
   const f={obj,door,name,markers,length:markers.length,wasOpen,time:0,contactAt:markers.contact}
+  // The reaching pose stands up to turn the handle. Keep the way the
+  // survivor approached it, even if a later pose has already straightened.
+  if(door)f.operator={crouch:g.crouch,speed:g.speed}
   const length=f.length
   // Don't pull the survivor off a stair tread to line up the latch animation.
   const onSteps=door&&g.room?.stairs&&inWell(g.room.stairs,g.p,.3)
@@ -177,8 +228,10 @@ export function startInteraction(g,obj,door){
   }
   const step=spot.travel>.18?heading(sub(spot.point,g.p)):spot.yaw
   const duration=Math.max(.03,spot.travel/2.13,Math.abs(turn(g.yaw,spot.yaw))*.112)
+  if(!door&&!obj.feedTarget)Object.assign(f,{label,id:obj.id,source:obj.p.slice(),height:obj.y??g.space.height(obj.p),
+    drop:g.drops.includes(obj),known:Object.hasOwn(g.cache,obj.id)})
   g.interaction=Object.assign(f,{from:g.p.slice(),to:spot.point,duration,step,startYaw:g.yaw,yaw:spot.yaw,
-    progress:0,weight:0,side,target})
+    progress:0,weight:0,side,target,position:g.p.slice(),floor:g.y})
   g.velocity=[0,0];g.sprint=g.focus=g.crouch=false
   g.gesture=null
   g.vaultHint=false
@@ -187,32 +240,49 @@ export function interactionStep(g,input,dt){
   const f=g.interaction
   if(!f)return false
   const moving=input.w||input.s||input.a||input.d
-  const danger=g.stagger>0||input.hit||input.jump||g.dead
-  if(moving||danger||g.evading){
-    if(!danger&&!f.done&&f.door)finish(g,f)
-    if(g.gesture===f.gesture)g.gesture=null
-    g.interaction=null
+  // A confirmed hotbar action, such as taking a drink, has already
+  // committed. Keep its new gesture and let go of the unfinished reach.
+  const occupied=g.gesture&&g.gesture!==f.gesture
+  const danger=g.stagger>0||input.jump||g.dead||g.evading||g.air||g.swimming||occupied
+  const displaced=dist2(g.p,f.position)>.14**2||Math.abs(g.y-f.floor)>.19
+  // The request was Open or Close, never Toggle. Respect a peer, crew
+  // member or infected that moved the leaf while the hand was travelling.
+  if(f.door&&!f.done&&(g.space.open.has(f.obj.id)!==f.wasOpen||g.space.blocked.has(f.obj.id)))return changed(g)
+  if(moving||danger||displaced){
+    // Walking through a closed door remains quick. Retreating, moving
+    // sideways or dodging must not operate it or make a latch sound.
+    if(!danger&&!displaced&&!input.hit&&!input.tap&&!f.done&&f.door&&!f.wasOpen&&input.w&&!input.s&&
+      dot(facing(g.camYaw),unit(sub(f.obj.p,g.p)))>.24)finish(g,f)
+    cancelInteraction(g)
     return false
   }
   f.time+=dt
-  if(f.time<f.duration){
-    const t=f.time/f.duration
+  if(!f.gesture){
+    // Test the very last stride too. A new obstacle must never be
+    // crossed by snapping to a previously planned approach point.
+    const t=Math.min(1,f.time/f.duration)
     const q=lerp(f.from,f.to,t)
     const next=g.space.move(g.p,sub(q,g.p),g.y,.33)
-    if(dist2(next,q)>.01){g.interaction=null;g.speed=0;return false}
+    const y=g.space.ground(next,g.y)
+    if(dist2(next,q)>.01||Math.abs(y-g.y)>.45||!g.space.get(next)||g.space.water(next,y)){
+      cancelInteraction(g)
+      return false
+    }
     groundStep(g,g.p,next,sub(q,g.p))
-    g.speed=dist(g.p,next)/dt;g.p=next;g.y=g.space.ground(next,g.y)
-    const step=f.startYaw+turn(f.startYaw,f.step)*ease(t*2.7)
-    g.yaw=step+turn(step,f.yaw)*ease((t-.41)/.59)
-    return true
-  }
-  if(!f.gesture){
-    groundStep(g,g.p,f.to,sub(f.to,g.p))
-    g.p=f.to.slice();g.y=g.space.ground(g.p,g.y);g.yaw=f.yaw;g.speed=0;g.volume=.32
+    g.speed=dist(g.p,next)/dt;g.p=next;g.y=f.floor=y
+    f.position[0]=next[0];f.position[1]=next[1]
+    if(t<1){
+      g.volume=strideNoise(g,true)
+      const step=f.startYaw+turn(f.startYaw,f.step)*ease(t*2.7)
+      g.yaw=step+turn(step,f.yaw)*ease((t-.41)/.59)
+      return true
+    }
+    g.yaw=f.yaw;g.speed=0;g.volume=0
+    f.previousBusy=g.handBusy??0
     f.gesture=g.gesture={name:f.name,length:f.length,reach:true}
   }
   const t=f.progress=clamp((f.time-f.duration)/f.length)
-  if(t>=f.contactAt&&!f.done)finish(g,f)
+  if(t>=f.contactAt&&!f.done&&finish(g,f)===false)return false
   const {approach,contact,hold,release}=f.markers
   f.weight=ease((t-approach)/(contact-approach-.016))*ease((release-t)/(release-hold))
   if(f.door){
@@ -220,7 +290,7 @@ export function interactionStep(g,input,dt){
     f.target=doorHandle(f.obj,edge,f.side)
     f.weight*=1-ease(Math.abs(edge-(f.wasOpen?1:0))/.19)
   }
-  if(t>=1)g.interaction=null
+  if(t>=1)cancelInteraction(g)
   return true
 }
 

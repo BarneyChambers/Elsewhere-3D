@@ -1,4 +1,7 @@
 import {lastRound} from './round-stories.js'
+import {firstLight} from './first-light-story.js'
+import {returnTicket} from './crew/ticket-story.js'
+import {crewMeeting} from './crew/meet-story.js'
 
 // Keep saved phase numbers and the replies sent by existing clients stable.
 // Inventory references are registered item IDs. Copy stock into a survivor
@@ -8,7 +11,7 @@ export const waveRules={
 }
 
 export const missionRules={
-  lastRound,
+  lastRound,firstLight,returnTicket,crewMeeting,
   relay:{
     stages:{collect:0,ready:1,defend:2,answer:3,complete:4},
     parts:{fuse:{name:'Fuse',request:'a fuse'},cell:{name:'Battery',request:'a battery'}},
@@ -24,7 +27,7 @@ export const missionRules={
 
 // The authored Prince Road letterbox accepts two small components. Only a
 // proper roadside shipment can also carry the rifle, including old saves.
-export const relayShipment=f=>!f.room&&!f.pickup&&!f.fitting&&!f.storage&&!f.metro&&!f.post&&
+export const relayShipment=f=>!f.military&&!f.room&&!f.pickup&&!f.fitting&&!f.storage&&!f.metro&&!f.post&&
   ['crate','car','bag','clothes'].includes(f.kind)
 
 export const lines={

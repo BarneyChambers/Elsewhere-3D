@@ -8,11 +8,29 @@ The step-free option avoids stairs, high kerbs and steep paths. The estimates us
 
 Blue signs carry the shared cycle track number in both directions. Yellow tactile strips mark the lowered edge of a pavement. Follow the zebra stripes across the carriageway.
 
+## Returning to a place
+
+Open the field map with **M**. Change **Nearby and saved places** to **Home and crew**, **Vehicles**, **Supply returns**, **Military areas** or **Notes and photos**. Pick a place in the second list to read its distance and direction from you. **Military areas** lists confirmed surface posts in the loaded area. For a wider search, open **World atlas → Places → Nearby → Military areas** and search up to 80 km.
+
+Choose **View** to centre the map and keep your directions. **Inspect** then checks the place in view. **Field notes** lets you write a mark there. A draft keeps its starting coordinates even if you change the waypoint. Back out of the journal or inspection to return to the same view. **Pin place** changes the waypoint. **Route** can plan directly to a selected place.
+
+With the map focused, the default arrow keys move the centre by the selected **Step**, **Home** centres on you and **Enter** pins the centre. Dragging or moving the centre ends the preview. **Delete** or **Clear** removes the waypoint and directions. The objective stays on the map. Use **Tab** to reach the lists and controls, and check the shortcuts beside the map if you changed your keys.
+
+For a detour, pin a second stop. Under **Return trips**, choose your earlier destination or a **Start** point. **Resume** appears when you can use the earlier travel mode. It plans a fresh route from where you are now. For example, return on foot after parking, or get back in a car to resume a drive. You can always pin a listed place and choose a different available mode.
+
+Return trips keeps up to six recent destinations and their starting points for this session. Save a field note to keep a place for later sessions. A solo save also keeps your current waypoint and any active journey request. When you load, the game checks the journey against the map and tries to restore your directions. If the journey has changed, the waypoint remains so you can choose **Route** again.
+
+## Inside a military area
+
+When you are on foot at a base, choose **Military areas** and the post you want to reach. Select **Route** and **Walk** or **Step-free**. Local directions can follow the private approaches between posts even where the public road network ends. Follow each bend. If a parked car covers the pin, directions can end alongside it.
+
+The step-free planner needs a clear path at least 90 cm wide and grades of at most 5%. Some approaches only offer a walking route. If a vehicle or barricade blocks a route while you are following it, reopen the map and plan again from your current position. **Return trips** keeps your original starting point.
+
 ## Driving
 
 In a car or on a motorbike, choose **Drive route** and open **Road guide**. You can also choose **Drive** in the World atlas and bring the plan back using **Follow route**. The guide lists limits, through lanes, access rules, signs and the steepest sampled grades. A bridge or tunnel without a surveyed deck shows **grade unknown**. Estimates use each remaining speed limit and the length of road still ahead.
 
-While driving, watch for the next signed exit, slower limit or structure up to 180 m ahead. The guidance hides those road signs while you are off the route. Recalculate the journey after loading to restore the guide. See [the M74 slip and N-297 pass](../Elsewhere/docs/Journeys.md#following-the-road-signs) for two examples. Check these journeys with `pnpm test tests/roadbook.test.mjs`.
+While driving, watch for the next signed exit, slower limit or structure up to 180 m ahead. The guidance hides those road signs while you are off the route. See [the M74 slip and N-297 pass](../Elsewhere/docs/Journeys.md#following-the-road-signs) for two examples. Check these journeys with `pnpm test tests/roadbook.test.mjs`.
 
 ### Passing under a road
 
@@ -34,7 +52,7 @@ On foot, choose **Walk** or **Step-free** on the field map. The route starts on 
 
 The next lift letter and destination appear in your directions. Open the lift control and choose the level marked **Planned route**. A successful transfer brings up directions for the next passage. A blocked landing keeps the old instructions. If you choose another floor, recalculate the route on the field map.
 
-Saving keeps the ordinary map pin. Reopen the field map after loading and choose your destination floor again.
+The saved journey includes the destination floor. If the game cannot restore the route, check the floor beside **Route** before trying again.
 
 The [indoor walking check](../tests/indoor-route.test.mjs) follows two [atlas plans](../Elsewhere/docs/Journeys.md). At the first S1 stop in `Halcyon`, it enters lift D at the pavement, crosses the underground arcade and takes lift A to the platform. At the observation tower in `Survey-ad0c9d70`, the trip rises 365 m from the plaza and follows the gallery inside the parapet. The check uses the registered lift controls and tests 90 cm of clear width along both public walks.
 
@@ -58,7 +76,7 @@ Choose **Transit** for surface trains and passenger ferries, or **Transit · ste
 
 Follow the dashed path to the first platform. At the departure sign, choose the stop marked **Planned route**. The game checks the actual ticket, so a different service or destination ends the planned changes. After arrival the next walk appears automatically. Your final destination stays pinned throughout.
 
-The estimate includes average waiting time. Your game clock advances by the minutes quoted on the ticket when you board. Your backpack travels with you. Parked vehicles stay behind. Saving keeps the destination. After loading a game, plan the remaining journey from your current location.
+The estimate includes average waiting time. Your game clock advances by the minutes quoted on the ticket when you board. Your backpack travels with you. Parked vehicles stay behind. When you load a saved journey, the game checks that the stops still match before restoring the next leg.
 
 Run `pnpm test tests/itinerary.test.mjs tests/transit-itinerary.test.mjs` to check the planned tickets in three cities. Run `node tools/passenger-journeys.mjs` to replay the walks and platform changes with Survival collision and stationary AI.
 

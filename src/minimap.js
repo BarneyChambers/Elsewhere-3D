@@ -1,9 +1,14 @@
 import {visibleCamp,activeRadius,lightRadius,drawCoverage} from './camp-light.js'
+import {militaryTile} from './military-chart.js'
+import {mazeCell,mazePoint} from './military-maze-plan.js'
 import {harbourMark,drawHarbourMark} from './harbour-chart.js'
 import {raidBeacon} from './raid-alert.js'
+import {radius as holdRadius} from './horde-series.js'
+import {courierStop,stopRadius} from './horde-courier.js'
+import {escaped,escapeRadius,signalRadius,signalReady} from './horde-breakout.js'
 import {keyName} from './key-bindings.js'
 import {isBike} from './cycles/catalogue.js'
-import {SIZE,HALF,GRID,TAU,tile,street,width,water,dist,basis,sub,unit,middle,dot} from './geo.js'
+import {SIZE,HALF,GRID,TAU,tile,street,width,water,dist,basis,sub,unit,middle,dot,pad2} from './geo.js'
 
 // The chart is north up like the field map. One sector across on foot,
 // two behind the wheel. CSS can resize it without repainting the sectors.
@@ -32,7 +37,7 @@ const cover={forest:'#354e40',wood:'#354e40',grass:'#50644d',meadow:'#566546',
   steppe:'#776f52',savanna:'#796f4c',scrub:'#625e46',tundra:'#5e6454',upland:'#516048',
   taiga:'#354e40',rainforest:'#305248',desert:'#9a825e',dunes:'#aa9367',
   alpine:'#716f60',scree:'#716f60',glacier:'#7b8784',grassland:'#50644d',heath:'#536147',
-  commercial:'#40494a',industrial:'#525251',retail:'#494c46',residential:'#3a4744',
+  military:'#525941',commercial:'#40494a',industrial:'#525251',retail:'#494c46',residential:'#3a4744',
   farmland:'#697048',farmyard:'#6d654e',orchard:'#4c6344',park:'#486846',garden:'#486846',
   beach:'#a89a70',sand:'#a89a70',wetland:'#44655c',bare_rock:'#716f60',ice:'#7b8784'}
 const ocean=new Set(['ocean','lake','pond'])
@@ -119,6 +124,7 @@ function print(card,d){
   if(d.shore)shore(c,d.shore)
   for(const f of features){
     const t=f.tags
+    if(f.militaryRing)militaryTile(c,d,f)
     if(harbourMark(f)){
       drawHarbourMark(c,f,p=>sub(p,o))
       continue
@@ -198,6 +204,15 @@ export function metroLocation(g){
   if(!floor)return null
   const {id,y}=floor,depth=Math.max(0,Math.round(g.space.height(g.p)-y))
   const sector=g.space.get(g.p),surface=sector?.underground?.find(s=>s.id===id),refuge=surface?.refuge
+  if(surface?.maze){
+    const {maze,branch,code}=surface,cell=mazeCell(maze,g.p)
+    const inBay=r=>r.cells.includes(cell)
+    const room=cell===maze.entry?'Lift':maze.rooms.find(inBay)?.name??
+      maze.suites.find(inBay)?.name??maze.halls.find(inBay)?.name
+    const grid=String.fromCharCode(65+cell%maze.cols)+'-'+pad2(1+Math.floor(cell/maze.cols))
+    return {y,depth:Math.round(surface.datum-y),title:room||'Command reserve',branch,bunker:code,
+      room:room||'Passage',maze,cell,label:code+' · '+grid}
+  }
   // A branch can contain its own protected rooms. Passing either
   // threshold only reveals that room, even if its door closes again.
   let inside
@@ -256,18 +271,68 @@ export function metroPlan(sectors,space,metro,y=metro.y){
     for(const s of d.underground){
       const {a,b,start,end=start}=s.structure
       if(y<Math.min(start,end)-1.6||y>Math.max(start,end)+1.6)continue
+      if(metro.maze&&s.branch!==metro.branch)continue
       if(!visible(s.branch)||!visible(s.refuge))continue
       if(!lines.has(s.id)&&a&&Math.abs(start-end)>.24*dist(a,b))stairs.push(s)
       else floors.push(s)
     }
     for(const wall of d.solids){
       if(!wall.metro||wall.door||wall.y>y+1.5||wall.y+wall.h<y+.15)continue
+      // A command survey shows the structure alone. Keep loose cases,
+      // equipment and the secret cabinet off both versions of the map.
+      if(metro.maze&&(wall.branch!==metro.branch||wall.h<3.9||wall.fitting))continue
       if(visible(wall.branch)&&visible(wall.refuge))walls.push(wall)
     }
+    if(metro.maze)continue
     for(const s of d.metroStops||[])for(const deck of s.platforms)
       if(Math.abs(deck.y+.3-y)<=1.6)platforms.push({s,deck})
   }
   return {floors,stairs,walls,platforms,lines,refuges}
+}
+
+const sections={clinic:'#246562',generator:'#7c4533',stores:'#525e41',vault:'#896529',
+  quarters:'#394c59',mess:'#394c59',office:'#394c59',air:'#424746',workshop:'#424746',archives:'#424746'}
+function commandSheet(c,deck,o){
+  const maze=deck.maze,step=maze.step,edge=step*.5
+  // Use the real excavation on the overview and the cached minimap.
+  // Only the connecting halls get the lighter floor colour.
+  fill(c,deck,o,'#425f69')
+  for(const room of [...maze.suites,...maze.rooms]){
+    const [a,b]=sub(room.p,o)
+    c.fillStyle=sections[room.kind]||'#203d50'
+    c.fillRect(a-room.w/2,b-room.h/2,room.w,room.h)
+  }
+  for(const [a,b,s,t] of maze.fittings){
+    c.fillStyle='#0e202a6e'
+    c.fillRect(a-o[0]-s*.5,b-o[1]-t*.5,s,t)
+    c.fillStyle='#a0c4ca43'
+    c.fillRect(a-o[0]-s*.5+.14,b-o[1]-t*.5+.14,s-.28,t-.28)
+  }
+  c.fillStyle='#10789b';c.fillRect(maze.p[0]-o[0]-edge,maze.p[1]-o[1]-edge,step,step)
+  // Door plates span just the clear part of each opening. No graph or
+  // furniture can reveal which service panel conceals the spare case.
+  for(const room of [...maze.suites,...maze.rooms]){
+    const a=mazePoint(maze,room.cell),b=mazePoint(maze,room.approach)
+    const w=a[0]===b[0]?2.91:.47,h=a[1]===b[1]?2.91:.47
+    c.fillStyle='#a9dddb9c'
+    c.fillRect((a[0]+b[0]-w)/2-o[0],(a[1]+b[1]-h)/2-o[1],w,h)
+  }
+}
+// The switch is local to this streamed basement. Never replace the
+// player's surface pin or persist a path in a different floor plan.
+export const liftGuides=new WeakSet()
+export function drawLiftGuide(c,maze,cell,point){
+  if(cell===maze.entry||cell<0)return
+  c.save();c.lineJoin='round';c.lineCap='round';c.beginPath()
+  c.moveTo(...point(mazePoint(maze,cell)))
+  // Each link is a real opening and agrees with the floor chevrons.
+  for(let n=0;n<maze.cells.length&&cell!==maze.entry;n++){
+    cell=maze.back[cell]
+    c.lineTo(...point(mazePoint(maze,cell)))
+  }
+  c.strokeStyle='#032432';c.lineWidth=6;c.stroke()
+  c.setLineDash([4,6]);c.strokeStyle='#72eafa';c.lineWidth=3;c.stroke()
+  c.restore()
 }
 
 export function drawMetroPlan(c,{floors,stairs,walls,platforms,lines},o){
@@ -276,7 +341,8 @@ export function drawMetroPlan(c,{floors,stairs,walls,platforms,lines},o){
     const {a,b}=s.structure,line=lines.get(s.id)
     // The raised island, carriage floors and the lower track bed occupy
     // complementary polygons. Honour cut-outs for trains and stairwells.
-    fill(c,s,o,line||s.holes?.length>1?'#365462':'#78989d')
+    if(s.maze)commandSheet(c,s,o)
+    else fill(c,s,o,line||s.holes?.length>1?'#365462':'#78989d')
     if(line&&a){
       c.beginPath();path(c,[a,b],o)
       c.lineWidth=1.6;c.strokeStyle=ink;c.stroke()
@@ -307,7 +373,8 @@ export function drawMetroPlan(c,{floors,stairs,walls,platforms,lines},o){
 function gatherPlan(chart,canvas,g,metro,x,z){
   const card=chart.plan??=paperTile(chart,canvas,planSide)
   const y=Math.round(metro.y*2)/2,margin=(planSide-side)/2
-  let changed=!card.stamp||card.y!==y||Math.abs(card.x-x)>margin||Math.abs(card.z-z)>margin
+  const trace=liftGuides.has(metro.maze)?metro.cell:null
+  let changed=!card.stamp||card.trace!==trace||card.y!==y||Math.abs(card.x-x)>margin||Math.abs(card.z-z)>margin
   if(!changed)for(const [id,shown] of card.refuges){
     if(shown!==revealed(g.space,metro,id)){changed=true;break}
   }
@@ -329,6 +396,17 @@ function gatherPlan(chart,canvas,g,metro,x,z){
     c.fillStyle='#0c1922';c.fillRect(0,0,planSide,planSide)
     c.setTransform(metroPx,0,0,metroPx,planSide/2,planSide/2)
     drawMetroPlan(c,plan,[x/metroPx,z/metroPx])
+    card.trace=trace
+    if(metro.maze){
+      c.setTransform(1,0,0,1,planSide/2,planSide/2)
+      const pixel=p=>[p[0]*metroPx-x,p[1]*metroPx-z]
+      if(trace!==null)drawLiftGuide(c,metro.maze,trace,pixel)
+      const [a,b]=pixel(metro.maze.p)
+      c.save();c.translate(a,b)
+      c.beginPath();c.moveTo(-7,0);c.lineTo(0,-8);c.lineTo(7,0)
+      c.moveTo(0,-8);c.lineTo(0,8);c.strokeStyle='#bffaff';c.lineWidth=3;c.stroke()
+      c.restore()
+    }
     card.sectors=new WeakSet(g.space.metroSectors)
     card.count=g.space.metroSectors.size
     card.x=x;card.z=z;card.y=y;card.stamp=++chart.stamp
@@ -447,10 +525,62 @@ function campLights(chart,g,px,x,z){
   if(g.mode==='survival'){
     for(const b of visibleCamp(g))mark(b,activeRadius(b,g.clock,g.y))
     const plan=g.placement?.plan
-    if(plan&&!plan.reason)mark(plan,-lightRadius(plan.type))
+    if(plan&&!plan.reason)mark(plan,-lightRadius(plan.kit??plan.type))
   }
   if(dots.length!==size){chart.ready=false;dots.length=size}
   return dots
+}
+
+// Keep a personal pin and its route. The unoccupied marker identifies
+// the other end of the delivery. The filled arc measures the one-second stop.
+function courierMarks(c,d,target,progress,x,z,px){
+  const other=d.leg==='pickup'?d.home:d.pickup
+  const a=centre+target[0]*px-x,b=centre+target[1]*px-z
+  const i=centre+other[0]*px-x,j=centre+other[1]*px-z
+  c.save()
+  c.beginPath();c.moveTo(i,j);c.lineTo(a,b)
+  c.lineWidth=5;c.strokeStyle=ink;c.stroke()
+  c.setLineDash([6,5]);c.lineWidth=2.5;c.strokeStyle=ochre;c.stroke()
+  c.setLineDash([]);c.beginPath();c.rect(i-5,j-5,10,10)
+  c.fillStyle=ink;c.fill();c.strokeStyle=paper;c.stroke()
+  const radius=Math.max(12,stopRadius*px)
+  c.beginPath();c.arc(a,b,radius,0,TAU)
+  c.lineWidth=7;c.strokeStyle=ink;c.stroke()
+  c.lineWidth=3;c.strokeStyle=ochre;c.stroke()
+  if(progress){
+    c.beginPath();c.arc(a,b,radius,-Math.PI/2,progress*TAU/16-Math.PI/2)
+    c.lineWidth=6;c.strokeStyle=cyan;c.stroke()
+  }
+  c.restore()
+}
+
+// A moving circle is the call range. When it locks to the ground, four
+// outward chevrons show which side to reach. Fill the final second in
+// sixteen steps so a parked player does not redraw the whole map at 60 Hz.
+function breakoutMarks(c,b,step,x,z,px){
+  const p=b.attempt?.p,r=(p?escapeRadius:signalRadius)*px
+  const a=p?centre+p[0]*px-x:centre,d=p?centre+p[1]*px-z:centre
+  c.save()
+  if(b.lane){
+    const end=b.lane.exit
+    c.beginPath();c.moveTo(centre,centre);c.lineTo(centre+end[0]*px-x,centre+end[1]*px-z)
+    c.lineWidth=5;c.strokeStyle=ink;c.stroke()
+    c.setLineDash([5,4]);c.lineWidth=3;c.strokeStyle=paper;c.stroke();c.setLineDash([])
+  }
+  c.translate(a,d)
+  c.beginPath();c.arc(0,0,r,0,TAU)
+  if(p||step===2)for(let i=0;i<4;i++){
+    const tip=p?-r-10:-r-2,tail=p?-r-4:-r-8
+    c.moveTo(-6,tail);c.lineTo(0,tip);c.lineTo(6,tail)
+    c.rotate(TAU/4)
+  }
+  c.lineWidth=7;c.strokeStyle=ink;c.stroke()
+  c.lineWidth=3;c.strokeStyle=step===2?cyan:ochre;c.stroke()
+  if(step>3){
+    c.beginPath();c.arc(0,0,r,-TAU/4,(step-3)*TAU/16-TAU/4)
+    c.lineWidth=6;c.strokeStyle=cyan;c.stroke()
+  }
+  c.restore()
 }
 
 export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=metroLocation(g)){
@@ -475,6 +605,21 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=me
   const px=metro?metroPx:side/(wide?2*SIZE:SIZE)
   const x=Math.round(g.p[0]*px),z=Math.round(g.p[1]*px)
   const lights=campLights(chart,g,px,x,z)
+  const hold=!metro&&g.mode==='horde'&&!g.round?.cleared&&g.round?.series?.anchor
+  const ring=hold&&g.round.series.extent<=holdRadius(g.round.number)**2?hold:null
+  if(chart.ring!==ring){chart.ring=ring;chart.ready=false}
+  const delivery=!metro&&g.mode==='horde'&&!g.round?.cleared&&g.round?.series?.delivery
+  const target=courierStop(delivery),progress=target?Math.floor(delivery.held*16):0
+  if(chart.stop!==target||chart.progress!==progress){
+    chart.stop=target;chart.progress=progress;chart.ready=false
+  }
+  const b=!metro&&g.mode==='horde'&&!g.round?.cleared&&g.round?.series?.breakout
+  const escape=b&&!escaped(b,g.round.number)?b:null,attempt=escape?.attempt
+  const step=!escape?0:!attempt?signalReady(g)?2:1:
+    3+(attempt.clear===undefined?0:Math.floor((g.time-g.round.start-attempt.at-attempt.clear)*16))
+  if(chart.escapeStep!==step||chart.call!==attempt?.p||chart.opening!==escape?.lane){
+    chart.escapeStep=step;chart.call=attempt?.p;chart.opening=escape?.lane;chart.ready=false
+  }
   const changed=metro?gatherPlan(chart,canvas,g,metro,x,z):gather(chart,canvas,g,px,x,z)
   if(chart.metro!==!!metro){chart.metro=!!metro;chart.ready=false}
   const pin=!metro&&!!g.marker,goal=!metro&&(g.marker||objective)
@@ -506,6 +651,14 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=me
   }else for(const card of chart.active)c.drawImage(card.el,card.x,card.y,px*SIZE,px*SIZE)
   for(let i=0;i<lights.length;i+=3)
     drawCoverage(c,lights[i],lights[i+1],Math.abs(lights[i+2])*px,lights[i+2]<0)
+  if(ring){
+    c.save();c.beginPath()
+    c.arc(centre+ring[0]*px-x,centre+ring[1]*px-z,holdRadius(g.round.number)*px,0,TAU)
+    c.lineWidth=6;c.strokeStyle=ink;c.stroke()
+    c.setLineDash([9,5]);c.lineWidth=3.5;c.strokeStyle=ochre;c.stroke();c.restore()
+  }
+  if(target)courierMarks(c,delivery,target,progress,x,z,px)
+  if(escape)breakoutMarks(c,escape,step,x,z,px)
   if(goal){
     const dx=goal[0]*px-x,dz=goal[1]*px-z
     const k=Math.max(1,Math.max(Math.abs(dx),Math.abs(dz))/(centre-17))
