@@ -3,7 +3,7 @@ import weights from './test-weights.json' with {type:'json'}
 
 const root=new URL('../',import.meta.url)
 const production=[
-  'architecture-integration','residential-views','workplace-views',
+  'architecture-integration','architecture-pixels','residential-views','workplace-views',
   'occupied-floors','indoor-actions','pocket-doors','highway-stops','workplaces',
   'installed-geometry','field-visits','compact-homes','shared-homes','gallery',
   'flight-rooms','fixture-lighting','floor-finishes','desk-objects','counter-space'

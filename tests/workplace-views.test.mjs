@@ -1,4 +1,3 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {businesses,baseline,sample,section,repetitions} from '../tools/workplace-study.mjs'
@@ -7,13 +6,14 @@ import {add,normal} from '../src/geo.js'
 import {overlap} from '../src/interior-space.js'
 import {walkingGrid,needsApproach,insideFloor} from '../src/floor-space.js'
 import {STRIDE} from '../src/mesh.js'
+import {renderTest,combine} from './render-ranges.mjs'
 
-test('2,400 workplace cutaways match the worker geometry and keep routes to gates, taps, hobs and seats',t=>{
-  const expected=JSON.parse(readFileSync(baseline))
-  assert.deepEqual(Object.keys(expected),businesses)
+const expected=JSON.parse(readFileSync(baseline))
+
+renderTest(import.meta.url,'2,400 workplace cutaways match the worker geometry and keep routes to gates, taps, hobs and seats',businesses.length,(start,end)=>{
   const changes=[]
   let upper=0,rooms=0,visible=0,street=0,seats=0
-  for(const business of businesses){
+  for(const business of businesses.slice(start,end)){
     const images=new Set()
     assert.equal(expected[business].length,repetitions)
     for(let i=0;i<repetitions;i++){
@@ -61,6 +61,12 @@ test('2,400 workplace cutaways match the worker geometry and keep routes to gate
     }
     assert.equal(images.size,repetitions,business+' duplicate image')
   }
+  return {changes,upper,rooms,visible,street,seats}
+},(t,parts)=>{
+  const {changes,upper,rooms,visible,street,seats}=combine(parts,{
+    lists:['changes'],sums:['upper','rooms','seats'],maxima:['visible','street']
+  })
+  assert.deepEqual(Object.keys(expected),businesses)
   t.diagnostic([upper+' upper floors',rooms+' enclosed rooms',seats+' seats',
     visible+' near triangles max',street+' street triangles max'].join(' / '))
   assert(upper>180&&rooms>300&&seats>500)

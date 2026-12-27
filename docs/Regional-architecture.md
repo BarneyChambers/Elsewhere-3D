@@ -199,7 +199,7 @@ On a paved approach road, follow the [alternating stone kerbs](../src/arabian-ke
 
 A passenger still needs to find the platform, and a shop shutter needs room to open in every district. The [rail](../src/arabian-rail.js) and [metro](../src/arabian-metro.js) buildings keep their transport connections. Industrial buildings use a shared [loading layout](../src/works-fronts.js) with different roof equipment. Look for raised ducts in manufacturing districts in Chinese cities, tall stacks in Russian foundries and tilted collector banks over Arabic depots. A site needs a suitable roof and free space around the equipment. [Check the actual roof plan](../src/works-roofs.js) before counting a missing fixture.
 
-Revisit a daylight arrival at midnight from **Postcards → Districts**. Choose the same card, change the time and select **Walk here**. The 36 photographs lead to 18 generated starting positions. Each visit creates a new Explore run. The [arrival tests](../tests/district-cards.test.mjs) check the street and save for each time of day.
+Revisit a daylight arrival at midnight from **Postcards → Districts**. Choose the same card, change the time and select **Walk here**. The 48 photographs lead to 24 generated starting positions. Each visit creates a new Explore run. The [arrival tests](../tests/district-walks.test.mjs) check the street and save for each time of day.
 
 ## What changes
 

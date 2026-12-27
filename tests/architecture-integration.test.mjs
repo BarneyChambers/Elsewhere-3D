@@ -2,22 +2,19 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {World} from '../Elsewhere/src/world.js'
-import {FABRIC_VERSION,fabricCatalog,fabricDefects,fabricFor} from '../Elsewhere/src/fabric.js'
-import {studyParcel,readArchive,taxonomyIndex} from '../Elsewhere/tools/fabric-lab.mjs'
+import {FABRIC_VERSION,fabricFor} from '../Elsewhere/src/fabric.js'
+import {readArchive,taxonomyIndex} from '../Elsewhere/tools/fabric-lab.mjs'
 import {INSTALLATION_VERSION} from '../Elsewhere/src/installation.js'
-import {STAIR_VERSION,stairCatalog,stairConcepts} from '../Elsewhere/src/stair-concepts.js'
-import {stairExample,stairExamples} from '../tools/stair-study.mjs'
-import {roomBatch} from '../src/interior.js'
-import {examples,replay} from '../tools/installed-study.mjs'
+import {STAIR_VERSION} from '../Elsewhere/src/stair-concepts.js'
 import {Land} from '../src/tiles.js'
 import {Game} from '../src/game.js'
 import {chooseSpawn} from '../src/spawn.js'
 import {advance,aimAt} from './fixture.mjs'
 import {STRIDE} from '../src/mesh.js'
-import {add,area,centroid,centerBox,dist,tile,tileAt} from '../src/geo.js'
+import {add,centroid,centerBox,dist,tile,tileAt} from '../src/geo.js'
 import {roofPlan} from '../src/roofline.js'
 import {undercroft} from '../src/aat-foundations.js'
-import {construct,pixelDigest,imageCount,findBuilding,streetStart} from '../tools/architecture-study.mjs'
+import {findBuilding,streetStart} from '../tools/architecture-study.mjs'
 
 const root=new URL('../',import.meta.url)
 const manifest=readArchive('coverage')
@@ -121,52 +118,4 @@ test('terrain release preserves the approach and increases with depth for piers 
     assert(mid>0&&mid<back&&back<=1)
     assert.equal(undercroft(f,[0,10],'bank'),0)
   }
-})
-
-test('4,096 rendered parcels match their pixel baselines and cover the full selector set',t=>{
-  const expected=JSON.parse(readFileSync(new URL('tests/architecture-pixels.json',root)))
-  assert.equal(expected.length,imageCount)
-  const seen=new Set(),choices=new Set(),changes=[]
-  for(let i=0;i<imageCount;i++){
-    const parcel=studyParcel(i),{f,design:d,origin}=parcel
-    assert.deepEqual(fabricDefects(f.tags,f.holes),[],f.id)
-    const {batches,door,room,concepts}=construct(parcel)
-    assert(dist(door.p,origin)<.001&&area(room.p)>8,f.id)
-    const plan=roofPlan(f)
-    assert.equal(plan.rise>0,d.roof!=='flat',f.id+' '+d.roof)
-    assert.equal(room.fabricPlan,d.plan)
-    for(const c of concepts)seen.add(c)
-    for(const k in fabricCatalog)choices.add(k+'.'+d[k])
-    for(const {data,indices} of batches){
-      assert(data.every(Number.isFinite),f.id)
-      assert.equal(indices.length%3,0)
-      assert(indices.every(k=>k*STRIDE<data.length),f.id)
-    }
-    const digest=pixelDigest(batches)
-    if(expected[i]!==digest)changes.push(i)
-    if(i%257===0)assert.equal(pixelDigest(construct(studyParcel(i)).batches),digest)
-  }
-  assert.equal(changes.length,0,'changed seeds: '+changes.slice(0,20).join(', '))
-  assert(new Set(expected).size>imageCount*.99)
-  for(const [facet,values] of Object.entries(fabricCatalog))
-    for(const key of Object.keys(values))assert(choices.has(facet+'.'+key),facet+'.'+key)
-  const exterior=seen.size
-  const rooms=new Map(Object.values(examples()).map(ref=>[JSON.stringify(ref),ref]))
-  for(const ref of rooms.values()){
-    const installed=[]
-    roomBatch(replay(ref).room,false,null,0,null,{installed})
-    for(const {id} of installed)seen.add(id)
-  }
-  const stairs=new Map()
-  for(const [key,ref] of Object.entries(stairExamples())){
-    if(!stairs.has(ref.seed))stairs.set(ref.seed,stairExample(ref.seed))
-    const {s,batch}=stairs.get(ref.seed)
-    const id=String(stairCatalog[key])
-    assert.equal(ref.id,id)
-    assert(batch.indices.length&&stairConcepts(s).includes(id),key)
-    assert(manifest.rows[id].generators.some(g=>g.example==='tests/stair-witnesses.json#'+key),key)
-    seen.add(id)
-  }
-  for(const [id,row] of Object.entries(manifest.rows))if(row.status==='implemented')assert(seen.has(id),id)
-  t.diagnostic(seen.size+' Getty IDs including '+exterior+' on '+imageCount+' parcels plus '+rooms.size+' furnished floors and '+stairs.size+' staircase studies')
 })

@@ -28,7 +28,7 @@ test('the CI matrix runs every game test exactly once, including files without r
 test('production-only installs still exercise the atlas, AAT and all original game checks',()=>{
   const files=discover('production')
   const actual=[1,2,3].flatMap(i=>select(files,`${i}/3`))
-  const game='architecture-integration residential-views workplace-views occupied-floors indoor-actions pocket-doors '+
+  const game='architecture-integration architecture-pixels residential-views workplace-views occupied-floors indoor-actions pocket-doors '+
     'highway-stops workplaces installed-geometry field-visits compact-homes shared-homes gallery flight-rooms '+
     'fixture-lighting floor-finishes desk-objects counter-space'
   const expected=['Elsewhere/tests/fabric.test.js','Elsewhere/tests/dwellings.test.js',

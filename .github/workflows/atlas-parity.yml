@@ -60,6 +60,8 @@ jobs:
           python3 Elsewhere/architecture/test_aat.py
       - name: Check production architecture, interiors, installed visits and cutaways
         if: matrix.part != 0
+        env:
+          ELSEWHERE_RENDER_WORKERS: 2
         shell: bash
         run: |
           plan="$RUNNER_TEMP/production-files"
@@ -274,6 +276,8 @@ jobs:
       - run: pnpm atlas:check
       - run: pnpm build
       - name: Run game tests in duration-balanced shards
+        env:
+          ELSEWHERE_RENDER_WORKERS: 2
         shell: bash
         run: |
           plan="$RUNNER_TEMP/game-files"

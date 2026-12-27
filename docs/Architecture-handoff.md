@@ -136,7 +136,7 @@ In the independent atlas checkout, run
 
 ```sh
 node tools/build.mjs
-node --test
+node tools/check.cjs tests/fabric.test.js tests/dwellings.test.js
 python architecture/test_aat.py
 node tools/fabric-coverage.mjs
 node tools/codemap.mjs
@@ -145,12 +145,12 @@ node tools/codemap.mjs
 In the game, after installing dependencies and building the paired revision, run
 
 ```sh
-node --test tests/stair-construction.test.mjs tests/stair-play.test.mjs tests/stair-inspection.test.mjs tests/shower.test.mjs
-node --test tests/lighting-replay.test.mjs tests/sector-culling.test.mjs
-node --test tests/workplaces.test.mjs tests/coach-world.test.mjs tests/pocket-doors.test.mjs
-node --test tests/indoor-actions.test.mjs tests/shared-homes.test.mjs tests/gallery.test.mjs tests/flight-rooms.test.mjs
-node --test tests/installed-geometry.test.mjs tests/field-visits.test.mjs tests/fixture-lighting.test.mjs
-node --test tests/architecture-integration.test.mjs
+pnpm test tests/stair-construction.test.mjs tests/stair-pixels.test.mjs tests/stair-play.test.mjs tests/stair-inspection.test.mjs tests/shower.test.mjs
+pnpm test tests/lighting-replay.test.mjs tests/sector-culling.test.mjs
+pnpm test tests/workplaces.test.mjs tests/coach-world.test.mjs tests/pocket-doors.test.mjs
+pnpm test tests/indoor-actions.test.mjs tests/shared-homes.test.mjs tests/gallery.test.mjs tests/flight-rooms.test.mjs
+pnpm test tests/installed-geometry.test.mjs tests/field-visits.test.mjs tests/fixture-lighting.test.mjs
+pnpm test tests/architecture-integration.test.mjs tests/architecture-pixels.test.mjs
 pnpm review:interiors
 node tools/production/residential-stress.mjs 24000 0
 node tools/production/residential-stress.mjs 3072 55000 --blocks
