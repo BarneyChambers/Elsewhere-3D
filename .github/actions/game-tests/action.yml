@@ -31,7 +31,7 @@ runs:
         mkdir -p dist
         mapfile -t files < "$RUNNER_TEMP/game-files"
         test "${#files[@]}" -gt 0
-        node --test --test-concurrency=4 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/game-tests.xml "${files[@]}"
+        node tools/ci-tests.mjs dist/game-tests.xml "${files[@]}"
         python3 tools/test-reports.py --expect "$RUNNER_TEMP/game-files" dist/game-tests.xml
     - name: Check both checkouts are still clean
       shell: bash

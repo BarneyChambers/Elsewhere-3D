@@ -34,8 +34,10 @@ function earlierChecks(costs){
     const slot=queue.indexOf(Math.min(...queue))
     queue[slot]+=(costs['Elsewhere/tests/'+file]??1)+.4
   }
-  // Production check durations on the first split run, excluding setup.
-  return [...queues.map(queue=>Math.max(...queue)),42,60,55,36]
+  // Five of the ten baseline PRs reused the atlas. Production always runs.
+  // Estimate both paths here, never branch on a single runner's cache hit.
+  const atlas=queues.map(queue=>Math.max(...queue)/2)
+  return [...atlas,50,56,52,48]
 }
 
 export function allocate(files,jobs,costs=weights,initial=[]){

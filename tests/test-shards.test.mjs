@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
-import {readdirSync} from 'node:fs'
+import {spawnSync} from 'node:child_process'
+import {mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import test from 'node:test'
 import {allocate,discover,select} from '../tools/test-shards.mjs'
 
@@ -38,4 +42,27 @@ test('production-only installs still exercise the atlas, AAT and all original ga
     ...game.split(' ').map(f=>'tests/'+f+'.test.mjs'),
     ...discover('game').filter(f=>f.startsWith('tests/aat-'))]
   assert.deepEqual(actual.sort(),expected.sort())
+})
+
+test('CI preserves the scheduled order in both reports and fails on a failing child',t=>{
+  const cwd=mkdtempSync(join(tmpdir(),'shard-fixture-'))
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
+  mkdirSync(join(cwd,'tests'))
+  const files=['zeta','alpha'].map(name=>'tests/'+name+'.test.mjs')
+  for(const [i,path] of files.entries()){
+    writeFileSync(join(cwd,path),`import test from 'node:test'
+      test('case-${i}',()=>{${i===1?'throw Error("expected error")':''}})`)
+  }
+  const env={...process.env}
+  delete env.NODE_TEST_CONTEXT
+  const tool=fileURLToPath(new URL('../tools/ci-tests.mjs',import.meta.url))
+  const child=spawnSync(process.execPath,[tool,'report.xml',...files],{cwd,env,encoding:'utf8'})
+  assert.equal(child.status,1,child.stderr)
+  assert.match(child.stdout,/case-0[\s\S]*case-1[\s\S]*expected error/)
+  const xml=readFileSync(join(cwd,'report.xml'),'utf8')
+  assert.match(xml,/name="case-0"[\s\S]*zeta\.test\.mjs[\s\S]*name="case-1"[\s\S]*alpha\.test\.mjs[\s\S]*<failure/)
+  assert.match(xml,/<\/testsuites>\s*$/)
+  const passing=spawnSync(process.execPath,[tool,'pass.xml',files[0]],{cwd,env,encoding:'utf8'})
+  assert.equal(passing.status,0,passing.stderr)
+  assert.match(readFileSync(join(cwd,'pass.xml'),'utf8'),/case-0/)
 })
