@@ -5,7 +5,8 @@ import {tmpdir} from 'node:os'
 import {delimiter,join} from 'node:path'
 
 const usage='pnpm batch [--create[=<preview token>]] codex/<batch> codex/<topic> codex/<topic> …\n'+
-  'Preview a local batch, create it, then run pnpm batch:check in its worktree.'
+  'Preview a local batch, create it, then run pnpm batch:check [tests/example.test.mjs ...] in its worktree.\n'+
+  'Use pnpm batch:full for a complete local rehearsal.'
 const main='refs/remotes/origin/main'
 
 function git(args,options={}){
@@ -30,22 +31,54 @@ function clean(target,topics){
   }
 }
 
-function checkBatch(){
-  const head=git(['rev-parse','HEAD'])
+async function lintChanges(base,head){
+  const paths=git(['diff','--name-only','-z','--diff-filter=ACMRT',base,head,'--','src','tests','tools'])
+    .split('\0').filter(path=>/\.[cm]?js$/.test(path))
+  if(!paths.length)return
+  // Give ESLint literal paths. Git filenames must never become shell commands.
+  const {ESLint}=await import('eslint')
+  const lint=new ESLint({globInputPaths:false})
+  const results=await lint.lintFiles(paths)
+  const report=(await lint.loadFormatter()).format(results)
+  if(report)console.log(report)
+  if(results.some(r=>r.errorCount))throw Error('Lint failed on changed files.')
+}
+
+async function checkBatch(full,tests){
+  if(tests.some(path=>!/^tests\/[\w.-]+\.test\.mjs$/.test(path)))
+    throw Error('Use explicit test paths such as tests/arrival.test.mjs.')
+  const head=git(['rev-parse','HEAD']),original=git(['rev-parse',main])
+  const pin=git(['rev-parse',head+':Elsewhere']),prior=git(['rev-parse',original+':Elsewhere'])
+  const atlas=pin===prior?'pnpm atlas:check --remote':'pnpm atlas:check'
+  const run=command=>execSync(command,{stdio:'inherit'})
   const check=()=>{
     requireClean()
     if(git(['rev-parse','HEAD'])!==head)throw Error('Candidate moved during validation. Run the checks again.')
     const base=git(['ls-remote','--exit-code','origin','refs/heads/main']).split('\t')[0]
-    if(git(['rev-parse',main])!==base||git(['merge-base',base,head])!==base)
+    if(original!==base||git(['rev-parse',main])!==base||git(['merge-base',base,head])!==base)
       throw Error('Fetch origin/main and integrate the latest main before validating the batch.')
     if(head===base)throw Error('Check out the candidate before running pnpm batch:check.')
     git(['diff','--check',base,head])
+    if(pin!==prior){
+      // Paired releases are rehearsed against the published integration pair
+      // while both default branches still reference the preceding atlas.
+      const refs=git(['-C','Elsewhere','ls-remote','origin','refs/heads/main','refs/heads/set-of-features']).split('\n')
+      if(!refs.includes(prior+'\trefs/heads/main')||!refs.includes(pin+'\trefs/heads/set-of-features'))
+        throw Error('Check the published atlas main and matching set-of-features pin before release.')
+    }
   }
   check()
-  for(const command of ['pnpm atlas:check --remote','pnpm codemap:check','pnpm lint','pnpm build','pnpm verify:release','pnpm test','pnpm atlas:check --remote'])
-    execSync(command,{stdio:'inherit'})
+  run(atlas)
+  run('pnpm codemap:check')
+  if(full){
+    for(const command of ['pnpm lint','pnpm build','pnpm verify:release','pnpm test'])run(command)
+  }else{
+    await lintChanges(original,head)
+    run('pnpm test '+(tests.length?tests.join(' '):'tests/atlas-integration.test.mjs'))
+  }
+  run(atlas)
   check()
-  console.log('Verified local candidate',head)
+  console.log(full?'Verified local candidate':'Preflight passed. Merge requires full CI for',head)
 }
 
 function prepare(args){
@@ -118,7 +151,8 @@ function prepare(args){
 
 try{
   if(process.argv[2]==='--help')console.log(usage)
-  else if(process.argv[2]==='--check'&&process.argv.length===3)checkBatch()
+  else if(process.argv[2]==='--check')await checkBatch(false,process.argv.slice(3))
+  else if(process.argv[2]==='--full'&&process.argv.length===3)await checkBatch(true,[])
   else prepare(process.argv.slice(2))
 }catch(error){
   console.error(error.message)
