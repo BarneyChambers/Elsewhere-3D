@@ -7,6 +7,7 @@ import {inScope,lootCounts,moveAmount,transferPlan,neededItems} from './transfer
 import {preparePanel,watchOverflow} from './panel-focus.js'
 import {consumptionWarning} from './condition-guide.js'
 import {weaponRoom} from './weapon-room.js'
+import {observeVicinity} from './weapon-quest.js'
 import {sip} from './food-props.js'
 import {packAction} from './server-actions.js'
 import {sowingPlan} from './fieldwork.js'
@@ -277,6 +278,7 @@ export function inventory(app,previousClick){
   host.hidden=false
   const old=host.querySelector('.locker')
   const all=vicinity(g),scope=app.packScope,layout=packing(g)
+  observeVicinity(g,all)
   const counts=lootCounts(all),needed=neededItems(g)
   counts.needed=0
   if(needed.size)for(const {bag} of all)for(const id of Object.keys(bag))if(needed.has(id))counts.needed++

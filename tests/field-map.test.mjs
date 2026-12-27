@@ -864,6 +864,21 @@ test('Route uses a deliberate choice and respects a later pin, removed choice or
   assert.deepEqual(calls,[[60,0],[0,25],[0,5],[9,-4]])
 })
 
+test('a quest destination a few steps away uses the local directions without pinning an empty route',async t=>{
+  const {game,map,nodes,app}=field(t,true)
+  const p=[0,3],hint='Police station · 3 m south · Face the door'
+  game.objective=()=>({kind:'weapon',title:'Find a gun',p,hint})
+  app.world={ask:async()=>null}
+  map.draw()
+  await map.navigate()
+  assert.match(nodes.routestatus.innerHTML,/Police station.*3 m south.*Face the door/)
+  assert.ok(!game.marker)
+  map.pin([4,0],'Camp')
+  await map.navigate()
+  assert.match(nodes.routestatus.innerHTML,/No route.*Camp/)
+  assert.deepEqual(game.marker,[4,0])
+})
+
 test('dense walking maps protect route, compass and scale and retain selectable vehicles',t=>{
   const {map,game,ink,nodes}=field(t,true)
   const k=map.k,car=(nick,x,y)=>({nick,p:[(x-map.w/2)/k,(y-map.h/2)/k],parked:true})

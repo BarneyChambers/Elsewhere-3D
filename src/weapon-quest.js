@@ -2,8 +2,9 @@ import {dist2} from './geo.js'
 import {guns} from './field-kit.js'
 import {relativePlace} from './map-bearing.js'
 import {blades} from './melee-kit.js'
-import {homeEntry,implementUse} from './stock/equipment.js'
-import {militaryLine} from './stock/military.js'
+import {homeEntry,toolChance} from './stock/equipment.js'
+import {surfaceEquipment} from './stock/locations.js'
+import {withinReach} from './vicinity.js'
 import {relayStages,relayShipment} from './mission-rules.js'
 import {keyName} from './key-bindings.js'
 
@@ -34,8 +35,7 @@ function candidates(g){
   if(prior?.space===g.space&&prior.version===g.navVersion&&dist2(g.p,prior.p)<16**2&&
     prior.until>g.time)return prior.list
   const list=g.space.nearby(g.p,'containers',320).filter(f=>
-    !f.metro&&!f.post&&!f.storage&&!f.stall&&!f.pickup&&!f.reserve&&!f.vehicle&&
-    (f.fitting==='shelf'&&f.issue||f.military==='arms'&&militaryLine(f)||implementUse(f)))
+    !f.reserve&&!f.vehicle&&(!f.military||f.military==='arms')&&surfaceEquipment(f))
   leads.set(g,{list,space:g.space,version:g.navVersion,p:g.p.slice(),until:g.time+2})
   return list
 }
@@ -45,10 +45,22 @@ function hasWeapon(bag,gun){
   return false
 }
 
+// Vicinity can show an entire trunk without opening it. Remember misses
+// for this survivor while the fitting is loaded, without spending a search.
+const misses=new WeakMap()
+export function observeVicinity(g,rows){
+  if(!eligible(g)||g.stats.foundMelee)return
+  for(const {f,bag} of rows){
+    if(!surfaceEquipment(f)||hasWeapon(bag,false))continue
+    if(!misses.has(g))misses.set(g,new WeakSet())
+    misses.get(g).add(f)
+  }
+}
+
 // Only signed issue points and a confirmed shipment can promise a gun.
 // A household is a search lead. Don't open it or reveal a private safe.
 function lead(g,gun){
-  const m=g.mission
+  const m=g.mission,missed=misses.get(g)
   let best,limit=Infinity
   if(gun&&m?.cachePos&&m.cache&&!m.claimed&&
     (g.cache[m.cache]?hasWeapon(g.cache[m.cache],true):m.shipment||
@@ -68,10 +80,12 @@ function lead(g,gun){
     }else if(!f.military){
       if(gun){
         if(f.issue!=='police'&&f.issue!=='sporting')continue
-      }else if(!homeEntry(f)&&f.issue!=='rescue'){
-        if(!implementUse(f))continue
-        // Prefer a home over the much lower odds on a shop shelf.
-        distance*=4
+      }else if(missed?.has(f))continue
+      else if(f.issue!=='rescue'){
+        if(f.issue)continue
+        // Rank by walking distance per chance of a find. This favours
+        // home entrances over the much lower odds on most shop shelves.
+        distance/=toolChance(f)**2
       }
     }
     if(distance<limit){best=f;limit=distance}
@@ -90,21 +104,26 @@ function directions(g,f,gun){
   const outside=f.room&&g.room?.id!==f.room
   const room=outside&&g.space.room(f.p)
   const p=room?.door&&room.id===f.room?room.door:f.p
-  const home=homeEntry(f),use=keyName('use')
+  const home=homeEntry(f)
   const building=f.issue==='police'?'Police station':f.issue==='sporting'?'Gun shop':
     f.issue==='rescue'?'Fire station':''
-  let place=outside?room?.name||f.name:f.issueName||f.name
+  const issue=f.issue&&f.issueName
+  let place=outside?room?.name||f.name:issue||f.name
   if(outside&&building&&!place?.toLowerCase().includes(building.toLowerCase()))
     place=place?building+' · '+place:building
   let action
   if(outside){
-    if(dist2(g.p,p)<3.5**2)action=g.space.open.has(f.room)?'Go inside':use+' Open the front door'
+    if(dist2(g.p,p)<3.5**2)action=g.space.open.has(f.room)?'Go inside':'Face the door · '+keyName('use')+' Open'
     else if(home)action='Check the trunk or bag by the door'
-    else if(f.issueName)action='Look for the '+f.issueName.toLowerCase()
+    else if(issue)action='Look for the '+issue.toLowerCase()
     else action='Search the shelves and workbenches'
-  }else if(home)action=use+' Search the entry trunk or bag'
-  else if(!gun)action=use+' Search for a melee weapon'
-  else action=use+(g.cache[f.id]&&!g.cache[f.id].ammo?' Search for a gun':' Take the gun and ammo')
+  }else if(withinReach(g,f,g.room)){
+    const take=gun?(g.cache[f.id]&&!g.cache[f.id].ammo?'Take the gun':'Take gun and ammo'):
+      home?'Check the trunk or bag':'Check for a melee weapon'
+    action=keyName('quickPack')+' · Vicinity · '+take
+  }else if(home)action='Approach the trunk or bag by the door'
+  else if(issue)action='Move closer to the '+issue.toLowerCase()
+  else action=gun?'Get close to collect the gun and ammo':'Move closer to search'
   const bearing=relativePlace(g.p,p)
   return {p,source:f.id,place,bearing,action,hint:[place,bearing,action].join(' · ')}
 }
@@ -116,5 +135,5 @@ export function weaponQuest(g){
   const f=lead(g,foundMelee)
   const step=foundMelee?1:0
   return {kind:'weapon',step,title:weaponSteps[step],
-    ...f?directions(g,f,foundMelee):{hint:foundMelee?'Look for a police locker or gun shop':'Search home entrances or fallen infected'}}
+    ...(f?directions(g,f,foundMelee):{hint:foundMelee?'Look for a police locker or gun shop':'Search home entrances or fallen infected'})}
 }

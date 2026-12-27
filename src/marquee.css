@@ -146,6 +146,7 @@ option{background:var(--ink)}
 .questLog .done>span:nth-child(2){text-decoration:line-through;text-decoration-color:#91dfbe99}
 .questDetail{grid-column:2;margin-top:.31em;overflow-wrap:anywhere;letter-spacing:.016em}
 .questBearing{color:#ffda82;white-space:nowrap;margin-right:.25em;font-variant-numeric:tabular-nums}
+.questBearing::after{content:'·';margin-left:.3em;color:#d7be8e}
 .questBearing svg{vertical-align:middle;transform:rotate(var(--quest-turn));margin-right:.2em;stroke-width:2.6}
 .questAction{display:block;margin-top:.2em;color:#f2ebdb;font-weight:500}
 @container hud (max-width:980px) or (max-height:625px){

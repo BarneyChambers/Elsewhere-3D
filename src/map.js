@@ -523,6 +523,12 @@ export class FieldMap{
     if(!g.marker){
       const goal=this.controls.group==='nearby'&&g.objective({quests:true})
       if(!goal?.p){this.routeFeedback('Select a place or choose Pin centre.');return}
+      // The street planner can have no legs between a player and a
+      // nearby doorway. Keep following the quest as it moves indoors.
+      if(goal.kind==='weapon'&&this.mode==='walk'&&dist(g.p,goal.p)<=5&&!this.floorSelection()){
+        this.routeFeedback(goal.hint)
+        return
+      }
       this.pin(goal.p,goal.title)
     }
     const destination=g.marker,ticket=++this.routeTicket,mode=this.mode

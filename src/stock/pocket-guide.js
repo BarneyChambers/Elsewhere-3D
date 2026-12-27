@@ -1,5 +1,4 @@
-import {occupationRoster,outfits,rewards} from '../professions.js'
-import {infectedMeleeChance} from './equipment.js'
+import {infectedMeleeChance,occupationRoster,outfits,rewards} from '../professions.js'
 import {items} from '../items.js'
 import {stamp} from '../inventory-art.js'
 import {esc} from '../icons.js'

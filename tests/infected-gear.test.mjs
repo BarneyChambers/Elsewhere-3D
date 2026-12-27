@@ -9,9 +9,8 @@ import {InfectedPacks} from '../src/infected-wear.js'
 import {appraise,priceContext} from '../src/appraisal.js'
 import {items} from '../src/items.js'
 import {packing} from '../src/packing.js'
-import {infectedMelee} from '../src/stock/equipment.js'
-import {outfitLoot} from '../src/professions.js'
-import {infectedStock} from '../src/local-stock.js'
+import {infectedMelee,infectedStock,outfitLoot} from '../src/professions.js'
+import {contents} from '../src/stock/supplies.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {moveAmount} from '../src/transfer-plan.js'
 import {takeNearby} from '../src/vicinity.js'
@@ -36,6 +35,7 @@ test('one in ten fallen infected has a separate melee roll without replacing any
       seen.add(id);armed++
       assert.equal(loot[id],1)
       assert.equal(infectedStock(ref,g.seedInt,'NBR-01')[id],1)
+      assert.equal(contents(ref,'infected',g.seedInt)[id],1)
       pockets[id]=1
     }
     assert.deepEqual(loot,pockets)

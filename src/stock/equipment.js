@@ -37,10 +37,6 @@ export const serviceKits={
   military:{grenade:3,lure:2,vest:1,water:5,stew:3,porridge:2,chocolate:2}
 }
 
-// A fallen infected can carry one everyday weapon in addition to their pockets.
-export const infectedMelee=['fw105','fw108','fw113','fw126','fw130','fw140','fw141','fw124']
-export const infectedMeleeChance=.10
-
 // The primary home search is the trunk by the entrance, or a bag in a tight room.
 // Use one roll per dwelling, independent of how many drawers it has.
 export const homeEntry=f=>f.kind==='home'&&f.fitting==='shelf'&&Object.hasOwn(homes,f.place)&&

@@ -2,7 +2,8 @@ import {dist2} from '../geo.js'
 import {hasRegrown} from '../fieldwork.js'
 import {gatheringFor} from './gathering.js'
 import {homeSafe,safePistols} from './home-safe.js'
-import {infectedMelee,issue,implementUse,implementsByUse} from './equipment.js'
+import {infectedMelee} from '../professions.js'
+import {issue,implementUse,implementsByUse} from './equipment.js'
 import {militaryCases,militaryLine} from './military.js'
 
 // The index is inverted from the supply lists. One entry can have several

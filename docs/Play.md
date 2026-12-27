@@ -158,7 +158,7 @@ In **Survival settings**, choose **Cross country**, **Open roads**, **Last light
 
 Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, leave it random or paste an Elsewhere view link to request a particular start. Share a seed for the same geography. Share a link for the same location. Export a save for the same survivor.
 
-**Before nightfall** appears at the top left of a new Survival game. Follow the gold arrow and distance to a home or other melee source. Search with **E**. If the first trunk is empty, check the next lead. Once you take a melee weapon, follow the tracker to a police locker, sporting arms rack or the marked relay shipment. The marker moves from the door to the container when you enter. Take the gun **and ammo** and press **R** to reload. Finding a gun early counts too.
+**Before nightfall** appears at the top left of a new Survival game. Follow the gold arrow and distance to a home or other melee source. Face the door and press **E** to open it. Use **Tab → Vicinity** near the trunk or bag. If the first trunk is empty, check the next lead. Once you take a melee weapon, follow the tracker to a police locker, sporting arms rack or the marked relay shipment. The marker moves from the door to the container when you enter. Take the gun **and ammo** and press **R** to reload. Finding a gun early counts too.
 
 Open **M** and choose **Route** for walking directions to the objective. Clear an existing waypoint first if you want to follow the quest instead. Your supplies and relay mission remain available throughout.
 
