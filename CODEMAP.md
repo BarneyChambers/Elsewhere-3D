@@ -451,7 +451,7 @@ Four shards check the pinned atlas. The [report lookup](tools/atlas-results.mjs)
 1. Use `git submodule update --init --recursive` in a fresh checkout, `pnpm install --frozen-lockfile` and `pnpm atlas:check`. Follow the [paired instructions](AGENTS.md) for an existing working pair. Never update this checkout to an arbitrary generator revision.
 2. Make geography changes in the independent atlas checkout. Build and test it, commit its generator identity and run `node tools/pair.mjs --stage` there. Check the staged gitlink here. The [build guard](tools/pin.mjs) accepts a clean submodule at that candidate.
 3. Keep [this map](CODEMAP.md) and [its partner](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md) current. Add a new code link under one heading in **File guide** and stage the path. Run `pnpm codemap:check` to check coverage and cross-links. `pnpm codemap` also builds the searchable file. Binary assets can inherit their folder.
-4. Run `pnpm guide` for both applications and the field guide. Run `pnpm lint` and `pnpm test`. Commit the pin with its adapters, check `pnpm atlas:check` and rebuild the code map to point to the committed lines.
+4. Run `pnpm guide` for both applications and the field guide. Use explicit `pnpm test` paths for the affected features. CI owns full lint and test coverage. Commit the pin with its adapters, check `pnpm atlas:check` and rebuild the code map to point to the committed lines.
 5. In the independent atlas checkout, `node tools/publish-pair.mjs` rehearses the default branches. With authorisation, add `--push`. Check `node tools/pair.mjs --remote` there and `pnpm atlas:check --remote` here. The game uses a single pinned world for both the worker and embedded viewer.
 
 ## File guide
