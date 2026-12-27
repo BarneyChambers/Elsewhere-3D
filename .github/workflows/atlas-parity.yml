@@ -24,6 +24,8 @@ concurrency:
   # Pull requests can still supersede expensive work on their own branch.
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
+# Start 20 jobs. Twelve atlas and four production runners each run one game
+# shard. Two dedicated runners replay the survey and two verify the packages.
 jobs:
   verify:
     strategy:
@@ -32,7 +34,7 @@ jobs:
         # The first job covers handshakes, Getty and stress. The rest run production tests.
         part: [0, 1, 2, 3]
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -75,6 +77,11 @@ jobs:
           node tools/production/interiors.mjs
           node tools/production/residential-stress.mjs 768 0
           node tools/production/residential-stress.mjs 192 55000 --blocks
+      - uses: ./.github/actions/game-tests
+        if: github.event_name != 'schedule'
+        with:
+          shard: ${{ matrix.part }}
+          offset: 13
 
   candidate:
     if: github.event_name != 'schedule'
@@ -131,7 +138,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -158,7 +165,7 @@ jobs:
       - name: Run the atlas suite on the exact pin
         if: steps.atlas.outputs.reused != 'true'
         working-directory: Elsewhere
-        run: node --test --test-shard=${{ matrix.shard }}/${{ strategy.job-total }} --test-concurrency=3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/atlas-tests.xml
+        run: node --test --test-shard=${{ matrix.shard }}/${{ strategy.job-total }} --test-concurrency=4 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/atlas-tests.xml
       - run: test -z "$(git -C Elsewhere status --porcelain)"
       - uses: actions/upload-artifact@v4
         if: always() && steps.atlas.outputs.reused != 'true'
@@ -167,6 +174,12 @@ jobs:
           path: Elsewhere/dist/atlas-tests.xml
           if-no-files-found: warn
           retention-days: 14
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: ./.github/actions/game-tests
+        with:
+          shard: ${{ matrix.shard }}
 
   survey-parts:
     outputs:
@@ -175,7 +188,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -193,14 +206,14 @@ jobs:
       - name: Install the locked toolchain
         run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm atlas:check
-      - name: Replay three independent parts of the atlas
+      - name: Replay four independent parts of the atlas
         id: replay
         shell: bash
         run: |
-          parts=$((${{ strategy.job-total }} * 3))
-          first=$(((${{ matrix.shard }} - 1) * 3 + 1))
+          parts=$((${{ strategy.job-total }} * 4))
+          first=$(((${{ matrix.shard }} - 1) * 4 + 1))
           echo "parts=$parts" >> "$GITHUB_OUTPUT"
-          seq "$first" "$((first + 2))" | xargs -P3 -I{} node tools/atlas-survey.mjs --part={}/"$parts"
+          seq "$first" "$((first + 3))" | xargs -P4 -I{} node tools/atlas-survey.mjs --part={}/"$parts"
       - name: Check both checkouts are still clean
         shell: bash
         run: |
@@ -251,54 +264,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  suites:
-    if: github.event_name != 'schedule'
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-          submodules: recursive
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24.22.3
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11.25.0
-      - name: Install the locked toolchain
-        run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm atlas:check
-      - run: pnpm build
-      - name: Run game tests in duration-balanced shards
-        env:
-          ELSEWHERE_RENDER_WORKERS: 2
-        shell: bash
-        run: |
-          plan="$RUNNER_TEMP/game-files"
-          node tools/test-shards.mjs game ${{ matrix.shard }}/${{ strategy.job-total }} > "$plan"
-          mapfile -t files < "$plan"
-          test "${#files[@]}" -gt 0
-          node --test --test-concurrency=3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/game-tests.xml "${files[@]}"
-          python3 tools/test-reports.py --expect "$plan" dist/game-tests.xml
-      - name: Check both checkouts are still clean
-        shell: bash
-        run: |
-          test -z "$(git status --porcelain)"
-          test -z "$(git -C Elsewhere status --porcelain)"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: test-reports-${{ matrix.shard }}
-          path: dist/game-tests.xml
-          if-no-files-found: warn
-          retention-days: 14
-
   compare:
     needs: candidate
     runs-on: ubuntu-latest
@@ -330,7 +295,7 @@ jobs:
   checks:
     if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    needs: [verify, atlas-tests, suites, survey, compare]
+    needs: [verify, atlas-tests, survey, compare]
     timeout-minutes: 5
     steps:
       - name: Require parity, all tests and independent packages
@@ -338,6 +303,13 @@ jobs:
           PARITY: ${{ needs.verify.result }}
           ATLAS: ${{ needs.atlas-tests.result }}
           SURVEY: ${{ needs.survey.result }}
-          SUITES: ${{ needs.suites.result }}
           PACKAGES: ${{ needs.compare.result }}
-        run: test "$PARITY $ATLAS $SURVEY $SUITES $PACKAGES" = 'success success success success success'
+        run: test "$PARITY $ATLAS $SURVEY $PACKAGES" = 'success success success success'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-reports-*
+      - name: Require every validated game report
+        run: |
+          for shard in {1..16}; do
+            test -s "test-reports-$shard/game-tests.xml"
+          done

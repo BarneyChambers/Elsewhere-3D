@@ -1,0 +1,47 @@
+name: Run a game test shard
+description: Install the complete toolchain and verify one sixteenth of all game tests
+inputs:
+  shard:
+    description: Index in the parent job's matrix
+    required: true
+  offset:
+    description: The production matrix uses slots 13 through 16
+    default: '0'
+runs:
+  using: composite
+  steps:
+    - name: Plan game tests
+      id: plan
+      shell: bash
+      env:
+        INDEX: ${{ inputs.shard }}
+        OFFSET: ${{ inputs.offset }}
+      run: |
+        shard=$((INDEX + OFFSET))
+        echo "shard=$shard" >> "$GITHUB_OUTPUT"
+        node tools/test-shards.mjs game "$shard/16" > "$RUNNER_TEMP/game-files"
+    - name: Install the full toolchain
+      shell: bash
+      run: pnpm install --frozen-lockfile --ignore-scripts
+    - name: Run game tests in duration-balanced shards
+      env:
+        ELSEWHERE_RENDER_WORKERS: '2'
+      shell: bash
+      run: |
+        mkdir -p dist
+        mapfile -t files < "$RUNNER_TEMP/game-files"
+        test "${#files[@]}" -gt 0
+        node --test --test-concurrency=4 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/game-tests.xml "${files[@]}"
+        python3 tools/test-reports.py --expect "$RUNNER_TEMP/game-files" dist/game-tests.xml
+    - name: Check both checkouts are still clean
+      shell: bash
+      run: |
+        test -z "$(git status --porcelain)"
+        test -z "$(git -C Elsewhere status --porcelain)"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: test-reports-${{ steps.plan.outputs.shard }}
+        path: dist/game-tests.xml
+        if-no-files-found: error
+        retention-days: 14

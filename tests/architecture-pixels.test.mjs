@@ -1,3 +1,4 @@
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {fabricCatalog,fabricDefects} from '../Elsewhere/src/fabric.js'
@@ -14,7 +15,8 @@ import {renderTest,combine} from './render-ranges.mjs'
 
 const expected=JSON.parse(readFileSync(new URL('architecture-pixels.json',import.meta.url)))
 
-renderTest(import.meta.url,'4,096 rendered parcels match their pixel baselines and cover the full selector set',imageCount,(start,end)=>{
+renderTest(import.meta.url,fn=>test('4,096 rendered parcels match their pixel baselines and cover the full selector set',fn),
+  imageCount,(start,end)=>{
   const seen=new Set(),choices=new Set(),changes=[]
   for(let i=start;i<end;i++){
     const parcel=studyParcel(i),{f,design:d,origin}=parcel

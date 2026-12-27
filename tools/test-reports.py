@@ -13,7 +13,8 @@ def read_report(path):
         if any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
             raise ValueError(f"{path}: incomplete test {case.get('name')}")
         name = case.attrib["file"].replace("\\", "/").split("/")[-1]
-        times["tests/" + name] += float(case.attrib["time"])
+        prefix = "Elsewhere/tests/" if name.endswith(".test.js") else "tests/"
+        times[prefix + name] += float(case.attrib["time"])
     if not times:
         raise ValueError(f"{path}: empty test report")
     return times
@@ -23,7 +24,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--expect", type=Path, help="one path per line from test-shards.mjs")
-    mode.add_argument("--weights", type=Path, help="write median timings from complete game reports")
+    mode.add_argument("--weights", type=Path, help="write median timings from complete game and atlas reports")
     parser.add_argument("reports", nargs="+", type=Path)
     args = parser.parse_args()
     samples = defaultdict(list)

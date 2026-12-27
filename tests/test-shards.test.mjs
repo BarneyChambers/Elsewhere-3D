@@ -10,6 +10,9 @@ test('file costs spread long jobs and never filter new or renamed tests',()=>{
   assert.deepEqual(plan,allocate([...files].reverse(),2,costs))
   assert.deepEqual(plan.map(group=>group[0]),['z','b'])
   assert.deepEqual(plan.flat().sort(),files.sort())
+  const uneven=allocate(files,2,costs,[1e4,1])
+  assert.equal(uneven[0].length,1)
+  assert.deepEqual(uneven.flat().sort(),files)
   assert.throws(()=>allocate(['a','a'],1,costs),/duplicate/)
   for(const spec of ['0/2','1/0','3/2','1/9','a/2','1/2/3']){
     assert.throws(()=>select(files,spec,costs),/shard/)

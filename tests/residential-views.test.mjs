@@ -1,3 +1,4 @@
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {residence,homeCount} from '../tools/interior-samples.js'
@@ -13,7 +14,8 @@ import {renderTest,combine} from './render-ranges.mjs'
 
 const expected=JSON.parse(readFileSync(new URL('residential-pixels.json',import.meta.url)))
 
-renderTest(import.meta.url,'2,048 furnished home sections match their pixels and all essential fixtures remain approachable',homeCount,(start,end)=>{
+renderTest(import.meta.url,fn=>test('2,048 furnished home sections match their pixels and all essential fixtures remain approachable',fn),
+  homeCount,(start,end)=>{
   const images=new Set(),changes=[],crafts=new Set(),layouts=new Set()
   let decks=0,studios=0,upstairs=0,groups=0,chairs=0,near=0,street=0
   for(let i=start;i<end;i++){

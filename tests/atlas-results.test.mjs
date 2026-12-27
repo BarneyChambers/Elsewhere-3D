@@ -123,5 +123,12 @@ test('reuse only gates the separate build, Node suite and upload, keeping parity
   assert.match(job,/name: atlas-test-reports-\$\{\{ matrix.shard \}\}\$\{\{ steps.atlas.outputs.suffix \}\}/)
   assert.match(job,/node --test --test-shard=.*\n {6}- run: test -z/)
   assert.doesNotMatch(rest,/steps.atlas.outputs.reused/)
-  assert.match(rest,/needs: \[verify, atlas-tests, suites, survey, compare\]/)
+  // The twelve atlas runners and four production runners share the game jobs.
+  const [before,atlas]=yml.split('\n  atlas-tests:\n')
+  assert.match(before,/part: \[0, 1, 2, 3\]/)
+  assert.match(before,/uses: \.\/\.github\/actions\/game-tests\n +if: github.event_name != 'schedule'\n +with:\n +shard: \$\{\{ matrix.part \}\}\n +offset: 13/)
+  assert.match(atlas,/shard: \[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12\]/)
+  assert.match(job,/uses: \.\/\.github\/actions\/game-tests\n +with:\n +shard: \$\{\{ matrix.shard \}\}/)
+  assert.match(rest,/needs: \[verify, atlas-tests, survey, compare\]/)
+  assert.match(rest,/test -s "test-reports-\$shard\/game-tests.xml"/)
 })
