@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
-import {centerBox,dist,inShape,tile} from '../src/geo.js'
+import {centerBox,dist,inShape,tile,tileAt} from '../src/geo.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 import {FieldMap} from '../src/map.js'
@@ -16,10 +16,15 @@ const w=new World(seed),land=new Land(w)
 const bore=w.query(centerBox(point,128),19).find(f=>f.underworld?.branch?.id+'/shelter'===parcel)
 const {q,low,mid,top,branch}=branchFrame(bore),security=branch.id+'/security'
 
+const sectors=new Map()
 function visit(){
   const space=new Space()
-  for(const p of [point,q(-14,16),q(63,16),q(-14,87),q(63,87),q(41,76),q(0,1)])
-    if(!space.get(p))space.add(land.generate(...p.map(tile)))
+  for(const p of [point,q(-14,16),q(63,16),q(-14,87),q(63,87),q(41,76),q(0,1)]){
+    if(space.get(p))continue
+    const key=tileAt(p)
+    if(!sectors.has(key))sectors.set(key,land.generate(...p.map(tile)))
+    space.add(structuredClone(sectors.get(key)))
+  }
   return {space,p:point.slice(),y:low,camYaw:0,street:'Rosestead Avenue',town:'Northwick'}
 }
 const names=view=>view.rooms.map(r=>r.name)
