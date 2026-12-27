@@ -1,6 +1,7 @@
 import {bonusChances,extrasFor,rollExtras,rollCargo,privateStorage,uniformCase,extraLuggage} from './stock/extras.js'
 import {rollRegion} from './stock/regional-food.js'
 import {standStock} from './yard-stock.js'
+import {outfitLoot,profession} from './professions.js'
 import {hash,random} from './geo.js'
 import {guns,weapons} from './field-kit.js'
 import {contents,handful,storageBonus} from './stock/supplies.js'
@@ -12,7 +13,7 @@ import {gatheringFor} from './stock/gathering.js'
 import {uniformStock} from './stock/workwear.js'
 import {souvenirAt,souvenirIds} from './souvenirs.js'
 import {homeSafe,safeStock} from './stock/home-safe.js'
-import {equipmentStock,reserveStock} from './stock/equipment.js'
+import {equipmentStock,reserveStock,infectedMelee,infectedMeleeChance} from './stock/equipment.js'
 import {militaryStock} from './stock/military.js'
 
 // All natural civilian stock goes through one gate, including independent
@@ -20,6 +21,13 @@ import {militaryStock} from './stock/military.js'
 // their own entry points. A new gun never becomes eligible via a family tag.
 export const restricted=id=>Object.hasOwn(guns,id)||Object.hasOwn(weapons,id)||
   id==='ammo'||id==='sword'||id==='grenade'||id==='vaultRation'||id==='vaultSerum'
+
+export function infectedStock(id,seed,outfit=profession(id,seed)){
+  const bag=outfitLoot(id,seed,outfit)
+  const r=random(hash(id+'/melee',seed))
+  if(r()<infectedMeleeChance)bag[r.pick(infectedMelee)]=1
+  return bag
+}
 
 // All callers use this path before the first interaction. Explicit manifests
 // replace a generic roll and never consume an unrelated random stream.
@@ -35,6 +43,7 @@ export function addStock(f,base,seed,skill=0){
   if(f.stall)return standStock(f,seed)
   if(f.pickup)return {[f.pickup]:1}
   if(privateStorage(f))return {}
+  if(f.kind==='infected'&&!base)return infectedStock(f.id,seed,f.outfit)
   if(homeSafe(f))return safeStock(f,seed)
   if(f.military)return militaryStock(f,seed)
   if(f.reserve)return reserveStock(f,seed)

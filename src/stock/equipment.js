@@ -1,10 +1,12 @@
 import {hash,random} from '../geo.js'
+import {homes} from './fixtures.js'
 import {lists} from './supplies.js'
 import {specialtyFor,specialties} from './specialties.js'
 
 // An explicit list is a release decision. A new field item cannot quietly
 // enter every workshop, including the one in a civilian flat.
 export const implementsByUse=lists({
+  household:'fw108 fw108 fw126 fw140 fw149 fw122',
   kitchen:'fw108 fw108 fw149',butcher:'fw108 fw109 fw109',
   dispensary:'fw115',salon:'fw114',packing:'fw113',
   repair:'fw124 fw125 fw126 fw126 fw127 fw128 fw129 fw130 fw140',
@@ -35,6 +37,15 @@ export const serviceKits={
   military:{grenade:3,lure:2,vest:1,water:5,stew:3,porridge:2,chocolate:2}
 }
 
+// A fallen infected can carry one everyday weapon in addition to their pockets.
+export const infectedMelee=['fw105','fw108','fw113','fw126','fw130','fw140','fw141','fw124']
+export const infectedMeleeChance=.10
+
+// The primary home search is the trunk by the entrance, or a bag in a tight room.
+// Use one roll per dwelling, independent of how many drawers it has.
+export const homeEntry=f=>f.kind==='home'&&f.fitting==='shelf'&&Object.hasOwn(homes,f.place)&&
+  !f.post&&!f.counter&&!f.storage&&!f.issue&&!f.metro&&!f.pickup
+
 const use={
   restaurant:'kitchen',bakery:'kitchen',butcher:'butcher',pub:'pub',salon:'salon',
   medical:'dispensary',laboratory:'dispensary',pavilion:'sport',farm:'farm',florist:'garden',
@@ -43,6 +54,7 @@ const use={
 export function implementUse(f){
   if(f.metro||f.issue||f.pickup)return
   const {place,fitting}=f
+  if(homeEntry(f))return 'household'
   if(fitting==='dispatch')return 'packing'
   if(!['shelf','bench','rack','industrial'].includes(fitting))return
   const line=specialtyFor(f)
@@ -54,7 +66,7 @@ export function implementUse(f){
 
 export const ammunition={police:[8,24],sporting:[6,18]}
 export const issueChances={patrol:.76,evidence:.22,hunting:.64}
-export const toolChance=f=>f.fitting==='bench'?.32:f.fitting==='shelf'?.18:.11
+export const toolChance=f=>homeEntry(f)?.55:f.fitting==='bench'?.32:f.fitting==='shelf'?.18:.11
 
 // Stocking streams have separate namespaces. Adding a tool cannot perturb
 // the business's daily line, a note's destination or a survivor's forage.

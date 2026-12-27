@@ -20,7 +20,7 @@ import {recoverBonus} from './infected-notes.js'
 import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing,clockText} from './finds.js'
 import {uniformStock} from './stock/workwear.js'
 import {privateParcel,privateContents} from './stock/parcels.js'
-import {stockFor} from './local-stock.js'
+import {infectedStock,stockFor} from './local-stock.js'
 import {announceOutages,fillBottle,settleFridge,connectFloor,connectFridge} from './household.js'
 import {canCook} from './room-power.js'
 import {advanceShelter,shelterWarning,shelterAlarm} from './shelter-care.js'
@@ -28,7 +28,7 @@ import {costumeCare,releaseCostume} from './wardrobe/costume-loot.js'
 import {dress as costumeOutfit} from './wardrobe/wardrobe.js'
 import {transferFabric,takeFabric,stowFabric,removeDyes,addDefaultDye} from './wardrobe/recovery.js'
 import {isWearable} from './infected-gear.js'
-import {outfits,profession,outfitLoot} from './professions.js'
+import {outfits,profession} from './professions.js'
 import {offerAction} from './action-bar.js'
 import {roomFor,kgLimit,fits,packMass} from './packing.js'
 import {cancelField,reconcileLoads,returnLoan} from './field-state.js'
@@ -324,7 +324,7 @@ export class Survival {
       f.outfit=outfit||profession(ref,this.seedInt)
       const row=outfits[f.outfit]
       f.name=(row.rare?'Rare · ':'')+row.role+' · belongings'
-      bag=outfitLoot(ref,this.seedInt,f.outfit)
+      bag=infectedStock(ref,this.seedInt,f.outfit)
       if(fabrics&&Object.keys(fabrics).length){
         for(const key in fabrics)change(bag,key,1)
         this.storedFabrics[id]=fabrics

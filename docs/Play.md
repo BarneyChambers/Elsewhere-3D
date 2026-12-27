@@ -462,6 +462,8 @@ Quick aid tries an ordinary dressing that can help. It leaves shaped supports, i
 
 Press **Tab → Armoury** on foot. Search by name, category or source, select a row, drag the model to turn it and scroll to zoom. The first 190 entries comprise 100 firearms, 50 melee weapons, 25 explosives and throwables and 15 heavy or specialist weapons. **Originals** shows the six earlier guns. The Wayfarer sword and Orchard grenade remain available in the pack.
 
+Check the trunk or bag near the entrance of a home. Each has a **55% chance** of holding a melee weapon such as a kitchen knife, hammer or bat. **One in ten fallen infected** also carries a melee weapon, in addition to their usual belongings.
+
 Try searching for **butcher** or **police**. **Where to look** gives the usual source. Tick **Local sources** for equipment you could find at a nearby unsearched business or the marked relay shipment. **Mark** opens the map at the closest matching entrance or pickup. The catalogue cannot see inside the container. Searching it still determines what you get.
 
 Survival starts with food, water, first aid, basic supplies, a radio and a watch lantern. Your first weapon is a find. For a solo practice run, enable **Combat kit & Armoury loans** during setup. Exploration and Horde start with the kit enabled unless you clear the checkbox. Saved survivors retain their original choices.

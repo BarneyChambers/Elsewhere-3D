@@ -2,7 +2,7 @@ import {dist2} from '../geo.js'
 import {hasRegrown} from '../fieldwork.js'
 import {gatheringFor} from './gathering.js'
 import {homeSafe,safePistols} from './home-safe.js'
-import {issue,implementUse,implementsByUse} from './equipment.js'
+import {infectedMelee,issue,implementUse,implementsByUse} from './equipment.js'
 import {militaryCases,militaryLine} from './military.js'
 
 // The index is inverted from the supply lists. One entry can have several
@@ -17,6 +17,7 @@ const sources={
   demolition:'Reserve armouries at 24 m or deeper',
   heavy:'Reserve armouries at 32 m or deeper',deep:'Reserve armouries at 32 m or deeper',
   bottom:'Bottom-level reserve armouries at 40 m',
+  household:'Trunks and bags by home entrances',
   kitchen:'Restaurant kitchens and bakeries',butcher:'Butcher shops',
   dispensary:'Medical shelves and laboratory benches',salon:'Salons and barbers',
   packing:'Dispatch bays and freight deliveries',repair:'Workbenches and hardware shops',
@@ -35,6 +36,7 @@ for(const table of [issue,implementsByUse])for(const [group,ids] of Object.entri
   if(!sources[group])throw Error('Missing equipment source for '+group)
   for(const id of ids)hint(id,sources[group])
 }
+for(const id of infectedMelee)hint(id,'Fallen infected')
 for(const id of [...safePistols,'ammo'])hint(id,'Gun safes inside some homes')
 const commandArms=[...militaryCases.command.draws[0],'ammo']
 for(const id of militaryCases.arms.ids)hint(id,'Military armouries on the surface')

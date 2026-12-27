@@ -7,7 +7,7 @@ import {appraise} from '../src/appraisal.js'
 import {CoopWorld} from '../src/coop-world.js'
 import {packAction,action} from '../src/server-actions.js'
 import {makeFrame,applyFrame} from '../src/server-frame.js'
-import {outfitLoot} from '../src/professions.js'
+import {infectedStock} from '../src/local-stock.js'
 import {garmentAction,garmentPanel} from '../src/garment-care.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {costumes,hasPiece} from '../src/wardrobe/costume-loot.js'
@@ -66,7 +66,7 @@ function encounter(){
   g.time+=46
   g.horde.prune()
   g.horde.prune()
-  const expected=outfitLoot(z.id,g.seedInt,z.outfit)
+  const expected=infectedStock(z.id,g.seedInt,z.outfit)
   if(z.gear)expected[z.gear]=(expected[z.gear]||0)+1
   const source=g.drops.find(d=>d.id==='drop/'+z.id)
   assert.match(source.name,/Super rare/)
