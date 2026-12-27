@@ -55,6 +55,23 @@ export function buildReport(source,review,geometry,archive,policy){
   return {format:'atlas-survey/1',source,generator:GENERATOR_ID,tolerance,coverage,
     archive:archive.source,delta:changes(archive,review),review,geometry:{...geometry,samples}}
 }
+// Approximate seconds per five-sector cross in both orders. A site without a
+// recorded time still gets both traversals. Timings only choose a worker.
+const siteSeconds=new Map(Object.entries({
+  city:3.5,suburb:4,village:1,port:1,ferry:1.5,rail:1.5,tower:2.5,palace:2,'far-city':2,dairy:3.5,
+  flats:.5,slipface:.5,quad:4,airlink:.5,portico:.5,wind:.5,waterbus:1,viaduct:1.5,solar:1,tundra:.5,
+  stairs:3,coast:1.5,snow:1,metro:2,ocean:.5,airport:1,sunset:1.5,forest:2,cirque:.5,creeks:1,
+  gorge:.5,skybridge:.5,orchard:.5,transfer:.5,switchback:.5,arcades:2.5,gatehouse:.5,desert:.5,
+  'rotating-0':2,'rotating-1':4,'rotating-2':2.5,'rotating-3':3.5
+}))
+// Seed and consecutive window count distinguish expensive runs in round 7.
+// Short runs in dense places can take much longer than five rural windows.
+const cameraSeconds=new Map(Object.entries({
+  'Survey-7db42ee9/1':27,'Survey-37c131d3/2':22,'Survey-d0d10597/2':11,'Survey-d8bd7b82/1':9,
+  'Survey-f327cf18/1':7.5,'Survey-b44b0f74/1':6.5,'Audit-b746f504/5':7.5,'Audit-088944ab/5':7.5,
+  'Audit-16c1f4e7/5':7,'Audit-e0328f93/5':6.5
+}))
+
 // Each part owns whole camera runs and whole five-sector crosses. No World
 // state crosses a boundary, including between the two orders for a site.
 export function planSurvey(input,total){
@@ -62,14 +79,21 @@ export function planSurvey(input,total){
   if(!Number.isSafeInteger(total)||total<1||total>sites.length)throw Error('Invalid survey part count')
   const signature=createHash('sha256').update(JSON.stringify({input,total})).digest('hex')
   const plan=Array.from({length:total},(_,i)=>({
-    id:i+1,signature,round,archiveRound,rows:sites.filter((_,j)=>j%total===i),runs:[]
+    id:i+1,signature,round,archiveRound,rows:[],indices:[],runs:[]
   }))
-  // Give the longest runs first to the part with the fewest windows so far.
   const loads=plan.map(()=>0)
-  for(const run of cameraRuns(cameras).sort((a,b)=>b.length-a.length)){
+  const tasks=sites.map((row,index)=>({row,index,seconds:siteSeconds.get(row.name)??2}))
+  for(const {row,index,seconds} of tasks.sort((a,b)=>b.seconds-a.seconds)){
+    const i=loads.indexOf(Math.min(...loads))
+    plan[i].rows.push(row)
+    plan[i].indices.push(index)
+    loads[i]+=seconds
+  }
+  const secondsFor=run=>cameraSeconds.get(run[0].seed+'/'+run.length)??1+run.length/4
+  for(const run of cameraRuns(cameras).sort((a,b)=>secondsFor(b)-secondsFor(a))){
     const i=loads.indexOf(Math.min(...loads))
     plan[i].runs.push(run)
-    loads[i]+=run.length
+    loads[i]+=secondsFor(run)
   }
   return plan
 }
@@ -88,7 +112,7 @@ export function combineSurvey(plan,parts){
   if(parts.length!==plan.length)throw Error('Incomplete survey')
   const byId=new Map(parts.map(p=>[p.id,p]))
   const samples=[],sites=plan.flatMap(p=>p.rows),cameras=plan.flatMap(p=>p.runs.flat())
-  for(const {id,signature,rows,runs} of plan){
+  for(const {id,signature,rows,indices,runs} of plan){
     const part=byId.get(id)
     if(!part||part.signature!==signature||part.review.windows!==runs.flat().length||
       part.geometry.inventory.windows!==5*rows.length||part.geometry.samples.length!==rows.length)
@@ -96,7 +120,7 @@ export function combineSurvey(plan,parts){
     for(const [j,row] of rows.entries()){
       const sample=part.geometry.samples[j]
       if(sample.name!==row.name)throw Error('Survey site mismatch at '+row.name)
-      samples[j*plan.length+id-1]=sample
+      samples[indices[j]]=sample
     }
   }
   const {round,archiveRound}=plan[0]
