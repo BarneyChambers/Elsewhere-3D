@@ -1,3 +1,4 @@
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
@@ -17,7 +18,8 @@ import {renderTest,combine} from './render-ranges.mjs'
 
 const cards=districtCards()
 
-renderTest(import.meta.url,'district walks begin outdoors on foot, with a clear frozen clock and a separate save',cards.length,(start,end)=>{
+renderTest(import.meta.url,fn=>test('district walks begin outdoors on foot, with a clear frozen clock and a separate save',fn),
+  cards.length,(start,end)=>{
   const seen=new Set()
   for(const card of cards.slice(start,end)){
     const {id}=card,{seed,point}=districtVisits.get(id),world=new World(seed)

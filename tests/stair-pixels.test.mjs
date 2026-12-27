@@ -1,3 +1,4 @@
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {stairPixels,sampleCount} from '../tools/stair-study.mjs'
@@ -5,7 +6,8 @@ import {renderTest,combine} from './render-ranges.mjs'
 
 const gold=JSON.parse(readFileSync(new URL('./stair-pixels.json',import.meta.url)))
 
-renderTest(import.meta.url,'2,048 staircase renders match their pixel baselines across all six routes',sampleCount,(start,end)=>{
+renderTest(import.meta.url,fn=>test('2,048 staircase renders match their pixel baselines across all six routes',fn),
+  sampleCount,(start,end)=>{
   const counts={},changes=[],images=new Set(),frames=new Set()
   let max=0
   for(let i=start;i<end;i++){

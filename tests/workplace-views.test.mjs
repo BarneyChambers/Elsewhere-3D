@@ -1,3 +1,4 @@
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {businesses,baseline,sample,section,repetitions} from '../tools/workplace-study.mjs'
@@ -10,7 +11,8 @@ import {renderTest,combine} from './render-ranges.mjs'
 
 const expected=JSON.parse(readFileSync(baseline))
 
-renderTest(import.meta.url,'2,400 workplace cutaways match the worker geometry and keep routes to gates, taps, hobs and seats',businesses.length,(start,end)=>{
+renderTest(import.meta.url,fn=>test('2,400 workplace cutaways match the worker geometry and keep routes to gates, taps, hobs and seats',fn),
+  businesses.length,(start,end)=>{
   const changes=[]
   let upper=0,rooms=0,visible=0,street=0,seats=0
   for(const business of businesses.slice(start,end)){
