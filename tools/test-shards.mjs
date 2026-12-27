@@ -23,28 +23,49 @@ export function discover(suite){
   return required
 }
 
-// Model three concurrent Node processes per runner. Assign long files first,
-// spreading the first wave across runners before filling their remaining slots.
-export function allocate(files,jobs,costs=weights){
+// Account for the work sharing these Linux runners. Simulate the native
+// atlas sharding order for timing only. Node still discovers all atlas tests.
+// All runners must agree on the plan even when one gets a cache miss.
+function earlierChecks(costs){
+  const queues=Array.from({length:12},()=>[0,0,0,0])
+  const files=readdirSync(new URL('Elsewhere/tests/',root)).filter(f=>f.endsWith('.test.js')).sort()
+  for(const [i,file] of files.entries()){
+    const queue=queues[i%queues.length]
+    const slot=queue.indexOf(Math.min(...queue))
+    queue[slot]+=(costs['Elsewhere/tests/'+file]??1)+.4
+  }
+  // Production check durations on the first split run, excluding setup.
+  return [...queues.map(queue=>Math.max(...queue)),42,60,55,36]
+}
+
+export function allocate(files,jobs,costs=weights,initial=[]){
   if(!Number.isInteger(jobs)||jobs<1||jobs>files.length)throw Error('Invalid shard count')
   if(new Set(files).size!==files.length)throw Error('Found duplicate test path')
   const time=f=>(costs[f]??1)+1.5 // include Node startup and module loading
   const longest=(a,b)=>time(b)-time(a)||(a<b?-1:a>b?1:0)
-  const lanes=Array.from({length:jobs*3},(_,i)=>({job:i%jobs,time:0}))
+  const workers=initial.length?4:3
+  const load=Array.from({length:jobs},(_,i)=>(initial[i]??0)*workers)
   const groups=Array.from({length:jobs},()=>[])
   for(const path of [...files].sort(longest)){
     if(/[\r\n]/.test(path))throw Error('Invalid test path')
-    const lane=lanes.reduce((a,b)=>a.time<=b.time?a:b)
-    groups[lane.job].push(path)
-    lane.time+=time(path)
+    const job=load.indexOf(Math.min(...load))
+    groups[job].push(path)
+    load[job]+=time(path)
+  }
+  // Keep every shard nonempty even if a historical time is an outlier.
+  for(const group of groups)if(!group.length){
+    const largest=groups.reduce((a,b)=>a.length>=b.length?a:b)
+    group.push(largest.pop())
   }
   return groups
 }
 
-export function select(files,spec,costs){
+export function select(files,spec,costs=weights){
   const match=/^([1-9]\d*)\/([1-9]\d*)$/.exec(spec)
   if(!match||Number(match[1])>Number(match[2]))throw Error('Expected shard index/total')
-  return allocate(files,Number(match[2]),costs)[Number(match[1])-1]
+  const jobs=Number(match[2])
+  const initial=jobs===16?earlierChecks(costs):[]
+  return allocate(files,jobs,costs,initial)[Number(match[1])-1]
 }
 
 if(import.meta.main){
