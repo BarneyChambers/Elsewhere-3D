@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {assertNearReplay} from './mesh-replay.mjs'
 import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
-import {add,dot,normal,sub} from '../src/geo.js'
+import {add,dot,dist,normal,sub} from '../src/geo.js'
 import {threshold} from '../src/house-trim.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {Space,stepUnder} from '../src/space.js'
@@ -88,9 +88,47 @@ test('only the paper body remains on Arabic notices with separate radio and head
   }
 })
 
+// Space.add indexes rooms and solids in place. Keep each door trial independent.
+let winterStreet
+function winterBlock(){
+  if(!winterStreet){
+    const land=new Land(new World('Salt-1XQQGTC',{cacheScale:.08}))
+    const tile=land.generate(188550,122371,0,'explore')
+    assertNearReplay(land,188550,122371,tile.near)
+    winterStreet=tile
+  }
+  return structuredClone(winterStreet)
+}
+
+test('a low winter eave shelters the same porch supports and traversable door',()=>{
+  const block=winterBlock(),space=new Space()
+  const id='p0/452/293/b1r547hw~bababbab/lot4-2'
+  const {p,u,out,y}=block.doors.find(d=>d.id===id)
+  const q=(x,z)=>add(add(p,u,x),out,z)
+  space.add(block)
+  for(const s of [-1,1]){
+    const post=q(s*1.291,1.417782835-.174)
+    assert(block.solids.some(v=>v.garden&&v.r===.135&&dist(v.a,post)<.001))
+    assert(space.solid(post,y,.17))
+  }
+  assert(space.solid(p,y,.27))
+  let seams=0
+  const {data}=block.base
+  for(let i=0;i<data.length;i+=STRIDE)if(data[i+8]===T.seam){
+    const delta=sub(add(block.origin,[data[i],data[i+2]]),p)
+    if(Math.abs(dot(delta,u))<1.516&&dot(delta,out)>.54&&dot(delta,out)<1.419&&data[i+1]-y<3){
+      assert(data[i+1]-y<2.76)
+      seams++
+    }
+  }
+  assert(seams>=4)
+  space.open.add(id)
+  const start=q(0,1.67),end=q(0,-.87)
+  assert.equal(space.room(space.move(start,sub(end,start),y,.27),y)?.id,id)
+})
+
 test('the sloping corner of number eleven reaches grade without moving its recorded step',()=>{
-  const world=new World('Salt-1XQQGTC',{cacheScale:.08}),land=new Land(world),space=new Space()
-  const tile=land.generate(188550,122371,0,'explore')
+  const tile=winterBlock(),space=new Space()
   space.add(tile)
   const id='p0/452/293/b1r547hw~bababbbb/lot5-3'
   const door=tile.doors.find(d=>d.id===id)
@@ -112,5 +150,4 @@ test('the sloping corner of number eleven reaches grade without moving its recor
   space.open.add(id)
   const start=q(0,.81),end=q(0,-.81)
   assert.equal(space.room(space.move(start,sub(end,start),y,.27),y)?.id,id)
-  assertNearReplay(land,188550,122371,tile.near)
 })

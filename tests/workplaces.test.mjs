@@ -21,10 +21,12 @@ import {sample} from '../tools/workplace-study.mjs'
 import {advance,aimAt} from './fixture.mjs'
 import {STRIDE,T} from '../src/mesh.js'
 
+const cards=new Map()
 function streamed(card,id,mode='explore'){
   const start=JSON.parse(readFileSync(new URL('../assets/postcards/'+card+'.json',import.meta.url)))
   const g=new Game(start,{mode})
-  const sector=new Land(new World(start.seed)).generate(...start.p.map(tile),0)
+  if(!cards.has(card))cards.set(card,new Land(new World(start.seed)).generate(...start.p.map(tile),0))
+  const sector=structuredClone(cards.get(card))
   g.integrate(sector)
   const room=sector.rooms.find(r=>r.id===id),door=sector.doors.find(d=>d.id===id)
   assert(room&&door,card+' '+id)
@@ -64,11 +66,17 @@ test('locker rooms keep their shelves and a bench with an open approach',()=>{
 
 const doctors='p0/0/0/ward/2t~bbaaaba/lot6-2'
 const clinicAddress='#seed=Salt-1XQQGTC&x=13.594418&y=132.054403'
-test('the shared clinic start opens onto a passable door and the player can walk in and back out',()=>{
+let clinicBlock
+function clinic(){
   const {seed,point}=readLocation(clinicAddress)
-  const atlas=new World(seed),nonce=47
-  const g=new Game({seed,...chooseSpawn(atlas,nonce,point)},{mode:'explore',nonce})
-  const sector=new Land(atlas).generate(...point.map(tile),0)
+  const atlas=new World(seed),nonce=47,start={seed,...chooseSpawn(atlas,nonce,point)}
+  clinicBlock??=new Land(atlas).generate(...point.map(tile),0)
+  return {seed,point,start,nonce,data:clinicBlock}
+}
+
+test('the shared clinic start opens onto a passable door and the player can walk in and back out',()=>{
+  const {point,start,nonce,data}=clinic()
+  const g=new Game(start,{mode:'explore',nonce}),sector=structuredClone(data)
   const door=sector.doors.find(d=>d.id===doctors)
   g.integrate(sector)
   g.readyAtSpawn()
@@ -89,9 +97,7 @@ test('the shared clinic start opens onto a passable door and the player can walk
 })
 
 test('park a Motor Pool build outside the clinic, walk in, and recover both the car and the consulting room on reload',()=>{
-  const {seed,point}=readLocation(clinicAddress)
-  const atlas=new World(seed),nonce=47,start={seed,...chooseSpawn(atlas,nonce,point)}
-  const data=new Land(atlas).generate(...point.map(tile),0)
+  const {seed,point,start,nonce,data}=clinic()
   function load(saved){
     const g=new Game(start,{mode:'explore',nonce,saved})
     g.integrate(structuredClone(data))

@@ -14,12 +14,17 @@ import {advance} from './fixture.mjs'
 
 const code='EW1-trimaran-344efdea-0a'
 
+const harbours=new Map()
 function slip(mode='explore'){
   const run=seaTrial(code)
   const p=run.point
   const g=new Game({p,centre:p,seed:run.seed,yaw:0,town:'Claymoor'},{nonce:run.nonce,mode})
-  const land=new Land(new World(run.seed))
-  for(const i of [2608,2607,2609])for(const j of [260,259,261])g.integrate(land.generate(i,j,0,'coarse'))
+  if(!harbours.has(run.seed)){
+    const land=new Land(new World(run.seed)),sectors=[]
+    for(const i of [2608,2607,2609])for(const j of [260,259,261])sectors.push(land.generate(i,j,0,'coarse'))
+    harbours.set(run.seed,sectors)
+  }
+  for(const sector of harbours.get(run.seed))g.integrate(structuredClone(sector))
   g.readyAtSpawn(true)
   return g
 }

@@ -402,12 +402,18 @@ test('get inside 16 Crowood Place, light the room, board the entrance and surviv
   assert.equal(g.mission.phase,0)
 })
 
-test('the real Hartwick Way sidewalk gives a clear walk to the warning and a choice to retreat',()=>{
+let hartwickBlock
+function hartwick(){
   const run=visitRun('raiders'),w=new World(run.seed),g=start(w,run,71,0)
-  g.integrate(new Land(w).generate(0,0,0,'survival'))
+  hartwickBlock??=new Land(w).generate(0,0,0,'survival')
+  g.integrate(structuredClone(hartwickBlock))
   arrive(g,run)
-  const house=[...g.raids.sites.values()].find(s=>s.door.name==='19 Hartwick Way')
-  const group=g.raids.groups.get(house.id)
+  const site=[...g.raids.sites.values()].find(s=>s.door.name==='19 Hartwick Way')
+  return {g,site,group:g.raids.groups.get(site.id)}
+}
+
+test('the real Hartwick Way sidewalk gives a clear walk to the warning and a choice to retreat',()=>{
+  const {g,site:house,group}=hartwick()
   assert.equal(group.members.length,4)
   assert.equal(group.phase,'idle')
   assert.equal(g.enemies.length,0)
@@ -427,11 +433,7 @@ test('the real Hartwick Way sidewalk gives a clear walk to the warning and a cho
 })
 
 test('a quiet sidestep at Hartwick loses the scout, who searches the call and secures the house',()=>{
-  const run=visitRun('raiders'),w=new World(run.seed),g=start(w,run,71,0)
-  g.integrate(new Land(w).generate(0,0,0,'survival'))
-  arrive(g,run)
-  const site=[...g.raids.sites.values()].find(s=>s.door.name==='19 Hartwick Way')
-  const group=g.raids.groups.get(site.id),origin=g.p.slice()
+  const {g,site,group}=hartwick(),origin=g.p.slice()
   g.crouch=true
   g.signal()
   let search=false,returned=false

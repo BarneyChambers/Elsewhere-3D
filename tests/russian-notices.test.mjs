@@ -1,11 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {World} from '../Elsewhere/src/world.js'
 import {basis} from '../src/geo.js'
 import {Batch,STRIDE,T} from '../src/mesh.js'
 import {municipalNotice,postNotice} from '../src/municipal-notices.js'
 import {russianNotice} from '../src/russian-notices.js'
-import {Land} from '../src/tiles.js'
 
 const words=['ЭВАКУАЦИЯ','ПО СИГНАЛУ ТРЕВОГИ','РАДИО  88,4 МГц']
 
@@ -34,12 +32,4 @@ test('street notices preserve the evacuation instruction and radio channel witho
     assert((1-Math.min(...uv))*512<430)
     assert(tile.near.bake().data.every(Number.isFinite))
   }
-})
-
-test('the station and nearby household share the same three notice labels on sector replay',()=>{
-  const land=new Land(new World('Salt-1XQQGTC',{cacheScale:.06}))
-  const sector=[-66282,-95161,0,'explore'],tile=land.generate(...sector)
-  for(const word of words)assert.equal(tile.labels.filter(l=>l.text===word).length,1)
-  assert(tile.labels.some(l=>l.text==='БИЛЕТНАЯ КАССА'))
-  assert.deepEqual(land.generate(...sector,'near'),tile.near)
 })

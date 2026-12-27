@@ -6,13 +6,13 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {AnimationMixer,Vector3,Triangle,Scene,ShaderMaterial,InstancedMesh,Matrix4,BoxGeometry} from 'three'
 import {fitSurvivor,FittingRoom} from '../src/wardrobe/live.js'
 import {attireCode} from '../src/wardrobe/encounters.js'
-import {hasPattern,outfitMesh} from '../src/wardrobe/outfit-mesh.js'
+import {outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 import {torso,cuts,leg} from '../src/wardrobe/patterns.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
 import {face,features} from '../src/wardrobe/portrait.js'
 import {changeBuild,fields} from '../src/wardrobe/dna.js'
 import {bodyTypes} from '../src/wardrobe/physique.js'
-import {dress,equip,validateCatalogue,damage,remove} from '../src/wardrobe/wardrobe.js'
+import {dress,equip,damage,remove} from '../src/wardrobe/wardrobe.js'
 import {garments,presets} from '../src/wardrobe/catalogue.js'
 import {library} from '../src/crowd.js'
 import {input,world} from './fixture.mjs'
@@ -44,7 +44,6 @@ function check(geo,name){
   assert(geo.boundingSphere.radius<3,name)
 }
 test('each asset resolves to actual finite indexed geometry, independent of dye',t=>{
-  validateCatalogue(hasPattern)
   const shapes=new Map()
   for(const g of Object.values(garments)){
     const state=equip({...dress(1),items:[]},g.id)

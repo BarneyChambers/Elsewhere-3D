@@ -112,6 +112,8 @@ test('the Borovitsy ticket hall remains enterable and equipped with its walkable
   assert.equal(room.roofObstacles.length,1)
   assert(room.fittings.some(f=>f.machine==='tickets'))
   assert(Math.abs(roofHeight(room,room.center)-room.top-1.79)<.001)
+  const words=['ЭВАКУАЦИЯ','ПО СИГНАЛУ ТРЕВОГИ','РАДИО  88,4 МГц']
+  for(const word of words)assert.equal(tile.labels.filter(l=>l.text===word).length,1)
   assert(tile.labels.some(l=>l.text==='БИЛЕТНАЯ КАССА'))
   const space=new Space()
   space.add(tile)

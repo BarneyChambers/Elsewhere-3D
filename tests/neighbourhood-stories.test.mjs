@@ -32,13 +32,17 @@ const visits=[
 ]
 const wire=v=>JSON.parse(JSON.stringify(v))
 const sectors=new Map()
+function sector(seed,i,j){
+  const key=seed+'/'+i+'/'+j
+  if(!sectors.has(key))sectors.set(key,new Land(new World(seed)).generate(i,j,0))
+  return structuredClone(sectors.get(key))
+}
 function start(index=0,saved,stream=true){
   const [seed,p,name]=visits[index]
   const g=new Game({seed,p,centre:p,town:'Test',yaw:0},{mode:'explore',nonce:47,saved})
-  if(!sectors.has(seed))sectors.set(seed,new Land(new World(seed)).generate(...p.map(tile),0))
-  const data=structuredClone(sectors.get(seed))
+  const data=sector(seed,...p.map(tile))
   g.integrate(data)
-  if(index===2&&stream)g.integrate(new Land(new World(seed)).generate(-678,219,0))
+  if(index===2&&stream)g.integrate(sector(seed,-678,219))
   g.readyAtSpawn(!!saved)
   function face(site){
     const r=data.rooms.find(r=>site?r.id===site.id:r.name===name)
@@ -169,7 +173,7 @@ test('all six camera fragments land in the right rooms. Streaming a missing sect
   activate(g,'open')
   const s=g.localStories[0]
   assert.equal(s.to.name,'34 The Batch')
-  g.integrate(new Land(new World(g.seed)).generate(-678,219,0))
+  g.integrate(sector(g.seed,-678,219))
   face(s.to);activate(g,'clue')
   assert.equal(s.stage,1)
   assert.equal(s.to.name,'34 The Batch')

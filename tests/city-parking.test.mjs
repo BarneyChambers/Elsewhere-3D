@@ -11,7 +11,9 @@ import {carPair} from '../src/car-pair.js'
 const seed='Salt-1XQQGTC',gables=[2239946.151,446727.441]
 const pickup='p0/42/8/inner/3/22/2'
 const town=new Land(new World(seed))
-const street=()=>town.generate(...gables.map(tile),0,'coarse')
+const generateStreet=()=>town.generate(...gables.map(tile),0,'coarse')
+let gablesStreet
+const street=()=>structuredClone(gablesStreet??=generateStreet())
 
 test('correct a stranded driver only for a deep fence overlap beside a clear road',()=>{
   const frozen={p:[0,0],u:[0,-1],y:0,model:0,id:'driver',hp:80,v:0}
@@ -140,7 +142,7 @@ test('busy Gables gains usable street parking without double parking or obstruct
 })
 
 test('Gables parking varies both rows while keeping boot IDs, addresses and saved positions',()=>{
-  const d=street(),again=street()
+  const d=street(),again=generateStreet()
   const changed=d.vehicles.filter(v=>v.survey)
   assert(changed.some(v=>v.kerb))
   const source=changed.find(v=>v.former)
