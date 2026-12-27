@@ -1,7 +1,7 @@
 import {random,hash} from '../geo.js'
 import {extraDraw} from '../skills.js'
 import {yardFinds} from '../yard-finds.js'
-import {outfitLoot,profession} from '../professions.js'
+import {infectedStock} from '../professions.js'
 
 // The handfuls in the world are authored as ordered unit weights. Build the
 // arrays once. An unrecognised source is empty, never a roll on a default shop.
@@ -50,7 +50,7 @@ export function contents(id,kind,seed,skill=0){
     for(const item of draw.split(' '))bag[item]=(bag[item]||0)+1
     return bag
   }
-  if(kind==='infected')return outfitLoot(id,seed,profession(id,seed))
+  if(kind==='infected')return infectedStock(id,seed)
   if(!Object.hasOwn(pools,kind))return {}
   const bag=handful(id,seed,kind==='woodland'?0:skill,pools[kind],2,4)
   const put=k=>bag[k]=(bag[k]||0)+1

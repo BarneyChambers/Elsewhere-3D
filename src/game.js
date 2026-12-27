@@ -130,6 +130,7 @@ import {visiblePickup} from './stock/displays.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
+import {foundWeapon,weaponQuest} from './weapon-quest.js'
 import {fields,survivorSnapshot} from './survivor-snapshot.js'
 import {hurtSurvivor} from './after-action.js'
 import {incomingHit} from './incoming-hit.js'
@@ -203,6 +204,7 @@ export class Game extends Survival{
       for(const v of [...Object.values(this.vehicles),...Object.values(this.wreckage)])if(v.rolling&&v.id!==this.driving)this.rolling.set(v.id,v)
       this.equip=separateLayers(this.equip)
       upgradeKit(this)
+      for(const id in this.bag)if(this.bag[id])foundWeapon(this,items[id]?.slot,true)
       this.resumeFloor=saved.floor
       if(saved.lures)this.resumeSounds={time:this.time,lures:saved.lures}
       this.support=saved.support||null
@@ -564,7 +566,7 @@ export class Game extends Survival{
     else{this.sound('radio');this.onSave()}
     return true
   }
-  objective(){
+  objective({quests=false}={}){
     if(this.flight)return flightObjective(this)
     if(this.benchmark)return {title:this.interiorTest?this.interiorTest.label+' test':'Horde test',
       hint:this.benchSeconds===undefined?'Warming up…':this.benchSeconds+' seconds remaining'}
@@ -579,7 +581,8 @@ export class Game extends Survival{
     }
     const m=this.mission,goal=shelterGoal(this)||commandGoal(this)||
       (this.partner?.joined&&this.partner.health<=0&&m.phase!==relayStages.defend&&companionGoal(this))||
-      (this.postRun?.letter&&m.phase!==relayStages.defend&&postGoal(this))||relayGoal(this)
+      (this.postRun?.letter&&m.phase!==relayStages.defend&&postGoal(this))||
+      (quests&&weaponQuest(this))||relayGoal(this)
     if(goal)return goal
     if(m.phase===relayStages.answer)return {title:'Answer the broadcast',hint:'Return to the radio mast',p:m.tower}
     return companionGoal(this)||{title:'Signal established',hint:'Keep surviving  ·  Day '+this.day}

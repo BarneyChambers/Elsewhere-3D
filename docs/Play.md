@@ -158,6 +158,10 @@ In **Survival settings**, choose **Cross country**, **Open roads**, **Last light
 
 Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, leave it random or paste an Elsewhere view link to request a particular start. Share a seed for the same geography. Share a link for the same location. Export a save for the same survivor.
 
+**Before nightfall** appears at the top left of a new Survival game. Follow the gold arrow and distance to a home or other melee source. Face the door and press **E** to open it. Use **Tab → Vicinity** near the trunk or bag. If the first trunk is empty, check the next lead. Once you take a melee weapon, follow the tracker to a police locker, sporting arms rack or the marked relay shipment. The marker moves from the door to the container when you enter. Take the gun **and ammo** and press **R** to reload. Finding a gun early counts too.
+
+Open **M** and choose **Route** for walking directions to the objective. Clear an existing waypoint first if you want to follow the quest instead. Your supplies and relay mission remain available throughout.
+
 - **Survival** follows a supply trail to a damaged radio relay. Pick up the marked supplies, restore the signal, defend the relay and follow the voice on the other end. Search buildings for equipment and materials. Carrying weight, exposure, thirst, hunger, energy, bleeding and infection affect the journey. After travelling over 2 km from the current signal, open **J**. **Locate signal** shows the original destination in the atlas. **Tune local relay** chooses a nearby mast until you activate one. It keeps your items and leaves already searched supplies behind. **J** lists nearby supplies you dropped or stored. If the marked cache runs out, follow the objective to the mast. Press **E** to open its service panel, then **E** again to start the broadcast. The spares stay at that mast.
 - **Horde** starts with up to 250 infected in pursuit and equipment ready. Each infected gets its own pursuit speed between 20% and 99% of your healthy sprint (1.14–5.63 m/s). It keeps that pace after dark and across saves. Fatigue and injuries can cost you the lead. Clear the streets and start the next round. Fallen supplies last through the following round. If your starting point has no reachable opponents, the game looks for a dry street in the same world before the round begins. Moving during a round preserves the number of surviving opponents. The counter shows this round’s defeats.
 - **Exploration** lets you walk, swim and drive without infected or lethal survival needs. Open the world atlas to travel. Try [the pickup in Wrenwall](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) or [the vault beside Kirkbridge Close](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3721037.3055&y=8773145.3245&z=17) on a running local server.
@@ -461,6 +465,8 @@ Quick aid tries an ordinary dressing that can help. It leaves shaped supports, i
 ## Armoury
 
 Press **Tab → Armoury** on foot. Search by name, category or source, select a row, drag the model to turn it and scroll to zoom. The first 190 entries comprise 100 firearms, 50 melee weapons, 25 explosives and throwables and 15 heavy or specialist weapons. **Originals** shows the six earlier guns. The Wayfarer sword and Orchard grenade remain available in the pack.
+
+Check the trunk or bag near the entrance of a home. Each has a **55% chance** of holding a melee weapon such as a kitchen knife, hammer or bat. **One in ten fallen infected** also carries a melee weapon, in addition to their usual belongings.
 
 Try searching for **butcher** or **police**. **Where to look** gives the usual source. Tick **Local sources** for equipment you could find at a nearby unsearched business or the marked relay shipment. **Mark** opens the map at the closest matching entrance or pickup. The catalogue cannot see inside the container. Searching it still determines what you get.
 

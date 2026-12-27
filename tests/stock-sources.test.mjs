@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {stockFor,restricted,addStock} from '../src/local-stock.js'
+import {stopOdds} from '../src/stock/stop-odds.js'
+import {surfaceGoods} from '../src/stock/sources.js'
 import {issue,implementUse,implementsByUse} from '../src/stock/equipment.js'
 import {fittings,trades,homes,fixtureStock} from '../src/stock/fixtures.js'
 import {pools} from '../src/stock/supplies.js'
@@ -43,6 +45,33 @@ test('ordinary sources and their independent supplements cannot issue unassigned
   assert.deepEqual(addStock({id:'locker',kind:'crate'},injection,1),{})
   assert.deepEqual(stockFor({id:'future',kind:'unregistered'},15),{})
   assert.deepEqual(stockFor({id:'future',kind:'constructor'},15),{})
+})
+
+test('household entrance trunks and bags add one melee weapon about 55% of the time',t=>{
+  const places=rows(homes),seen=new Set()
+  let armed=0
+  for(let i=0;i<5000;i++){
+    const room='street/'+i
+    const f={id:room+'/shelf',room,fitting:'shelf',kind:'home',place:places[i%places.length]}
+    const bag=stockFor(f,142),high=stockFor(f,142,10)
+    const extra=rows(bag).filter(restricted)
+    assert.ok(extra.length<=1&&rows(bag).length>extra.length)
+    assert.deepEqual(rows(high).filter(restricted),extra)
+    if(extra.length){
+      const [id]=extra
+      assert.equal(items[id].slot,'blade')
+      assert.equal(bag[id],1)
+      assert.ok(surfaceGoods(f).includes(id))
+      seen.add(id);armed++
+    }
+  }
+  t.diagnostic(armed+' armed homes in 5,000 searches')
+  assert.ok(armed>2600&&armed<2900)
+  assert.deepEqual(seen,new Set(implementsByUse.household))
+  const f={id:'flat/shelf',room:'flat',kind:'home',fitting:'shelf',place:'meal'}
+  assert.equal(stopOdds()(f)('fw108')[1],.55*2/6)
+  for(const change of [{post:true},{storage:true},{fitting:'desk'},{fitting:'cabinet'},{counter:true}])
+    assert.equal(implementUse({...f,...change}),undefined)
 })
 
 test('physical fittings outrank the premises even on the same seed',()=>{
