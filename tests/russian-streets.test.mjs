@@ -144,9 +144,29 @@ test('Russian lanterns keep their night source, settle above the pavement and re
   }
 })
 
+function checkSurveyPosts(tile){
+  const {data}=tile.base
+  const posts=tile.solids.filter(s=>s.r===.135&&s.h===8&&s.a===s.b)
+  assert(posts.length&&tile.solids.some(s=>s.lamp))
+  let wire=false
+  for(const s of posts){
+    assert(!s.lamp&&!s.tree&&!s.loose&&!s.span)
+    const at=[s.a[0]-tile.origin[0],s.a[1]-tile.origin[1]]
+    let ceramic=0
+    for(let i=0;i<data.length;i+=STRIDE){
+      if(Math.abs(data[i+1]-s.y-7.98)>.18||dist([data[i],data[i+2]],at)>.85)continue
+      if(data[i+8]===T.porcelain)ceramic++
+      if(data[i+8]===T.solid&&data[i+9]===0x272924)wire=true
+    }
+    assert.equal(ceramic,56)
+  }
+  assert(wire)
+}
+
 test('a named Russian estate stop survives a late detail load with a clear approach and an accessible bag',()=>{
   const land=new Land(new World('Salt-1XQQGTC')),space=new Space()
   const tile=land.generate(31002,-10540,0,'explore')
+  checkSurveyPosts(tile)
   space.add(tile)
   const id='stop/3968245275,-1349066460',seat=tile.fixtures.find(f=>f.id===id)
   const bag=tile.containers.find(c=>c.id===id+'/lost')
