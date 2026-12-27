@@ -4,7 +4,7 @@ import {World} from '../Elsewhere/src/world.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {infected} from '../src/horde.js'
 import {gathering} from '../src/outbreak.js'
-import {outfits,profession,outfitLoot,rewards} from '../src/professions.js'
+import {infectedStock,outfits,profession,outfitLoot,rewards} from '../src/professions.js'
 import {items,recipes} from '../src/items.js'
 import {checkContent,contentCatalogue} from '../tools/content-catalogue.mjs'
 import {pocketLink,pocketOdds,pocketSources} from '../src/stock/pocket-guide.js'
@@ -141,6 +141,7 @@ test('forced rare drops survive a full bag, a partial transfer, a native save an
     const loot=vicinity(g).find(s=>s.f.id===f.id).bag
     const regular=outfits[key].loot.find(k=>loot[k])
     assert.equal(takeNearby(g,f.id,regular),1)
+    for(const k of Object.keys(loot))if(items[k].slot==='blade')assert.equal(takeNearby(g,f.id,k),1)
     g.bag={coins:99*12}
     assert.equal(packing(g).used,12)
     assert.equal(takeNearby(g,f.id,id),0)
@@ -257,7 +258,7 @@ test('a fallen cook has exactly one pocket roll alongside a single copy of each 
   for(let i=0;i<24;i++){
     const ref='chef/'+i
     const f=g.addDrop(g.p,'infected',ref,null,g.y,null,null,'KIT-01',null,pieces)
-    assert.deepEqual(g.peekLoot(f),{...outfitLoot(ref,g.seedInt,'KIT-01'),found_chefJacket:1,found_toque:1})
+    assert.deepEqual(g.peekLoot(f),{...infectedStock(ref,g.seedInt,'KIT-01'),found_chefJacket:1,found_toque:1})
     assert.equal(g.storedFabrics[f.id].found_chefJacket.color,0x224564)
   }
   const prior=g.drops[0]

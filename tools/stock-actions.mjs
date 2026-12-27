@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {advance,flat,world} from '../tests/fixture.mjs'
 import {startRoadWork} from '../src/road-recovery.js'
 import {remainingLitres} from '../src/petrol.js'
-import {profession,outfitLoot} from '../src/professions.js'
+import {infectedStock,profession} from '../src/professions.js'
 import {infectedGear} from '../src/infected-gear.js'
 import {attireCode,unpackAttire} from '../src/wardrobe/encounters.js'
 import {presets} from '../src/wardrobe/catalogue.js'
@@ -27,7 +27,7 @@ export function encounterExamples(){
     const attire=attireCode(seed,id,{...context,occupation:job,infected:true})
     const preset=unpackAttire(attire).preset,outfit=dutyRole(job,attire)
     const actor={id,attire,outfit,gear:infectedGear(id,seed)}
-    const pocket=outfitLoot(id,seed,outfit)
+    const pocket=infectedStock(id,seed,outfit)
     const key=preset+'/'+(actor.gear??'')
     if(looks.has(key)&&Object.keys(pocket).every(k=>Object.hasOwn(drops,k)))return
     const costume=costumeFor(preset)
@@ -35,7 +35,7 @@ export function encounterExamples(){
     const f=g.addDrop(g.p,'infected',id,null,g.y,null,actor.gear,outfit,costume,pieces)
     const bag=g.cache[f.id]
     for(const [k,n] of Object.entries(bag)){
-      const part=costume?.id===k?'costume':actor.gear===k||pieces?.[k]?'worn':'pocket'
+      const part=costume?.id===k?'costume':actor.gear===k||pieces?.[k]?'worn':items[k].slot==='blade'?'melee':'pocket'
       drops[k]??={kind:'infected',part,actor:id,seed:g.seed,context,outfit,preset,n}
     }
     looks.add(key)

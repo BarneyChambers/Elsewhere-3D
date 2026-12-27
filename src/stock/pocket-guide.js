@@ -1,4 +1,4 @@
-import {occupationRoster,outfits,rewards} from '../professions.js'
+import {infectedMeleeChance,occupationRoster,outfits,rewards} from '../professions.js'
 import {items} from '../items.js'
 import {stamp} from '../inventory-art.js'
 import {esc} from '../icons.js'
@@ -39,7 +39,7 @@ export function pocketOdds(f){
   const job=f?.kind==='infected'&&outfits[f.outfit]
   if(!job?.loot)return ''
   return `<details class="pocketOdds"><summary>${esc(job.role)} · Pocket odds</summary>
-    <p>One item per person. Clothing and gear are separate.</p>
+    <p>One pocket item per person. Clothing and gear are separate. ${infectedMeleeChance*100}% also carry a melee weapon.</p>
     ${contents(job)}</details>`
 }
 

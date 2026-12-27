@@ -1,3 +1,4 @@
+import {weaponSteps} from './weapon-quest.js'
 import {hasRegrown} from './fieldwork.js'
 import {lightRadius} from './camp-light.js'
 import {campAtHand} from './camp/work.js'
@@ -105,7 +106,7 @@ export function loading(text,fraction,detail){
 // A parked car or straight taxi can spend hundreds of frames at the
 // same bearing. Reuse the ribbon only when every drawn value matches.
 const ribbons=new WeakMap()
-export function compass(g,canvas=$('compass'),goal=g.objective()){
+export function compass(g,canvas=$('compass'),goal=g.objective({quests:true})){
   const degrees=(g.camYaw*180/Math.PI%360+360)%360
   const destination=g.directions?.next||g.marker||goal.escapeLane||goal.p
   const half=(canvas.width||960)/2,edge=half-18
@@ -318,6 +319,28 @@ export function helpKeys(g,s={}){
   const camera=g.mode==='explore'&&(g.room||g.walkView)?hint(g.walkView?'Shoulder view':'Eye level','eye'):''
   return camera+(g.mode==='explore'?hint('Cars, bikes & boats','motors'):'')+hint('Backpack','quickPack')+hint('Map','map')+hint('Pause','back')
 }
+function questLog(g,goal){
+  const {foundMelee,foundGun}=g.stats
+  const step=(title,index)=>{
+    const active=index===goal.step,done=index===0?foundMelee:foundGun
+    const state=done?'done':active?'current':'pending'
+    const detail=goal.p?'<span class="questBearing">'+icon('arrow',16)+'<bdi>'+esc(goal.bearing)+
+      '</bdi></span> <bdi class="questPlace">'+esc(goal.place)+'</bdi>':''
+    return `<li class="${state}"${active?' aria-current="step"':''}>
+      <span class="questNumber"${done?' aria-label="Completed"':''}>${done?icon('check',15):index+1}</span>
+      <span>${title}</span>${active?'<span class="questDetail">'+detail+
+        '<span class="questAction">'+esc(goal.action||goal.hint)+'</span></span>':''}</li>`
+  }
+  if(goal.p){
+    const angle=Math.round(turn(g.camYaw,heading(sub(goal.p,g.p)))*180/Math.PI)-90
+    $('objective').style.setProperty('--quest-turn',angle+'deg')
+  }
+  return `<section class="questLog" aria-label="Before nightfall">
+    <div>${icon('journal',16)} Quest log <span>Before nightfall</span><em>${foundMelee||foundGun?1:0} / 2</em></div>
+    <ol>${weaponSteps.map(step).join('')}</ol>
+  </section>`
+}
+
 function firstSteps(g,settings){
   const walk=g.firstWalk
   if(!walk)return ''
@@ -374,7 +397,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   if(!waiting)metrics.terrainSince=null
   else metrics.terrainSince??=g.time
   const obj=waiting&&g.time-metrics.terrainSince>=.15?
-    {title:'Loading terrain',hint:'Waiting for the ground ahead'}:cockpit||g.objective()
+    {title:'Loading terrain',hint:'Waiting for the ground ahead'}:cockpit||g.objective({quests:true})
   const peer=teammate(g),rally=rallyPoint(g)
   const meeting=rally&&!rally.done&&(!g.marker||dist(rally.p,g.marker)>1)?rally.p:null
   const metro=metroLocation(g)
@@ -387,7 +410,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   const marker=rendezvous?icon('crew',19)+' ':signal?(walk?'Follow ':'')+icon('signal',19)+' ':''
   const distance=obj.p?' · <bdi dir="ltr">'+readableDistance(obj.metres??dist(g.p,obj.p))+(obj.metres!=null?' away':'')+'</bdi>':''
   const cue=g.cockpit&&g.driving&&g.mode==='horde'&&!g.round.cleared&&g.round.series?.breakout?' class="breakoutCue"':''
-  update('objective',`<b>${esc(obj.title)}</b><small${cue}>${marker}<bdi>${esc(obj.hint)}</bdi>${distance}</small>${walk}${coords}`)
+  update('objective',obj.kind==='weapon'?questLog(g,obj)+walk:`<b>${esc(obj.title)}</b><small${cue}>${marker}<bdi>${esc(obj.hint)}</bdi>${distance}</small>${walk}${coords}`)
   update('directions',g.glasses||cockpit||g.flight?'':metro?
     `<div style="width:fit-content;max-width:42vw;border-left:3px solid currentColor;padding:4px 16px 8px 11px;background:#10202ad9"><b>${metro.maze?'◆':'Ⓜ'}</b> ${esc(metro.title)}<small>${metro.label?esc(metro.label)+' · ':''}${metro.depth} m below ground</small></div>`:
     g.directions?`<b>${g.directions.arrow}</b> ${esc(g.directions.text)}<small>${readableDistance(g.directions.remaining)} remaining</small>`:'')
@@ -590,6 +613,10 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     }
     else if(rendezvous)mark(obj.p,obj.y+1.68,'goal','crew',true,'Meet · ')
     else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
+    else if(obj.p&&obj.kind==='weapon'){
+      if(offeredChoice(g)?.item?.id!==obj.source)
+        mark(obj.p,(obj.y??g.space.height(obj.p))+1.75,'goal',g.stats.foundMelee?'sidearm':'pack',true)
+    }
     else if(obj.p&&obj.kind==='post')mark(obj.p,(obj.y??g.space.height(obj.p))+2.2,'goal','camp',true,'Post · ')
     else if(obj.p&&g.mode==='horde'&&(obj.kind==='pickup'||obj.kind==='deliver'||obj.kind==='pursuer')){
       const pick=obj.kind==='pickup',drop=obj.kind==='deliver'

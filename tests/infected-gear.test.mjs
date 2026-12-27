@@ -9,7 +9,8 @@ import {InfectedPacks} from '../src/infected-wear.js'
 import {appraise,priceContext} from '../src/appraisal.js'
 import {items} from '../src/items.js'
 import {packing} from '../src/packing.js'
-import {outfitLoot} from '../src/professions.js'
+import {infectedMelee,infectedStock,outfitLoot} from '../src/professions.js'
+import {contents} from '../src/stock/supplies.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {moveAmount} from '../src/transfer-plan.js'
 import {takeNearby} from '../src/vicinity.js'
@@ -18,6 +19,31 @@ import {actorOutfit,uniformWithGear} from '../src/wardrobe/population.js'
 import {recoverable,issued} from '../src/wardrobe/ratings.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {world,flat,advance,aimAt} from './fixture.mjs'
+
+test('one in ten fallen infected has a separate melee roll without replacing any pocket or prize',t=>{
+  const g=world({testKit:false}),seen=new Set()
+  let armed=0
+  for(let i=0;i<10000;i++){
+    const ref='street/'+i,outfit=i%2?'MED-10':'KIT-01'
+    const drop=g.addDrop(g.p,'infected',ref,null,0,null,null,outfit)
+    const loot=g.cache[drop.id],pockets=outfitLoot(ref,g.seedInt,outfit)
+    const extra=Object.keys(loot).filter(k=>!pockets[k])
+    assert.ok(extra.length<=1)
+    if(extra.length){
+      const [id]=extra
+      assert.equal(items[id].slot,'blade')
+      seen.add(id);armed++
+      assert.equal(loot[id],1)
+      assert.equal(infectedStock(ref,g.seedInt,'NBR-01')[id],1)
+      assert.equal(contents(ref,'infected',g.seedInt)[id],1)
+      pockets[id]=1
+    }
+    assert.deepEqual(loot,pockets)
+  }
+  t.diagnostic(armed+' melee weapons in 10,000 drops')
+  assert.ok(armed>900&&armed<1100)
+  assert.deepEqual(seen,new Set(infectedMelee))
+})
 
 const choices=[...bags,...Object.keys(garments)]
 
@@ -101,7 +127,7 @@ test('fallen infected leave each complete worn cut once with its actual dye and 
   const counts={}
   let incomplete=0
   for(const z of actors){
-    const expected=outfitLoot(z.id,g.seedInt,z.outfit),loot=g.cache['drop/'+z.id]
+    const expected=infectedStock(z.id,g.seedInt,z.outfit),loot=g.cache['drop/'+z.id]
     if(z.gear)expected[z.gear]=(expected[z.gear]||0)+1
     const state=uniformWithGear(actorOutfit(g,z,true),z.gear)
     if(z.id==='fancy/15007')expected.costume139=1

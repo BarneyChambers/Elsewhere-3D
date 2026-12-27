@@ -122,6 +122,52 @@ option{background:var(--ink)}
 #objective b{color:#ffce70;text-shadow:1px 2px #55101a,0 1px 5px #001a2a}
 #objective small,#time .tiny{font:600 clamp(13px,.99vw,18px)/1.17 Barlow;letter-spacing:.052em;color:var(--paper)}
 #objective small{margin-top:3px}
+/* The tracker uses the same column as the active mission and movement keys. */
+#objective:has(.questLog){
+  width:clamp(292px,23vw,390px);padding:10px 14px 12px 12px;
+  background:linear-gradient(103deg,#061621f5,#071b27da 76%,#071b27aa);
+  border-left:3px solid #f5b947;box-shadow:inset 0 1px #ffdb902e,inset 0 -1px #ffdb902e,0 3px 10px #00101d29
+}
+.questLog{font:600 clamp(15px,1.04vw,20px)/1.15 Barlow;color:#fff2d7;text-shadow:0 1px 3px #000}
+.questLog>div{display:flex;align-items:center;gap:.45em;color:#ffd276;font:bold .82em/1.2 Barlow;
+  text-transform:uppercase;letter-spacing:.12em;padding-bottom:.55em;border-bottom:1px solid #ffdb9047}
+.questLog>div span{border-left:1px solid #ffdb9066;padding-left:.7em;margin-left:.22em;letter-spacing:.07em;color:#f4e6ca}
+.questLog em{margin-left:auto;font:500 .95em Mono;letter-spacing:0;white-space:nowrap}
+.questLog ol{margin:0;padding:0;list-style:none}
+.questLog li{display:grid;grid-template-columns:1.36em minmax(0,1fr);gap:0 .55em;
+  align-items:center;position:relative;margin-top:.6em;letter-spacing:.025em}
+.questLog .questNumber{display:grid;place-items:center;border-radius:50%;height:1.6em;width:1.6em;
+  color:inherit;border:1px solid currentColor;font:bold .85em/1 Barlow}
+.questLog li:first-child::before{content:'';position:absolute;top:1.55em;bottom:-.4em;left:.66em;border-left:1px solid #ffe3a653}
+.questLog .current .questNumber{background:#ffce6b;color:#12222c;border-color:#ffe5a8;text-shadow:none}
+.questLog .current>span:nth-child(2){color:#ffda82;font:400 1.35em/1 var(--credit);letter-spacing:.035em}
+.questLog .pending{color:#c6cfd2}
+.questLog .done{color:#91dfbe}
+.questLog .done>span:nth-child(2){text-decoration:line-through;text-decoration-color:#91dfbe99}
+.questDetail{grid-column:2;margin-top:.31em;overflow-wrap:anywhere;letter-spacing:.016em}
+.questBearing{color:#ffda82;white-space:nowrap;margin-right:.25em;font-variant-numeric:tabular-nums}
+.questBearing::after{content:'·';margin-left:.3em;color:#d7be8e}
+.questBearing svg{vertical-align:middle;transform:rotate(var(--quest-turn));margin-right:.2em;stroke-width:2.6}
+.questAction{display:block;margin-top:.2em;color:#f2ebdb;font-weight:500}
+@container hud (max-width:980px) or (max-height:625px){
+  #hud #objective:has(.questLog){width:100%;padding:6px 9px}
+  .questLog{font-size:14px}.questLog li{margin-top:.4em}
+  .questLog>div{padding-bottom:.3em;letter-spacing:.07em}
+  .questLog>div span{display:none}
+  .questLog .current>span:nth-child(2){font-size:1.22em}
+}
+@container hud (max-height:520px) or (max-width:440px){
+  .questLog{font-size:13px}
+  .questLog li:not(.current),.questLog li::before{display:none}
+  .questLog .questDetail{margin-top:.18em}
+  .questLog .questPlace{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #hud #objective:has(.questLog)~#intro{display:none}
+}
+@container hud (max-height:390px){
+  .questLog>div,.questLog .questPlace{display:none}
+  .questLog li{margin-top:0}
+}
+
 #time .tiny{margin-top:5px}
 .nowPlaying{display:inline-flex;align-items:center;gap:8px;margin:7px 0 0 auto;padding:5px 8px 5px 16px;background:linear-gradient(95deg,transparent,#061822cb 15%);font:600 clamp(13px,1vw,18px)/1 Barlow;letter-spacing:.04em}
 .nowPlaying span,.nowPlaying b{color:var(--warm)}

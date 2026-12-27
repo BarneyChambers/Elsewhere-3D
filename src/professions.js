@@ -1,5 +1,5 @@
 import catalogue from '../docs/Zombie-outfits.json' with {type:'json'}
-import {dist2,hash,pick,roll,segDist2} from './geo.js'
+import {dist2,hash,pick,random,roll,segDist2} from './geo.js'
 
 // The wardrobe and the playable tables share the same stable catalogue IDs.
 // The draw for a rare encounter is independent of both occupation and gear.
@@ -158,6 +158,17 @@ export function outfitLoot(id,seed,outfit){
   const loot={[item]:1}
   if(row.rare)loot[rewards[outfit].id]=1
   return loot
+}
+
+// A fallen infected can carry one everyday weapon in addition to their pockets.
+export const infectedMelee=['fw105','fw108','fw113','fw126','fw130','fw140','fw141','fw124']
+export const infectedMeleeChance=.10
+
+export function infectedStock(id,seed,outfit=profession(id,seed)){
+  const bag=outfitLoot(id,seed,outfit)
+  const r=random(hash(id+'/melee',seed))
+  if(r()<infectedMeleeChance)bag[r.pick(infectedMelee)]=1
+  return bag
 }
 
 // Each special item is issued exclusively in addition to the normal roll.

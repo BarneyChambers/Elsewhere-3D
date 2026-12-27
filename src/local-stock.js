@@ -1,6 +1,7 @@
 import {bonusChances,extrasFor,rollExtras,rollCargo,privateStorage,uniformCase,extraLuggage} from './stock/extras.js'
 import {rollRegion} from './stock/regional-food.js'
 import {standStock} from './yard-stock.js'
+import {infectedStock} from './professions.js'
 import {hash,random} from './geo.js'
 import {guns,weapons} from './field-kit.js'
 import {contents,handful,storageBonus} from './stock/supplies.js'
@@ -35,6 +36,7 @@ export function addStock(f,base,seed,skill=0){
   if(f.stall)return standStock(f,seed)
   if(f.pickup)return {[f.pickup]:1}
   if(privateStorage(f))return {}
+  if(f.kind==='infected'&&!base)return infectedStock(f.id,seed,f.outfit)
   if(homeSafe(f))return safeStock(f,seed)
   if(f.military)return militaryStock(f,seed)
   if(f.reserve)return reserveStock(f,seed)

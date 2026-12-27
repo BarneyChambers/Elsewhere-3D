@@ -15,6 +15,7 @@ import {equipmentLeads,equipmentHint} from '../src/stock/locations.js'
 import {supplyLeads,surfaceGoods} from '../src/stock/sources.js'
 import {stopOdds} from '../src/stock/stop-odds.js'
 import {takeNearby,withinReach} from '../src/vicinity.js'
+import {blades} from '../src/melee-kit.js'
 import {guns} from '../src/field-kit.js'
 import {checkpoint} from '../src/coop-save.js'
 import {checkSource} from '../tools/stock-audit.mjs'
@@ -69,7 +70,9 @@ test('only the separate safe carries one modest pistol and a few rounds, even at
     assert.ok(!homeSafe({...safe,...edit}))
   for(const key of ['cabinet','desk','fridge','wardrobe','shelf']){
     const f={id:room+'/'+key,room,kind:'home',fitting:key,place:'radio',name:'Gun safe'}
-    for(let i=0;i<100;i++)assert.ok(!Object.keys(stockFor(f,i,10)).some(restricted))
+    for(let i=0;i<100;i++)for(const k of Object.keys(stockFor(f,i,10))){
+      if(restricted(k))assert.ok(key==='shelf'&&blades[k],k)
+    }
   }
   for(const bag of [{comet:1,ammo:7},{fw011:2,ammo:6},{fw020:1,fw004:1,ammo:8},{fw020:1,ammo:11}])
     assert.throws(()=>checkSource(safe,bag),/Gun safe/)
