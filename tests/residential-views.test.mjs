@@ -1,4 +1,3 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {residence,homeCount} from '../tools/interior-samples.js'
@@ -10,13 +9,14 @@ import {roomBatch} from '../src/interior.js'
 import {STRIDE} from '../src/mesh.js'
 import {overlap} from '../src/interior-space.js'
 import {unitAt} from '../src/room-power.js'
+import {renderTest,combine} from './render-ranges.mjs'
 
-test('2,048 furnished home sections match their pixels and all essential fixtures remain approachable',t=>{
-  const expected=JSON.parse(readFileSync(new URL('residential-pixels.json',import.meta.url)))
-  assert.equal(expected.length,homeCount)
+const expected=JSON.parse(readFileSync(new URL('residential-pixels.json',import.meta.url)))
+
+renderTest(import.meta.url,'2,048 furnished home sections match their pixels and all essential fixtures remain approachable',homeCount,(start,end)=>{
   const images=new Set(),changes=[],crafts=new Set(),layouts=new Set()
   let decks=0,studios=0,upstairs=0,groups=0,chairs=0,near=0,street=0
-  for(let i=0;i<homeCount;i++){
+  for(let i=start;i<end;i++){
     const study=residence(i)
     const {room:r,door,parcel,batches:[mesh]}=study
     const name='seed '+parcel.seed+' floor '+(1+(r.level||0))
@@ -58,6 +58,12 @@ test('2,048 furnished home sections match their pixels and all essential fixture
     if(actual!==expected[i])changes.push(name)
     if(i%127===0)assert.equal(section(residence(i)),actual,name+' unstable on replay')
   }
+  return {images,changes,crafts,layouts,decks,studios,upstairs,groups,chairs,near,street}
+},(t,parts)=>{
+  const {images,changes,crafts,layouts,decks,studios,upstairs,groups,chairs,near,street}=combine(parts,{
+    sets:['images','crafts','layouts'],lists:['changes'],sums:['decks','studios','upstairs','groups','chairs'],maxima:['near','street']
+  })
+  assert.equal(expected.length,homeCount)
   t.diagnostic([upstairs+' upper floors',decks+' galleries',studios+' double height rooms',groups+' facing lounges',
     chairs+' fitted chairs',crafts.size+' crafts',layouts.size+' layouts',near+' near triangles max',street+' street triangles max'].join(' / '))
   assert(upstairs>500&&groups>100&&chairs>2500&&decks>0&&studios>0)

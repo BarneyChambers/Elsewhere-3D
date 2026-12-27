@@ -32,6 +32,7 @@
     "codemap:check": "node tools/codemap.mjs --check",
     "batch": "node tools/prepare-batch.mjs",
     "batch:check": "node tools/prepare-batch.mjs --check",
+    "batch:full": "node tools/prepare-batch.mjs --full",
     "atlas:check": "node tools/check-atlas.mjs",
     "atlas:survey": "node tools/atlas-survey.mjs",
     "start": "node tools/serve.mjs",

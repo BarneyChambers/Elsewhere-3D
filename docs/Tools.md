@@ -34,11 +34,21 @@ Run `pnpm review:play` after building to test the packaged game in an isolated, 
 
 Run `pnpm atlas:check` to compare the local generator with the committed pin, the staged revision and its save identity. Add `--remote` to compare the default Elsewhere branch as well. Both checks are read-only. See [shared world data](Geography.md#shared-world-data) before changing the pin.
 
+### How the game checks run in CI
+
+The [scheduler](../tools/test-shards.mjs) discovers every `tests/*.test.mjs` file on the checked-out commit. It gives the longest files to the next available worker across sixteen jobs with three Node processes each. A missing timing estimate uses the default weight. To inspect a group, run `node tools/test-shards.mjs game 1/16`. Each job [checks its JUnit report](../tools/test-reports.py) against that list. Missing files, skipped cases and test failures block the release.
+
+CI splits the largest render loops into two contiguous ranges with [one helper worker](../tests/render-ranges.mjs). Seed indices and replay intervals stay fixed. The parent combines the complete image sets, counts, maxima and changes before applying thresholds. Local runs measure one range in the test process. The separate parcel, stair and district walk files can be run directly with `pnpm test`.
+
+Production dependencies get a separate check. One job runs the handshakes, Getty coverage, interior and residential stress cases. Three jobs divide the production test list, including every AAT file and both atlas suites for fabric and dwellings. The [atlas survey](Atlas-survey.md) runs independently and still verifies every part against the exact game and atlas revisions.
+
+To refresh [timing estimates](../tools/test-weights.json), download all `test-reports-*` artifacts from one or more successful Linux runs into separate folders. In Bash, run `python3 tools/test-reports.py --weights tools/test-weights.json reports/*/game-tests.xml` from the game root. Adjust the glob to match the download. The script sums case durations by file and takes the median across runs. Files under 2.5 seconds use the default. Review estimates after moving tests. They only affect ordering and assignment.
+
 ### How the atlas checks run in CI
 
-Every run checks the game’s current atlas pin and save compatibility. For the four standalone atlas test shards, the [workflow](../.github/workflows/atlas-parity.yml) can cite one complete set of passing JUnit reports on `main`. The [lookup](../tools/atlas-results.mjs) reads GitHub Actions metadata only. It compares the pinned atlas commit, the entire workflow and lookup program, shard count, Node version and executable, Git version, runner image and architecture, locale and Node options.
+Every run checks the game’s current atlas pin and save compatibility. For the eight standalone atlas test shards, the [workflow](../.github/workflows/atlas-parity.yml) can cite one complete set of passing JUnit reports on `main`. The [lookup](../tools/atlas-results.mjs) reads GitHub Actions metadata only. It compares the pinned atlas commit, the entire workflow and lookup program, shard count, Node version and executable, Git version, runner image and architecture, locale and Node options.
 
-Only the first attempt of a successful push to this repository’s `main` can supply all four reports. They expire after 14 days. Partial, mismatched, missing or inaccessible reports trigger fresh tests. A reuse links to the source run in the job summary and leaves its expiry unchanged. Pull request reports cannot seed later runs. The game suite, survey, production parity checks and package comparisons run as usual.
+Only the first attempt of a successful push to this repository’s `main` can supply all eight reports. They expire after 14 days. Partial, mismatched, missing or inaccessible reports trigger fresh tests. A reuse links to the source run in the job summary and leaves its expiry unchanged. Pull request reports cannot seed later runs. The game suite, survey, production parity checks and package comparisons run as usual.
 
 To run the standalone suite again, rerun the jobs or dispatch **Atlas parity** with **Run the standalone atlas tests even with a matching result** checked. Clear that option to exercise the normal lookup on a manual run. See GitHub’s [artifacts API](https://docs.github.com/en/rest/actions/artifacts) and [workflow runs API](https://docs.github.com/en/rest/actions/workflow-runs) for the metadata checked.
 

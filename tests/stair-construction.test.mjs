@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
-import {stairExample,stairExamples,stairPixels,sampleCount} from '../tools/stair-study.mjs'
+import {stairExample,stairExamples} from '../tools/stair-study.mjs'
 import {stairConcepts,stairCatalog} from '../Elsewhere/src/stair-concepts.js'
 import {recordDwelling} from '../Elsewhere/src/dwellings.js'
 import {stairInspection,stairOutline} from '../tools/stair-selection.js'
@@ -238,27 +237,6 @@ test('each Getty stair selector replays a fitted, rendered example from a buildi
     assert.equal(s.design.rail,ref.rail,key)
     checkTreads(s,batch)
   }
-})
-
-test('2,048 staircase renders match their pixel baselines across all six routes',t=>{
-  const gold=JSON.parse(readFileSync(new URL('./stair-pixels.json',import.meta.url)))
-  const counts={},changes=[],images=new Set(),frames=new Set()
-  assert.equal(gold.length,sampleCount)
-  let max=0
-  for(let i=0;i<sampleCount;i++){
-    const {s,batch,digest}=stairPixels(i)
-    frames.add(s.design.frame)
-    counts[s.kind]=(counts[s.kind]||0)+1
-    images.add(digest)
-    if(i%113===0)assert.equal(stairPixels(i).digest,digest)
-    if(gold[i]!==digest)changes.push(i)
-    max=Math.max(max,batch.indices.length/3)
-  }
-  assert.equal(changes.length,0,'changed stairs '+changes.slice(0,20).join(', '))
-  assert.deepEqual(Object.keys(counts).sort(),['dogleg','elbow','fork','straight','well','wind'])
-  assert.deepEqual([...frames].sort(),['cane','folded','masonry','precast','steel','stone','timber'])
-  assert(images.size>sampleCount*.99)
-  t.diagnostic(JSON.stringify({counts,max,unique:images.size}))
 })
 
 test('a domestic return resolves wall junctions and has a complete handrail at the pitch line',()=>{

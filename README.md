@@ -214,7 +214,7 @@ Use `pnpm test --list tools/atlas-survey.mjs` to preview direct references and c
 
 For a focused run use `pnpm test tests/game-pointer.test.mjs` with one or more explicit paths. Omit paths for the full suite. Across local checkouts, one short run (up to 12 files) and one larger run can overlap with two file workers each. Test runners request below-normal priority and on Windows share up to six logical processors when started with the default affinity. A busy slot waits up to 60 seconds and then fails. Browser reviews share a separate single slot and fail fast if busy. The locks use loopback ports 43891–43893 and expire on process exit. Direct Node test commands bypass these limits.
 
-The game pins the [Elsewhere generator](https://github.com/BarneyChambers/Elsewhere) so the atlas and the 3D world use the same version. Run `pnpm atlas:check` to verify the pin, `pnpm dev` to watch the source, and `pnpm lint` and `pnpm test` to check changes.
+The game pins the [Elsewhere generator](https://github.com/BarneyChambers/Elsewhere) so the atlas and the 3D world use the same version. Run `pnpm atlas:check` to verify the pin, `pnpm dev` to watch the source, and explicit `pnpm test` paths for iteration. For a [release](docs/Batching.md), run `pnpm batch:check` and let CI check the complete suite.
 
 [Code map](CODEMAP.md) · [Build tools and reviews](docs/Tools.md) · [Performance](docs/Performance.md) · [Art and credits](docs/Art.md) · [Audio](docs/Audio.md)
 
