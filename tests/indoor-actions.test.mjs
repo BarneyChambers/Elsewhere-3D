@@ -15,6 +15,15 @@ import {roomBatch} from '../src/interior.js'
 import {STRIDE,T} from '../src/mesh.js'
 import {interiorRun,positionInterior,visitRun,positionVisit} from '../src/benchmark-camera.js'
 
+// Cache only the cold streamed sector. Each game must be free to mutate
+// doors, fixtures, upper-floor caches, loot and state without sharing them.
+const cold=new Map()
+function coldSector({seed,p}){
+  const [i,j]=p.map(tile),key=seed+'/'+i+'/'+j
+  if(!cold.has(key))cold.set(key,new Land(new World(seed)).generate(i,j,0))
+  return cold.get(key)
+}
+
 test('an interior visit is a fresh playable Explore start and a save can resume there',()=>{
   assert.equal(visitRun('toString'),undefined)
   const run=visitRun('kitchen'),start=JSON.parse(readFileSync(new URL('../assets/postcards/arcades.json',import.meta.url)))
@@ -23,7 +32,7 @@ test('an interior visit is a fresh playable Explore start and a save can resume 
   assert.equal(run.visit,'kitchen')
   assert(Number.isInteger(run.nonce)&&run.nonce>=0)
   assert.equal(run.seed,start.seed)
-  const tileData=new Land(new World(start.seed)).generate(...start.p.map(tile),0)
+  const tileData=coldSector(start)
   const game=new Game(start,run)
   game.integrate(structuredClone(tileData))
   game.readyAtSpawn(false)
@@ -40,7 +49,7 @@ test('an interior visit is a fresh playable Explore start and a save can resume 
   const saved=JSON.parse(JSON.stringify(game.snapshot()))
   validateSurvivor(saved)
   const resume=new Game(start,{saved,nonce:run.nonce,mode:run.mode})
-  resume.integrate(tileData)
+  resume.integrate(structuredClone(tileData))
   resume.readyAtSpawn(true)
   assert.equal(resume.room.id,room.id)
   assert(dist(resume.p,game.p)<.01)
@@ -51,7 +60,7 @@ test('upstairs camera runs enter the requested flat or office through the live s
   for(const [card,keys] of [['arcades',['office','loft','gallery','kitchen','flat','music','records','collecting']],['bluehour',['gaming']]]){
     const start=JSON.parse(readFileSync(new URL('../assets/postcards/'+card+'.json',import.meta.url)))
     const g=new Game(start,{mode:'explore',benchmark:true,nonce:47})
-    g.integrate(new Land(new World(start.seed)).generate(...start.p.map(tile),0))
+    g.integrate(structuredClone(coldSector(start)))
     g.readyAtSpawn(false)
     for(const key of keys){
       const run=interiorRun(key)
@@ -90,7 +99,7 @@ test('walk from B to C and back, use both studios, save and keep the doors, ligh
   const {fixtureLights}=await import('../src/local-lights.js')
   const run=visitRun('flat'),start=JSON.parse(readFileSync(new URL('../assets/postcards/arcades.json',import.meta.url)))
   assert(run)
-  const data=new Land(new World(start.seed)).generate(...start.p.map(tile),0)
+  const data=coldSector(start)
   function play(saved){
     const g=new Game(start,{...run,saved})
     g.integrate(structuredClone(data))
@@ -354,7 +363,7 @@ test('a nearby threat interrupts sitting at a dining chair without trapping the 
 
 test('walk in off Rua do Porto, go upstairs, use the switch and sink, reload and walk back out',()=>{
   const start=JSON.parse(readFileSync(new URL('../assets/postcards/porcelain.json',import.meta.url)))
-  const sector=new Land(new World(start.seed)).generate(...start.p.map(tile),0)
+  const sector=coldSector(start)
   const id='p0/-102/16/b1x6qll8~aaaab/lot2-0'
   const door=sector.doors.find(d=>d.id===id),s=sector.rooms.find(r=>r.id===id).stairs
   start.p=add(door.p,door.out,1.55)
@@ -432,15 +441,11 @@ test('walk in off Rua do Porto, go upstairs, use the switch and sink, reload and
   assert(!g.room,trace('Exit'))
 })
 
-// Cache only the cold streamed sector. Each game must be free to mutate
-// doors, fixtures, upper-floor caches, loot and state without sharing them.
-const cold=new Map()
 function* flats(mode='survival'){
   for(const name of ['porcelain','greenway','dial','spice']){
     const start=JSON.parse(readFileSync(new URL('../assets/postcards/'+name+'.json',import.meta.url)))
     const g=new Game(start,{mode})
-    if(!cold.has(name))cold.set(name,new Land(new World(start.seed)).generate(...start.p.map(tile),0))
-    const t=structuredClone(cold.get(name))
+    const t=structuredClone(coldSector(start))
     g.integrate(t)
     for(const b of t.rooms){
       if(!b.fittings)continue
