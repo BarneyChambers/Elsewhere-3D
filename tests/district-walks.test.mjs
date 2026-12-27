@@ -21,14 +21,14 @@ renderTest(import.meta.url,'district walks begin outdoors on foot, with a clear 
   const seen=new Set()
   for(const card of cards.slice(start,end)){
     const {id}=card,{seed,point}=districtVisits.get(id),world=new World(seed)
-    const land=new Land(world),start=chooseSpawn(world,51,point)
-    assert.equal(start.town,card.town,id)
+    const land=new Land(world),spawn=chooseSpawn(world,51,point)
+    assert.equal(spawn.town,card.town,id)
     const tiles=startingSectors(point).map(([x,z])=>land.generate(x,z,0,'explore'))
     for(const night of [false,true]){
       const key=districtKey(card,night),options=visitRun(key)
       assert.equal(options.mode,'explore')
       assert(Number.isInteger(options.nonce))
-      const g=new Game({seed,...start,p:point.slice()},{...options,nonce:51+start*2+seen.size})
+      const g=new Game({seed,...spawn,p:point.slice()},{...options,nonce:51+start*2+seen.size})
       for(const tile of tiles)g.integrate(tile)
       g.readyAtSpawn()
       g.rain=1
