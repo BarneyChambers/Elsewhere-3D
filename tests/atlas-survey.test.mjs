@@ -88,6 +88,17 @@ test('survey parts cover every original camera and sector exactly once and rejec
   const plan=planSurvey({sites,cameras,round:1,archiveRound:7,game:'game',source:'atlas'},6)
   assert.deepEqual(plan.flatMap(p=>p.runs.flat()).map(c=>c.seed).sort(),cameras.map(c=>c.seed).sort())
   assert.equal(plan.flatMap(p=>p.runs).length,8)
+  // A stored camera inventory must never remove a geometry sample or change
+  // its index. Parts from a fresh replay cannot satisfy the cached plan.
+  const input={sites,cameras,round:1,archiveRound:7,game:'game',source:'atlas'}
+  const fresh=planSurvey(input,8),cached=planSurvey({...input,cameras:[]},8)
+  assert.deepEqual(cached.map(p=>p.rows),fresh.map(p=>p.rows))
+  assert.notEqual(cached[0].signature,fresh[0].signature)
+  assert.deepEqual(cached.flatMap(p=>p.indices).sort((a,b)=>a-b),sites.map((_,i)=>i))
+  for(const part of cached){
+    assert.equal(part.runs.length,0)
+    assert.deepEqual(part.rows,part.indices.map(i=>sites[i]))
+  }
   const inv=windows=>({windows,keys:{place:windows},values:{}})
   const parts=plan.map(({id,signature,rows,runs})=>({id,signature,review:inv(runs.flat().length),
     geometry:{samples:rows.map(({name})=>({name})),inventory:inv(rows.length*5)}}))
