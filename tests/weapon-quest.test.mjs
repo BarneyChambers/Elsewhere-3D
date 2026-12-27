@@ -194,3 +194,17 @@ test('a workwear label on a shop shelf is not a weapon lead',()=>{
   assert.equal(g.objective({quests:true}).source,clinic.id)
   assert.doesNotMatch(g.objective({quests:true}).hint,/uniform/i)
 })
+
+test('a raised relay crate uses the same loot ray for its prompt and the actual pickup',()=>{
+  const d=flat(0,0,[{a:[-1,-9.5],b:[1,-9.5],y:0,h:.73,r:.05}])
+  const f={id:'raised',p:[0,-10],y:.7,kind:'crate',name:'Supply crate'}
+  d.containers.push(f)
+  const g=start(d)
+  assert.equal(g.mission.cache,f.id)
+  assert.ok(g.give('fw126'))
+  g.p=[0,-8.4]
+  const goal=g.objective({quests:true})
+  assert.equal(goal.source,f.id)
+  assert.equal(takeNearby(g,f.id,'warden'),1)
+  assert.match(goal.action,/Tab.*Vicinity.*gun and ammo/)
+})

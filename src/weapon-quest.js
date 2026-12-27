@@ -4,7 +4,8 @@ import {relativePlace} from './map-bearing.js'
 import {blades} from './melee-kit.js'
 import {homeEntry,toolChance} from './stock/equipment.js'
 import {surfaceEquipment} from './stock/locations.js'
-import {withinReach} from './vicinity.js'
+import {reachRadius,withinReach} from './vicinity.js'
+import {relayCache} from './arrival.js'
 import {relayStages,relayShipment} from './mission-rules.js'
 import {keyName} from './key-bindings.js'
 
@@ -62,12 +63,15 @@ export function observeVicinity(g,rows){
 function lead(g,gun){
   const m=g.mission,missed=misses.get(g)
   let best,limit=Infinity
-  if(gun&&m?.cachePos&&m.cache&&!m.claimed&&
-    (g.cache[m.cache]?hasWeapon(g.cache[m.cache],true):m.shipment||
-      m.shipment==null&&relayShipment(g.drops.find(d=>d.id===m.cache)??{}))){
-    best={id:m.cache,p:m.cachePos,name:m.cacheName||'Relay supplies'}
-    // Prefer an armoury within a short walk over returning to the radio trail.
-    limit=Math.max(60**2,dist2(g.p,m.cachePos))
+  if(gun&&m?.cachePos&&m.cache&&!m.claimed){
+    const distance=dist2(g.p,m.cachePos),close=distance<=reachRadius**2
+    const parcel=(close||m.shipment==null)&&relayCache(g.space,g)
+    const armed=g.cache[m.cache]?hasWeapon(g.cache[m.cache],true):m.shipment??(parcel&&relayShipment(parcel))
+    if(armed&&(!close||parcel)){
+      best={...parcel,id:m.cache,p:m.cachePos,name:m.cacheName||'Relay supplies'}
+      // Prefer a nearby signed armoury over returning to the radio trail.
+      limit=Math.max(60**2,distance)
+    }
   }
   for(const f of candidates(g)){
     const inside=f.room&&f.room===g.room?.id

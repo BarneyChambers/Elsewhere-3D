@@ -12,6 +12,12 @@ export function clearOfStation(space,p){
   return Math.max(x,z)>55&&Math.min(x,z)>6
 }
 
+// The approach check and in-game loot prompt need the same physical
+// container, including its height above the street.
+export function relayCache(space,{mission:m,drops}){
+  return drops.find(f=>f.id===m.cache)||space.nearby(m.cachePos,'containers',.4).find(f=>f.id===m.cache)
+}
+
 // Check a new start or an explicit proposal to retune. The latter has
 // no dynamic mast in the space index yet. Keep the walk to the cache
 // clear of its footprint, including the survivor's own radius.
@@ -20,7 +26,7 @@ export function connectRelay(g,plan=g,origin=g){
   if(!m||g.swimming||!s.get(origin.p)||s.water(origin.p,origin.y)||s.solid(origin.p,origin.y,.33,1.74))return false
   let stance={p:origin.p,y:origin.y}
   if(m.cachePos){
-    const f=plan.drops.find(f=>f.id===m.cache)||s.nearby(m.cachePos,'containers',.4).find(f=>f.id===m.cache)
+    const f=relayCache(s,plan)
     const clear=plan===g?walkStep:(space,from,p,y)=>{
       if(dist2(p,m.tower)>1.84**2)return walkStep(space,from,p,y)
     }
