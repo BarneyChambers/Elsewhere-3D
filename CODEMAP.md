@@ -298,6 +298,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Try on clothing and compare a full set | [trial outfit](src/wardrobe/try-on.js) → [comparison](src/wardrobe/try-on-panel.js) · [viewer](src/item-study.js) → [survivor](src/pack-stage.js) | [outfit previews](tests/try-on.test.mjs) · [posed model](tests/pack-stage.test.mjs) |
 | Turn over an item from the pack or supply guide | [inspection controls](src/item-study.js) → [camera, pose and scale](src/item-preview.js) → [world models](src/drop-models.js) | [inventory inspection](tests/item-preview.test.mjs) |
 | Find items by name, workplace or outfit | [inventory](src/inventory.js) · [recipes](src/recipe-panel.js) → [supply guide](src/supply-guide.js) · [layout](src/supply-guide.css) → [filters and outfits](src/stock/guide.js) · [public sources](src/stock/sources.js) · [daily signs](src/stock/offers.js) → [nearby entrances](src/stock/locations.js) | [supply guide](tests/supply-guide.test.mjs) · [advertised offers](tests/offers.test.mjs) |
+| Arm up before nightfall | [home and infected rolls](src/stock/equipment.js) → [searches](src/local-stock.js) → [pickups](src/survival.js) → [quest tracker](src/weapon-quest.js) → [HUD](src/hud.js) · [map](src/map.js) | [quest progression](tests/weapon-quest.test.mjs) · [directions](tests/hud-compass.test.mjs) · [infected](tests/infected-gear.test.mjs) · [households](tests/stock-sources.test.mjs) |
 | Find a first pistol at home | [home layout](src/domestic-plan.js) → [case and dial](src/gun-safe.js) → [address roll and contents](src/stock/home-safe.js) → [stock audit](tools/stock-audit.mjs) | [search, transfer and reload](tests/home-safe.test.mjs) |
 | Find field equipment | [Starting loadout](src/field-kit.js) → [stock rules](src/stock/equipment.js) → [location hints](src/stock/locations.js) → [Armoury](src/weapon-room.js) | [field loadout and map leads](tests/equipment-leads.test.mjs) · [shared starts](tests/world-engine.test.mjs) |
 | Preview a finish and apply it to one garment | [print panel](src/wardrobe/printing-panel.js) → [item viewer](src/item-study.js) · [material exchange](src/wardrobe/printing.js) → [authority](src/server-actions.js) | [printing](tests/printing.test.mjs) |
@@ -1258,6 +1259,8 @@ Define goods and quantities, compute carried mass and stack limits, manage nearb
 - **Tests** [inventory art](tests/item-art.test.mjs)
 - **Source** [inventory](src/inventory.js) · [equipment comparison](src/equipment-comparison.js) · [inventory-art](src/inventory-art.js) · [inventory.css](src/inventory.css) · [items](src/items.js) · [goods](src/goods.js) · [packing](src/packing.js) · [pack-stage](src/pack-stage.js) · [vicinity](src/vicinity.js) · [panel focus](src/panel-focus.js) · [quantity](src/quantity.js) · [transfer limits](src/transfer-plan.js)
 - **Source** [recipe-panel](src/recipe-panel.js) · [workshop](src/workshop.js) · [finds](src/finds.js) · [action-bar](src/action-bar.js)
+- **Source** [weapon quest and directions](src/weapon-quest.js)
+- **Tests** [weapon quest](tests/weapon-quest.test.mjs)
 - **Source** [night supplies](src/stock/night-kit.js) · [shelter checklist](src/stock/night-panel.js)
 - **Tests** [night supply planning](tests/night-kit.test.mjs)
 

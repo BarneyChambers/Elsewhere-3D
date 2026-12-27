@@ -130,7 +130,7 @@ test('each canvas repaints after context restoration and after fonts settle',()=
   assert.equal(other.draws.length,1)
 })
 
-function hud(t){
+function hud(t,mode='explore'){
   const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
   t.after(()=>{if(previous)Object.defineProperty(globalThis,'document',previous);else delete globalThis.document})
   const node=()=>({classList:{toggle(){}},dataset:{},style:{setProperty(){}},setAttribute(){},lastElementChild:{}})
@@ -143,10 +143,35 @@ function hud(t){
     this.html=html
     this.children=Array.from(html.matchAll(/class="(?:target |spark)/g),node)
   }}
-  const g=world({mode:'explore',testKit:false}),calls=[]
+  const g=world({mode,testKit:false}),calls=[]
   globalThis.document={getElementById:id=>layers[id]??=node()}
   return {g,layers,directions,calls}
 }
+
+test('the quest log shows both steps and points to actual gun supplies until the last pickup',t=>{
+  const {g,layers}=hud(t,'survival')
+  g.readyAtSpawn()
+  const paint=()=>{
+    drawHud(g,{project:()=>({x:.5,y:.45})},{minimap:false,hints:true},{})
+    return layers.objective.innerHTML
+  }
+  assert.match(paint(),/Quest log.*0.*2.*Find a melee weapon.*Find a gun/s)
+  assert.ok(g.give('fw108'))
+  const m=g.mission
+  m.cacheName='Relay <yard>'
+  m.cachePos=[0,-30]
+  const html=paint()
+  assert.match(html,/1.*2.*Find a melee weapon.*aria-current="step".*Find a gun/s)
+  assert.match(html,/Relay &lt;yard&gt;/)
+  assert.match(html,/30 m north/)
+  assert.match(layers.markers.html,/30 m/)
+  g.prompt={action:'search',item:{id:m.cache,p:m.cachePos},label:'Search'}
+  paint()
+  assert.doesNotMatch(layers.markers.html,/30 m/)
+  assert.ok(g.give('fw003'))
+  assert.doesNotMatch(paint(),/Quest log/)
+  assert.match(paint(),/fuse/)
+})
 
 test('the car cockpit keeps a compact Breakout action and timer without turning on ordinary objectives',t=>{
   const {g,layers}=hud(t)

@@ -542,6 +542,7 @@ function validate(state,seed,cache,local=false){
   if(state.fieldNotes!==undefined)check(validNotes(state.fieldNotes,point),'field notes')
   if(state.occupationBook!==undefined)check(validOccupationBook(state.occupationBook),'infected field guide')
   if(state.occupationRewards!==undefined)check(validRecoveries(state.occupationRewards),'specialist rewards')
+  for(const key of ['foundMelee','foundGun'])if(stats?.[key]!==undefined)check(typeof stats[key]==='boolean','weapon progress')
   if(stats?.archivedParcels!==undefined)check(integer(stats.archivedParcels),'parcel statistics')
   if(stats?.broadcast!==undefined)check(integer(stats.broadcast,0,Math.floor(state.clock/360)),'local radio')
   check(record(stats)&&['kills','searched','built','crafted'].every(k=>integer(stats[k]))&&

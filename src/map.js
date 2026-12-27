@@ -458,7 +458,7 @@ export class FieldMap{
     this.clearAddress()
     this.g.marker=null;this.setRoute(null)
     this.draw()
-    const goal=this.g.objective()
+    const goal=this.g.objective({quests:true})
     const target=goal.p?['Objective',goal.title,relativePlace(this.g.p,goal.p)].filter(Boolean).join(' · '):this.controls.position()
     this.controls.announce('Waypoint cleared. '+target)
   }
@@ -521,7 +521,7 @@ export class FieldMap{
       this.pin(place.p,place.trip?.name||place.name)
     }
     if(!g.marker){
-      const goal=this.controls.group==='nearby'&&g.objective()
+      const goal=this.controls.group==='nearby'&&g.objective({quests:true})
       if(!goal?.p){this.routeFeedback('Select a place or choose Pin centre.');return}
       this.pin(goal.p,goal.title)
     }
@@ -1221,7 +1221,7 @@ export class FieldMap{
       dot(t.p,'#f1bb6b',4)
       label(t.p,t.puller?'Touring caravan':'Parked caravan','#f8da9e',3,false,!t.puller)
     }
-    const objective=g.objective()
+    const objective=g.objective({quests:true})
     if(g.partner&&!g.partner.ride&&(!objective.p||dist(g.partner.p,objective.p)>2)){
       const a=g.partner
       dot(a.p,'#9be2ae',5)

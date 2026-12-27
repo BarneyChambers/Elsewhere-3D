@@ -29,6 +29,7 @@ import {dress as costumeOutfit} from './wardrobe/wardrobe.js'
 import {transferFabric,takeFabric,stowFabric,removeDyes,addDefaultDye} from './wardrobe/recovery.js'
 import {isWearable} from './infected-gear.js'
 import {outfits,profession} from './professions.js'
+import {foundWeapon} from './weapon-quest.js'
 import {offerAction} from './action-bar.js'
 import {roomFor,kgLimit,fits,packMass} from './packing.js'
 import {cancelField,reconcileLoads,returnLoan} from './field-state.js'
@@ -138,7 +139,7 @@ export class Survival {
     if(n>0&&this.fabrics?.[id])addDefaultDye(this,id,n)
     if(n>0&&this.loaded&&items[id].slot==='gun')this.loaded[id]??=0
     if(n>0&&items[id].souvenir)recordKeepsake(this,id)
-    if(n>0)offerAction(this,id)
+    if(n>0){offerAction(this,id);foundWeapon(this,items[id].slot)}
     if(n>0&&this.deck){
       const tape=recording(id)
       if(tape)this.deck.found|=1<<tape.index
@@ -478,6 +479,7 @@ export class Survival {
     change(this.bag,id,1)
     takeFabric(this,f.id,id,1,true)
     offerAction(this,id)
+    foundWeapon(this,slot)
     this.equip=next
     if(items[id].exclusive)recoverBonus(this,f,id)
     if(slot==='gun'||slot==='blade')this.changeHand(id,slot)
