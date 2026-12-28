@@ -22,6 +22,7 @@ function enterStreet(g,key,point,street,night){
   positionVisit(g,key)
   assert.deepEqual(g.p,point,key)
   assert.notEqual(g.p,districtVisits.get(key).point)
+  assert.notEqual(g.p,visitRun(key).point)
   assert.equal(g.street,street,key)
   assert.equal(g.rain,0,key)
   assert.equal(g.clock,night?0:720,key)
@@ -29,7 +30,7 @@ function enterStreet(g,key,point,street,night){
   assert.equal(g.room,null,key)
   assert(g.walkView&&!g.flight,key)
   assert(!g.space.solid(point,g.y,.46)&&!g.space.water(point),key)
-  if(key.startsWith('district-')||key.startsWith('skyline-'))assert(!g.space.solid(point,g.y,.51),key)
+  if(key.startsWith('district-')||key.startsWith('skyline-'))assert(g.street&&!g.space.solid(point,g.y,.51),key)
   if(key.startsWith('skyline-')){
     const road=g.space.road(point)
     assert(road.d>width(road.feature.tags)*.5+.6,key)
@@ -40,6 +41,9 @@ function skylineWalk(g,point,centre,key,elapsed=0){
   // Include any walking already done, rounding to frames as advance() does.
   advance(g,(45-Math.round(elapsed*30))/30,{w:true},30)
   assert(dist(point,g.p)>3.6&&dist(g.p,centre)<dist(point,centre),key)
+  assert.equal(g.room,null,key)
+  assert(!g.space.solid(g.p,g.y,.51),key)
+  assert.equal(g.climateControl.sky,'Clear',key)
 }
 
 renderTest(import.meta.url,fn=>test('district walks begin outdoors on foot, with a clear frozen clock and a separate save',fn),
