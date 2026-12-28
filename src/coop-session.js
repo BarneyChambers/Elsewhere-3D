@@ -29,7 +29,7 @@ export function inviteRoom(hash){
 }
 
 export class CoopSession{
-  constructor({hello,origin,change,socket=url=>new WebSocket(url)}){
+  constructor({hello={},origin,change,socket=url=>new WebSocket(url)}){
     this.hello=hello.human===undefined?hello:{...hello,human:publicHuman(hello.human)}
     if(hello.human!==undefined&&!this.hello.human)throw Error('Invalid human appearance')
     this.origin=origin
