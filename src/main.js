@@ -4,7 +4,7 @@ import {pressWear} from './household/swap.js'
 import {lookViewer,lowerViewer,useViewer,viewerKey} from './door-view/observe.js'
 import {bindViewerDrag} from './door-view/drag.js'
 import {GraphicsRecovery} from './graphics-recovery.js'
-import {LoadControl,launchDraft,prepareView,stageHud,startAgain,loadProblem} from './load-control.js'
+import {LoadControl,launchDraft,roomStart,prepareView,stageHud,startAgain,loadProblem} from './load-control.js'
 import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
 import {parseSurvivor,starterLook,starterSelection,saveStarterLook} from './wardrobe/identity.js'
 import {outfits} from './survivor.js'
@@ -73,7 +73,7 @@ import {indicate} from './vehicle-electrics.js'
 import {remoteSignal,retune} from './relay.js'
 import {showGarageStage} from './garage-stage.js'
 import {showPackStage,turnPackModel} from './pack-stage.js'
-import {defaultCombatKit,switchGun} from './field-kit.js'
+import {switchGun} from './field-kit.js'
 import {actionKeys,useAction,quickAid,riskyShortcut} from './action-bar.js'
 import {chooseAmount} from './quantity.js'
 import {moveAmount,takeContainer} from './transfer-plan.js'
@@ -365,10 +365,9 @@ class App{
   setOut(){
     const s=this.online
     if(this.panelId!=='multiplayer'||s?.state!=='online')return
-    this.outfit=s.profile.outfit
     this.link=null
     s.load()
-    try{this.start({...s.settings,testKit:defaultCombatKit(s.settings.mode),saved:s.restore()})}
+    try{this.start(roomStart(s))}
     catch(e){this.error(e)}
   }
   roomFrame(t,dt){

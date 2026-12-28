@@ -1,3 +1,4 @@
+import {defaultCombatKit} from './field-kit.js'
 import {runId} from './saves.js'
 
 // One button remains focused as the world changes. Each job owns its own
@@ -26,6 +27,13 @@ export class LoadControl{
     task.leave(error)
     return true
   }
+}
+
+// Pass the room's starting clothes to the game. The title screen's
+// outfit, legacy DNA and fitted body remain a single independent draft.
+export function roomStart(session){
+  const {settings,profile}=session
+  return {...settings,outfit:profile.outfit,testKit:defaultCombatKit(settings.mode),saved:session.restore()}
 }
 
 // A cancelled setup is a one-use draft for the title screen. Keep the

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {LoadControl,launchDraft,startAgain,loadProblem,prepareView,stageHud} from '../src/load-control.js'
+import {LoadControl,launchDraft,roomStart,startAgain,loadProblem,prepareView,stageHud} from '../src/load-control.js'
 import {loading} from '../src/hud.js'
 import {panel} from '../src/panels.js'
 import {runId} from '../src/saves.js'
@@ -130,6 +130,18 @@ test('preparing the HUD leaves the loading screen in control through cancellatio
   hud.hidden=false
   assert.equal(stageHud(hud),undefined)
   assert.equal(classes.size,0)
+})
+
+test('a room carries its own wardrobe without rewriting the single-player draft',()=>{
+  const draft=Object.freeze({outfit:'hiker',dna:'my-look',human:'my-starter'})
+  const settings=Object.freeze({mode:'explore',seed:'Cabins'})
+  const profile=Object.freeze({outfit:'female-mechanic',human:'room-look'})
+  const app=Object.freeze({...draft,online:{settings,profile,restore(){return null}}})
+  assert.deepEqual(roomStart(app.online),{...settings,outfit:'female-mechanic',testKit:true,saved:null})
+  assert.equal(launchDraft(app,settings.seed).outfit,draft.outfit)
+  const saved={outfit:'fisherman',human:'returning'}
+  assert.deepEqual(roomStart({settings:{mode:'survival'},profile,restore:()=>saved}),
+    {mode:'survival',outfit:'female-mechanic',testKit:false,saved})
 })
 
 test('a cancelled setup keeps its rolled seed, survivor and options, independent of the active save',t=>{
