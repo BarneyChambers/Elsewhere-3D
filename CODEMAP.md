@@ -472,6 +472,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CLOCK.A03
+
+Game rules and checks for A-CLOCK.A03.
+
+- **Source** [eligible](src/world-depth/clock/owner/eligible.js)
 ### World depth A-CLOCK.A02
 
 Game rules and checks for A-CLOCK.A02.
