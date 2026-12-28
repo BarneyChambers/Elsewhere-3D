@@ -14,6 +14,14 @@ Build again after changing the banks or runtime. The tests check the real offlin
 
 Coordinate browser use with the release owner. An existing review browser can call `reviewLoad(browser, folder)` after building. The helper closes its own context and the caller closes the browser. One sweep is sufficient for a local check.
 
+## Compare the same four people
+
+Use **Compare residents** and **Compare infected** in the page, or run `node tools/human/load-review.mjs --tiers-only` for two untimed images and a JSON report. An existing review browser can request `reviewLoad(browser, folder, {cases:['residents','infected']})`. The default timed sweep skips these views.
+
+Read across each row. Nine representations share one resident ID, outfit code, rig, camera, scale and whole animation key. The four HM08 columns use levels 0 to 3, the two single-instance wardrobe cuts use levels 0 and 1, and the three raw street or horde batches use levels 0 to 2. The healthy and infected sheets retain each resident's clothing, then age the infected items through day five. The poses differ between the town and horde banks. All four rigs are present. HM08 level 0 serves as a close reference. The population scheduler starts at level 1.
+
+The JSON `comparisons` rows include the chosen inventory, age, bind height, hair and skin tone. The `contacts` list measures each silhouette in pixels and samples the foreground colour over the torso and legs. These are display RGB averages in small windows at fixed heights. Posture, equipment, headwear, lighting and arm positions all affect the readings. Use the image to judge changes in identity and fit. The probes catch empty cells and gross alignment errors.
+
 ## Scenes
 
 All characters face an orthographic camera on a 1600 × 900 stage. Staggered rows prevent foreground actors hiding later rows. Each scene uses a fixed seed and fixed detail assignments.
@@ -30,35 +38,51 @@ All characters face an orthographic camera on a 1600 × 900 stage. Staggered row
 
 The hero uses the game's walk clip. Nearby people use the adaptive skeleton, fitted public wardrobe and poses sampled from the same banks as their instanced neighbours. The benchmark creates the individual fits directly on the main thread. It bypasses the game's asynchronous fitting queue, cache and admission decisions. Street and horde draws reuse the production band constructors, rig bindings, instance vertex shader, horde costume texture and garment colour logic. The test writes the visible actors and their phase advances directly to the production buffers. The 1,000 case distributes instances across the available rigs without extending a live gameplay buffer.
 
+Each timed scene skips the intermediate single-instance wardrobe cuts. Raw street batches have four stock costumes and an ordinary civilian tint. Infected batches use per-person skin, hair, frame and clothing data. The live game can replace eligible bodies with individual fits. At high quality each fitting room has 40 wardrobe places including at most four HM08 people, two ordinary assemblies per frame and one HM08 request in progress. Specialists, large silhouettes, injuries, seated actors and camera fades can retain other representations. The [live crowd fixture](Human-crowd.md) includes those budgets and the 250-infected admission cap.
+
 The stage uses simple lighting. It excludes world geometry, terrain, shadows, game simulation, interactions, pathfinding, network traffic and post-processing. The nearby ten deliberately stress individual fitting. Counts here establish submission and rendering cost for these configurations. A game frame includes other work.
 
 ## Interpret the measurements
 
 - Two warm-up frames precede eight measured animation steps per case. The PNG uses a separate fixed phase after measurement. The report includes the character bank sizes and animation digest for comparison.
-- Every measured frame counts completed character draw callbacks and compares the renderer's submitted triangles and calls with visible draw ranges. The review command independently checks each expected cell for foreground pixels. Inspect the PNGs for clipping, clothing errors and pose defects.
+- Every measured frame counts completed character draw callbacks and records renderer calls and submitted triangles in `submissions`. After the final sample a separate traversal checks its numbers against visible draw ranges. The review command independently checks each expected cell for foreground pixels. Inspect the PNGs for clipping, clothing errors and pose defects.
+- `storage.triangles` includes clothing and equipment, multiplies instanced meshes by active count and respects material visibility, groups, draw ranges, camera layers and double-sided transparent passes. The four HM08 body index capacities are 26,756, 10,800, 4,350 and 1,750 triangles. `bodySourceTriangles` records the index capacity at the chosen detail. `bodyTriangles` counts the surviving skin after clothing hides covered regions. `maskedBodyTriangles` is the difference. `unmaskedTriangles` adds that difference back to the entire submission. GPU cutaways, degenerate faces, clipping and pixel visibility occur later.
 - CPU timings record wall time inside animation and draw submission. The total includes WebGL calls and any driver stalls. Frame intervals come from browser animation callbacks and include presentation scheduling. Neither metric measures system-wide CPU utilization.
 - Each [WebGL 2 timer query](https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/) surrounds only the renderer call. The runner checks availability on later browser callbacks, rejects disjoint clocks and converts the [elapsed nanoseconds](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_disjoint_timer_query.txt) to milliseconds by dividing by 1,000,000. The JSON includes raw nanoseconds for completed sets. Unsupported, invalid or incomplete sets leave the GPU result empty and record why. There is no forced GPU synchronization.
 - Setup throughput includes identity selection, fitting and instance writes against prepared banks. The separate decode and scene initialization fields include shared setup. JS heap samples are browser estimates and can move with garbage collection.
-- Active geometry includes the full allocated instance streams, even when only a prefix is drawn. Texture estimates use base levels and typed-array sizes. Driver overhead, mipmaps and graphics memory allocation are outside these estimates. Renderer memory counts can include resources retained between scenes.
+- Geometry bytes count the full typed-array views for visible meshes, including shared bindings, body index capacity and allocated instance streams. Texture estimates count referenced base levels, including the relief tile, pose atlases and existing skeleton textures. Typed textures use byte length, decoded images use four bytes per pixel and missing images increment `unknownTextures`. Totals deduplicate views and textures across the scene. Each `storage.tiers` entry does its own deduplication, so summing tier bytes can double-count shared data. Renderer memory reports resource counts and may include retained objects. None of these measures driver allocations, mipmaps or total graphics memory.
 
 ## Local rendering check
 
-Chrome 158.0.8127.108 reported an NVIDIA GeForce RTX 3090 Ti through ANGLE D3D11. The seed was 20261228. The first sweep decoded the public banks in 175.8 ms and initialized the scene in 191.0 ms. The pose digest began `d1bc1a6f348d`. Every requested character produced a draw callback and an occupied cell. All seven PNGs were checked visually.
+Chrome 158.0.8127.108 reported an NVIDIA GeForce RTX 3090 Ti through ANGLE D3D11. Seed 20261228, animation digest `d1bc1a6f348d` and the 3,130,113-byte outfit bank were used. The public banks decoded in 185.0 ms and scene initialization took 198.5 ms. All 1,983 planned cells across the seven timed scenes and two comparisons contained a visible person. The review recorded no page errors or network traffic.
 
-| Characters | Setup ms | Draws | Triangles | CPU ms | GPU ms | Geometry MiB | Texture MiB |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 44.1 | 5 | 46,538 | 0.80 | 0.06 | 2.81 | 23.00 |
-| 10 | 142.5 | 51 | 189,542 | 2.25 | 3.26 | 9.62 | 31.04 |
-| 50 | 36.2 | 28 | 80,431 | 0.90 | 2.41 | 3.89 | 28.14 |
-| 100 | 40.8 | 28 | 106,723 | 0.75 | 2.77 | 3.67 | 32.14 |
-| 250 | 39.5 | 25 | 206,758 | 0.80 | 2.43 | 3.26 | 39.20 |
-| 500 | 44.2 | 28 | 344,066 | 1.15 | 2.25 | 3.35 | 39.20 |
-| 1,000 | 2.9 | 4 | 542,000 | 0.30 | 1.77 | 0.22 | 8.18 |
+| People | Setup ms | Draws | Submitted triangles | HM08 skin drawn | HM08 skin removed | CPU ms | GPU ms | Geometry MiB | Texture MiB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 52.0 | 5 | 47,458 | 15,816 | 10,940 | 1.10 | 0.100 | 2.93 | 23.07 |
+| 10 | 166.7 | 51 | 182,964 | 74,441 | 65,471 | 2.70 | 2.972 | 9.40 | 31.10 |
+| 50 | 38.3 | 27 | 81,395 | 18,331 | 11,969 | 0.85 | 2.237 | 3.79 | 32.20 |
+| 100 | 37.8 | 28 | 101,097 | 16,500 | 13,800 | 0.90 | 2.713 | 3.51 | 32.20 |
+| 250 | 36.8 | 25 | 200,764 | 11,867 | 5,533 | 1.00 | 2.409 | 3.08 | 39.20 |
+| 500 | 41.3 | 28 | 338,577 | 12,118 | 5,282 | 1.30 | 2.573 | 3.20 | 39.20 |
+| 1,000 | 3.0 | 4 | 542,000 | 0 | 0 | 0.35 | 2.204 | 0.22 | 8.18 |
 
-The GPU counter returned eight valid intervals per case. The hero median was 0.059904 ms, with a mean of 0.055908 ms and a maximum of 0.064512 ms. This is the elapsed interval for the isolated drawing commands. Frame callbacks were 10 ms apart at the median in every case. The browser reported the same coarse 141.1 MiB JS heap estimate throughout, so these samples cannot establish marginal heap cost. These short observations describe this machine and configuration only.
+The GPU counter returned eight valid intervals in every timed case. The hero median was 100,352 ns. All eight renderer call and triangle counts agreed within each case. The browser sampled the same 141.14 MiB JS heap throughout, so these readings cannot establish marginal heap use. Median callback intervals were about 10 ms. These short observations describe this machine and scene only.
 
-The most expensive setup was ten individual fits, each with its own geometry and skeletal animation. The 1,000 case shares four low-detail meshes and a pose texture. The distant street fallback repeats four recognisable outfits and has coarse faces at these magnifications. The first resident images also exposed an unwanted head tilt on two rigs. The town bake and live solver now transfer the source head turn relative to each rig's bind axes. The regression test checks walking, idle and mounted poses even if both skeletons are already animated.
+The ten-person scene does the most setup work because it constructs ten individual fits synchronously. The 1,000-person scene shares four meshes and one pose texture. At 250 the isolated grid uses only four HM08 fits and the raw horde batches. The live high-quality fixture with 250 admitted actors used 36 additional tailored fits, more close geometry and separate equipment. That fixture predicted 1,070,821 triangles and 65 colour draws.
 
-A second pass with the same pose digest verified the head correction in the 10, 50 and 100 character images. Draw counts and triangles were unchanged. Median CPU times were 2.65, 0.70 and 1.00 ms respectively. Corresponding GPU medians were 1.58, 2.29 and 2.85 ms. The variation between these two short runs illustrates why single-sweep timing differences are insufficient evidence of a speedup.
+## Visual continuity
+
+Both comparison sheets drew 36 representations in 104 calls each. The resident sheet submitted 373,865 triangles and the infected sheet submitted 363,029. The four people across all HM08 levels accounted for 174,624 source skin triangles per sheet. Clothing hid 85,743, leaving 88,881 submitted skin triangles. The following counts are for the same four people at each HM08 level, including faces, hair, clothing and equipment.
+
+| HM08 level | Draws | Skin capacity | Skin drawn | All submitted triangles |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 24 | 107,024 | 51,280 | 161,172 |
+| 1 | 20 | 43,200 | 22,170 | 49,568 |
+| 2 | 20 | 17,400 | 11,139 | 23,060 |
+| 3 | 20 | 7,000 | 4,292 | 11,267 |
+
+Across HM08 levels, each row's silhouette height varied by at most one pixel and its mean torso colour by at most seven levels per channel. Small accessories, hair edges and sleeve outlines simplified visibly. Switching among all nine representations changed height by as much as ten pixels in the resident sheet and seven in the infected sheet. The alternate wardrobe cuts showed different seams and fuller trousers. Infected skin and fabric were cooler and less bloodstained in the proxy batches.
+
+The two sheets exposed a missing close horde portrait sampler in the offline viewer and a construction fallback that lost its safety clothing. A corrected capture shows the face texture and the issued reflective top, helmet and tool silhouette across all three horde levels. The shared construction palette uses yellow even in regions that issue orange. The town fallback still repeats four original silhouettes, and a stock outfit can obscure age, hair and workwear. This is especially visible in the magnified 50- and 100-person grids. The live street renderer normally replaces these stock rows with individual wardrobe cuts while slots and fitting time are available.
 
 See [the inspector](Human-inspector.md) for pose-by-pose investigation, contact sheets and individual fit timings.

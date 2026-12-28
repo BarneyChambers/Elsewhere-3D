@@ -26,6 +26,22 @@ Distance changes reuse immutable baked positions. Screen-size hysteresis plus a 
 
 Run `node tools/human/crowd-benchmark.mjs` for the headless CPU scenario. This uses the four real animation rigs, an evenly spaced population on a flat sector, 1080p projection, highest quality, fixed 60 Hz input, 28 settling frames and 30 measured frames per row. The scene updates animation palettes, visibility and skeleton matrices. Texture images are placeholders. Processing time excludes GPU draws, physics, AI and worker startup. Counts include visible wardrobe, body and equipment batches in the colour pass. Geometry MiB counts each visible typed array once and excludes textures, shader programs, caches and total process memory.
 
+The `bands` map counts actors after compaction. The `tiers` map counts geometry, including separate equipment. The `near`, `medium` and `far` fields count HM08 levels 1, 2 and 3 respectively. Live wardrobe limits are 10, 24 or 40 places per fitting room according to quality. Each promoted HM08 actor uses one of those places. A fitting room may start two regular assemblies per frame and keeps one HM08 promotion in progress. The [isolated rendering test](Human-load.md) bypasses these budgets and uses the same draw-range accounting.
+
+One separate untimed check started with 251 in-frustum candidates and settled the scene for 28 frames on high quality. The fixture admitted 250 and omitted one. The colour pass used 40 fitted places. Two HM08 level 1 and two level 2 actors shared those places with 36 close wardrobe meshes.
+
+| Colour pass | Actors | Predicted draws | Submitted triangles | Geometry bytes |
+| --- | ---: | ---: | ---: | ---: |
+| HM08 level 1 | 2 | 9 | 26,547 | 2,096,015 |
+| HM08 level 2 | 2 | 9 | 12,845 | 1,530,922 |
+| Wardrobe level 0 | 36 | 36 | 534,097 | 21,715,924 |
+| Horde level 0 | 14 | 4 | 110,848 | 1,444,042 |
+| Horde level 1 | 196 | 4 | 377,888 | 476,464 |
+| Additional equipment | — | 3 | 8,596 | 183,724 |
+| Whole scene | 250 | 65 | 1,070,821 | 26,982,547 |
+
+The four HM08 bodies had space for 30,300 skin triangles. Clothing masks removed 11,229, leaving 19,071 skin triangles inside the submitted total. The conservative total with all skin restored would be 1,082,050. Shared geometry is counted once across the scene, so individual tier bytes overlap. The fixture has no GPU and uses placeholder images. These figures describe one colour-pass submission and exclude actual graphics memory, material compilation, shadows and reflections.
+
 The following sample used Node 24.24.0 on a Ryzen 9 5950X. It describes the first crowd integration before the subsequent facial LOD refinements.
 
 | Candidates | Submitted | HM08 L1 / L2 | Batches | Triangles | Geometry MiB | CPU median / p95 ms |
