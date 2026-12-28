@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {schemaAdvanceCalendar} from '../src/world-depth/clock/owner/schema.js'
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
 import {createHash} from 'node:crypto'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
@@ -404,4 +405,39 @@ test('current clock saves keep their generator, resolved target and exactly-once
     assert.equal(JSON.stringify(row),image)
   }
   assert.equal(readFileSync(new URL('../src/world-depth/clock/examples.json',import.meta.url),'utf8'),bytes)
+})
+
+test('calendar input refuses absent or computed fields before dispatching a deadline',async()=>{
+  for(const row of records()){
+    const world=new World(row.seed)
+    const request=clockRequest(row,world)
+    const {state,input,context}=request
+    const saved=await saveWorld(world,{progress:request})
+    const first=schemaAdvanceCalendar(state,input,context)
+    assert.equal(first.ok,true)
+    assert.deepEqual(first,invoke(request))
+    for(const key of ['tick','gameMs','phase','mode','events','paused']){
+      const partial=reload(input)
+      delete partial[key]
+      for(const computed of [false,true]){
+        if(computed)Object.defineProperty(partial,key,{
+          enumerable:true,get(){assert.fail('unexpected read of '+key)}
+        })
+        const refusal=schemaAdvanceCalendar(state,partial,context)
+        assert.equal(refusal.next,state)
+        assert.equal(refusal.reason,'missing_field')
+        assert.equal(refusal.receipt.field,'input.'+key)
+        assert.deepEqual(refusal.events,[])
+      }
+    }
+    assert.equal(await saveWorld(world,{progress:request}),saved)
+    const {progress}=await restoreWorld(saved)
+    const retry=schemaAdvanceCalendar(progress.state,progress.input,progress.context)
+    assert.deepEqual(retry,first)
+    const ack=schemaAdvanceCalendar(reload(retry.next),progress.input,progress.context)
+    assert.equal(ack.ok,true)
+    assert.deepEqual(ack.events,[])
+    assert.deepEqual(ack.next,retry.next)
+    assert.deepEqual(ack.receipt,retry.receipt)
+  }
 })
