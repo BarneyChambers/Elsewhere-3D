@@ -49,6 +49,8 @@ export async function decodeOutfit(bytes,decodeTexture=unpackTexture){
   if(failed){dispose();throw failed.reason}
   return {
     items,anchors,maps,skin:maps.youngFemale,dispose,
+    // Nearest source for a single-map consumer. Fitted actors interpolate
+    // all active maps directly in the skin shader.
     skinFor({morphs={}}={}){
       const age=morphs.age>=59?'old':'young',shape=morphs.gender>=.5?'Male':'Female'
       return maps[age+shape]

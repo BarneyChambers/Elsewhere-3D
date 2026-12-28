@@ -143,6 +143,23 @@ test('issued equipment previews match the visible items and stage while leaving 
   assert.throws(()=>previewKit(person,'Unknown coat'))
 })
 
+test('age and frame comparisons retain the same identity and cross one code step at each seam',()=>{
+  const {columns,tiles}=sheetPlan('ageing',{person})
+  assert.equal(columns,6)
+  assert.equal(tiles.length,2*columns)
+  assert.deepEqual(tiles.slice(0,columns).map(({person:p})=>p.morphs.age),[18,39,58.99,59,72,90])
+  const frames=tiles.slice(columns).map(({person:p})=>p.morphs.gender)
+  assert.deepEqual(frames.map(v=>Math.round(v*3000)),[0,750,1499,1500,2250,3000])
+  for(const [i,tile] of tiles.entries()){
+    const {person:p}=tile
+    assert.equal(p.seed,person.seed)
+    assert.deepEqual(p.style,tiles[0].person.style)
+    assert.deepEqual(tile.view,tiles[0].view)
+    if(i<columns)assert.equal(p.morphs.gender,person.morphs.gender)
+    else assert.equal(p.morphs.age,person.morphs.age)
+  }
+})
+
 test('variant sheets preserve the source, pose choice and hit targets',()=>{
   const before=structuredClone(person)
   for(const key of Object.keys(sheetLabels)){

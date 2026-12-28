@@ -55,6 +55,44 @@ test('blood preferences, ambient weather and complexion layer independently with
   material.dispose()
 })
 
+test('four shared skin maps cross both old changeovers continuously and keep a single program',()=>{
+  const person=generateAppearance(364),maps={}
+  for(const name of ['youngFemale','youngMale','oldFemale','oldMale'])maps[name]=new Texture()
+  for(const close of [false,true]){
+    const material=skinMaterial(maps.youngFemale,close),u=material.userData
+    const shader={...ShaderLib.standard,uniforms:{}}
+    material.onBeforeCompile(shader)
+    const key=material.customProgramCacheKey()
+    const fit=(age,gender)=>{
+      Object.assign(person.morphs,{age,gender})
+      skinAppearance(material,person,true,maps)
+      const mix=u.hmBlend.value.toArray()
+      const used=[material.map,u.hmYoungMale.value,u.hmOldFemale.value,u.hmOldMale.value]
+      assert.equal(new Set(used).size,mix.filter(v=>v>0).length)
+      assert.equal(material.customProgramCacheKey(),key)
+      assert.ok(Math.abs(mix.reduce((a,b)=>a+b)-1)<1e-7)
+      mix.forEach((v,i)=>{
+        assert.ok(v>=0&&v<=1)
+        if(v>0)assert.equal(used[i],Object.values(maps)[i])
+      })
+      return mix
+    }
+    try{
+      assert.deepEqual(fit(18,0),[1,0,0,0])
+      assert.deepEqual(fit(90,1),[0,0,0,1])
+      assert.deepEqual(fit(18,1),[0,1,0,0])
+      assert.deepEqual(fit(90,0),[0,0,1,0])
+      const middle=fit(59,.5)
+      for(const near of [fit(58.99,.5),fit(59.01,.5),fit(59,.49966),fit(59,.50034)])
+        assert.ok(near.every((v,i)=>v>0&&Math.abs(v-middle[i])<.001))
+      assert.equal(shader.uniforms.hmBlend,u.hmBlend)
+      assert.match(shader.fragmentShader,/texture2D\(hmOldFemale,vMapUv\)/)
+      assert.match(shader.fragmentShader,/texture2D\(hmOldMale,vMapUv\)/)
+    }finally{material.dispose()}
+  }
+  for(const m of Object.values(maps))m.dispose()
+})
+
 test('complexion range preserves ordered brightness, undertone, age and autonomous weather controls',()=>{
   const person=generateAppearance(287),{style,morphs}=person
   const material=skinMaterial(new Texture()),u=material.userData

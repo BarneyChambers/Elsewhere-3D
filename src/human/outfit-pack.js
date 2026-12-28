@@ -78,6 +78,7 @@ export function parseOutfit(input){
     textures[name]=data
   }
   for(const {map} of Object.values(items))check(textures[map],'missing texture')
-  check(offset===bytes.byteLength&&items.undershirt&&items.briefs&&textures.youngFemale,'required layers or trailing bytes')
+  for(const id of ['youngFemale','youngMale','oldFemale','oldMale'])check(textures[id],'missing skin map '+id)
+  check(offset===bytes.byteLength&&items.undershirt&&items.briefs,'required layers or trailing bytes')
   return {items,textures,anchors}
 }

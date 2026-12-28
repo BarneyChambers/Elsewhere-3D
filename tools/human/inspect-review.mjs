@@ -109,6 +109,13 @@ export async function reviewInspector(browser,folder,{facePages=totalPages}={}){
         await writeFile(join(folder,file),Buffer.from(png,'base64'))
         report.sheets.push({file,...sample})
         if(id==='faces')faces.push(...sample.records)
+        if(id==='ageing'){
+          assert.equal(sample.transitions.length,2)
+          for(const {axis,oneStep,endpoints} of sample.transitions){
+            assert.ok(oneStep<.75,axis+' texture jumped by '+oneStep)
+            assert.ok(endpoints>1,axis+' endpoints look identical')
+          }
+        }
         for(const [index,record] of sample.records.entries()){
           assert.ok(record.covered>=5,file+' blank tile '+index)
           assert.ok(record.heightMetres>0&&record.triangles>0,file+' empty geometry '+index)

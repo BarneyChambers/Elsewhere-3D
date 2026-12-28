@@ -51,6 +51,11 @@ test('fitted inventory has traceable CC0 assets, bounded WebP sheets and matchin
 test('malformed archives, bindings and skeletons fail before the scene is mutated',async()=>{
   for(const input of [outfit.slice(0,15),outfit.slice(0,-2),new Uint8Array(20),new Uint8Array([...outfit.slice(0,7),255])])
     assert.throws(()=>parseOutfit(input))
+  const damaged=Buffer.from(outfit)
+  const key=damaged.indexOf('"oldFemale"')
+  assert.ok(key>8)
+  damaged.write('"badFemale"',key)
+  assert.throws(()=>parseOutfit(damaged),/skin map/)
   const odd=new Uint8Array(outfit.length+1);odd.set(outfit,1)
   assert.equal(parseOutfit(odd.subarray(1)).items.eyes.map,'eyes')
   assert.throws(()=>parseBinding('basemesh other\nverts 0\n0',1))

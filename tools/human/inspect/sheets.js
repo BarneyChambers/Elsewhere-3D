@@ -67,6 +67,25 @@ function paint(ctx,image,plan,i,tile,stats){
   ctx.restore()
 }
 
+// Read the central face, clear of captions, labels and most silhouette
+// changes. Take the mean absolute difference in 8-bit sRGB per channel.
+function transitionProbe(ctx,plan){
+  const {columns,width,height}=plan
+  function face(index){
+    const x=margin+index%columns*(width+gap),y=header+Math.floor(index/columns)*(height+footer+gap)
+    return ctx.getImageData(x+width*.35,y+height*.3,width*.3,height*.4).data
+  }
+  function distance(a,b){
+    let value=0
+    for(let i=0;i<a.length;i+=4)for(let k=i;k<i+3;k++)value+=Math.abs(a[k]-b[k])
+    return value/(a.length*.75)
+  }
+  return ['age','gender'].map((axis,r)=>{
+    const i=r*columns
+    return {axis,oneStep:distance(face(i+2),face(i+3)),endpoints:distance(face(i),face(i+5))}
+  })
+}
+
 export const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 export async function contactSheet(stage,source,target,id,settings,progress){
   const start=performance.now()
@@ -101,5 +120,5 @@ export async function contactSheet(stage,source,target,id,settings,progress){
     }
   }
   return {plan,report:{id,page:plan.page,seed:plan.seed,generateMs,elapsedMs:performance.now()-start,
-    ...layout(plan),pipeline:summary(samples),records}}
+    ...layout(plan),pipeline:summary(samples),records,...(id==='ageing'?{transitions:transitionProbe(ctx,plan)}:{})}}
 }

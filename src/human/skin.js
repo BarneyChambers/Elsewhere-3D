@@ -1,4 +1,4 @@
-import {Color,DataTexture,LinearFilter,LinearMipmapLinearFilter,MeshStandardMaterial,RepeatWrapping,Vector4} from 'three'
+import {Color,DataTexture,LinearFilter,LinearMipmapLinearFilter,MathUtils,MeshStandardMaterial,RepeatWrapping,Vector4} from 'three'
 import {canGrowBeard} from './wardrobe.js'
 
 // A single tiny mipmapped tile feeds all close characters. Sampling several
@@ -29,9 +29,37 @@ function detailTile(material){
   return {value:tile}
 }
 
+// Blend the four registered skin maps in linear light. Each factor is
+// constant across a draw. Skip unused reads and bind the active texture to
+// any idle slot so a single endpoint needs only its own GPU upload.
+const surfaceMaps=`
+  #ifdef USE_MAP
+    vec4 portrait=vec4(0.);
+    if(hmBlend.x>0.)portrait+=hmBlend.x*texture2D(map,vMapUv);
+    if(hmBlend.y>0.)portrait+=hmBlend.y*texture2D(hmYoungMale,vMapUv);
+    if(hmBlend.z>0.)portrait+=hmBlend.z*texture2D(hmOldFemale,vMapUv);
+    if(hmBlend.w>0.)portrait+=hmBlend.w*texture2D(hmOldMale,vMapUv);
+    diffuseColor*=portrait;
+  #endif
+`
+
+function blendMaps(mat,m,maps){
+  const u=mat.userData
+  const age=MathUtils.smoothstep(m.age??35,34,84)
+  const shape=MathUtils.smoothstep(m.gender??.5,.18,.82)
+  const w=u.hmBlend.value.set((1-age)*(1-shape),(1-age)*shape,age*(1-shape),age*shape)
+  const active=w.x?maps.youngFemale:w.y?maps.youngMale:w.z?maps.oldFemale:maps.oldMale
+  mat.map=active
+  u.hmYoungMale.value=w.y?maps.youngMale:active
+  u.hmOldFemale.value=w.z?maps.oldFemale:active
+  u.hmOldMale.value=w.w?maps.oldMale:active
+}
+
 // Authored marks follow the neutral skin through every facial expression,
 // including across UV seams. Coordinates are metres in the HM08 bind pose.
 const common=`
+uniform sampler2D hmYoungMale,hmOldFemale,hmOldMale;
+uniform vec4 hmBlend;
 varying vec3 vHuman;
 uniform vec4 hmDetail,hmMarks,hmAge,hmWeather,hmDamage,hmComplexion;
 uniform vec4 hmBeard;
@@ -280,7 +308,8 @@ const tint=new Color()
 const silver=new Color(0xa19789)
 export function skinMaterial(map,close=true){
   const mat=new MeshStandardMaterial({map,roughness:.59,name:'HM08 skin'})
-  const params={hmRootTint:{value:new Color()},hmBeard:{value:new Vector4(0,0,0,0)}}
+  const params={hmRootTint:{value:new Color()},hmBeard:{value:new Vector4(0,0,0,0)},
+    hmBlend:{value:new Vector4(1,0,0,0)},hmYoungMale:{value:map},hmOldFemale:{value:map},hmOldMale:{value:map}}
   if(close){
     mat.defines.HM_CLOSE=1
     params.hmGrain=detailTile(mat)
@@ -288,13 +317,14 @@ export function skinMaterial(map,close=true){
   for(const key of ['hmDetail','hmMarks','hmAge','hmWeather','hmDamage','hmComplexion'])
     params[key]={value:new Vector4()}
   Object.assign(mat.userData,params)
-  mat.customProgramCacheKey=()=>close?'hm-skin-2':'hm-skin-2-mid'
+  mat.customProgramCacheKey=()=>close?'hm-skin-3':'hm-skin-3-mid'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,params)
     shader.vertexShader='attribute vec3 hmRest; varying vec3 vHuman;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\n vHuman=hmRest;')
     shader.fragmentShader=common+shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>',wrap)
+      .replace('#include <map_fragment>',surfaceMaps)
       .replace('#include <color_fragment>','#include <color_fragment>\n'+layers)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         float tZone=saturate(.86*nose+.73*forehead+.45*cheek);
@@ -310,7 +340,8 @@ export function skinMaterial(map,close=true){
   return mat
 }
 
-export function skinAppearance(mat,{style:s,morphs:m,seed,state},visibleBeard=true){
+export function skinAppearance(mat,{style:s,morphs:m,seed,state},visibleBeard=true,maps){
+  if(maps)blendMaps(mat,m,maps)
   const u=mat.userData,f=s.tone*(stops.length-1),i=Math.min(stops.length-2,Math.floor(f))
   mat.color.copy(stops[i]).lerp(stops[i+1],f-i).multiply(tint.setHex(s.skinTint))
   mat.color.r*=.929+.142*s.undertone
