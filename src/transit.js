@@ -7,6 +7,7 @@ import {followLift,publicLevel} from './itinerary.js'
 import {stampTicket} from './passenger/stubs.js'
 import {consumption} from './climate.js'
 import {waterbusLine,waterbusSchedule} from './waterbus.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {metroLayout} from '../Elsewhere/src/metro.js'
 import {coastalPlaces,coastBelt} from '../Elsewhere/src/coast.js'
 import {transport,findSites} from '../Elsewhere/src/network.js'
@@ -56,19 +57,37 @@ function opposite(route,p){
   if(dist2(last,p)<.01)return first
 }
 
+const expiredTrip='This trip is no longer available. Reopen departures at the station.'
+const departureKey=seed=>JSON.stringify([GENERATOR_ID,seed,'world',1])
+const locationPair=p=>Array.isArray(p)&&p.length===2&&[0,1].every(i=>Number.isFinite(p[i])&&Math.abs(p[i])<=2**39)
+const sameLanding=(a,b)=>locationPair(a)&&locationPair(b)&&a[0]===b[0]&&a[1]===b[1]
+
+function currentPlan(w){
+  const key=departureKey(w.seed)
+  if(w.generatorId!==GENERATOR_ID||typeof w.seed!=='string'||!w.seed||
+    Object.hasOwn(w,'worldPlan')&&(w.worldPlan?.version!==1||w.worldPlan.seed!==w.seed||w.worldPlan.key!==key))
+    throw Error(expiredTrip)
+  return key
+}
+
 export function departures(w,fixture){
-  const board=stationBoard(w,fixture)
+  const point={}
+  const board=stationBoard(w,fixture,point)
+  const planKey=board.trips.length?currentPlan(w):null
   // The civic area is often much larger than a station. Preserve the
   // printed departure name for a real return to an earlier stop, including
   // a same-town change and journeys that bypass the street map.
   for(const t of board.trips){
     if(board.name)t.from=board.name
     if(board.id)t.origin=board.id
+    // The fixture may be an entrance or a particular platform. Preserve
+    // that actual departure point across a worker restart or interrupted load.
+    t.boarding={schema:1,planKey,id:fixture.id,p:point.p.slice()}
   }
   return board
 }
 
-function stationBoard(w,fixture){
+function stationBoard(w,fixture,point){
   if(fixture.viewing)return {name:fixture.name,kind:fixture.service,trips:[]}
   if(fixture.metro){
     const town=fixture.town===w.home.id?w.home:findSites(w,centerBox(fixture.p,55000),2).find(t=>t.id===fixture.town)
@@ -80,6 +99,10 @@ function stationBoard(w,fixture){
   const fs=w.query(centerBox(fixture.p,192),19)
   const entry=fs.find(f=>f.id===fixture.id)
   if(!entry)return {trips:[]}
+  // A location hint selects a query box. Retain the surveyed entry itself,
+  // never the approximate hint the caller used to find it.
+  if(!locationPair(entry.p?.[0]))throw Error(expiredTrip)
+  point.p=entry.p[0]
   const {id,legacy}=bindResolveRole(w,entry)
   const st=fs.find(f=>f.id===id)||(legacy?entry:null)
   if(!st)throw Error('missing_required_role')
@@ -142,7 +165,32 @@ function stationBoard(w,fixture){
 
 // Prefer the actual street entrance or platform of the destination. Do this
 // only for the chosen stop so opening the panel never generates a whole city.
-export function arrival(w,to){
+export function arrival(w,ticket){
+  const key=currentPlan(w)
+  if(!locationPair(ticket?.p))throw Error(expiredTrip)
+  if(!Object.hasOwn(ticket,'boarding')){
+    // A raw island stop is also used to restore an existing platform.
+    // It must be the exact surveyed stop of this world. A ticket or an
+    // arbitrary destination point cannot use the platform-only path.
+    if(ticket.kind!==undefined||ticket.origin!==undefined||ticket.line!==undefined||
+       !Number.isFinite(ticket.at)||!Number.isFinite(ticket.y))throw Error(expiredTrip)
+    const stop=w.query(centerBox(ticket.p,7),19).find(f=>f.id===ticket.id&&f.isle?.role==='station')
+    if(!stop||!sameLanding(stop.p[0],ticket.p)||stop.isle.at!==ticket.at||stop.structure?.start!==ticket.y)
+      throw Error(expiredTrip)
+    return stop.p[0].slice()
+  }
+  const from=ticket.boarding
+  if(from?.schema!==1||from.planKey!==key||typeof from.id!=='string'||!from.id||!locationPair(from.p))
+    throw Error(expiredTrip)
+  // IDs can recur at completely different positions in another seed.
+  // Resolve the selected service again, including its direction and cost.
+  // Never use a supplied destination as a fallback after a stale reply.
+  const board=departures(w,{id:from.id,p:from.p})
+  const fields=['origin','id','line','kind','platform','sign','ride','stops','metres','minutes',
+    'name','from','ref','via','direction']
+  const to=board.trips.find(t=>fields.every(k=>t[k]===ticket[k])&&
+    sameLanding(t.boarding.p,from.p)&&sameLanding(t.p,ticket.p))
+  if(!to)throw Error(expiredTrip)
   const features=w.query(centerBox(to.p,194),19)
   const target=features.find(f=>f.id===to.id)
   if(target?.railStop){
@@ -190,7 +238,15 @@ export function travelNeeds(g,to){
   const rate=g.rules?.needs??1
   return {food:to.minutes*(consumption.food*rate),water:to.minutes*(consumption.water*rate)}
 }
+// A rejected selection must not advance time or debit supplies. Some local
+// cost projections have no station ticket and never go through a worker.
+function staleSelection(g,to){
+  return to&&Object.hasOwn(to,'boarding')&&(to.boarding?.schema!==1||
+    typeof g.seed==='string'&&to.boarding.planKey!==departureKey(g.seed))
+}
+
 export function canTravel(g,to){
+  if(staleSelection(g,to))return expiredTrip
   if(g.dead||g.health<=0)return 'You cannot travel.'
   if(g.mode==='horde')return 'Clear the horde on foot to finish this round.'
   if(!g.trainTrip){
@@ -206,7 +262,7 @@ export function canTravel(g,to){
 }
 
 export function finishTrip(g,to,landing=to){
-  if(!g.advance(to.minutes,'travel'))return false
+  if(staleSelection(g,to)||!g.advance(to.minutes,'travel'))return false
   g.stamina=clamp(g.stamina+to.minutes*1.4,0,g.staminaLimit)
   g.stats.transit=(g.stats.transit||0)+to.metres
   g.stats.journeys=(g.stats.journeys||0)+1
