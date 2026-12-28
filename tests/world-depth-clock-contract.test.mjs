@@ -1,0 +1,331 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {advanceCalendar} from '../src/world-depth/clock/contract.js'
+import {createHash} from 'node:crypto'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {PlayClock} from '../src/play-clock.js'
+import {MINUTES_PER_SECOND} from '../src/climate.js'
+
+const bytes=readFileSync(new URL('../src/world-depth/clock/examples.json',import.meta.url),'utf8')
+const contract=readFileSync(new URL('../src/world-depth/clock/contract.js',import.meta.url))
+const digest=data=>createHash('sha256').update(data).digest('hex')
+// Original game pins need no unpublished atlas files. These are frozen
+// A-ID.K02 outputs. The exchange check separately runs the reviewed owner.
+const resolved=[
+  {seed:'0',siteId:'cover/50/-1/-1/wood/2'},
+  {seed:'00',siteId:'cover/50/-1/-1/wood/0'}
+]
+const records=()=>JSON.parse(bytes).cases
+const reload=value=>JSON.parse(JSON.stringify(value))
+const invoke=({state,input,context})=>advanceCalendar(state,input,context)
+function accepted(row){
+  const {state,expected:e}=row
+  return {ok:true,next:{...state,...e.changes},events:e.events,reason:null,receipt:e.receipt}
+}
+
+test('two resolved worlds deliver a single 08:01 boundary with chronological ID tie breaks',()=>{
+  const saved=JSON.parse(bytes)
+  const signature='advanceCalendar(state, input, context)'
+  assert.equal(saved.version,1)
+  assert.deepEqual(saved.contract,{ticket:'A-CLOCK.K01',signature,
+    signatureDigest:digest(signature),moduleDigest:digest(contract)})
+  assert.deepEqual(saved.source,{ticket:'A-ID.K02',
+    fixtureDigest:'870e122559eddb4811cd33eecdb6aec51a9cbf17e008d965e2f33721398e9307',
+    contractDigest:'2aa805c811ef28df79dae5e11082acf588301c1ca82653763ef39eee75884acd'})
+  const [a,b]=records()
+  assert.deepEqual([a.seed,b.seed],['0','00'])
+  assert.notEqual(a.state.planKey,b.state.planKey)
+  assert.notEqual(a.siteId,b.siteId)
+  const check=row=>{
+    const planKey=JSON.stringify([GENERATOR_ID,row.seed,'world',1])
+    const entity=JSON.stringify([planKey,'entity','T011-0001',0])
+    assert.deepEqual(row.context.binding,{schema:1,planKey,role:'T010-0001',entity})
+    assert.equal(row.state.target,entity)
+    assert.equal(row.siteId,resolved.find(r=>r.seed===row.seed).siteId)
+    assert.equal(row.state.planKey,planKey)
+    const untouched=reload(row)
+    assert.deepEqual(untouched,row)
+    assert.equal(untouched.state.tick,0)
+    assert.equal(Object.hasOwn(untouched.context,'retainedMs'),false)
+    assert.equal(JSON.parse(untouched.state.planKey)[1],row.seed)
+    const inspect=invoke({...row,context:{...row.context,phase:'inspect'}})
+    assert.deepEqual(inspect,{...accepted(row),next:row.state,events:[]})
+    const discarded=invoke(row)
+    assert.deepEqual(row,untouched)
+    const first=invoke(reload(row))
+    assert.deepEqual(first,discarded)
+    assert.deepEqual(first,accepted(row))
+    assert.deepEqual(first.events.map(e=>e.subjects[1]),['a-depart','z-weather','boundary'])
+    assert.equal(first.events.filter(e=>e.gameMs===28860000).length,1)
+    const consumer=records().find(r=>r.seed===row.seed)
+    assert.deepEqual(reload(first),accepted(consumer))
+    assert.equal(first.next.gameMs-first.next.start.gameMs,600*100)
+    assert.deepEqual(first.receipt.local,{year:1,day:1,weekday:1,hour:8,minute:1})
+    assert.deepEqual(first.receipt.reconcile,['needs','queues','reservations','weather'])
+    const restored=reload(first.next)
+    const delayed=reload(row.context)
+    delayed.command.tick=700
+    const replay=advanceCalendar(restored,consumer.input,delayed)
+    assert.deepEqual(replay,{...first,next:restored,events:[]})
+    assert.equal(replay.next.history.length,row.expected.receiptCount)
+    return first
+  }
+  const first=[a,b].map(check)
+  assert.deepEqual(records().reverse().map(check),first.reverse())
+})
+
+test('negative, paused, unsafe and remote requests leave the previously accepted clock intact',()=>{
+  for(const row of records()){
+    const invalid=reload(row)
+    invalid.input.tick=-1
+    invalid.context.command.payload=reload(invalid.input)
+    assert.deepEqual(invalid.input,row.negative.input)
+    const denied={ok:false,next:row.state,events:[],reason:row.negative.reason,
+      receipt:{field:row.negative.field,previous:null}}
+    assert.deepEqual(invoke(invalid),denied)
+    assert.deepEqual(invoke(reload(invalid)),denied)
+    const guest=reload(row)
+    guest.context.authority='guest'
+    assert.deepEqual(invoke(guest),{...denied,reason:'guest',receipt:{field:'context.authority',previous:null}})
+    const menu=reload(row)
+    menu.input.paused=menu.context.command.payload.paused=true
+    if(row.state.session==='offline'){
+      assert.deepEqual(invoke(menu),{...denied,reason:'paused',receipt:{field:'input.paused',previous:null}})
+    }else assert.deepEqual(invoke(menu),accepted(row))
+  }
+  const unsafe=records()[0]
+  unsafe.context.allowSkip=false
+  unsafe.context.admitted=0
+  Object.assign(unsafe.input,{phase:'travel',tick:0})
+  unsafe.context.command.payload=reload(unsafe.input)
+  assert.equal(invoke(unsafe).reason,'unsafe_skip')
+  assert.equal(invoke(unsafe).next,unsafe.state)
+})
+
+test('interrupted rest, travel and unload reconcile the same deadlines without inventing active ticks',()=>{
+  const row=records()[0]
+  const continuous=invoke(row)
+  function skip(state,phase,gameMs,events){
+    const input={...row.input,tick:state.tick,phase,gameMs,events}
+    const command={...row.context.command,id:'skip-'+state.revision,revision:state.revision,payload:input}
+    return advanceCalendar(state,input,{...row.context,admitted:0,command})
+  }
+  const start=skip(row.state,'rest',28820000,['z-weather','a-depart'])
+  const restored=skip(reload(row.state),'rest',28820000,['z-weather','a-depart'])
+  assert.deepEqual(start,restored)
+  const end=skip(reload(restored.next),'travel',28860000,['boundary'])
+  const whole=skip(row.state,'unload',28860000,row.input.events)
+  assert.deepEqual([...start.receipt.settled,...end.receipt.settled],continuous.receipt.settled)
+  assert.deepEqual(whole.receipt.settled,continuous.receipt.settled)
+  for(const result of [whole,end]){
+    assert.equal(result.next.tick,0)
+    assert.equal(result.next.sequence,continuous.next.sequence)
+    assert.equal(result.next.gameMs,continuous.next.gameMs)
+    assert.deepEqual(result.receipt.local,continuous.receipt.local)
+  }
+})
+
+test('PlayClock never banks a long frame and legacy world time comes from the retained owner',()=>{
+  const frame=new PlayClock()
+  assert.equal(frame.frame(1000),.082)
+  assert.equal(frame.frame(1000),0)
+  for(const mode of ['explore','survival','horde']){
+    const row=records()[0]
+    Object.assign(row.state,{mode,policy:'retained',schedule:[]})
+    const gameMs=row.state.gameMs+Math.round(MINUTES_PER_SECOND*60000)
+    Object.assign(row.input,{mode,tick:60,gameMs,events:[]})
+    Object.assign(row.context,{admitted:60,retainedMs:gameMs})
+    row.context.command.payload=reload(row.input)
+    const accepted=invoke(row)
+    assert.equal(accepted.next.gameMs,gameMs)
+    assert.equal(accepted.next.tick,60)
+    row.context.retainedMs++
+    const refused=invoke(row)
+    assert.equal(refused.reason,'clock_drift')
+    assert.equal(refused.next,row.state)
+  }
+})
+
+test('saved receipt tampering, duplicate IDs and a changed intent cannot settle twice',()=>{
+  const row=records()[0]
+  const prior=invoke(row)
+  const damaged=reload(prior.next)
+  damaged.history[0].receipt.settled[0].reason='arrival'
+  const refused=invoke({...row,state:damaged})
+  assert.equal(refused.reason,'invalid_history')
+  assert.equal(refused.next,damaged)
+  assert.deepEqual(refused.events,[])
+  const conflict=reload(row)
+  conflict.state=reload(prior.next)
+  conflict.input.tick++
+  conflict.context.command.payload=reload(conflict.input)
+  assert.equal(invoke(conflict).reason,'id_conflict')
+  const duplicate=records()[0]
+  duplicate.input.events.push('boundary')
+  duplicate.context.command.payload=reload(duplicate.input)
+  assert.equal(invoke(duplicate).reason,'invalid_events')
+})
+
+test('multi-day catch-up splits at midnight with a bounded full-day count',()=>{
+  const row=records()[0]
+  row.state.schedule=[{id:'first',at:86400000,reason:'arrival'},
+    {id:'last',at:3*86400000+100,reason:'expiry'}]
+  row.context.admitted=0
+  Object.assign(row.input,{tick:0,phase:'unload',gameMs:3*86400000+100,events:['last','first']})
+  row.context.command.payload=reload(row.input)
+  const result=invoke(row)
+  assert.deepEqual(result.receipt.interval,{leadingMs:57600000,fullDays:2,trailingMs:100})
+  assert.deepEqual(result.receipt.local,{year:1,day:4,weekday:4,hour:0,minute:0})
+  assert.deepEqual(result.events.map(e=>e.subjects[1]),['first','last'])
+  assert.equal(result.next.tick,0)
+  const altered=reload(result.next)
+  altered.epoch=row.context.epoch=24
+  const rejected=invoke({...row,state:altered})
+  assert.equal(rejected.reason,'invalid_history')
+  assert.equal(rejected.next,altered)
+  assert.deepEqual(rejected.events,[])
+})
+
+// Consumer simulation. Persist the evicted record under its original ID
+// before replacing the active checkpoint. A retry reads at most one row.
+function settle(advance,row,phase,count,limit,full=false) {
+  const initial=reload(row)
+  const state=initial.state
+  const start=state.gameMs,end=start+60000
+  const ids=Array.from({length:count},(_,i)=>'deadline-'+String(i).padStart(3,'0'))
+  state.schedule=ids.map(id=>({id,at:start+20000,reason:'arrival'})).reverse()
+  state.limit=limit
+  const expectedTicks=phase==='step'?600:0
+  let input={...initial.input,phase,tick:expectedTicks,gameMs:end,
+    events:ids.slice(0,full?count:limit).reverse()}
+  let current=state
+  let archive=new Map(), commandId='calendar-1', admitted=expectedTicks, earliest
+  const pageEvents=[],versions=[]
+  const merged=[]
+  let maxHistory=0
+  while(merged.length<count){
+    const command={...row.context.command,id:commandId,revision:current.revision,payload:input}
+    const context={...row.context,admitted,command}
+    const before=JSON.stringify(current)
+    const preview=advance(current,input,{...context,phase:'inspect'})
+    assert.equal(preview.next,current)
+    assert.deepEqual(preview.events,[])
+    const lost=advance(current,input,context)
+    const reopened=JSON.parse(before)
+    const result=advance(reopened,reload(input),reload(context))
+    assert.equal(result.ok,true,result.reason||'calendar refused')
+    assert.deepEqual(lost,result)
+    assert.deepEqual(preview.receipt,result.receipt)
+    assert.equal(JSON.stringify(current),before)
+    assert(result.events.length>0&&result.events.length<=limit)
+    if(!earliest)earliest=reload({input,context,receipt:result.receipt})
+    if(current.history.length===8){
+      const record=current.history[0]
+      archive.set(record.command.id,reload({start:current.start,...record}))
+    }
+    current=reload(result.next)
+    const retry=advance(current,input,{...context,command:{...command,tick:91}})
+    assert.equal(retry.next,current)
+    assert.deepEqual(retry.receipt,result.receipt)
+    assert.deepEqual(retry.events,[])
+    maxHistory=Math.max(maxHistory,current.history.length)
+    assert(maxHistory<=8)
+    merged.push(...result.events.map(e=>e.subjects[1]))
+    versions.push(current.revision)
+    pageEvents.push(result.events.length)
+    assert.equal(current.cursor,merged.length)
+    assert.equal(current.sequence,merged.length)
+    assert.equal(new Set(merged).size,merged.length)
+    if(merged.length===count)break
+    const next=result.receipt.resume
+    assert.equal(current.gameMs,start)
+    assert.equal(current.tick,0)
+    assert.equal(current.pending.gameMs,end)
+    assert.deepEqual(result.receipt.reconcile,[])
+    assert(next)
+    assert.equal(next.admitted,0)
+    assert.equal(next.revision,current.revision)
+    assert.deepEqual(next.input.events,ids.slice(merged.length,merged.length+limit))
+    const altered={...next.input,gameMs:end+1}
+    const changed=advance(current,altered,{...context,admitted:0,command:{...command,
+      id:next.id,revision:next.revision,payload:altered}})
+    assert.equal(changed.reason,'pending_target')
+    assert.equal(changed.next,current)
+    assert.deepEqual(changed.events,[])
+    input=next.input
+    commandId=next.id
+    admitted=next.admitted
+  }
+  assert.deepEqual(merged,ids)
+  assert.equal(current.gameMs,end)
+  assert.equal(current.tick,expectedTicks)
+  assert(!Object.hasOwn(current,'pending'))
+  assert.equal(current.history.at(-1).receipt.resume,undefined)
+  assert.deepEqual(current.history.at(-1).receipt.reconcile,['needs','queues','reservations','weather'])
+  assert.equal(versions.length,Math.ceil(count/limit))
+  assert.equal(current.history.length,8)
+  assert.equal(current.start.revision,versions.length-8)
+  assert.equal(archive.size,current.start.revision)
+  assert.equal(current.history.some(r=>r.command.id===earliest.context.command.id),false)
+  // Actor and binding checks precede access to the read-only durable index.
+  const noArchive=advance(current,earliest.input,earliest.context)
+  assert.equal(noArchive.reason,'archive_required')
+  assert.equal(noArchive.next,current)
+  assert.deepEqual(noArchive.events,[])
+  let reads=0
+  const receiptFor=(id,world,target)=>{
+    reads++
+    assert.equal(world,state.planKey)
+    assert.equal(target,state.target)
+    return reload(archive.get(id)??null)
+  }
+  const replay={...earliest.context,receiptFor}
+  const guest=advance(current,earliest.input,{...replay,authority:'guest'})
+  assert.equal(guest.reason,'guest')
+  assert.equal(reads,0)
+  const prior=advance(current,earliest.input,replay)
+  assert.equal(reads,1)
+  assert.equal(prior.next,current)
+  assert(prior.ok)
+  assert.deepEqual(prior.events,[])
+  assert.deepEqual(prior.receipt,earliest.receipt)
+  const stale=advance(current,earliest.input,{...replay,
+    command:{...replay.command,revision:current.revision}})
+  assert.equal(stale.reason,'id_conflict')
+  assert.equal(stale.next,current)
+  const fake=reload(archive.get(earliest.context.command.id))
+  fake.receipt.settled[0].reason='expiry'
+  const corrupt=advance(current,earliest.input,{...replay,receiptFor:()=>fake})
+  assert.equal(corrupt.reason,'invalid_archive')
+  assert.equal(corrupt.next,current)
+  assert.deepEqual(corrupt.events,[])
+  const dropped=reload(current)
+  delete dropped.start.cursor
+  assert.equal(advance(dropped,earliest.input,replay).ok,false)
+  return {phase,limit,count,pages:versions.length,settled:merged.length,unique:new Set(merged).size,
+    first:merged[0],last:merged.at(-1),maxHistory,retired:archive.size,
+    clock:current.gameMs,ticks:current.tick,checkpoint:current.start.revision,
+    archivedReplayEvents:prior.events.length,missing:noArchive.reason,tampered:corrupt.reason,
+    perPage:pageEvents,seed:row.seed}
+}
+
+test('same-time work resumes across a removed checkpoint and verifies the archived receipt without another event',()=>{
+  const saved=JSON.parse(bytes)
+  const run=row=>settle(advanceCalendar,row,'step',23,2,true)
+  const results=records().map(run)
+  assert.deepEqual(results,records().reverse().map(run).reverse())
+  for(const result of results){
+    assert.deepEqual(result.perPage,saved.recovery.steps)
+    assert.equal(result.unique,23)
+    assert.equal(result.ticks,600)
+    assert.equal(result.archivedReplayEvents,0)
+  }
+  for(const phase of ['rest','travel','unload']){
+    const split=settle(advanceCalendar,records()[0],phase,73,6)
+    assert.equal(split.unique,73)
+    assert.equal(split.pages,13)
+    assert.equal(split.ticks,0)
+    assert.equal(split.clock,28860000)
+  }
+})
