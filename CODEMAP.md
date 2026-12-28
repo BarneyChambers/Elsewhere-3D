@@ -1047,6 +1047,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Source** [persistent appearance and symptoms](src/human/persistence.js)
 - **Docs** [human saves and multiplayer](docs/Human-network.md)
 - **Tests** [human persistence and transport](tests/human-persistence.test.mjs)
+- **Tools** [anatomical contact constraints](tools/human/core-contacts.mjs)
 - **Docs** [Survivor studio](docs/Survivor-studio.md) · [character provenance](docs/Character-provenance.json)
 - **Source** [studio draft](src/wardrobe/studio-draft.js) · [studio layout](src/wardrobe/studio-view.js) · [studio styles](src/wardrobe/studio.css)
 - **Tests** [survivor studio](tests/survivor-studio.test.mjs)

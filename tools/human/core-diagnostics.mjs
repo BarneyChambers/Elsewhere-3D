@@ -12,7 +12,11 @@ const read=name=>readFileSync(new URL('../../assets/human/'+name+'.bin',import.m
 const rounded=x=>Math.round(x*10000)/10000
 const box=(p,start,end)=>{
   const span=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]
-  for(let i=start*3;i<end*3;i++)span[i%3]=Math.min(span[i%3],p[i]),span[3+i%3]=Math.max(span[3+i%3],p[i])
+  for(let i=start*3;i<end*3;i++){
+    const c=i%3
+    span[c]=Math.min(span[c],p[i])
+    span[3+c]=Math.max(span[3+c],p[i])
+  }
   return span
 }
 
@@ -37,12 +41,22 @@ function crosses(p,a,b,c,d,e){
 
 export function crossings(points,triangles){
   const bins=new Map(),visited=new Int32Array(triangles.length).fill(-1),examples=[]
+  const bounds=new Float64Array(triangles.length*2)
   let count=0
   for(let i=0;i<triangles.length;i+=3){
     const a=triangles[i]*3,b=triangles[i+1]*3,c=triangles[i+2]*3
-    const x0=Math.floor(50*Math.min(points[a],points[b],points[c])),x1=Math.floor(50*Math.max(points[a],points[b],points[c]))
-    const y0=Math.floor(50*Math.min(points[a+1],points[b+1],points[c+1])),y1=Math.floor(50*Math.max(points[a+1],points[b+1],points[c+1]))
-    const z0=Math.floor(50*Math.min(points[a+2],points[b+2],points[c+2])),z1=Math.floor(50*Math.max(points[a+2],points[b+2],points[c+2]))
+    const left=Math.min(points[a],points[b],points[c]),right=Math.max(points[a],points[b],points[c])
+    const low=Math.min(points[a+1],points[b+1],points[c+1]),high=Math.max(points[a+1],points[b+1],points[c+1])
+    const back=Math.min(points[a+2],points[b+2],points[c+2]),front=Math.max(points[a+2],points[b+2],points[c+2])
+    bounds[2*i]=left
+    bounds[2*i+1]=right
+    bounds[2*i+2]=low
+    bounds[2*i+3]=high
+    bounds[2*i+4]=back
+    bounds[2*i+5]=front
+    const x0=Math.floor(50*left),x1=Math.floor(50*right)
+    const y0=Math.floor(50*low),y1=Math.floor(50*high)
+    const z0=Math.floor(50*back),z1=Math.floor(50*front)
     for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++){
       const key=x+512*(y+512*z)
       let ids=bins.get(key)
@@ -50,6 +64,8 @@ export function crossings(points,triangles){
       for(const j of ids){
         if(visited[j]===i)continue
         visited[j]=i
+        const k=2*j
+        if(left>bounds[k+1]||right<bounds[k]||low>bounds[k+3]||high<bounds[k+2]||back>bounds[k+5]||front<bounds[k+4])continue
         const d=triangles[j]*3,e=triangles[j+1]*3,f=triangles[j+2]*3
         if(a===d||a===e||a===f||b===d||b===e||b===f||c===d||c===e||c===f)continue
         if(crosses(points,a,b,d,e,f)||crosses(points,b,c,d,e,f)||crosses(points,c,a,d,e,f)||
@@ -105,7 +121,7 @@ export function auditShapes({samples=0,seed=1,lod=0,inspect='',adult=false,inter
   const recipe=generateAppearance(seed)
   const selected=inspect&&core.modifiers.find(m=>m.id===inspect)
   if(inspect&&!selected)throw Error('Unknown or disabled modifier '+inspect)
-  const report={node:process.version,cpu:cpus()[0]?.model,revision:core.revision,seed,lod,samples,
+  const report={node:process.version,cpu:cpus()[0]?.model.trim(),revision:core.revision,seed,lod,samples,
     gzipBytes:main.length+(extra?.length??0),inflateAndDecodeMs:rounded(elapsed),
     triangles:triangles.length/3,activeControls:core.modifiers.length}
   if(selected){
@@ -127,6 +143,7 @@ export function auditShapes({samples=0,seed=1,lod=0,inspect='',adult=false,inter
   if(intersections)report.crossings=crossings(current,triangles)
   if(!samples)return report
   const times=[],height=[],turns=[],slivers=[],details=[],blinks=[],faceBytes=[]
+  const contactAudit={clear:0,pairs:0,worst:null}
   let invalid=0,worst=null
   for(let i=0;i<samples;i++){
     const id=(seed+i)>>>0,person=generateAppearance(id)
@@ -135,17 +152,26 @@ export function auditShapes({samples=0,seed=1,lod=0,inspect='',adult=false,inter
     times.push(performance.now()-start)
     const bounds=box(p,0,13380)
     const score=analyse(p,triangles,reference)
+    if(intersections){
+      const result=i===0?report.crossings:crossings(p,triangles)
+      if(!result.count)contactAudit.clear++
+      contactAudit.pairs+=result.count
+      if(result.count>(contactAudit.worst?.count??0))contactAudit.worst={seed:id,...result}
+    }
     if(score.collapsed||!bounds.every(Number.isFinite))invalid++
     if(!worst||score.rotated>worst.rotated)worst={seed:id,...score}
     turns.push(score.rotated)
     slivers.push(score.small)
     height.push(bounds[4]-bounds[1])
   }
+  if(intersections)report.contactAudit=contactAudit
   const face={...recipe.morphs}
   surface.update(morph)
   const expression={'eye-left-closure':0,'eye-right-closure':0}
   for(let i=0;i<Math.min(samples,256);i++){
     face['nose-scale-horiz-decr-incr']=Math.sin(i*.14)*.5
+    // Isolate slider work from returning a prior blink to neutral.
+    if(i)surface.update(morph)
     const t=performance.now()
     morph.set(face)
     surface.update(morph)

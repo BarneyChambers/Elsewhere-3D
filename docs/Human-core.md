@@ -31,8 +31,24 @@ Macro controls interpolate grids of authored joint, body and garment helper corr
 
 `morph.pose(expressionWeights)` evaluates 34 temporary facial actions against the current body. It reuses an independent output and resets touched points on the following pose. Hold a copy if a longer-lived result is needed. Keeping expressions independent means an animation cannot alter a save or appearance code.
 
+## Surface uploads and contact diagnostics
+
+`createSurface(core,lod).update(morph,expressions)` expands XYZ and smooth normals across UV seams. Dirty ranges describe attribute components for Three.js partial uploads. If only an expression changes, rebuild its action vertices plus their one-ring neighbours using the original area-weighted face order. This keeps the shaded result identical to a full rebuild. Garment masking removes triangles only after these normals are calculated.
+
+The compiler measures facing vertex pairs, local edge lengths and minimum separation at the toes, mouth, inner cheeks and thighs. Each authored skin edit restores affected contact regions from the integer accumulator and applies up to three symmetric correction sweeps. The unmodified source offsets remain independent. Eye blinks, speech and temporary expressions follow the corrections.
+
+Use `node tools/human/core-diagnostics.mjs --seed=33 --intersections --inspect=nose-scale-horiz-decr-incr` to inspect one actor or add `--samples=2048` for a CPU audit. Choose a level with `--lod=1` or a separately loaded anatomy control with `--adult`. The intersection scan checks non-adjacent triangles for non-coplanar interior crossings. It excludes edge-only contact and does not prove a mesh free of all defects.
+
+On Node 24.24.0, Ryzen 9 5950X, main pack, LOD 0, seeds 1–2048, an audit found no collapsed triangles or nonfinite bounds. 2,041 bodies had no detected crossings. Seven had 81 triangle pairs in total, with 32 around the lips of seed 1105. For seeds 1–128 the correction reduced 5,039 crossing pairs to zero. The audit covers unposed civilian bodies. It does not measure GPU or clothing time.
+
+| Local CPU operation | Median | 95th percentile |
+| --- | ---: | ---: |
+| Apply a new generated body | 3.98 ms | 4.79 ms |
+| Edit nose width and update the surface | 0.22 ms | 0.28 ms |
+| Update a blink with normals | 0.048 ms | 0.062 ms |
+
 ## Storage and extension
 
-Both files use a gzip envelope with normalized OS byte and a little-endian HM08 header. Bytes 4–7 store version 1, bytes 8–11 the length of the UTF-8 JSON header. The payload starts at the next four-byte boundary. The main mesh stores Float32 positions and UV pairs followed by Uint16 seam indices and LOD triangles. Each target slot is four delta-coded Int16 columns for ascending vertex IDs and XYZ displacements in 0.1 mm units. The compiler detects quantization loss. Identical displacement data share a slot, including across macro combinations. A dense GLB per body would lose that sharing.
+Both files use a gzip envelope with normalized OS byte and a little-endian HM08 header. Bytes 4–7 store version 1, bytes 8–11 the length of the UTF-8 JSON header. The payload starts at the next four-byte boundary. The main mesh stores Float32 positions and UV pairs followed by Uint16 seam indices, LOD triangles and six-short contact rows containing vertex IDs, a unit axis and a gap in micrometres. Each target slot is four delta-coded Int16 columns for ascending vertex IDs and XYZ displacements in 0.1 mm units. The compiler detects quantization loss. Identical displacement data share a slot, including across macro combinations. A dense GLB per body would lose that sharing.
 
 To extend the pinned source, review the new asset license first, keep HM08 vertex IDs intact, update the revision in [the parameter compiler](../tools/human/core-parameters.mjs) and regenerate. A simple new control needs a target and a matching category entry. Paired entries specify both signed directions and left/right names. An unclassified dependency or missing direction fails the build. A new macro axis also needs runtime factors, a format review and endpoint tests. New facial actions require a compatible source unit for each profile and animation bindings. Keep source-specific private data in the separate pack.

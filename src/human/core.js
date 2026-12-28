@@ -44,6 +44,20 @@ function decodePart(input,adult,baseSize){
     })
     result.index=result.lods[0]
     check(result.vertex.every(i=>i<vertices)&&result.base.every(Number.isFinite)&&result.uv.every(Number.isFinite))
+    result.masks=new Uint8Array(vertices)
+    result.contacts=(meta.contacts??[]).map(([name,count],k)=>{
+      check(k<8&&positive(count))
+      const rows=take(Int16Array,count*6),ids=new Set(),bit=1<<k
+      for(let j=0;j<rows.length;j+=6){
+        const a=rows[j],b=rows[j+1]
+        check(a>=0&&b>=0&&a<vertices&&b<vertices&&a!==b&&rows[j+5]>=0)
+        ids.add(a)
+        ids.add(b)
+        result.masks[a]|=bit
+        result.masks[b]|=bit
+      }
+      return {name,rows,ids:Uint16Array.from(ids),bit}
+    })
   }
   result.targets=meta.counts.map(n=>{
     check(n<=baseSize)
@@ -67,7 +81,7 @@ function decodePart(input,adult,baseSize){
 }
 
 export function decodeCore(bytes,adultBytes=null){
-  const {base,vertex,uv,index,lods,meta,targets}=decodePart(bytes,false)
+  const {base,vertex,uv,index,lods,meta,targets,contacts,masks}=decodePart(bytes,false)
   const active=modifiers.filter(m=>!m.adult||adultBytes!=null)
   const descriptors=new Map(active.map(m=>[m.id,m]))
   const detail=[],macro=[],expressive=[],expressions=new Set(),profiles=new Set()
@@ -101,7 +115,31 @@ export function decodeCore(bytes,adultBytes=null){
   const covered=new Set(detail.map(d=>d.id))
   check(active.every(m=>m.category==='macro'||covered.has(m.id)))
   return {base,vertex,uv,index,lods,revision:meta.revision,adult:adultBytes!=null,modifiers:active,
-    expressions:[...expressions],profiles:[...profiles],expressive,targets,detail,macro}
+    expressions:[...expressions],profiles:[...profiles],expressive,targets,detail,macro,contacts,masks}
+}
+
+// Project opposite points apart along their rest contact axis. Move both
+// by half the penetration. Only static anatomy is corrected here, keeping
+// expressions, animation and absolute slider endpoints independent.
+function preserveSeparation(points,rows){
+  for(let pass=0;pass<3;pass++){
+    let moved=false
+    for(let k=0;k<rows.length;k+=6){
+      const a=rows[k]*3,b=rows[k+1]*3,x=rows[k+2],y=rows[k+3],z=rows[k+4]
+      const gap=(points[a]-points[b])*x+(points[a+1]-points[b+1])*y+(points[a+2]-points[b+2])*z
+      const overlap=rows[k+5]*.032767-gap
+      if(overlap<=0)continue
+      const d=overlap*(.5/(32767*32767))
+      points[a]+=x*d
+      points[a+1]+=y*d
+      points[a+2]+=z*d
+      points[b]-=x*d
+      points[b+1]-=y*d
+      points[b+2]-=z*d
+      moved=true
+    }
+    if(!moved)break
+  }
 }
 
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi))
@@ -176,6 +214,7 @@ export function createMorph(core){
       weights[slot]+=weight
     }
     count=0
+    let touched=0
     for(let slot=0;slot<weights.length;slot++){
       const current=Math.round(weights[slot]*unit),delta=current-oldWeights[slot]
       if(!delta)continue
@@ -188,8 +227,17 @@ export function createMorph(core){
         accumulator[v+2]+=delta*z[k]
         if(!marked[i]){
           marked[i]=1
+          touched|=core.masks[i]
           changes[count++]=i
         }
+      }
+    }
+    // Restore the entire affected patch from exact integer sums before
+    // solving. Thus corrections never compound across edits or undo.
+    if(touched)for(const zone of core.contacts)if(touched&zone.bit){
+      for(const i of zone.ids)if(!marked[i]){
+        marked[i]=1
+        changes[count++]=i
       }
     }
     for(let k=0;k<count;k++){
@@ -199,7 +247,7 @@ export function createMorph(core){
       positions[v+1]=core.base[v+1]+accumulator[v+1]*scale
       positions[v+2]=core.base[v+2]+accumulator[v+2]*scale
     }
-    // A profile change can affect facial actions without moving every vertex.
+    if(touched)for(const zone of core.contacts)if(touched&zone.bit)preserveSeparation(positions,zone.rows)
     if(count)version++
     return positions
   }

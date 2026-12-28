@@ -40,6 +40,11 @@
   "expressionTargets": 102,
   "vertices": 19158,
   "renderVertices": 14517,
+  "contacts": {
+    "toes": 8034,
+    "mouth": 4191,
+    "thighs": 121
+  },
   "lods": [
     {
       "triangles": 26756,
@@ -64,9 +69,9 @@
   ],
   "packs": {
     "core": {
-      "sha256": "8fa5429390217227226fae5921acb027571a3c68b2c2882479062ea03930041b",
-      "bytes": 3555607,
-      "rawBytes": 15661658,
+      "sha256": "ad180175544025fc65ae7ba3eb54b5cac98b08d456006a448bfac9e59286d26f",
+      "bytes": 3677707,
+      "rawBytes": 15809866,
       "uniqueTargets": 713,
       "entries": 1874414
     },

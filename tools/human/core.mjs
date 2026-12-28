@@ -8,6 +8,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import {MeshoptSimplifier} from 'meshoptimizer'
 import {parameterTable,revision,sourceTable} from './core-parameters.mjs'
+import {compileContacts} from './core-contacts.mjs'
 
 const game=fileURLToPath(new URL('../../',import.meta.url))
 const data='src/mpfb/data/',targets=data+'targets/',baseFile=data+'3dobjs/base.obj'
@@ -148,9 +149,10 @@ function packer(mesh,adult){
   const meta={revision,adult,counts:[],detail:[],macro:[],expression:[],fit:[]}
   const byContent=new Map(),blocks=[]
   if(!adult){
-    const {base,vertex,uv,lods}=mesh
+    const {base,vertex,uv,lods,contacts}=mesh
     meta.shape=[base.length/3,vertex.length,...lods.map(a=>a.length)]
-    blocks.push(...[base,uv,vertex,...lods].map(bytesOf))
+    meta.contacts=contacts.map(c=>[c.name,c.rows.length/6])
+    blocks.push(...[base,uv,vertex,...lods,...contacts.map(c=>c.rows)].map(bytesOf))
   }
   function add(rows){
     const bytes=columnDeltas(rows),hash=digest(bytes)
@@ -180,6 +182,7 @@ export async function buildCore(root){
   if(new Uint8Array(Uint16Array.of(1).buffer)[0]!==1)throw Error('Asset compiler needs a little-endian CPU')
   const {read,files,sources,excluded}=openSource(root)
   const mesh=await meshFromOBJ(read(baseFile).toString())
+  mesh.contacts=compileContacts(mesh)
   const groups=JSON.parse(read(targets+'target.json'))
   const macros=JSON.parse(read(targets+'macrodetails/macro.json'))
   const profiles=[...new Set(files.filter(f=>f.includes('/expression/units/')).map(f=>sourceName(f).split('/')[2]))].sort()
@@ -229,6 +232,7 @@ export async function buildCore(root){
     detailTargets:seen.size,macroTargets:core.meta.macro.length+optional.meta.macro.length,
     expressionTargets:core.meta.expression.length,
     vertices:mesh.base.length/3,renderVertices:mesh.vertex.length,
+    contacts:Object.fromEntries(core.meta.contacts),
     lods:mesh.lods.map((indices,i)=>({triangles:indices.length/3,vertices:new Set(indices).size,error:mesh.errors[i]})),
     packs:{core:main.summary,'core-adult':adult.summary},excludedJuvenileTargets:excluded.length,sources}
   return {main:main.output,adult:adult.output,table:sourceTable(table.modifiers),manifest}

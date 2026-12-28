@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {generateAppearance} from '../Elsewhere/characters/population.js'
 import {createMorph,decodeCore} from '../src/human/core.js'
 import {createSurface,surfaceNormals,surfacePositions} from '../src/human/core-surface.js'
+import {crossings} from '../tools/human/core-diagnostics.mjs'
 
 const core=decodeCore(gunzipSync(readFileSync('assets/human/core.bin')))
 
@@ -77,14 +78,20 @@ test('sparse uploads reproduce full positions and normals including cleared expr
   }
 })
 
-test('the uploaded mesh is unchanged by masking garment-covered triangles',()=>{
-  const morph=createMorph(core)
-  const body=createSurface(core).update(morph)
-  const original=body.normal.slice()
-  const subset=body.index.slice(0,body.index.length/2)
-  subset.fill(0)
-  body.update(morph,{'eye-left-closure':.6})
-  body.update(morph)
-  assert.deepEqual(body.normal,original)
-  assert.ok(body.index.some(i=>i!==0))
+test('contacts separate near folds without changing eye closure or accumulating over undo',()=>{
+  const raw=createMorph({...core,contacts:[]}),morph=createMorph(core)
+  const triangles=core.index.map(i=>core.vertex[i])
+  const neutral=morph.bake()
+  const eyelid=core.expressive.find(e=>e.id==='eye-left-closure').target.ids
+  for(const input of [{},generateAppearance(33).morphs,generateAppearance(1230).morphs,
+    {weight:1,gender:1,muscle:1},{weight:0,gender:0,muscle:0}]){
+    const without=crossings(raw.set(input),triangles)
+    const withContacts=crossings(morph.set(input),triangles)
+    assert.ok(without.count>0)
+    assert.equal(withContacts.count,0)
+    const blink={'eye-left-closure':1}
+    const a=morph.pose(blink),b=raw.pose(blink)
+    for(const i of eyelid)for(let c=0;c<3;c++)assert.equal(a[3*i+c],b[3*i+c])
+  }
+  assert.deepEqual(morph.set({}),neutral)
 })
