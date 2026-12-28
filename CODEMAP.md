@@ -474,6 +474,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-REG.K01.integrated
+
+Game rules and checks for A-REG.K01.integrated.
+
+- **Tests** [world depth region signs.test](tests/world-depth-region-signs.test.mjs)
 ### World depth A-CLOCK.A04
 
 Game rules and checks for A-CLOCK.A04.
