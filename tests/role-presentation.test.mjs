@@ -10,8 +10,28 @@ import {bindResolveRole} from '../src/world-depth/id/client/bind.js'
 import {intentResolveRole} from '../src/world-depth/id/client/intent.js'
 import {presentResolveRole} from '../src/world-depth/id/client/present.js'
 
-const {records}=JSON.parse(readFileSync(new URL('../Elsewhere/src/world-depth/id/examples.json',import.meta.url)))
+const {records:retained}=JSON.parse(readFileSync(new URL('../Elsewhere/src/world-depth/id/examples.json',import.meta.url)))
 const clone=value=>JSON.parse(JSON.stringify(value))
+
+// Historical v1 tuples stay in the exchange. Derive fresh test requests
+// for this generator without rewriting a retained receipt or saved world.
+const records=retained.map(source=>{
+  const {state,input,context,expected}=clone(source)
+  const {pair,plan}=context
+  assert.deepEqual(JSON.parse(plan.key),[pair.generator,plan.seed,'world',1])
+  const key=JSON.stringify([GENERATOR_ID,plan.seed,'world',1])
+  const {receipt}=expected
+  for(const row of plan.bindings)if(!row.aliasOf){
+    assert.equal(row.id,JSON.stringify([plan.key,'entity',row.role,row.slot]))
+    row.id=JSON.stringify([key,'entity',row.role,row.slot])
+  }
+  pair.generator=GENERATOR_ID
+  plan.key=state.planKey=input.planKey=receipt.planKey=key
+  input.entity=receipt.entity=plan.bindings.find(row=>row.role===receipt.canonicalRole).id
+  receipt.progressKey=JSON.stringify([key,'progress',input.role,input.slot])
+  expected.canonicalProgress=JSON.stringify([key,'progress',receipt.canonicalRole,input.slot])
+  return {state,input,context,expected}
+})
 
 // Only the one-hop lookup uses the published example table. The actual atlas
 // contract generates the reply before it crosses the message boundary.
@@ -160,3 +180,26 @@ for(const [i,seed] of ['0','00'].entries()){
     assert.deepEqual({state,input,context},before)
   })
 }
+
+test('retained role packets cannot acknowledge a different generator',()=>{
+  for(const [i,old] of retained.entries()){
+    const {state,input,context}=issue(i)
+    const {pair,plan,requestId,generation}=context
+    const original=resolveRole(old.state,old.input,{...old.context,lookup})
+    assert.deepEqual(original.receipt,old.expected.receipt)
+    if(pair.generator===old.context.pair.generator){
+      assert.deepEqual(context.reply.data,original)
+      continue
+    }
+    const previous=intentResolveRole(old.state,old.input,{...old.context,requestId,generation})
+    const active={pair,plan,requestId,generation,lookup,resolveRole}
+    const denied=intentResolveRole(state,input,{...active,previous:previous.receipt})
+    assert.equal(denied.reason,'version_conflict')
+    assert.equal(denied.receipt.field,'context.previous.input.planKey')
+    assert.equal(denied.next,state)
+    assert.deepEqual(denied.events,[])
+    const stale={...context,reply:{...context.reply,data:clone(original)}}
+    unavailable({state,input,context:stale},'version_conflict','reply.data.receipt.planKey')
+    assert.equal(show({state,input,context}).presentation.available,true)
+  }
+})

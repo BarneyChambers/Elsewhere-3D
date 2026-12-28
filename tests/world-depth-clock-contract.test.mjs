@@ -4,9 +4,13 @@ import {readFileSync} from 'node:fs'
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
 import {createHash} from 'node:crypto'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {World} from '../Elsewhere/src/world.js'
+import {saveWorld,restoreWorld} from '../Elsewhere/src/saves.js'
 import {PlayClock} from '../src/play-clock.js'
 import {MINUTES_PER_SECOND} from '../src/climate.js'
 
+// Immutable generator of the accepted A-ID.K02 fixture exchange.
+const recordedGenerator='62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1'
 const bytes=readFileSync(new URL('../src/world-depth/clock/examples.json',import.meta.url),'utf8')
 const contract=readFileSync(new URL('../src/world-depth/clock/contract.js',import.meta.url))
 const digest=data=>createHash('sha256').update(data).digest('hex')
@@ -38,7 +42,7 @@ test('two resolved worlds deliver a single 08:01 boundary with chronological ID 
   assert.notEqual(a.state.planKey,b.state.planKey)
   assert.notEqual(a.siteId,b.siteId)
   const check=row=>{
-    const planKey=JSON.stringify([GENERATOR_ID,row.seed,'world',1])
+    const planKey=JSON.stringify([recordedGenerator,row.seed,'world',1])
     const entity=JSON.stringify([planKey,'entity','T011-0001',0])
     assert.deepEqual(row.context.binding,{schema:1,planKey,role:'T010-0001',entity})
     assert.equal(row.state.target,entity)
@@ -328,4 +332,76 @@ test('same-time work resumes across a removed checkpoint and verifies the archiv
     assert.equal(split.ticks,0)
     assert.equal(split.clock,28860000)
   }
+})
+
+// Only a pristine request is projected onto the current pin. The historical
+// inputs, expectations, commands, event IDs and save images remain unchanged.
+function clockRequest(row,world){
+  const {state,input,context}=reload(row)
+  const old=JSON.stringify([recordedGenerator,row.seed,'world',1])
+  assert.equal(state.planKey,old)
+  assert.equal(state.history.length,0)
+  assert.equal(state.revision,0)
+  assert.equal(world.seed,row.seed)
+  assert.equal(world.generatorId,GENERATOR_ID)
+  const key=JSON.stringify([world.generatorId,world.seed,'world',1])
+  const entity=JSON.stringify([key,'entity','T011-0001',0])
+  assert.equal(state.target,JSON.stringify([old,'entity','T011-0001',0]))
+  state.planKey=context.command.world=context.binding.planKey=key
+  state.target=context.command.target=context.binding.entity=entity
+  return {state,input,context}
+}
+
+test('current clock saves keep their generator, resolved target and exactly-once calendar history',async()=>{
+  for(const row of records()){
+    const image=JSON.stringify(row)
+    const historical=invoke(row)
+    assert.deepEqual(historical,accepted(row))
+    const world=new World(row.seed)
+    const current=clockRequest(row,world)
+    const first=invoke(current)
+    assert.equal(first.ok,true,first.reason)
+    assert.deepEqual(first,invoke(reload(current)))
+    const key=current.state.planKey
+    assert.equal(first.receipt.planKey,key)
+    assert.equal(first.receipt.grant.target,current.state.target)
+    assert.equal(first.receipt.gameMs,28860000)
+    assert.deepEqual(first.receipt.settled,historical.receipt.settled)
+    assert.deepEqual(first.events.map(e=>e.subjects[1]),['a-depart','z-weather','boundary'])
+    for(const event of first.events){
+      assert.equal(event.id,JSON.stringify([key,'calendar',event.subjects[1]]))
+      assert.equal(event.subjects[0],current.state.target)
+    }
+    const text=await saveWorld(world,{progress:{clock:first.next}})
+    const opened=await restoreWorld(text)
+    assert.equal(opened.world.seed,row.seed)
+    assert.equal(opened.world.generatorId,GENERATOR_ID)
+    assert.deepEqual(opened.progress.clock,first.next)
+    const retry={...reload(current),state:opened.progress.clock}
+    const again=invoke(retry)
+    assert.deepEqual(again,{...first,events:[]})
+    assert.equal(again.next,retry.state)
+    assert.equal(await saveWorld(opened.world,opened),text)
+    const previous={...reload(row),state:reload(historical.next)}
+    assert.deepEqual(invoke(previous),{...historical,events:[]})
+    if(recordedGenerator!==GENERATOR_ID){
+      assert.notEqual(first.events[0].id,historical.events[0].id)
+      for(const [a,b] of [[previous,retry],[retry,previous]]){
+        for(const [field,reason] of [['binding','wrong_role'],['command','wrong_world']]){
+          const mixed=reload(a)
+          mixed.context[field]=reload(b.context[field])
+          const snapshot=reload(mixed)
+          const denied=invoke(mixed)
+          assert.equal(denied.ok,false)
+          assert.equal(denied.reason,reason)
+          assert.equal(denied.receipt.field,field==='binding'?'context.binding':'context.command.world')
+          assert.equal(denied.next,mixed.state)
+          assert.deepEqual(denied.events,[])
+          assert.deepEqual(mixed,snapshot)
+        }
+      }
+    }
+    assert.equal(JSON.stringify(row),image)
+  }
+  assert.equal(readFileSync(new URL('../src/world-depth/clock/examples.json',import.meta.url),'utf8'),bytes)
 })

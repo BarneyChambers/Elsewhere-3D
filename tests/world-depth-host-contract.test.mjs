@@ -7,8 +7,12 @@ import {flat} from './fixture.mjs'
 import {packAction,action} from '../src/server-actions.js'
 import {applyFrame,makeFrame,encodeFrame,refreshAfterAction} from '../src/server-frame.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {World} from '../Elsewhere/src/world.js'
+import {saveWorld,restoreWorld} from '../Elsewhere/src/saves.js'
 import {applyCommand} from '../src/world-depth/host/contract.js'
 
+// Immutable generator of the accepted A-ID.K02 fixture exchange.
+const recordedGenerator='62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1'
 const source = new URL('../src/world-depth/host/contract.js',import.meta.url)
 const fixture = new URL('../src/world-depth/host/examples.json',import.meta.url)
 const digest = raw => createHash('sha256').update(raw).digest('hex')
@@ -288,7 +292,7 @@ test('at ticks 20 and 26 a guest commits exactly once across a discarded calcula
   const reopened = JSON.parse(readFileSync(fixture))
   assert.deepEqual(reopened.cases.reverse().map(row => exercise(row)),initial.reverse())
   for (const row of cases) {
-    assert.equal(row.input.world,JSON.stringify([GENERATOR_ID,row.seed,'world',1]))
+    assert.equal(row.input.world,JSON.stringify([recordedGenerator,row.seed,'world',1]))
     assert.equal(row.input.revision,0)
     assert.equal(row.input.tick,20)
     assert.equal(row.context.tick,20)
@@ -337,4 +341,78 @@ test('one world receipt survives a cross-target retry on reload in both target o
     assert.equal(result.reverse,'id_conflict')
     assert.equal(result.distinctEvents,2)
   }
+})
+
+// Create a request for the selected generator. Never migrate retained commands,
+// checksummed world saves or the canonical expected receipts in place.
+function hostRequest(row,world){
+  const {state,input,context,alternate}=reload(row)
+  const old=JSON.stringify([recordedGenerator,row.seed,'world',1])
+  assert.equal(state.world,old)
+  assert.equal(state.committed.length,0)
+  assert.equal(state.worldRevision,0)
+  assert.equal(world.seed,row.seed)
+  assert.equal(world.generatorId,GENERATOR_ID)
+  state.world=JSON.stringify([world.generatorId,world.seed,'world',1])
+  for(const [sample,pack,role,slot] of [[{input,context},state.target,'T011-0001',0],
+    [alternate,state.otherTargets[0],'test-second-role',1]]){
+    assert.equal(pack.id,JSON.stringify([old,'entity',role,slot]))
+    assert.equal(sample.context.binding.siteId,pack.siteId)
+    assert.equal(sample.context.binding.role,pack.role)
+    assert.equal(sample.context.binding.entity,pack.id)
+    sample.context.generator=world.generatorId
+    sample.input.world=sample.context.binding.planKey=state.world
+    pack.id=sample.input.target=sample.context.binding.entity=JSON.stringify([state.world,'entity',role,slot])
+  }
+  return {state,input,context,alternate}
+}
+
+test('current host and archive have independent saved requests and refuse a mixed generator on retry',async()=>{
+  const original=readFileSync(fixture)
+  for(const row of JSON.parse(original).cases){
+    const snapshot=reload(row)
+    const historical=receive(row)
+    assert.deepEqual(historical.receipt,row.expected.receipt)
+    const world=new World(row.seed)
+    const current=hostRequest(row,world)
+    const first=receive(current)
+    assert.equal(first.ok,true,first.reason)
+    assert.deepEqual(first,receive(reload(current)))
+    assert.equal(first.receipt.world,current.state.world)
+    assert.equal(first.receipt.target,current.state.target.id)
+    assert.equal(first.receipt.remaining,0)
+    assert.equal(first.events.length,1)
+    assert.equal(first.events[0].id,JSON.stringify([current.state.world,'pack.taken',current.input.id]))
+    assert.deepEqual(first.events[0].subjects,[current.input.actor,current.input.target])
+    const text=await saveWorld(world,{progress:{host:first.next}})
+    const opened=await restoreWorld(text)
+    assert.equal(opened.world.seed,row.seed)
+    assert.equal(opened.world.generatorId,GENERATOR_ID)
+    assert.deepEqual(opened.progress.host,first.next)
+    const retry={...reload(current),state:opened.progress.host}
+    const again=receive(retry)
+    assert.deepEqual(again,{...first,events:[]})
+    assert.equal(again.next,retry.state)
+    const competing={...reload(current.alternate),state:reload(again.next)}
+    assert.deepEqual(refusal(competing,'id_conflict','input.id').receipt.prior,first.receipt)
+    assert.equal(await saveWorld(opened.world,opened),text)
+    const previous={...reload(row),state:reload(historical.next)}
+    assert.deepEqual(receive(previous),{...historical,events:[]})
+    if(recordedGenerator!==GENERATOR_ID){
+      assert.notEqual(first.events[0].id,historical.events[0].id)
+      for(const [a,b] of [[previous,retry],[retry,previous]]){
+        const owner=reload(a)
+        owner.context.generator=b.context.generator
+        assert.equal(refusal(owner,'world_conflict','input.world').receipt.recovery,'reload_matching_world')
+        const foreign=reload(a)
+        foreign.input.world=b.input.world
+        refusal(foreign,'world_conflict','input.world')
+        const role=reload(a)
+        role.context.binding=reload(b.context.binding)
+        refusal(role,'role_conflict','context.binding')
+      }
+    }
+    assert.deepEqual(row,snapshot)
+  }
+  assert.deepEqual(readFileSync(fixture),original)
 })
