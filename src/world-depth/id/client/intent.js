@@ -71,7 +71,7 @@ function inspect(plan,input,refuse) {
   const requested = index[input.role]
   if (requested.slot !== input.slot) return refuse('binding_conflict','input.slot')
   if (requested.source !== input.source) return refuse('binding_conflict','input.source')
-  return null
+  return {ok:true,binding}
 }
 
 function sameInput(a,b) {
@@ -129,8 +129,22 @@ export function intentResolveRole(state,input,context) {
   if (!natural(requestId)) return refuse('invalid_request','context.requestId')
   if (!natural(generation)) return refuse('invalid_request','context.generation')
   if (!['trigger','retry'].includes(action)) return refuse('invalid_action','context.action')
-  const failure = inspect(plan,input,refuse)
-  if (failure) return failure
+  const selected = inspect(plan,input,refuse)
+  if (!selected.ok) return selected
+  // A regenerated manifest can move a site without changing the world key.
+  // Resolve both manifests by role so harmless row reordering is accepted.
+  if (own(context,'world') && own(context.world,'worldPlan') && context.world.worldPlan !== plan) {
+    const active = context.world.worldPlan
+    if (active.version !== plan.version || active.seed !== plan.seed)
+      return refuse('version_conflict','context.world.worldPlan')
+    const current = inspect(active,input,refuse)
+    if (!current.ok) return current
+    const original = selected.binding
+    const next = current.binding
+    if (original.role !== next.role || original.siteId !== next.siteId ||
+        original.at.some((position,i) => position !== next.at[i]))
+      return refuse('binding_conflict','context.world.worldPlan.bindings')
+  }
   let nextId = requestId
   if (previous !== undefined) {
     if (!record(previous) || !natural(previous.id) || !record(previous.input) ||

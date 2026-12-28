@@ -93,3 +93,52 @@ for(const [index,seed] of ['0','00'].entries()){
     assert.equal(await saveWorld(restored.world,{progress:restored.progress}),saved)
   })
 }
+
+for(const [index,seed] of ['0','00'].entries()){
+  test('live manifest changes with an unchanged plan key on '+JSON.stringify(seed),()=>{
+    const {state,input,context}=active(records[index])
+    const initial={...context,lookup,resolveRole,generation:5,requestId:7}
+    const reply={id:7,generation:5,data:clone(resolveRole(state,input,initial))}
+    const trigger=options=>intentResolveRole(state,input,{...initial,...options})
+    const pending=trigger({}).receipt
+    const previous=trigger({previous:pending,reply}).receipt
+    assert.equal(previous.phase,'acknowledged')
+    const original=clone({state,input,reply,pending,previous})
+    const world=new World(seed,{cacheScale:.08})
+    const place=reply.data.receipt.siteId
+    world.roleSource={read:featureId=>({featureId,state,input,context:{...initial,reply}})}
+    const read=()=>bindResolveRole(world,{id:place})
+    const operations=()=>[
+      presentResolveRole(state,input,{...initial,reply,world}),
+      trigger({world}),trigger({previous:pending,world}),
+      trigger({previous:pending,reply,world}),trigger({previous,action:'retry',world})
+    ]
+    for(const change of [
+      rows=>rows.splice(1,1),
+      rows=>{rows[2].id=rows[1].id},
+      rows=>{rows[1].siteId=records[1-index].context.plan.bindings[1].siteId},
+      rows=>{rows[1].at[0]+=1}
+    ]){
+      world.worldPlan=clone(context.plan)
+      change(world.worldPlan.bindings)
+      assert.throws(read,err=>['binding_conflict','duplicate_binding','missing_required_role'].includes(err.code))
+      const results=operations()
+      assert.equal(results[0].presentation.available,false)
+      for(const result of results){
+        assert.equal(result.ok,false)
+        assert.ok(['binding_conflict','duplicate_binding','missing_required_role'].includes(result.reason),result.reason)
+        assert.equal(result.next,state)
+        assert.deepEqual(result.events,[])
+      }
+      assert.deepEqual({state,input,reply,pending,previous},original)
+    }
+    world.worldPlan=clone(context.plan)
+    world.worldPlan.bindings.reverse()
+    assert.equal(read().id,place)
+    const restored=operations()
+    assert.ok(restored.every(result=>result.ok))
+    assert.equal(restored[2].receipt,pending)
+    assert.equal(restored[4].receipt,previous)
+    assert.deepEqual({state,input,reply,pending,previous},original)
+  })
+}

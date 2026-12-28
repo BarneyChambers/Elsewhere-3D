@@ -20,11 +20,16 @@ function liveConflict(context) {
 // The original service receipt stays separate from presentation metadata.
 export function presentResolveRole(state, input, context) {
   const field = liveConflict(context)
-  const result = field ? {
+  let result = field ? {
     ok: false, next: state, events: [], reason: 'version_conflict',
     receipt: Object.freeze({field, recovery: 'reload_matching_world', supportedSchema: 1,
       actualSchema: Number.isSafeInteger(input?.schema) && input.schema >= 0 ? input.schema : null})
   } : receiveResolveRole(state, input, context)
+  if (result.ok && Object.hasOwn(context, 'world') && Object.hasOwn(context.world, 'worldPlan') &&
+      context.world.worldPlan !== context.plan) {
+    // Verify the saved answer against the attached manifest as well as its original request.
+    result = receiveResolveRole(state, input, {...context, plan:context.world.worldPlan})
+  }
   if (!result.ok) {
     const {reason, receipt} = result
     const text = reason === 'version_conflict'
