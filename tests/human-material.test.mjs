@@ -176,6 +176,11 @@ test('wrapped direct light composes with the existing game depth, fog and colour
     assert.equal(shader.uniforms.hmComplexion,material.userData.hmComplexion)
     assert.equal(shader.uniforms.hmWorld,undefined)
     const fs=shader.fragmentShader
+    // The inner lower lip faces the rim lamp in the default portrait.
+    assert.match(fs,/float lipContact=/)
+    assert.match(fs,/roughnessFactor=clamp\([^;]*lipContact/)
+    assert.match(fs,/material\.specularColor\*=[^;]*lipContact/)
+    assert.match(fs,/material\.specularF90\*=[^;]*lipContact/)
     for(const hook of ['void hmDirect(','#define RE_Direct hmDirect','#include <lights_physical_fragment>',
       'uniform highp sampler2DShadow hmShadow','sRGBTransferOETF(','#include <opaque_fragment>','#include <fog_fragment>'])
       assert.equal(fs.split(hook).length,2,hook)

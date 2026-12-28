@@ -181,6 +181,10 @@ const layers=`
   float mouth=smoothstep(.132,.151,hp.z)*(1.-smoothstep(.0202,.025,hpAbs.x));
   float lip=mouth*(1.-smoothstep(bow-.0016,bow+.0014,lipY))*
             smoothstep(-.0075*taper-.0015,.0015-.0075*taper,lipY);
+  // The inner lip margin turns upward towards the rim lamp. Its tight
+  // fold receives very little of that light, even when the lips are wet.
+  float lipContact=(1.-smoothstep(.00072,.0026,abs(lipY+.00022)))*
+    smoothstep(.127,.143,hp.z)*(1.-smoothstep(.0208,.0253,hpAbs.x));
   float vermilion=smoothstep(-.001,.002,lipY);
   float ear=hmSpot(hpAbs,vec3(.076,.704,.059),vec3(.02,.043,.032));
   float warm=cheek*.23+nose*.083+ear*.26;
@@ -213,7 +217,7 @@ const layers=`
   // very dark complexions. The tint still responds to directional light.
   vec3 blush=mix(vec3(1.1,.71,.82),vec3(.89,.54,.68),vermilion);
   skin=mix(skin,skin*blush+vec3(.035,.011,.014)*tone,lip*.84);
-  skin*=1.-.41*hmFold(lipY,.00134)*mouth;
+  skin*=1.-.41*hmFold(lipY,.00134)*mouth-.1*lipContact;
   float blemish=hmSpot(hp,vec3(-.043,.698,.121),vec3(.034,.024,.052));
   skin*=1.-hmMarks.x*(.39*blemish*smoothstep(.21,.69,patchiness)+
     .17*smoothstep(.68,.84,patchiness));
@@ -297,11 +301,11 @@ export function skinMaterial(map,close=true){
         float moisture=max(hmComplexion.w,hmComplexion.z*(.36+.64*tZone));
         float shine=moisture*(.183+.086*(grit-.5)+.052*(detailNoise.x-.5));
         roughnessFactor=clamp(roughnessFactor-shine-.055*tZone-lip*(.119-.048*vermilion)
-          -.038*tone+.034*age+.16*hmPore+.11*fuzz,.324,.87);`)
+          -.038*tone+.034*age+.16*hmPore+.11*fuzz+.19*lipContact,.324,.87);`)
       .replace('#include <normal_fragment_maps>',relief)
       .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
-        material.specularColor*=.67+.14*tone+.09*moisture;
-        material.specularF90*=.77+.13*moisture;`)
+        material.specularColor*=(.67+.14*tone+.09*moisture)*(1.-.95*lipContact);
+        material.specularF90*=(.77+.13*moisture)*(1.-.95*lipContact);`)
   }
   return mat
 }

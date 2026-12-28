@@ -165,6 +165,9 @@ const textureNoise=`
 const groom=`
   vec3 flow=vCrown;
   bool swept=vFibre.x<-.5&&vFibre.x> -1.5;
+  bool crop=vFibre.x<-.125&&vFibre.x>-.375;
+  bool curls=vFibre.x< -1.5;
+  if(crop)flow.x+=.39*flow.z*clamp(flow.y+.13,0.,1.);
   vec2 radial=swept?vec2(flow.x,.88*flow.y+.475*flow.z):
     vec2(.95*flow.x-.312*flow.y,flow.z+.23*flow.y);
   float h=swept?.475*flow.y-.88*flow.z:.95*flow.y+.312*flow.x-.2*flow.z;
@@ -172,7 +175,7 @@ const groom=`
   float angle=atan(radial.y,radial.x+.00001);
   float arc=atan(ring,h+.00001);
   angle+=arc*(swept?.067:.46)+.039*sin(5.*arc+3.*angle)+.014*sin(7.*arc-13.*angle);
-  if(vFibre.x< -1.5)angle+=.038*sin(34.*arc+.55*sin(28.*angle));
+  if(curls)angle+=.038*sin(34.*arc+.55*sin(28.*angle));
   float wave=sin(angle*11.+2.4*arc+.76*sin(angle*5.-3.1*arc));
   float clump=angle*53.+1.1*wave+.83*sin(17.*angle-1.3*arc)+.54*sin(2.9*arc);
   float fine=angle*386.+1.6*sin(clump)+sin(angle*94.+1.6*arc)+1.41*wave;
@@ -260,24 +263,46 @@ export function outfitMaterial(name,map){
         }
         if(vFibre.x<.5){
           float backing=smoothstep(1.03,1.8,vFibre.y);
+          // The short swept crop has a painted sideburn on a much
+          // larger support plane. Fade that plane out above the ear.
+          if(swept&&vFibre.x>-.9){
+            float side=smoothstep(.46,.72,abs(flow.x))*smoothstep(-.09,.18,flow.z);
+            float turn=flow.y+.046*lock-.065*abs(flow.z-.3);
+            backing*=1.-side*(1.-smoothstep(-.046,.26,turn));
+            diffuseColor.a*=1.-side*(1.-smoothstep(-.48,.025,turn));
+          }
           diffuseColor.a=max(diffuseColor.a,backing*(.96-.19*exposure.w));
           // The undercoat greys with the locks above it. Preserve the
           // selected pigment under low-alpha texels of the swept styles.
           vec3 base=mix(vColor.rgb,vec3(.70,.68,.63),silver);
           vec3 undercoat=base*(.51+.078*lock)*(1.-exposure.x*.29);
-          diffuseColor.rgb=mix(diffuseColor.rgb,undercoat,(swept?.34:.09)+.31*silver);
+          diffuseColor.rgb=mix(diffuseColor.rgb,undercoat,(curls?.63:swept?.34:.09)+.31*silver);
           diffuseColor.rgb=max(diffuseColor.rgb,.77*undercoat*backing);
           float streak=wave*(.061+.094*exposure.z)*soft;
           diffuseColor.rgb*=mix(vec3(1.05,.995,.967),vec3(.711,.696,.685),roots);
           diffuseColor.rgb*=(1.06+.42*lock+streak);
           diffuseColor.a*=smoothstep(.038,.891,vFibre.y+.32*lock+.13*temples);
+          // Separate fibres in the intermediate-opacity band. The
+          // solid crown and fully transparent texels remain unchanged.
+          diffuseColor.a*=1.+.99*lock*(1.-diffuseColor.a);
+          if(curls){
+            // Low-contrast outer curls should not draw dark lines at
+            // intersections with the dense, independently lit shell.
+            diffuseColor.a*=.67+.33*smoothstep(.95,1.39,vFibre.y);
+            diffuseColor.rgb*=1.+.14*soft*sin(72.*arc+1.9*sin(37.*angle));
+          }
+          if(crop){
+            float side=smoothstep(.71,.99,abs(flow.x))*smoothstep(-.42,-.055,flow.z);
+            diffuseColor.a*=1.-.42*side*(1.-smoothstep(-.164,.043,flow.y+.068*lock));
+          }
           // The atlas tile for loose strands covers one folded card.
           // Taper its silhouette even when mipmaps blur individual hairs.
           if(vMapUv.x>.75&&vMapUv.y>.25&&vMapUv.y<.5){
             vec2 tuft=fract(vMapUv*4.);
             float along=1.-tuft.y;
-            diffuseColor.a*=(1.-smoothstep(.18,.94,along))*
-              (1.-smoothstep(.191,.49,abs(tuft.x-.5)+.18*along));
+            float axis=.5+.16*along*(1.-along);
+            float taper=1.-smoothstep(.049,.366,abs(tuft.x-axis)+.193*along);
+            diffuseColor.a*=.78*taper*smoothstep(.025,.297,along)*(1.-smoothstep(.334,.94,along));
           }
         }else if(vFibre.x<1.5){
           diffuseColor.a*=.79;

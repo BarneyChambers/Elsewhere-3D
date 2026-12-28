@@ -68,6 +68,13 @@ export async function decodeOutfit(bytes,decodeTexture=unpackTexture){
 
 const sat=v=>Math.max(0,Math.min(1,v))
 
+// Scalp values select strand flow in the groom shader. Positive values
+// belong to the face. The second channel encodes edge and cap density.
+const hairFlow={afro01:-2,ponytail01:-1,long01:-1,braid01:-1,short04:-.75,short02:-.25}
+const faceFlow={brows:1,lashes:2,beard:3}
+const defaultRim=[1,.54,.08,1.85]
+const hairRim={afro01:[1,1.41,.127,1.85],ponytail01:[1,.811,.13,1.85]}
+
 function createBatch(name,pack,parts,body,key){
   const geometry=new BufferGeometry()
   const size=parts.reduce((n,item)=>n+item.vertices,0)
@@ -94,11 +101,13 @@ function createBatch(name,pack,parts,body,key){
     }
     attrs.uv.array.set(item.uv,start*2)
     if(attrs.hmFibre){
-      const swept=['short04','ponytail01','long01','braid01'].includes(item.id)
-      const category={hair:item.id==='afro01'?-2:swept?-1:0,brows:1,lashes:2,beard:3}[item.slot]
+      const category=faceFlow[item.slot]??hairFlow[item.id]??0
+      // A double curl cap needs an opaque foundation closer to its
+      // outline. Leave the detached curl planes on their authored alpha.
+      const rim=hairRim[item.id]??defaultRim
       for(let i=0;i<item.vertices;i++){
         const layer=item.zone[i]>>6
-        attrs.hmFibre.setXY(start+i,category,layer===3?1.85:1-layer*.46)
+        attrs.hmFibre.setXY(start+i,category,rim[layer])
       }
     }
     for(let k=0;k<item.index.length;k+=3){

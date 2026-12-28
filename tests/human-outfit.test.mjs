@@ -291,6 +291,40 @@ test('beard layers share animated roots, soften the centre part and precede the 
   }finally{fit.dispose()}
 })
 
+test('curl foundations reach the temples at every detail level while outer wisps stay light',()=>{
+  const p=person(),base=core.base
+  const top=base[881*3+1],height=top-base[791*3+1],depth=(base[962*3+2]+base[5320*3+2])*.5
+  p.style.hair='afro01'
+  for(let lod=0;lod<4;lod++)for(const hairVolume of [0,1]){
+    p.style.hairVolume=hairVolume
+    const item=outfitLayers(pack,p.style,p.state,{lod}).layers.hair.at(-1)
+    const fit=fitOutfit(pack,{positions:base},p,null,{lod})
+    try{
+      const {position,hmFibre}=fit.group.getObjectByName('HM08 hair').geometry.attributes
+      const start=hmFibre.count-item.vertices
+      let roots=0,wisps=0
+      for(let i=start;i<hmFibre.count;i++){
+        const layer=item.zone[i-start]>>6
+        if(layer!==1&&layer!==2)continue
+        const z=position.getZ(i)-depth,h=(top-position.getY(i))/height
+        const x=Math.abs(position.getX(i))
+        if(h<=.2||h>=.41||x<=.025||z<=.25*height)continue
+        const radius=Math.hypot(x,z)/height
+        assert.ok(radius>.32&&radius<.38)
+        assert.ok(hmFibre.getX(i)<-1.5)
+        if(layer===1){
+          assert.ok(hmFibre.getY(i)>1.3)
+          roots++
+        }else{
+          assert.ok(hmFibre.getY(i)<.2)
+          wisps++
+        }
+      }
+      assert.ok(roots&&wisps)
+    }finally{fit.dispose()}
+  }
+})
+
 test('short side locks taper in at the ears throughout the volume control',()=>{
   const hair=pack.items.short02,points=new Float32Array(hair.vertices*3),p=core.base
   const top=p[881*3+1],height=top-p[791*3+1],depth=(p[962*3+2]+p[5320*3+2])*.5

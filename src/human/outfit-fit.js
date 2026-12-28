@@ -117,6 +117,13 @@ export function writeFit(target,start,item,p,style,state,cut){
         clamp((h-.206)*6.6,0,1)*clamp((.66-h)*8,0,1):0
       const room=1+.14*volume+root*(.021-.096*Math.min(0,volume))-temple*(sideEase+.082*Math.max(0,volume))
       let volumeScale=room
+      if(item.id==='afro01'&&!cut.hat){
+        // Let the expanded curl shell meet the forehead and temples
+        // before the outer curl planes taper off.
+        const front=clamp(((z-depth)/head+.03)*4.7,0,1)
+        const edge=clamp((h-.09)*6.6,0,1)*clamp((.62-h)*6.3,0,1)
+        volumeScale-=front*edge*(.099+.076*Math.max(0,volume))
+      }
       if(visor&&h>.09&&h<.59){
         // Tuck large styles just inside the open band, retaining the
         // strand volume above its rim and behind the neck.
