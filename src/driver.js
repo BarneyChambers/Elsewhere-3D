@@ -12,6 +12,7 @@ const pos=b=>new V().setFromMatrixPosition(b.matrixWorld)
 const rotation=b=>new Q().setFromRotationMatrix(b.matrixWorld)
 const bodyAxis=new Q().setFromAxisAngle(new V(0,1,0),Math.PI/2)
 const adjust={hiker:[0,0],'female-mechanic':[.034,.038],fisherman:[.015,-.018]}
+export const driverOffset=name=>adjust[name]
 
 export function carRotation(v,e=new Euler()){
   return e.set(v.bank||0,-Math.atan2(v.u[1],v.u[0]),v.pitch||0,'YZX')
@@ -56,7 +57,7 @@ export class Driver{
     const crossing=b&&b.side!==side&&cushion[2]>.16
     const across=crossing?ease((b.progress-.632)/.309):1
     if(crossing)hip[2]*=2*across-1
-    const [forward,height]=adjust[actor.name]
+    const [forward,height]=driverOffset(actor.name)
     const steer=(v.steer||0)*turnRange
     const shift=g.passenger||b||g.dead?0:selector(v)
     this.brake=decay(this.brake,v.brake?1:0,10,dt)

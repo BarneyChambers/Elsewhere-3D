@@ -174,6 +174,7 @@ export class AdaptiveSkeleton{
   }
   follow({ground=true,soles,terrain,seat,grasp,grip=false,carry=false,curl=.1,rightCurl=curl,posture=.5,clearance=0,neutral=false}={}){
     const pelvis=this.at.pelvis
+    this.root.scale.setScalar(1)
     this.root.position.y=-this.minY+clearance
     for(const j of this.mapped){
       if(j===pelvis){
@@ -217,10 +218,12 @@ export class AdaptiveSkeleton{
         for(const j of this.mapped)if(j!==pelvis)forward(j)
       }
     }
-    if(!neutral&&seat)settle(this,seat,soles,reach)
+    const vehicle=!neutral&&seat?.vehicle
+    if(vehicle)vehicle(this,seat,soles,reach,forward)
+    else if(!neutral&&seat)settle(this,seat,soles,reach)
     this.propOffset.set(0,0,0)
-    if(!neutral&&carry)this.carry()
-    if(!neutral&&grip)for(const {arm,fore,hand} of this.limbs){
+    if(!neutral&&carry&&!vehicle)this.carry()
+    if(!neutral&&grip&&!vehicle)for(const {arm,fore,hand} of this.limbs){
       d.copy(hand.sourcePoint).add(this.propOffset)
       gripPoint(d,this,hand,grasp)
       d.y-=this.root.position.y
@@ -237,7 +240,7 @@ export class AdaptiveSkeleton{
       }
       if(!neutral&&grasp)closeThumb(j,grasp)
     }
-    if(!neutral&&seat?.hands&&!grip){
+    if(!neutral&&seat?.hands&&(!grip||vehicle)){
       for(const j of this.fingers)forward(j)
       seatPalms(seat,this,reach)
     }

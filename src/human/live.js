@@ -3,6 +3,7 @@ import {decodeAppearance} from '../../Elsewhere/characters/appearance.js'
 import {availableHumans,humanLibrary,publicLibrary,retainLibrary,releaseLibrary} from './library.js'
 import {graspFrame} from './grasp.js'
 import {seatTarget} from './seat-fit.js'
+import {vehicleTarget} from './vehicle-fit.js'
 import {terrainTarget} from './terrain.js'
 import {anchorHelmet} from './anchors.js'
 import {HumanAvatar} from './avatar.js'
@@ -85,7 +86,7 @@ export function followHuman(actor,g,avatar){
   if(!avatar.root.visible){actor.humanPropOffset=null;return}
   const input=actor.humanPose??={}
   input.state=actor.face.state
-  input.seat=seatTarget(avatar,actor,g)
+  input.seat=seatTarget(avatar,actor,g)??vehicleTarget(avatar,actor,g)
   input.grip=!!(g.equip?.gun||actor.blade||g.interaction||g.board||g.driving||g.helm||g.vault||actor.grip.enabled)
   input.ground=!(g.air||g.vault||g.swimming||actor.swim>.03||g.evading||g.seat||g.board||g.driving||g.helm||g.dead)
   input.terrain=input.ground?terrainTarget(actor,avatar,g):null
@@ -93,6 +94,10 @@ export function followHuman(actor,g,avatar){
   input.grasp=graspFrame(actor,g)
   input.curl=actor.bend.x
   input.rightCurl=actor.bend.y
+  if(input.seat?.boat){
+    input.curl=input.seat.hands?.28:.9
+    input.rightCurl=input.seat.tiller?.28:input.curl
+  }
   input.pain=Math.min(1,(g.stagger||0)*2+(g.damage||0)*.4)
   input.intent=actor.face.intent
   input.talking=!!g.talking

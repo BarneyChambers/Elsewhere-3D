@@ -1092,6 +1092,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Source** [Terrain contacts](src/human/terrain.js) · [Grounding checks](tests/human-terrain.test.mjs) · [Slope and step review](docs/Human-terrain.md)
 - **Source** [Optional torso overlap guard](src/human/folds.js)
 - **Tests** [Layered exposure, clouding and hair growth](tests/human-condition.test.mjs)
+- **Driving** [Cabin and boat fitting](docs/Human-vehicle.md) · [vehicle contact solver](src/human/vehicle-fit.js) · [animated seat and helm probes](tests/human-vehicle.test.mjs)
 - **Docs** [Survivor studio](docs/Survivor-studio.md) · [character provenance](docs/Character-provenance.json)
 - **Source** [studio draft](src/wardrobe/studio-draft.js) · [studio layout](src/wardrobe/studio-view.js) · [studio styles](src/wardrobe/studio.css)
 - **Tests** [survivor studio](tests/survivor-studio.test.mjs)

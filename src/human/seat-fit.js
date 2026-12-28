@@ -12,7 +12,7 @@ function palmRest(pose,hand,i){
   across.crossVectors(up,forward)
   return new Quaternion().setFromRotationMatrix(frame.makeBasis(across,up,forward)).invert()
 }
-function palmDown(hand,i,seat,slope){
+export function palmDown(hand,i,seat,slope){
   forward.set(i?.17:-.17,-Math.sin(slope),Math.cos(slope)).normalize()
   across.set(forward.z,0,-forward.x).normalize()
   up.crossVectors(forward,across)
@@ -40,7 +40,7 @@ function limitKnee(thigh,calf,foot,seat){
 
 // Only a seated actor needs these probes. Read drawn cloth and exposed skin
 // together. Store vertex IDs, since clothing can move while the pose is held.
-function cushion(avatar){
+export function cushion(avatar){
   const old=surface.get(avatar)
   if(old?.version===avatar.fitRevision)return old
   const {pose}=avatar,batches=[],pelvis=pose.at.pelvis.bind,scale=pose.height/1.74
@@ -115,7 +115,7 @@ export function seatPalms(seat,pose,reach){
   return worst
 }
 
-function seatLow(seat,pose){
+export function seatLow(seat,pose){
   let low=Infinity
   const mid=pose.at.pelvis.point
   for(const batch of seat.batches){
