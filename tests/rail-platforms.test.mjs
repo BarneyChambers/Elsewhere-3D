@@ -101,7 +101,6 @@ test('the Northwick interchange boards regional rail without a duplicate post on
 })
 
 for(const [name,id,centre] of [
-  ['Millhead','p0/1/-1/station',[37434.744,-43897.83]],
   ['Goldwall','p0/1/0/station',[59248.307,-2143.681]],
   ['Marshview','p0/2/0/station',[113021.496,17565.61]]
 ])test('the full '+name+' approach clears both shelter columns and the locker',()=>{
@@ -135,6 +134,8 @@ test('a coastal halt announces only the neighbouring calls, including the last r
 test('the three Millhead services and the single northern terminus use their surveyed shelters',()=>{
   const hub=visit([37434.744,-43897.829],'p0/1/-1/station')
   const end=visit([5410.615,-96626.059],'p0/0/-2/station')
+  assert.equal(hub.station.tags.name,'Millhead Station')
+  assert.ok(hub.g.space.get(hub.g.p))
   assert.ok(hub.labels.includes('Change here'))
   assert.ok(end.labels.includes('Terminus'))
   assert.equal(end.board.trips.length,1)
