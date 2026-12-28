@@ -191,6 +191,19 @@ await reviewSession('sculpt',async({page,click,snap,dir,record})=>{
   await locate('#nextRig').click()
   await take('second')
   await edit('preview')
+  const dressed=await locate('#outfit').inputValue()
+  const layers=[]
+  for(const label of ['Full length','Sports set','Outfit']){
+    await locate('#sculptCoverage').selectOption(label)
+    await page.waitForTimeout(160)
+    const {samples}=await measure()
+    const triangles=Math.max(...samples.map(v=>v[2]))
+    layers.push(triangles)
+    assert.ok(triangles>0)
+    assert.equal(await locate('#outfit').inputValue(),dressed)
+  }
+  assert.equal(new Set(layers).size,3)
+  record('Covered fitting layers render distinct clothing',{triangles:layers})
   await locate('#sculptMood').selectOption('Smile')
   await locate('#sculptLamp').selectOption('Warm')
   await take('expression')

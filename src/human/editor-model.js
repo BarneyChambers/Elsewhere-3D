@@ -77,6 +77,16 @@ export function restoreArea(person,initial,options){
   return next
 }
 
+export const coverageChoices=['Outfit','Fitted base','Sports set','Full length']
+export function fittingStyle(style,choice){
+  if(!choice||choice==='Outfit'||!coverageChoices.includes(choice))return style
+  const sports=choice==='Sports set',full=choice==='Full length'
+  // With no outer cut the outfit assembler supplies the opaque undershirt
+  // and briefs. The other two choices use full, existing garment recipes.
+  return {...style,top:full?'longshirt':sports?'vest':'none',bottom:full?'pants':sports?'shorts':'none',
+    outer:'none',feet:'none',hat:'none',topColor:style.underwearColor,bottomColor:style.underwearColor}
+}
+
 const starterStyles={
   hiker:{hair:'short02',beard:'full',topColor:0xc5bca1,outer:'jacket',outerColor:0x536956,bottomColor:0x614836,feetColor:0x593e2a},
   'female-mechanic':{hair:'ponytail01',beard:'none',stubble:0,bodyHair:0,topColor:0x417283,outer:'none',bottomColor:0x323844,feetColor:0x613e2c},

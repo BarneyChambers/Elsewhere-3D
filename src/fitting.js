@@ -2,7 +2,7 @@ import {mountLights} from './human/studio-light.js'
 import {mountEditor} from './wardrobe/editor.js'
 import {studioIdentity} from './wardrobe/studio-draft.js'
 import {decodeAppearance,encodeAppearance} from '../Elsewhere/characters/appearance.js'
-import {fromStarter} from './human/editor-model.js'
+import {fromStarter,fittingStyle} from './human/editor-model.js'
 import {availableHumans,humanLibrary,retainLibrary,releaseLibrary} from './human/library.js'
 import {HumanAvatar} from './human/avatar.js'
 import {starterDNA} from './wardrobe/identity.js'
@@ -248,7 +248,7 @@ export class Fitting{
     rig.hasHeadgear=person.style.hat!=='none'
     this.headgearChanged?.(this.inspectHead&&rig.hasHeadgear)
     if(this.inspectHead&&!this.revealHeadgear)person.style.hat='none'
-    if(this.layerPreview)Object.assign(person.style,{top:'none',bottom:'none',outer:'none',feet:'none',hat:'none'})
+    if(this.layerPreview)person.style=fittingStyle(person.style,this.layerChoice??'Fitted base')
     rig.avatar.fit(person)
     this.readHeight?.(rig.avatar.pose.height,rig.avatar.morph.torsoScale)
     rig.avatar.root.visible=true

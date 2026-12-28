@@ -3,7 +3,25 @@ import assert from 'node:assert/strict'
 import {decodeAppearance,encodeAppearance,modifiers} from '../Elsewhere/characters/appearance.js'
 import {SurvivorDraft} from '../src/wardrobe/studio-draft.js'
 import {survivorCode,starterDNA} from '../src/wardrobe/identity.js'
-import {fromStarter,sculpt,visibleControls,fieldValue,restoreArea} from '../src/human/editor-model.js'
+import {fittingStyle,fromStarter,sculpt,visibleControls,fieldValue,restoreArea} from '../src/human/editor-model.js'
+
+test('covered preview layers preserve saved clothing, colours and body settings',()=>{
+  const source=Object.freeze(fromStarter('hiker',starterDNA('hiker')).style)
+  assert.equal(fittingStyle(source,'Outfit'),source)
+  for(const [name,top,bottom] of [['Fitted base','none','none'],['Sports set','vest','shorts'],['Full length','longshirt','pants']]){
+    const preview=fittingStyle(source,name)
+    assert.equal(preview.top,top)
+    assert.equal(preview.bottom,bottom)
+    assert.equal(preview.outer,'none')
+    assert.equal(preview.hat,'none')
+    assert.equal(preview.feet,'none')
+    assert.equal(preview.underwearColor,source.underwearColor)
+    assert.equal(preview.hair,source.hair)
+    assert.equal(preview.irisLeft,source.irisLeft)
+    assert.equal(source.outer,'jacket')
+  }
+  assert.equal(fittingStyle(source,'Unknown'),source)
+})
 
 test('one drag edits both sides, undo restores the exact code, import and classic fallback are reversible',()=>{
   const rig='hiker',person=fromStarter(rig,starterDNA(rig)),human=encodeAppearance(person)

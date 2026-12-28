@@ -1,7 +1,7 @@
 import {decodeAppearance,generateAppearance,profileNames,relatedAppearance,varyAppearance} from '../../Elsewhere/characters/appearance.js'
 import {attachSculpt,dragHandle} from './direct.js'
 import {profileSeed,tileIndex,tileColumns} from './thumbnails.js'
-import {regions,fromStarter,visibleControls,sculpt,words,fieldValue,restoreArea} from './editor-model.js'
+import {regions,coverageChoices,fromStarter,visibleControls,sculpt,words,fieldValue,restoreArea} from './editor-model.js'
 import {adultEnabled,disableAdult,enableAdult} from './library.js'
 import {starterDNA,parseSurvivor} from '../wardrobe/identity.js'
 import {studioLights} from './studio-light.js'
@@ -115,6 +115,7 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
     },finish(){getDraft()?.end()}
   })
   function active(on){
+    preview.querySelector('#sculptCoverage').value=fitting.layerPreview?fitting.layerChoice??'Fitted base':'Outfit'
     direct.hidden=!on
     direct.setAttribute('aria-pressed',String(state.sculpt))
     activate(on&&state.sculpt)
@@ -353,9 +354,15 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
   }
   preview.innerHTML='<h4>Expression</h4>'+select('sculptMood','Facial expression',['Rest',...Object.keys(emotions)],'Rest')+
     '<h4>Speech shape</h4>'+select('sculptSpeech','Speech shape',['Off','Sequence',...Object.keys(visemes)],'Off')+
+    '<h4>Fitting layers</h4>'+select('sculptCoverage','Fitting layers',coverageChoices,'Outfit')+
     '<h4>Light</h4>'+select('sculptLamp','Lighting environment',studioLights,'Daylight')+
     '<label><input id="sculptNeutral" type="checkbox"> Neutral fitting pose</label>'
-  preview.onchange=()=>{
+  preview.onchange=e=>{
+    if(e.target.id==='sculptCoverage'){
+      fitting.layerPreview=e.target.value!=='Outfit'
+      if(fitting.layerPreview)fitting.layerChoice=e.target.value
+      fitting.dirty=true
+    }
     fitting.mood=preview.querySelector('#sculptMood').value
     fitting.viseme=preview.querySelector('#sculptSpeech').value
     fitting.neutral=preview.querySelector('#sculptNeutral').checked
@@ -369,6 +376,7 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
     preview.querySelector('input').checked=false
     light('Daylight')
     fitting.neutral=fitting.layerPreview=false
+    fitting.layerChoice='Fitted base'
     fitting.compareCode=null
     fitting.viseme=fitting.mood=''
     fitting.takePortrait=null
