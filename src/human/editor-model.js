@@ -30,7 +30,11 @@ const basic=new Set(('gender age height weight muscle proportions posture tone u
   'l-eye-scale-decr-incr l-eye-trans-in-out eyebrows-trans-down-up nose-scale-horiz-decr-incr '+
   'nose-scale-vert-decr-incr mouth-scale-horiz-decr-incr mouth-upperlip-volume-decr-incr '+
   'l-upperarm-muscle-decr-incr l-lowerarm-scale-horiz-decr-incr l-upperleg-muscle-decr-incr '+
-  'l-lowerleg-scale-vert-decr-incr').split(' '))
+  'l-lowerleg-scale-vert-decr-incr l-hand-scale-decr-incr l-foot-scale-decr-incr '+
+  'forehead-scale-vert-decr-incr l-cheek-bones-decr-incr l-cheek-volume-decr-incr chin-jaw-drop-decr-incr '+
+  'chin-prognathism-decr-incr l-ear-scale-decr-incr l-ear-rot-backward-forward head-scale-depth-decr-incr '+
+  'mouth-lowerlip-volume-decr-incr nose-scale-depth-decr-incr nose-point-down-up l-eye-corner1-down-up '+
+  'torso-scale-horiz-decr-incr hip-scale-horiz-decr-incr torso-vshape-decr-incr neck-scale-horiz-decr-incr').split(' '))
 // Keep all opt-in controls in the same body view, including the bilateral
 // chest modifier classified with general facial asymmetry upstream.
 const catalogue=[...modifiers.map(m=>m.id==='asymm-breast-1-l-r'?{...m,category:'breast'}:m),...styleFields]
@@ -51,6 +55,26 @@ export function sculpt(person,id,v,linked){
   const morphs={...person.morphs,[id]:v}
   if(linked&&m.mirror)morphs[m.mirror]=v
   return {...person,morphs}
+}
+
+// Keep text entry independent of locale while an edit is in progress.
+export function fieldValue(m,raw){
+  let text=raw.trim().replace(',','.')
+  if(m.id!=='age')text=text.replace(/%$/,'')
+  if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text))return null
+  const v=Number(text)/(m.id==='age'?1:100)
+  return v>=m.min&&v<=m.max&&(m.id!=='age'||Number.isInteger(v))?v:null
+}
+
+export function restoreArea(person,initial,options){
+  const next={...person,morphs:{...person.morphs},style:{...person.style}}
+  const fields=visibleControls(options.query?options:
+    {...options,mode:'Expert',adult:options.adult&&options.mode==='Expert'})
+  for(const m of fields){
+    const bank=m.style?'style':'morphs'
+    next[bank][m.id]=initial[bank][m.id]??m.default
+  }
+  return next
 }
 
 const starterStyles={

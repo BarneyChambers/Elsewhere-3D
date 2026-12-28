@@ -169,7 +169,7 @@ export function mountEditor(fitting,app,stand){
   function setLight(){
     progress(light)
     light.nextElementSibling.value=Math.round(100*Number(light.value))+'%'
-    fitting.key.intensity=2.45*Number(light.value)
+    fitting.lights.apply(undefined,Number(light.value))
     fitting.force=true
   }
   function resetPreview(){

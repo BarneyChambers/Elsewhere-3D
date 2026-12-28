@@ -169,7 +169,7 @@ export class AdaptiveSkeleton{
       if(!moved)break
     }
   }
-  follow({ground=true,grip=false,carry=false,curl=.1,rightCurl=curl,posture=.5,clearance=0,neutral=false}={}){
+  follow({ground=true,soles,grip=false,carry=false,curl=.1,rightCurl=curl,posture=.5,clearance=0,neutral=false}={}){
     const pelvis=this.at.pelvis
     this.root.position.y=-this.minY+clearance
     for(const j of this.mapped){
@@ -195,8 +195,10 @@ export class AdaptiveSkeleton{
       for(const {foot,toe} of this.limbs)
         air=Math.min(air,foot.sourcePoint.y-foot.origin.y,toe.sourcePoint.y-toe.origin.y)
       // Retain actual toe-off and raised treads, suppress millimetre noise.
-      const lift=Math.abs(air)<.012?0:air
-      this.root.position.y+=lift+clearance-this.floor()
+      const lift=air<.012?0:air
+      const low=soles?.scan()
+      if(Number.isFinite(low))this.root.position.y=lift-low
+      else this.root.position.y+=lift+clearance-this.floor()
     }
     // A crouching crowd rig bends a short upper chest. HM08 has a longer
     // chest and shorter lower spine. Aim the chest at the sampled neck

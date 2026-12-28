@@ -2,9 +2,10 @@ import {after,test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Texture} from 'three'
+import {Texture,BufferGeometry,BufferAttribute} from 'three'
 import {generateAppearance} from '../Elsewhere/characters/appearance.js'
 import {createLibrary,HumanAvatar} from '../src/human/avatar.js'
+import {garmentNormals} from '../src/human/outfit-normals.js'
 import {motionReference} from '../tools/human/benchmark.mjs'
 
 const bytes=id=>gunzipSync(readFileSync(new URL('../assets/human/'+id+'.bin',import.meta.url)))
@@ -77,6 +78,23 @@ test('reused avatar follows mutable inputs exactly like a fresh fit across layer
           }
         }
       }finally{fresh.dispose()}
+    }
+  }finally{a.dispose()}
+})
+
+test('contiguous garment normal accumulation matches Three for real folded and split UV panels',()=>{
+  const a=start()
+  try{
+    for(const mesh of a.outfit.group.children){
+      const g=mesh.geometry
+      const ref=new BufferGeometry().setIndex(g.index)
+      ref.setAttribute('position',new BufferAttribute(g.attributes.position.array,3))
+      ref.computeVertexNormals()
+      const actual=garmentNormals(g.index.array,g.attributes.position.array)
+      assert.deepEqual(actual,ref.attributes.normal.array)
+      assert.equal(garmentNormals(g.index.array,g.attributes.position.array,actual),actual)
+      assert.deepEqual(actual,ref.attributes.normal.array)
+      ref.dispose()
     }
   }finally{a.dispose()}
 })

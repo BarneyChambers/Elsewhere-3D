@@ -88,7 +88,10 @@ export function followHuman(actor,g,avatar){
   input.curl=actor.bend.x
   input.rightCurl=actor.bend.y
   input.pain=Math.min(1,(g.stagger||0)*2+(g.damage||0)*.4)
-  input.exertion=actor.sprint||0
+  input.intent=actor.face.intent
+  input.talking=!!g.talking
+  input.alert=!!(g.focus||g.melee?.active)
+  input.exertion=Math.max(actor.sprint||0,actor.exertion||0)
   input.dead=!!g.dead
   avatar.update(actor.time,input)
   const propOffset=actor.humanPropOffset??=new Vector3()

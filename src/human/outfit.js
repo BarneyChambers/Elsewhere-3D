@@ -1,4 +1,6 @@
 import {BufferAttribute,BufferGeometry,Group,Mesh,SkinnedMesh,SRGBColorSpace,Texture} from 'three'
+import {faceSpan,fitMouth,followFeatures,followMouth,resetFace} from './face-fit.js'
+import {updateNormals} from './outfit-normals.js'
 import {cutChanged,dimensions,palette} from './outfit-dirty.js'
 import {parseOutfit,sourceCount} from './outfit-pack.js'
 import {outfitLayers,transferWeights,validateBody,writeFit} from './outfit-fit.js'
@@ -103,8 +105,7 @@ function createBatch(name,pack,parts,body,key){
       const t=item.index
       index.push(t[k]+start,t[k+1]+start,t[k+2]+start)
     }
-    const dynamic=item.slot==='lashes'||item.slot==='mouth'
-    spans.push({item,start,rest:dynamic?new Float32Array(item.vertices*3):null})
+    spans.push(faceSpan(item,start))
     start+=item.vertices
   }
   geometry.setIndex(index)
@@ -152,43 +153,21 @@ function release(batch){
 
 function createFitting(pack){
   const group=new Group(),batches=new Map(),hidden=new Uint8Array(sourceCount)
-  let blink=0,jaw=0,headScale=1
   group.name='HM08 fitted layers'
-
-  function animate(batch,amount){
-    if(!batch)return
-    if(batch.name==='mouth')batch.mesh.material.color.setScalar(.063+.67*Math.sqrt(amount))
-    const positions=batch.mesh.geometry.attributes.position
-    const p=positions.array
-    // A refit can precede an animated blink in the same render frame.
-    // Preserve its full upload until WebGL has consumed it.
-    const full=positions.updateRanges.some(range=>range.count===p.length)
-    if(!full)positions.clearUpdateRanges()
-    for(const {start,rest,item} of batch.spans)if(rest){
-      const lids=item.slot==='lashes'
-      const step=headScale*amount,dz=lids?.0012:-.0045
-      for(let i=0,k=0,j=start*3;i<item.vertices;i++,k+=3,j+=3){
-        if(!lids&&!item.zone[i])continue
-        p[j+1]=rest[k+1]+step*(lids?(item.zone[i]?-.009:.0028):-.016)
-        p[j+2]=rest[k+2]+step*dz
-      }
-      if(!full)positions.addUpdateRange(3*start,rest.length)
-    }
-    if(positions.updateRanges.length)positions.needsUpdate=true
-  }
   return {
     group,hidden,pack,soleY:Infinity,
-    gaze(x=0,y=0,blinkAmount=0,jawAmount=0){
+    gaze(x=0,y=0,blinkAmount=0,jawAmount=0,face,points){
       const eye=batches.get('eyes')?.mesh.material.userData
       const focus=eye?.focus
       if(focus){
         // Left eye's UV island increases toward the character's right.
         focus.x=Math.max(-1,Math.min(1,x))*.066
         focus.y=Math.max(-1,Math.min(1,y))*.047
-        eye.exposure.y=sat(blinkAmount)
+        eye.exposure.y=sat(face?.leftBlink??blinkAmount)
+        eye.exposure.z=sat(face?.rightBlink??blinkAmount)
       }
-      if(blink!==blinkAmount){blink=sat(blinkAmount);animate(batches.get('hair'),blink)}
-      if(jaw!==jawAmount){jaw=sat(jawAmount);animate(batches.get('mouth'),jaw)}
+      followFeatures(batches.get('hair'),sat(blinkAmount),face,points)
+      followMouth(batches.get('mouth'),sat(jawAmount),sat(face?.tongue??0),points)
     },
     weather(state){
       const style=this.style
@@ -202,7 +181,7 @@ function createFitting(pack){
       this.clothFitted=false
       this.maskChanged=false
       hidden.fill(0)
-      headScale=Math.max(.45,Math.min(2,(body.positions[881*3+1]-body.positions[791*3+1])/.233))
+      const headScale=Math.max(.45,Math.min(2,(body.positions[881*3+1]-body.positions[791*3+1])/.233))
       for(const [name,parts] of Object.entries(cut.layers)){
         let batch=batches.get(name)
         const key=cut.lod+'/'+parts.map(a=>a.id).join('/')+(name==='hair'?':'+cut.beard:'')
@@ -222,17 +201,19 @@ function createFitting(pack){
         const g=batch.mesh.geometry,{position,color}=g.attributes,p=position.array
         const size=dimensions(name,style,state,cut),dyes=palette(name,style)
         const rewrite=fresh||size!==batch.size||cutChanged(batch,body.morph)
-        const tint=fresh||dyes!==batch.dyes
+        const tint=fresh||dyes!==batch.dyes||name==='mouth'&&rewrite
         batch.morph=body.morph
         batch.revision=body.morph?.version
         batch.size=size
         batch.dyes=dyes
         if(rewrite)batch.soleY=Infinity
-        for(const {start,item,rest} of batch.spans){
+        for(const span of batch.spans){
+          const {start,item,rest}=span
           for(const v of item.mask)hidden[v]=1
           if(tint)colorPiece(color,start,item,style,g.attributes.hmMotif)
+          if(rewrite)writeFit(p,start,item,body.positions,style,state,cut)
+          if(tint&&name==='mouth')fitMouth(span,g.attributes,body.positions,headScale,rewrite)
           if(!rewrite)continue
-          writeFit(p,start,item,body.positions,style,state,cut)
           if(rest)rest.set(p.subarray(3*start,3*(start+item.vertices)))
           if(item.slot==='feet'){
             for(let k=3*start+1;k<3*(start+item.vertices);k+=3)batch.soleY=Math.min(batch.soleY,p[k])
@@ -249,11 +230,10 @@ function createFitting(pack){
         position.clearUpdateRanges()
         position.addUpdateRange(0,p.length)
         position.needsUpdate=true
-        g.computeVertexNormals()
+        updateNormals(g)
         if(name==='hair')shapeHair(batch,body.positions)
         g.boundingBox=g.boundingSphere=null
-        if(blink&&name==='hair')animate(batch,blink)
-        if(jaw&&name==='mouth')animate(batch,jaw)
+        if(name==='hair'||name==='mouth')resetFace(batch,body.positions,headScale)
       }
       return this
     },

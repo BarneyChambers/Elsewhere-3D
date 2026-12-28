@@ -85,6 +85,14 @@ export function surfaceNormals(core,points,out=new Float32Array(core.vertex.leng
   return out
 }
 
+export function patchNormals(core,points,corners,count){
+  const ids=new Uint16Array(count)
+  for(let k=0;k<count;k++)ids[k]=core.vertex[corners[k]]
+  const out=new Float32Array(core.vertex.length*3)
+  updatePoints(topology(core,0),points,out,null,ids,count,null)
+  return out
+}
+
 // Intervals are in attribute components, matching BufferAttribute.addUpdateRange.
 // Merge adjacent 128-vertex blocks to bound driver calls, even for sparse UVs.
 export function createSurface(core,lod=0){
@@ -122,6 +130,7 @@ export function createSurface(core,lod=0){
   }
   function update(morph,expression){
     dirty.length=0
+    surface.fullRest=false
     const body=prior!==morph||morph.version!==lastVersion
     const full=body&&(prior!==morph||morph.version!==lastVersion+1||!morph.changedCount||morph.changedCount>graph.ids.length/4)
     if(body&&!full)touch(morph.changes,morph.changedCount)
@@ -138,6 +147,7 @@ export function createSurface(core,lod=0){
     const points=animated?morph.pose(expression):morph.positions
     surface.points=points
     if(full){
+      surface.fullRest=!animated
       updatePoints(graph,points,normal,position,graph.ids,graph.ids.length,null)
       range(0,position.length)
     }else{

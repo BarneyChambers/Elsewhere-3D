@@ -1,5 +1,6 @@
-import {BufferAttribute,BufferGeometry,DynamicDrawUsage,Vector3} from 'three'
-import {surfaceNormals,surfacePositions} from './core-surface.js'
+import {DynamicDrawUsage,Vector3} from 'three'
+import {garmentNormals} from './outfit-normals.js'
+import {patchNormals,surfaceNormals,surfacePositions} from './core-surface.js'
 
 // Precompute in fitted bind space, then drive sparse offsets ahead of
 // skinning. Every pass (including the game's depth override) sees the same
@@ -84,16 +85,6 @@ function ribField(chest,p,build){
   return bell((t-.39)/.37)*zone*depth*build.soft*.0032
 }
 
-// The render mesh has UV seams. Use the original welded normal graph on
-// skin, and the actual garment index on cloth. Precompute the change once.
-function garmentNormals(geometry,positions){
-  const temp=new BufferGeometry()
-  temp.setIndex(geometry.index)
-  temp.setAttribute('position',new BufferAttribute(positions,3))
-  temp.computeVertexNormals()
-  return temp.attributes.normal.array
-}
-
 function spans(vertices){
   let gap=32
   const ranges=[]
@@ -133,7 +124,7 @@ function compileLayer(avatar,mesh,regions,build){
   const base=skin?avatar.morph.positions:position.array
   // A refit can immediately follow an animated frame, including when the
   // sculpt did not change. Start every fit from the undeformed rest shape.
-  if(skin&&avatar.tissue){
+  if(skin&&avatar.tissue&&!avatar.surface.fullRest){
     surfacePositions(core,base,position.array)
     surfaceNormals(core,base,normal.array)
     const full=[{start:0,count:position.array.length}]
@@ -167,7 +158,7 @@ function compileLayer(avatar,mesh,regions,build){
     n++
   }
   if(!n)return
-  const bentNormals=skin?surfaceNormals(core,bent):garmentNormals(geometry,bent)
+  const bentNormals=skin?patchNormals(core,bent,selected,n):garmentNormals(geometry.index.array,bent)
   for(let j=0;j<n;j++){
     const i=3*selected[j],row=j*stride
     for(let c=0;c<3;c++)rows[row+9+c]=bentNormals[i+c]-rows[row+3+c]

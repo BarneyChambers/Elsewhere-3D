@@ -36,9 +36,25 @@
 .sculptField label{display:flex;align-items:center;flex:1;gap:9px;font:500 17px/1.14 Barlow,sans-serif;color:#f5f1e7;min-width:0}
 .sculptField label span{flex:0 0 38%;overflow-wrap:anywhere}
 .sculptField :is(select,input){flex:1;min-width:0;margin:0}
-.sculptField output{font:500 12px/1.4 Mono,monospace;color:var(--studio-muted);width:5ch;text-align:right}
+.creation .sculptField input.sculptNumber{
+  font:500 12px/1.4 Mono,monospace;color:#d2e2e5;text-align:right;flex:0 0 7.6ch;margin-left:4px;
+  height:31px;min-height:31px;background:#16303a;border:1px solid #91b6c02e;padding:4px 3px;box-sizing:border-box;border-radius:4px
+}
+.creation .sculptField input.sculptNumber:is(:hover,:focus){color:#fff;border-color:#ffce73}
+.sculptField:focus-within label span{color:var(--studio-accent)}
 .creation .sculptStudio button[data-default]{min-width:30px;color:#8aa8b1;font-size:20px;padding:3px}
-.creation .sculptField input[type=range]{appearance:auto;accent-color:var(--studio-accent);height:30px;cursor:pointer;width:60px;min-width:0;padding:0;background:none;box-shadow:none}
+.creation .sculptField input[type=range]{
+  appearance:none;height:32px;cursor:pointer;width:60px;min-width:0;padding:0;border:0;box-shadow:none;
+  background:linear-gradient(90deg,#efac46,var(--studio-accent) var(--progress),#355360 var(--progress)) 50%/100% 4px no-repeat
+}
+.creation .sculptField input[type=range]::-webkit-slider-thumb{
+  appearance:none;width:14px;height:14px;border-radius:50%;background:#ffd588;box-shadow:0 0 0 2px #0c212a,0 1px 4px #0007
+}
+.creation .sculptField input[type=range]::-moz-range-thumb{
+  width:14px;height:14px;border:0;border-radius:50%;background:#ffd588;box-shadow:0 0 0 2px #0c212a,0 1px 4px #0007
+}
+.creation .sculptField input[type=range]:focus-visible{outline:1px solid var(--studio-accent);outline-offset:2px}
+@media(forced-colors:active){.creation .sculptField input[type=range]{appearance:auto}}
 .creation .sculptField input[type=color]{border:0;padding:0;min-height:31px;background:none;cursor:pointer}
 .sculptBar{border-top:var(--sculpt-rule);justify-content:space-between;gap:0;overflow-x:auto;scrollbar-width:thin;padding:9px 12px;background:#081a24}
 .creation .sculptBar button{padding:3px 6px}
@@ -126,3 +142,9 @@
 @container sheet (max-width:450px){
   .sculptTiles{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+.sculptScroll #standingHeight{float:right;color:#d8e9ec;text-transform:none;letter-spacing:0;padding-top:6px}
+.fitting[data-light=Dusk]{background:radial-gradient(ellipse at 27% 55%,#b27455,#563f53 48%,#142237 86%)}
+.fitting[data-light=Warm]{background:radial-gradient(ellipse at 40% 45%,#bda382,#756052 49%,#211f26 95%)}
+.fitting[data-light=Overcast]{background:radial-gradient(ellipse at 43% 38%,#b6c6d1,#778a94 46%,#233843 96%)}
+.fitting[data-light=Moonlight]{background:radial-gradient(ellipse at 60% 35%,#537190,#223856 44%,#060f20 87%)}

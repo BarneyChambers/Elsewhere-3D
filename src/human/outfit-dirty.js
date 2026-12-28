@@ -13,6 +13,11 @@ function affected(item,morph){
     if(['hair','lashes','mouth','hat','top','outer'].includes(item.slot)){
       for(const i of [881,791,5399,11998,962,5320,17916,17921])ids[i]=1
     }
+    if(item.slot==='mouth')for(const i of [474,493,520,540])ids[i]=1
+    // lidTravel can change a lash's excursion without moving its root.
+    if(item.slot==='lashes'||item.slot==='brows'){
+      for(const i of [1,44,0,41,54,47,57,50])ids[i]=ids[i+6784]=1
+    }
     dependencies.set(item,ids)
   }
   for(let j=0;j<morph.changedCount;j++)if(ids[morph.changes[j]])return true

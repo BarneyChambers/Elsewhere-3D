@@ -1,8 +1,8 @@
 import {Color,DoubleSide,MeshStandardMaterial,Vector4} from 'three'
 import {patterns} from '../wardrobe/catalogue.js'
 
-// Three's physical lighting remains responsible for shading. These passes
-// only replace local albedo, keeping fog, skinning and scene lighting intact.
+// Layer local albedo and specular response on Three's lighting, preserving
+// the same fog, shadow and colour conversion as the rest of the actor.
 const eyes=`
   vec2 center=vMapUv.x+vMapUv.y<1.?vec2(.294,.300):vec2(.706,.704);
   vec2 pupil=vMapUv.xy-center-focus.xy;
@@ -15,28 +15,39 @@ const eyes=`
   float fibre=texture2D(map,center+dir*mix(.035,.108,band)).g;
   float angle=atan(dir.y,dir.x+.00001);
   float radial=sin(angle*87.+1.8*sin(21.*angle+band*6.));
+  float spokes=sin(angle*39.+5.1*band+sin(angle*12.-3.1*band));
+  float detail=1.-smoothstep(.018,.13,fwidth(angle));
   radial*=1.-smoothstep(.012,.068,fwidth(angle));
-  vec3 pigment=vColor.rgb*(.27+fibre*2.36)*(1.+.19*radial);
-  pigment*=mix(vec3(1.11,.93,.72),vec3(.94,1.03,1.07),band);
-  pigment*=1.-.58*smoothstep(.78,.995,band);
-  pigment=mix(vec3(.004,.005,.006),pigment,smoothstep(aperture-.003,aperture+.003,r));
+  vec3 pigment=vColor.rgb*(.31+fibre*2.25)*(1.+.22*radial+.12*spokes*detail);
+  float collarette=smoothstep(.21,.39,band+.075*spokes*detail);
+  pigment*=mix(vec3(1.19,.99,.71),vec3(.94,1.045,1.09),collarette);
+  pigment*=1.-.71*smoothstep(.73,.995,band);
+  pigment*=1.-.24*dir.y;
+  pigment=mix(vec3(.003,.004,.005),pigment,smoothstep(aperture-.003,aperture+.004,r));
   float edge=smoothstep(iris-.004,iris+.004,r);
   vec3 white=sclera*vec3(.84,.87,.89);
   white=mix(white,white*vec3(1.12,.56,.47),exposure.x);
   vec3 eye=mix(pigment,white,edge);
   vec2 socket=vMapUv-center;
   float lateral=socket.x*(center.x<.5?1.:-1.);
+  float closure=center.x<.5?exposure.y:exposure.z;
   float arch=1.39*socket.x*socket.x;
   float lidCoord=socket.y-.074*lateral;
-  float upper=smoothstep(-.027,.111,lidCoord+arch+.131*exposure.y);
+  float upper=smoothstep(-.027,.111,lidCoord+arch+.131*closure);
   float lower=smoothstep(.041,.116,-lidCoord+arch*.78);
   float corner=smoothstep(.086,.238,abs(lateral));
   float shade=(1.-.53*upper)*(1.-.23*lower)*(1.-.34*corner);
   eye*=shade;
-  eye*=mix(vec3(1.),vec3(1.07,.76,.69),corner*.58);
-  eye=mix(eye,vec3(.45,.51,.45),exposure.x*.82);
-  vec2 glint=(pupil-vec2(-.037,.04))/vec2(.012,.016);
-  eye+=vec3(.43,.46,.51)*exp(-dot(glint,glint))*(1.-exposure.x*.75)*shade;
+  eye*=mix(vec3(1.),vec3(1.07,.76,.69),corner*.7);
+  float tear=1.-smoothstep(.137,.247,-lateral);
+  eye=mix(eye,vec3(.32,.099,.078)*shade,(1.-tear)*.75);
+  eye=mix(eye,vec3(.51,.55,.47)*(.61+.39*shade),exposure.x*.82);
+  vec2 glint=(pupil-vec2(-.037,.036))/vec2(.012,.016);
+  vec2 spark=(pupil-vec2(.048,.023))/vec2(.005,.008);
+  float catchlight=exp(-dot(glint,glint))+.36*exp(-dot(spark,spark));
+  eye+=vec3(.6,.67,.78)*catchlight*(1.-exposure.x*.75)*shade;
+  float meniscus=1.-smoothstep(.001,.007,abs(lidCoord+.091-arch*.73));
+  eye+=vec3(.088,.082,.075)*meniscus*(1.-closure)*(1.-corner);
   diffuseColor.rgb*=eye;
 `
 

@@ -275,8 +275,21 @@ export function bakedMorph(core,positions,descriptor){
     bake:()=>positions.slice(),value:id=>values[id]}
 }
 
+// HM08 centre, outside and inside lid margins. Scale the four authored
+// vertical excursions to the sculpted aperture plus the small overlap of
+// the original folded seam. Apply the same travel to the lash helpers.
+function lidTravel(p,offset){
+  const centre=p[3*(1+offset)+1]-p[3*(44+offset)+1]
+  const outer=p[3*offset+1]-p[3*(41+offset)+1]
+  const inner=p[3*(54+offset)+1]-p[3*(47+offset)+1]
+  const corner=p[3*(57+offset)+1]-p[3*(50+offset)+1]
+  return Math.min(1.88,Math.max(.63,(centre+.0015)/.0102,(outer+.0015)/.0098,
+    (inner+.0015)/.0091,(corner+.0012)/.0073))
+}
+
 function expressionLayer(core,positions,factor){
   let posed=null,poseIds,poseMarks,poseCount=0,poseVersion=-1
+  let left,right
   return function pose(input={},version=1){
     if(!posed){
       posed=new Float32Array(positions.length)
@@ -287,6 +300,8 @@ function expressionLayer(core,positions,factor){
       posed.set(positions)
       poseMarks.fill(0)
       poseVersion=version
+      left=lidTravel(positions,6784)
+      right=lidTravel(positions,0)
     }else for(let k=0;k<poseCount;k++){
       const i=poseIds[k],v=i*3
       poseMarks[i]=0
@@ -299,11 +314,12 @@ function expressionLayer(core,positions,factor){
       const amount=input?.[id]
       if(!Number.isFinite(amount)||amount<=0||!factor[profile])continue
       const gain=Math.min(1,amount)*factor[profile]*.0001
+      const vertical=id==='eye-left-closure'?gain*left:id==='eye-right-closure'?gain*right:gain
       const {ids,x,y,z}=target
       for(let k=0;k<ids.length;k++){
         const i=ids[k],v=i*3
         posed[v]+=x[k]*gain
-        posed[v+1]+=y[k]*gain
+        posed[v+1]+=y[k]*vertical
         posed[v+2]+=z[k]*gain
         if(!poseMarks[i]){
           poseMarks[i]=1

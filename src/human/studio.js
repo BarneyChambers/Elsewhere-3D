@@ -1,9 +1,10 @@
 import {decodeAppearance,generateAppearance,profileNames,relatedAppearance,varyAppearance} from '../../Elsewhere/characters/appearance.js'
 import {attachSculpt,dragHandle} from './direct.js'
 import {profileSeed,tileIndex,tileColumns} from './thumbnails.js'
-import {regions,fromStarter,visibleControls,sculpt,words} from './editor-model.js'
+import {regions,fromStarter,visibleControls,sculpt,words,fieldValue,restoreArea} from './editor-model.js'
 import {adultEnabled,disableAdult,enableAdult} from './library.js'
 import {starterDNA} from '../wardrobe/identity.js'
+import {studioLights} from './studio-light.js'
 import {emotions,visemes} from './face.js'
 
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
@@ -31,20 +32,29 @@ const field=(m,current,linked)=>{
   const label=(linked&&m.mirror?m.label.replace(/^(Left|Right) /,''):m.label)
     .replace(/([a-z])(\d+)/gi,'$1 $2').replace(/^./,v=>v.toUpperCase())
   const attr=' data-channel="'+m.id+'" aria-label="'+label+'"'
-  let input
+  let input,amount=''
   if(m.choices)input='<select'+attr+'>'+m.choices.map(v=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+
     labelFor(v)+'</option>').join('')+'</select>'
   else if(m.color)input='<input type="color"'+attr+' value="'+hex(value)+'">'
   else{
     const step=m.id==='age'?1:.001
     input='<input type="range" min="'+m.min+'" max="'+m.max+'" step="'+step+'" value="'+value+'"'+attr+
-      ' style="--progress:'+100*(value-m.min)/(m.max-m.min)+'%"><output>'+display(m,value)+'</output>'
+      ' style="--progress:'+100*(value-m.min)/(m.max-m.min)+'%">'
+    const years=m.id==='age'
+    amount='<input type="text" maxlength="9" inputmode="'+(years?'numeric':'decimal')+'" autocomplete="off" '+
+      'class="sculptNumber" data-amount="'+m.id+'" value="'+display(m,value)+'" aria-label="'+label+
+      (years?' in years':' in percent')+'" title="'+(years?'Years':'Percent')+' · '+display(m,m.min)+' to '+display(m,m.max)+'">'
   }
-  return '<div class="sculptField"><label><span>'+label+'</span>'+input+'</label>'+
+  return '<div class="sculptField"><label><span>'+label+'</span>'+input+'</label>'+amount+
     '<button type="button" data-default="'+m.id+'" title="Reset '+label+'" aria-label="Reset '+label+'">↺</button></div>'+
     (m.choices?tiles(m.id,m.choices,value):'')
 }
-const display=(m,n)=>m.id==='age'?Math.round(n):Math.round(100*n)+'%'
+const display=(m,n)=>m.id==='age'?String(Math.round(n)):Math.round(1000*n)/10+'%'
+function readout(input,m,v){
+  input.closest('.sculptField').querySelector('[data-amount]').value=display(m,v)
+  input.setAttribute('aria-valuetext',display(m,v))
+  input.style.setProperty('--progress',100*(v-m.min)/(m.max-m.min)+'%')
+}
 const firstPerson=draft=>draft.initial.human?decodeAppearance(draft.initial.human):
   fromStarter(draft.initial.outfit,draft.initial.dna??starterDNA(draft.initial.outfit))
 const saveKey='elsewhere.human.gallery.1'
@@ -64,6 +74,12 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
   const find=id=>panel.querySelector('#'+id)
   const state={mode:'Basic',region:'Body',linked:true,query:'',preset:'Civilian',sculpt:false}
   let controls=[],saved=savedLooks(),person
+  let height
+  fitting.readHeight=metres=>{
+    height=metres
+    const label=find('standingHeight')
+    if(label)label.textContent=(height*100).toFixed(1)+' cm'
+  }
   const read=()=>decodeAppearance(getDraft().profile.human)
   const write=(next,gesture)=>{
     if(fitting.compareCode)compare(false)
@@ -84,8 +100,7 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
         const input=panel.querySelector('[data-channel="'+m.id+'"]')
         if(input){
           input.value=person.morphs[m.id]??m.default
-          input.nextElementSibling.value=display(m,Number(input.value))
-          input.style.setProperty('--progress',100*(input.value-m.min)/(m.max-m.min)+'%')
+          readout(input,m,Number(input.value))
         }
       }
     },finish(){getDraft()?.end()}
@@ -116,7 +131,8 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
       '</small></summary>'+tiles('profile',profileNames,person.seed===profileSeed(person.profile)?person.profile:'')+'</details>')
     if(!controls.length)rows.push('<p>No matching controls. Try a shorter search.</p>')
     for(const [name,items] of groups){
-      rows.push('<details open><summary>'+title(name)+' <small>'+items.length+'</small></summary>'+
+      rows.push('<details open><summary>'+title(name)+' <small>'+items.length+'</small>'+
+        (name==='macro'?'<small id="standingHeight" title="Standing height without shoes" aria-label="Standing height"></small>':'')+'</summary>'+
         items.map(m=>field(m,m.style?person.style:person.morphs,state.linked)).join('')+'</details>')
     }
     if(!state.query&&state.region==='Body'&&state.mode==='Expert')rows.push(
@@ -126,6 +142,9 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
       btn('save','Save this look')+'<div>'+saved.map(({image},i)=>'<figure><button data-saved="'+i+'" aria-label="Load look '+(i+1)+'"><img src="'+image+'" alt=""></button>'+
         '<button data-remove="'+i+'" aria-label="Remove look '+(i+1)+'">Remove</button></figure>').join('')+'</div></details>')
     el.innerHTML=rows.join('')
+    if(height)fitting.readHeight(height)
+    const reset=panel.querySelector('[data-sculpt="reset"]')
+    reset.textContent=state.query?'Reset matches':'Reset area'
     const profiles=el.querySelector('.sculptProfiles')
     if(profiles)profiles.ontoggle=()=>{if(profiles.isConnected)state.profiles=profiles.open}
     el.scrollTop=0
@@ -155,8 +174,7 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
       uncover(id)
     }
     if(el.type==='range'){
-      el.nextElementSibling.value=display(m,v)
-      el.style.setProperty('--progress',100*(v-m.min)/(m.max-m.min)+'%')
+      readout(el,m,v)
     }
   }
   function uncover(id){
@@ -178,9 +196,41 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
       fields()
     }else if(el.dataset.channel)change(el)
   }
+  panel.onfocusin=e=>{
+    if(e.target.dataset.amount)e.target.select()
+  }
+  panel.onkeydown=e=>{
+    const el=e.target,id=el.dataset.amount
+    if(!id)return
+    if(e.key==='Enter'||e.key==='Escape'){
+      e.preventDefault()
+      e.stopPropagation()
+      if(e.key==='Escape'){
+        const m=controls.find(c=>c.id===id)
+        el.value=display(m,(m.style?person.style:person.morphs)[id]??m.default)
+      }
+      el.blur()
+    }
+  }
   panel.onchange=async e=>{
     const el=e.target
-    if(el.id==='sculptPreset'){
+    if(el.dataset.amount){
+      const m=controls.find(c=>c.id===el.dataset.amount)
+      if(!m)return
+      const v=fieldValue(m,el.value)
+      const range=el.closest('.sculptField').querySelector('[type=range]')
+      if(v===null){
+        report('Enter a value from '+display(m,m.min)+' to '+display(m,m.max)+'.')
+        readout(range,m,Number(range.value))
+        return
+      }
+      report('')
+      if(v!==Number(range.value)){
+        range.value=v
+        change(range)
+        getDraft()?.end()
+      }else readout(range,m,v)
+    }else if(el.id==='sculptPreset'){
       state.preset=el.value
       write(generateAppearance(seed(),state.preset))
       render()
@@ -273,27 +323,31 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
       return
     }else if(key==='reset'||b.dataset.default){
       const base=firstPerson(draft)
-      let next=person
-      for(const m of controls){
-        if(key!=='reset'&&b.dataset.default!==m.id)continue
-        next=sculpt(next,m.id,(m.style?base.style:base.morphs)[m.id]??m.default,state.linked)
+      if(key==='reset')write(restoreArea(person,base,{...state,adult:adultEnabled()}))
+      else{
+        const m=controls.find(c=>c.id===b.dataset.default)
+        if(!m)return
+        write(sculpt(person,m.id,(m.style?base.style:base.morphs)[m.id]??m.default,state.linked))
       }
-      write(next)
     }
     const scroll=find('sculptFields').scrollTop
     refresh()
     if(!key||key==='layer'||key==='symmetry'||key==='reset')find('sculptFields').scrollTop=scroll
   }
   const preview=box.querySelector('#humanPerformance')
+  const light=name=>{
+    fitting.lights.apply(name)
+    stand.closest('.fitting').dataset.light=name
+  }
   preview.innerHTML='<h4>Expression</h4>'+select('sculptMood','Facial expression',['Rest',...Object.keys(emotions)],'Rest')+
-    '<h4>Speech shape</h4>'+select('sculptSpeech','Speech shape',['Off',...Object.keys(visemes)],'Off')+
-    '<h4>Light</h4>'+select('sculptLamp','Light colour',['Daylight','Dusk','Overcast','Warm'], 'Daylight')+
+    '<h4>Speech shape</h4>'+select('sculptSpeech','Speech shape',['Off','Sequence',...Object.keys(visemes)],'Off')+
+    '<h4>Light</h4>'+select('sculptLamp','Lighting environment',studioLights,'Daylight')+
     '<label><input id="sculptNeutral" type="checkbox"> Neutral fitting pose</label>'
   preview.onchange=()=>{
     fitting.mood=preview.querySelector('#sculptMood').value
     fitting.viseme=preview.querySelector('#sculptSpeech').value
     fitting.neutral=preview.querySelector('#sculptNeutral').checked
-    fitting.key.color.setHex([0xfff0df,0xf8af79,0xc8dbff,0xffc87d][preview.querySelector('#sculptLamp').selectedIndex])
+    light(preview.querySelector('#sculptLamp').value)
     fitting.force=true
   }
   return {render,active,close,reset(){
@@ -301,7 +355,7 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
     active(!panel.hidden&&!!getDraft()?.profile.human)
     for(const el of preview.querySelectorAll('select'))el.selectedIndex=0
     preview.querySelector('input').checked=false
-    fitting.key.color.setHex(0xfff0df)
+    light('Daylight')
     fitting.neutral=fitting.layerPreview=false
     fitting.compareCode=null
     fitting.viseme=fitting.mood=''

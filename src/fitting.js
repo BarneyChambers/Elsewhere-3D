@@ -1,3 +1,4 @@
+import {mountLights} from './human/studio-light.js'
 import {mountEditor} from './wardrobe/editor.js'
 import {studioIdentity} from './wardrobe/studio-draft.js'
 import {decodeAppearance,encodeAppearance} from '../Elsewhere/characters/appearance.js'
@@ -93,21 +94,7 @@ export class Fitting{
     gl.domElement.setAttribute('aria-hidden','true')
     this.scene=new THREE.Scene()
     this.cam=new THREE.PerspectiveCamera(31,1,.06,16)
-    const fill=new THREE.DirectionalLight(0xfff1e1,.89)
-    fill.position.set(-1,1,4)
-    this.scene.add(new THREE.HemisphereLight(0xe2eeff,0x855f46,1.32),fill)
-    for(const [color,power,x,y,z] of [[0xfff0df,2.45,4,5,2.9],[0xffd4ad,3.6,3,2,-3],[0xcdeeff,2.69,-4,3,-5]]){
-      const l=new THREE.DirectionalLight(color,power)
-      l.position.set(x,y,z);this.scene.add(l)
-      if(z>0){
-        this.key=l
-        l.castShadow=true
-        l.shadow.mapSize.set(1024,1024)
-        l.shadow.normalBias=.012;l.shadow.bias=-.00031
-        Object.assign(l.shadow.camera,{left:-1.8,right:1.8,top:2.2,bottom:-1.1,near:3,far:12})
-        l.shadow.camera.updateProjectionMatrix()
-      }
-    }
+    this.lights=mountLights(this.scene)
     const plane=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.ShadowMaterial({opacity:.29}))
     plane.rotation.x=-Math.PI/2;plane.position.y=-.006;plane.receiveShadow=true;this.scene.add(plane)
     this.bindControls(gl.domElement)
@@ -263,6 +250,7 @@ export class Fitting{
     if(this.inspectHead&&!this.revealHeadgear)person.style.hat='none'
     if(this.layerPreview)Object.assign(person.style,{top:'none',bottom:'none',outer:'none',feet:'none',hat:'none'})
     rig.avatar.fit(person)
+    this.readHeight?.(rig.avatar.pose.height)
     rig.avatar.root.visible=true
     if(rig.skin)rig.skin.visible=false
     this.floorDirty=true
@@ -352,7 +340,9 @@ export class Fitting{
   }
   draw(t,motion){
     if(this.lost||!this.rig||!this.gl?.domElement.isConnected)return
-    if(!this.force&&(!motion||t-this.last<1000/45))return
+    // Let a warmed editor use the display cadence up to 60 Hz. The
+    // closed character card stays cheaper. Direct edits always redraw.
+    if(!this.force&&(!motion||t-this.last<(this.draft?1000/60-.8:1000/45)))return
     const el=this.gl.domElement.parentElement
     const h=el.clientHeight,w=el.clientWidth
     if(!w||!h)return
@@ -378,7 +368,7 @@ export class Fitting{
     if(avatar){
       this.rig.root.position.y=0
       avatar.update(this.mixer.time,{state:this.face.state,mood:this.mood,neutral:this.neutral,
-        curl:this.pose===2?.68:.12,viseme:this.viseme})
+        curl:this.pose===2?.68:.12,viseme:this.viseme,reducedMotion:!motion,talking:this.pose===3})
     }else if(this.rig.blendEnd){
       const rig=this.rig
       rig.root.position.y=0

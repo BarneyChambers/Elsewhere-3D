@@ -5,6 +5,7 @@ import {humanStyle} from './wardrobe.js'
 import {fitGear,gearCover} from './gear.js'
 import {decodeRig} from './rig.js'
 import {AdaptiveSkeleton} from './pose.js'
+import {fittedSoles} from './soles.js'
 import {fitTissue} from './tissue.js'
 import {FacialPose} from './face.js'
 import {decodeOutfit,fitOutfit} from './outfit.js'
@@ -130,6 +131,8 @@ export class HumanAvatar{
     }
     this.clearance=Math.max(0,pose.minY-this.outfit.soleY)
     if(this.outfit.maskChanged||this.gear)maskBody(this)
+    if(lod<2&&(!this.soles||this.outfit.clothFitted||this.outfit.maskChanged||morph.changedCount))
+      this.soles=fittedSoles(this)
     body.layers.mask=layers
     inWorld(body,world,sight)
     body.material.map=library.outfit.skinFor(person)
@@ -154,12 +157,13 @@ export class HumanAvatar{
       frame.infection=infection
       const weights=face.sample(time,frame)
       updateSurface(this,weights)
-      this.outfit.gaze(face.x,face.y,face.blink,face.jaw)
+      this.outfit.gaze(face.x,face.y,face.blink,face.jaw,face,this.surface.points)
       for(const k in input)frame[k]=undefined
     }
     const motion=this.motion??={}
     motion.posture=Math.min(1,this.person.style.posture+(infection+1)*.061)
     motion.clearance=this.clearance
+    motion.soles=this.soles
     motion.curl=input.curl
     motion.rightCurl=input.rightCurl
     motion.carry=input.carry

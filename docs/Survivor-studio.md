@@ -1,6 +1,23 @@
 # Survivor studio and character generation
 
-## Playing and reviewing
+## Fitted survivors
+
+Start a new run and open **Customise survivor**. A new survivor uses the H1 editor. Previous survivor codes and their original editor still work. **Classic** switches the draft back. Undo returns to the detailed survivor. The three starters provide an initial look and an animation reference. You can change them, edit your draft and choose **Done** or discard with **Cancel**.
+
+- **Body** shows the standing height of the fitted mesh without shoes. The height slider is a proportion within the rig’s range. The centimetre reading also reflects the other proportions. Expand **Starting looks** to choose an example. **Randomise** draws from the selected profile. **Vary** stays close to the current features and **Relative** keeps some of the family traits.
+- **Basic** groups common adjustments. **Advanced** shows more anatomy. **Expert → Separate** exposes independent sides. Search finds controls across the regions. Enter a signed percentage directly, or a whole number of years for age. Press Enter or leave the field to apply. Escape abandons a typed change. An invalid entry restores the previous value.
+- In **Sculpt**, drag a point on the model. Switch between the portrait and full body for different handles. Rotate on empty canvas, zoom for details and pan to move the view. The visible handles track the fitted and animated skeleton.
+- **Compare** switches to the appearance you started editing. Each reset arrow restores one feature. **Reset area** also restores hidden details in that region. During a search the command changes to **Reset matches**. **Reset all** restores the opening look. A continuous drag uses one history entry.
+- **Preview** includes motion, a neutral fitting pose, facial expression, silent mouth shapes, infection and five lighting environments. Lighting intensity remains adjustable within each environment. The base layer covers the character and lets you inspect proportions without outer clothing.
+- Expand **Favourite looks** to save a portrait on this device. **Survivor code** exports and imports the full starter and identity. The public room descriptor strips local tailoring. Keep a copy of your code before clearing browser storage.
+
+### Optional local fitting
+
+This build supports adult characters aged 18–90. The 17 optional anatomical controls are hidden by default. Open **Expert → Body**, expand the extension section and choose the matching **Adult tailoring.bin**. Loading validates its size and digest, adds the displacement bank in memory and switches to opaque fitting layers. No private bank is in the game HTML. A code cannot turn it on. Unload through the same section. An imported private value can remain in a local code while hidden. Share a code only if you intend to share the edits in it. The game never delivers this file to another player.
+
+Read the [implementation ledger](Human-engine.md), [body compiler](Human-core.md), [network rules](Human-network.md), [outfit pipeline](Human-outfit.md) and [crowd strategy](Human-crowd.md) for the H1 path. The notes below describe the retained classic renderer.
+
+## Classic editor and review
 
 Open **New game → Customise survivor**. Switch between Hiker, Mechanic and Fisherman with the selector above the preview. Each starter is a healthy character made by the same generator as the people you meet. **Reset look** restores that starter’s appearance. The studio edits a draft. Choose **Done** to use it in New game, or **Cancel** to return to the previous survivor. Escape closes the current tool first. The studio asks before discarding changes.
 
@@ -28,7 +45,7 @@ Choose **Survivor code** to copy a look. Paste a code into the same panel and ch
 
 The wardrobe generator builds every survivor, including the Hiker, Mechanic and Fisherman starters. The game keeps the original rigs and animation clips, along with its terrain, injury, collision and movement systems. No Python, Blender, third-party character generator, downloaded morph library, new runtime package or external generation service is involved.
 
-## Architecture and rationale
+## Classic architecture and rationale
 
 The starting game was [32188c7](https://github.com/BarneyChambers/Elsewhere-3D/commit/32188c7a5ced139b21cb0151da371663a9d2c325) with Elsewhere at 053e7ba. The two upstream pairs through 78fd3e7 with 95b1f1e and then 4d01fd1 with 1c689f8 were merged during validation. The latter changes the generator revision for metro and river queries. Existing world compatibility checks remain in effect. Its release metadata identifies the exact atlas, generator, build and input hashes. Character changes require no modifications to the atlas. The cross-repository contract remains the pinned Elsewhere math module, generator identity, world coordinates and existing sector classifications. The game still owns the mapping from sites to occupation probabilities, climate, regional cuts and packed attire. No geography stream is advanced by customisation.
 
@@ -50,7 +67,7 @@ Study was restricted to algorithms and data flow. No code or data from the follo
 - [SMPL](https://virtualhumans.mpi-inf.mpg.de/papers/SMPL15/SMPL15.pdf) motivates separating identity, joint locations and pose correction. Learned model weights and shape-dependent joint regression were outside this implementation. Changing limb lengths would require recalibrating grip, foot placement, vehicle seating and retargeting. [GPU Gems 3 on animated crowds](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-2-animated-crowd-rendering) supports retaining the existing instanced animation-texture approach.
 - [MakeHuman asset terms](https://static.makehumancommunity.org/about/license.html) distinguish software and data. Even compatible meshes would require topology correspondence, retargeting and new fits. The existing [source inventory](Art.md) and [checksums](source-models.sha256) are used instead. [Character provenance](Character-provenance.json) records source references, author or publisher where known, pinned hashes, direct dependency versions and licence conditions. Original artist identities for Grab3D were not independently established. No claim is made of a legal audit of every transitive package or unrelated asset.
 
-## Verification and remaining work
+## Classic verification and remaining work
 
 Run pnpm install --frozen-lockfile with the pinned submodule initialised. Run pnpm atlas:check, pnpm codemap:check, pnpm lint, pnpm test, pnpm build and pnpm verify:release. Run node tools/check-characters.mjs 1000 for healthy and infected construction on seven rigs at three levels, first with the inherited procedural profile and then with explicit traits. The tool counts 4,000 measured builds plus warm-up. It checks finite attributes, index bounds, joint references, weight sums, bounds and facial LOD. The pre-existing packer validates imported character assets and prepares the pose bank. The new tool extends validation of the procedural output. It does not generate an offline morph archive.
 
@@ -58,7 +75,7 @@ Inspect the editor, try all three skeletons, turn a running character, change th
 
 The result is a stylised procedural alternative. It does not provide a new scanned body, hundreds of anatomical controls, general dense targets, a universal UV layout, arbitrary height or limb changes, a new IK or combat stack, full expressive facial rigging, or an incremental offline LOD compiler. In particular, watch neck and shoulder joins, headgear clearance, hair shapes, wide stares and small facial details. The original textured outfits have more surface detail. A cosmetic outfit does not itself grant gear or use every gameplay wear channel. Large crowds still use approximations outside the wardrobe budget. Further work should profile mesh construction under promotion bursts, test multiple clients through reconnects, review extreme angles and poses, and benchmark representative live maps before setting a release performance target.
 
-## Portrait rendering update
+## Classic portrait rendering
 
 The close healthy skin uses a subdivided contour cage with local eyelid, nasal, cheek and lip relief. Texture coordinates follow measured landmarks on two original generated faces, with vertex offsets for the editable features. The corresponding pixels deform with the rig. Soft masks fade into the base colour at the jaw and temples. Close infected heads use the same subdivided surface with an open jaw and a separate texture row. Medium infected heads use that row on the sparse cage. Distant heads retain simple silhouettes. The shader varies iris cloudiness, mottling and cheek discolouration with stage and seed. Turning blood off selects a neutral bruise colour. The texture itself includes dry sores and visible teeth in both modes. The preview follows a head-local point in close-up and renders at 1.5–2 device pixels per CSS pixel.
 

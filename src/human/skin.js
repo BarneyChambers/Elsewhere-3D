@@ -77,12 +77,21 @@ const detail=`
   float micro=1.-smoothstep(.00066,.0024,footprint);
   float broad=1.-smoothstep(.0012,.005,footprint);
   vec4 pits=texture2D(hmGrain,plane*7.63);
-  vec4 dots=texture2D(hmGrain,plane*2.83+patchiness*.068);
+  vec4 dots=texture2D(hmGrain,plane*2.83);
   float pore=(pits.x-.5)+.42*(dots.y-.5);
-  float freckles=smoothstep(.792-hmDetail.x*.17,.97-hmDetail.x*.128,
-                             dots.r*.85+dots.b*.15);
-  float exposureMask=clamp(.14+.77*cheek+.63*nose+.26*forehead,0.,1.);
-  skin*=1.-freckles*hmDetail.x*exposureMask*.63*broad;
+  // One jittered centre per cell avoids pulling freckles into streaks
+  // when a large colour patch crosses them. Fade edges by the pixel size.
+  vec2 cell=vec2(hp.x*(1.+78.*hp.x*hp.x),hp.y-.12*hp.z)*258.+hmAge.w*41.;
+  vec3 seed=fract(floor(cell.xyx)*vec3(.1031,.103,.0973));
+  seed+=dot(seed,seed.yzx+33.33);
+  vec3 scatter=fract((seed.xxy+seed.yzz)*seed.zyx);
+  vec2 spotOffset=fract(cell)-.5-.5*(scatter.xy-.5);
+  float radius=.062+.15*detailNoise.b;
+  float aa=clamp(112.*footprint,.024,.152);
+  float freckles=1.-smoothstep(radius-aa,radius+aa,length(spotOffset));
+  freckles*=smoothstep(.96-.54*hmDetail.x,.995-.43*hmDetail.x,scatter.z);
+  float exposureMask=clamp(.072+.81*cheek+.64*nose+.23*forehead,0.,1.);
+  skin*=1.-freckles*hmDetail.x*exposureMask*(.36+.27*dots.x)*micro;
   float mole=hmSpot(hp,vec3(-.041,.68,.13),vec3(.0021,.0023,.021));
   skin*=1.-hmDetail.y*.78*mole;
   float whiskers=chin*(1.-lip)*hmDetail.z;
@@ -90,27 +99,32 @@ const detail=`
   skin*=1.-max(whiskers,bodyHair*.67)*(.27+.67*(pits.g-.33)*micro);
   // Interrupted arcs on the forehead, radiating folds beside the eyes,
   // the lower eyelid and the groove running down from the nose.
-  float browArc=hp.y+1.95*hp.x*hp.x+.0011*sin(222.*hp.x+.8*stain);
-  float creases=hmFold(browArc-.757,.00165)*.67+hmFold(browArc-.766,.0013)+
-                hmFold(browArc-.774,.00152)*.88+hmFold(browArc-.781,.00138)*.33;
-  creases*=forehead*(.56+.68*detailNoise.y);
+  float browArc=hp.y+1.85*hp.x*hp.x;
+  float wave=.00071*sin(157.*hp.x+4.3*hmAge.w)+.00073*(detailNoise.r-.5);
+  float creases=hmFold(browArc-.758+wave,.00134)*.56+
+                hmFold(browArc-.7657-wave*.78+.036*hp.x,.00106)+
+                hmFold(browArc-.773+wave*.74-.022*hp.x,.00116)*.77+
+                hmFold(browArc-.782-wave,.00098)*.32;
+  creases*=forehead*(.13+.98*detailNoise.y);
   vec2 edge=hpAbs.xy-vec2(.045,.728);
   float fan=hmFold(edge.y+.145*edge.x,.0011)+hmFold(edge.y-.28*edge.x,.00086)+
             hmFold(edge.y+.53*edge.x,.00114);
   fan*=hmSpot(hpAbs,vec3(.056,.727,.119),vec3(.0135,.013,.047));
   float under=hmFold(eyeY+.0119-14.*eyeX*eyeX,.00145)*socket;
   float mouthFold=hpAbs.x-.016+.51*(hp.y-.686)+28.*max(.668-hp.y,0.)*max(.668-hp.y,0.);
-  float smile=hmFold(mouthFold,.0023)*hmSpot(hpAbs,vec3(.024,.674,.15),vec3(.02,.028,.041));
-  float folds=(.82*creases+.78*fan+.74*under+.92*smile)*hmAge.y*broad;
+  float smile=hmFold(mouthFold+.0012*(detailNoise.y-.5),.0022)*
+              hmSpot(hpAbs,vec3(.024,.674,.15),vec3(.02,.028,.041));
+  float folds=(.77*creases+.68*fan+.55*under+.68*smile)*hmAge.y*broad;
   float stretch=hmSpot(hpAbs,vec3(.118,.135,.075),vec3(.075,.11,.095))*
     pow(.5+.5*sin(hp.x*525.+hp.y*100.+stain*7.),11.)*hmMarks.w;
-  skin*=1.+.17*stretch*micro-.294*folds;
+  skin*=1.+.17*stretch*micro-.265*folds;
   float ageSpots=smoothstep(.55,.92,hmComplexion.y)*smoothstep(.72,.94,detailNoise.w);
   skin*=1.-.24*ageSpots;
-  float textureStrength=(.67+.45*cheek+.68*nose)*hmAge.x;
+  float textureStrength=(.75+.51*cheek+.69*nose)*hmAge.x;
   hmPore=pore*textureStrength*micro;
-  skin*=1.+hmPore*.117;
-  hmRelief=.000074*hmPore-.000236*folds+.00014*cut+.000063*stretch;
+  float ridge=lip*micro*(.5+(.5*sin(3710.*hp.x+7.*dots.b+82.*hp.y)));
+  skin*=1.+hmPore*.133-.043*ridge;
+  hmRelief=.000085*hmPore-.000184*folds+.00014*cut+.000063*stretch-.000037*ridge;
 `
 
 const layers=`
@@ -125,8 +139,17 @@ const layers=`
   float socket=hmSpot(hpAbs,vec3(.032,.727,.137),vec3(.027,.019,.036));
   float lowerLid=hmFold(eyeY+.0078-11.*eyeX*eyeX,.0059)*socket;
   float lid=hmFold(eyeY-.005+12.*eyeX*eyeX,.0031)*socket;
-  float lip=hmSpot(hpAbs,vec3(.003,.665,.155),vec3(.026,.011,.019));
-  float warm=cheek*.18+nose*.085+lip*.36;
+  // Follow the taper at both corners and the double peak of the upper
+  // border in the unposed mesh. Expression poses carry the tint with it.
+  float lipY=hp.y-.6603-1.47*hp.x*hp.x;
+  float taper=saturate(1.-hp.x*hp.x*1645.);
+  float bow=.00828*taper+.00216*hmFold(hpAbs.x-.0055,.0058);
+  float mouth=smoothstep(.132,.151,hp.z)*(1.-smoothstep(.0202,.025,hpAbs.x));
+  float lip=mouth*(1.-smoothstep(bow-.0016,bow+.0014,lipY))*
+            smoothstep(-.0075*taper-.0015,.0015-.0075*taper,lipY);
+  float vermilion=smoothstep(-.001,.002,lipY);
+  float ear=hmSpot(hpAbs,vec3(.076,.704,.059),vec3(.02,.043,.032));
+  float warm=cheek*.23+nose*.083+ear*.26;
   float tone=hmComplexion.x,age=hmComplexion.y;
   float stain=.5,patchiness=.5;
   vec4 detailNoise=vec4(.5);
@@ -145,12 +168,17 @@ const layers=`
   vec3 skin=diffuseColor.rgb;
   skin*=1.+vec3(.33,-.23,-.095)*warm;
   skin*=1.+vec3(.21,.14,.086)*(patchiness-.5)*(.42+age);
-  skin*=1.-.094*socket-.15*lid;
+  skin*=1.-.118*socket-.182*lid;
   skin*=1.-vec3(.086,.147,.085)*lowerLid*(.56+age);
+  float nostril=hmSpot(hpAbs,vec3(.009,.684,.155),vec3(.008,.0045,.011));
+  float hollow=hmSpot(hpAbs,vec3(.012,.648,.147),vec3(.028,.0066,.024));
+  skin*=1.-.24*nostril-.083*hollow;
   skin*=mix(vec3(1.),vec3(.82,.66,.54),hmDamage.w*smoothstep(-.2,.6,hp.y));
   // A little capillary colour survives on lips and cheekbones, including
   // very dark complexions. The tint still responds to directional light.
-  skin=mix(skin,skin*vec3(1.14,.74,.79)+vec3(.045,.012,.014)*tone,lip*.7);
+  vec3 blush=mix(vec3(1.1,.71,.82),vec3(.89,.54,.68),vermilion);
+  skin=mix(skin,skin*blush+vec3(.029,.009,.012)*tone,lip*.84);
+  skin*=1.-.41*hmFold(lipY,.00134)*mouth;
   float blemish=hmSpot(hp,vec3(-.043,.698,.121),vec3(.034,.024,.052));
   skin*=1.-hmMarks.x*(.39*blemish*smoothstep(.21,.69,patchiness)+
     .17*smoothstep(.68,.84,patchiness));
@@ -175,7 +203,7 @@ const layers=`
   float grime=smoothstep(.38,.77,patchiness+.06*hmWeather.y)*hmWeather.y;
   skin=mix(skin,skin*.4+vec3(.029,.019,.012),grime*.91);
   float wound=hmSpot(hp,vec3(.034,.7,.108),vec3(.045,.071,.065));
-  float splatter=smoothstep(.58,.84,patchiness+.105*hmWeather.z+.265*wound+.13*detailNoise.b);
+  float splatter=smoothstep(.675,.879,patchiness+.079*hmWeather.z+.24*wound+.122*detailNoise.b);
   skin=mix(skin,vec3(.092,.006,.004)*(.55+stain),splatter*hmWeather.z*.95);
   diffuseColor.rgb=skin*(1.-.09*hmWeather.x);
 `
@@ -216,7 +244,7 @@ export function skinMaterial(map,close=true){
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         float tZone=saturate(.86*nose+.73*forehead+.45*cheek);
         float moisture=max(hmComplexion.w,hmComplexion.z*(.36+.64*tZone));
-        roughnessFactor=clamp(roughnessFactor-.265*moisture-.062*tZone-.084*lip
+        roughnessFactor=clamp(roughnessFactor-.265*moisture-.062*tZone-lip*(.125-.056*vermilion)
           -.044*tone+.034*age+.16*hmPore,.27,.87);`)
       .replace('#include <normal_fragment_maps>',relief)
       .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
