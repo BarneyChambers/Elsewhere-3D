@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chooseRoutine } from '../src/world-depth/life/contract.js'
+import { schemaChooseRoutine } from '../src/world-depth/life/owner/schema.js'
 import fixture from '../src/world-depth/life/examples.json' with { type: 'json' }
 
 const copy = value => JSON.parse(JSON.stringify(value))
@@ -165,5 +166,32 @@ test('dependent, unavailable refuge and exhausted detail budget cannot publish a
     refuse(full, input, { ...context, tier }, {
       ok: false, events: [], reason: 'tier_full', receipt: { field: 'context.tier' }
     })
+  }
+})
+
+test('routine schema requires each journey field before spending a detail slot', () => {
+  for (const seed of ['0', '00']) {
+    const { state, input, context } = exchange(seed)
+    const before = copy({ state, input, context })
+    const valid = schemaChooseRoutine(state, input, context)
+    assert.equal(valid.ok, true)
+    assert.deepEqual(valid, chooseRoutine(state, input, context))
+    for (const field of ['resident', 'home', 'shift', 'purpose', 'destination', 'route', 'fallback']) {
+      const partial = copy(input)
+      delete partial[field]
+      const request = copy(context)
+      request.command.payload = copy(partial)
+      const expected = copy({ partial, request })
+      for (let retry = 0; retry < 2; retry++) {
+        const refused = schemaChooseRoutine(state, partial, request)
+        assert.equal(refused.next, state)
+        assert.deepEqual(refused, {
+          ok: false, next: state, events: [], reason: 'missing_field', receipt: { field: 'input.' + field }
+        })
+        assert.deepEqual({ partial, request }, expected)
+      }
+    }
+    assert.deepEqual({ state, input, context }, before)
+    assert.deepEqual(schemaChooseRoutine(state, input, context), valid)
   }
 })
