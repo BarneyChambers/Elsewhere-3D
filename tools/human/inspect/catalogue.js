@@ -4,12 +4,22 @@ import {
 } from '../../../Elsewhere/characters/appearance.js'
 import {emotions,visemes} from '../../../src/human/face.js'
 import {fromStarter,visibleControls} from '../../../src/human/editor-model.js'
+import {garments,presets} from '../../../src/wardrobe/catalogue.js'
+import {dress} from '../../../src/wardrobe/wardrobe.js'
 import {starterDNA} from '../../../src/wardrobe/identity.js'
 
 export const starters=['hiker','female-mechanic','fisherman']
 export const defaultWeights=Object.fromEntries(profileNames.map(name=>[name,name==='Civilian'?10:1]))
 export const lights=['Studio','Overcast','Sunset','Moonlight','Side light','Backlight']
+export const kits=new Map(presets.filter(p=>p.items.every(id=>garments[id].slot!=='costume'))
+  .map(p=>[p.id+' · '+p.name,p.id]))
+export function previewKit(person,kit){
+  if(!kit||kit==='Own outfit')return
+  if(!kits.has(kit))throw Error('Unknown equipment preset')
+  return dress(kits.get(kit),person.seed,person.state.infection)
+}
 export const initialView={
+  kit:'Own outfit',
   framing:'Face',light:'Studio',angle:-12,zoom:1,clip:'Neutral',phase:.34,mood:'Rest',viseme:'None',
   intensity:1,gazeX:0,gazeY:0,lod:0,shade:'Surface',joint:'head',skeleton:false,grip:false,blink:0,curl:.12
 }
@@ -44,7 +54,7 @@ export const newPerson=(seed,profile,options={})=>preset(generateAppearance(seed
 export const facePages=8
 export const facesPerPage=30
 export const sheetLabels={
-  faces:'Population',structure:'Face structure',builds:'Body profiles',extremes:'Slider limits',clothing:'Wardrobe',moods:'Expressions',
+  faces:'Population',structure:'Face structure',builds:'Body profiles',extremes:'Slider limits',clothing:'Wardrobe',equipment:'Issued equipment',moods:'Expressions',
   speech:'Speech shapes',motion:'Animation',infection:'Deterioration',skin:'Skin tones',hair:'Haircuts',
   details:'Detail levels',lights:'Lighting',family:'Relatives',materials:'Surface layers'
 }
@@ -156,6 +166,17 @@ export function sheetPlan(id,{person,page=0,weights=defaultWeights,options={}}){
         else add(p,'LOD '+lod,framing==='Face'?'Magnified face':framing,{...body,framing,lod})
       }
       plan.height=370
+      break
+    case 'equipment':
+      plan.height=396
+      for(const [i,id] of [16,33,62,44,4,24,18,76,51,79,9,109].entries()){
+        const entry=presets[id-1],kit=id+' · '+entry.name
+        const state=i===1?{infection:2,dirt:.26}:i===2?{wetness:.86,dirt:.2}:i===3?{wear:.66}:{}
+        const q=modified(population(2048+i),{state})
+        const angle=[-26,18,154,-38][i%4]
+        const note=['Safety gear','Infected','Wet pack','Field wear'][i]||entry.items.length+' pieces'
+        add(q,entry.name,note,{...body,kit,angle,clip:i%2?'walk':'Idle_Loop',phase:.26})
+      }
       break
     case 'lights':
       for(const light of lights)add(p,light,'',{light,angle:-16})

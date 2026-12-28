@@ -13,7 +13,7 @@ import {frameCamera,meshStats} from '../tools/human/inspect/stage.js'
 import {summary,tileAt} from '../tools/human/inspect/sheets.js'
 import {thumbnailPlan} from '../tools/human/inspect/tiles.js'
 import {
-  sheetLabels,sheetPlan,facePages,facesPerPage,starter,preset,batchCodes,controls,setControl
+  kits,previewKit,sheetLabels,sheetPlan,facePages,facesPerPage,starter,preset,batchCodes,controls,setControl
 } from '../tools/human/inspect/catalogue.js'
 
 const person=starter('female-mechanic')
@@ -103,6 +103,27 @@ test('the eight population sheets cover distinct people and reproduce every publ
   assert.throws(()=>sheetPlan('faces',{person,page:facePages}))
   assert.throws(()=>sheetPlan('toString',{person}))
   assert.throws(()=>sheetPlan('faces',{person,weights:{Civilian:0}}))
+})
+
+test('issued equipment previews match the visible items and stage while leaving H1 intact',()=>{
+  const rows=batchCodes(sheetPlan('equipment',{person}))
+  assert.equal(rows.length,12)
+  assert.equal(kits.size,136)
+  assert.equal(new Set(rows.map(r=>r.view.kit)).size,12)
+  const base=encodeAppearance(person)
+  for(const {view,human} of rows){
+    const p=decodeAppearance(human)
+    const w=previewKit(p,view.kit)
+    assert.equal(w.seed,p.seed)
+    assert.equal(kits.get(view.kit),w.preset)
+    assert.equal(w.stage,p.state.infection)
+    assert.ok(w.items.length>0)
+    assert.deepEqual(w,previewKit(p,view.kit))
+    assert.equal(encodeAppearance(p),human)
+  }
+  assert.equal(encodeAppearance(person),base)
+  assert.equal(previewKit(person,'Own outfit'),undefined)
+  assert.throws(()=>previewKit(person,'Unknown coat'))
 })
 
 test('variant sheets preserve the source, pose choice and hit targets',()=>{

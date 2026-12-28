@@ -4,6 +4,7 @@ import {
 } from 'three'
 import {HumanAvatar,selectHumanLOD} from '../../../src/human/avatar.js'
 import {inspectCoverage} from '../../../src/human/outfit-coverage.js'
+import {previewKit} from './catalogue.js'
 import {motionPlayer} from './motion.js'
 
 // Ambient sky, key, rim and key direction in model space. Lights stay in
@@ -86,12 +87,13 @@ function weightMaterial(bone){
   }
   return material
 }
-const batchColours={body:0xf1bd95,cloth:0x2885ab,hair:0xdeb145,eyes:0x84d3b8,mouth:0x9f5585}
+const batchColours={body:0xf1bd95,cloth:0x2885ab,hair:0xdeb145,eyes:0x84d3b8,mouth:0x9f5585,'worn gear':0xaa7fea}
+const surfaces=avatar=>[avatar.body,...avatar.outfit.group.children,...(avatar.gear?.group.children??[])]
 const batchName=mesh=>mesh.name.replace('HM08 ','')
 export function meshStats(avatar){
   const buffers=new Set()
   const batches=[]
-  for(const mesh of [avatar.body,...avatar.outfit.group.children]){
+  for(const mesh of surfaces(avatar)){
     const {index,attributes,drawRange}=mesh.geometry
     for(const attribute of [index,...Object.values(attributes)])buffers.add(attribute.array)
     batches.push({name:batchName(mesh),vertices:attributes.position.count,
@@ -111,7 +113,7 @@ export function createStage(canvas,lib,motion){
   const source=motionPlayer(motion),bone={value:0}
   const colours=new Map(Object.entries(batchColours).map(([k,color])=>[k,new MeshBasicMaterial({color,side:DoubleSide})]))
   const weights=weightMaterial(bone),normal=new MeshNormalMaterial({side:DoubleSide})
-  let avatar,helper,stats,angle,fitMs=0
+  let avatar,helper,stats,angle,kit,fitMs=0
   function release(){
     if(helper){
       helper.removeFromParent()
@@ -137,10 +139,11 @@ export function createStage(canvas,lib,motion){
     const level=selectHumanLOD({pixels:height*view.zoom,hero:true})
     const lod=view.lod==='Auto'?Math.min(level,3):view.lod
     if(avatar?.lod!==lod)changeLOD(lod)
-    const changed=avatar.person!==person
+    const changed=avatar.person!==person||view.kit!==kit
     if(changed){
       const t=performance.now()
-      avatar.fit(person)
+      avatar.fit(person,{wardrobe:previewKit(person,view.kit)})
+      kit=view.kit
       fitMs=performance.now()-t
       stats=meshStats(avatar)
     }
@@ -160,7 +163,7 @@ export function createStage(canvas,lib,motion){
     bone.value=lib.rig.joints.findIndex(j=>j.name===view.joint)
     const restore=[]
     if(view.shade!=='Surface'){
-      for(const mesh of [avatar.body,...avatar.outfit.group.children]){
+      for(const mesh of surfaces(avatar)){
         restore.push([mesh,mesh.material])
         mesh.material=view.shade==='Weights'?weights:view.shade==='Normals'?normal:colours.get(batchName(mesh))
       }

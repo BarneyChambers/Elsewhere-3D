@@ -162,9 +162,10 @@ function quantiles(values){
   return {min:at(0),median:at(.5),p95:at(.95),max:at(1)}
 }
 
-export function auditShapes({samples=0,seed=1,lod=0,inspect='',adult=false,intersections=false}={}){
+export function auditShapes({samples=0,seed=1,lod=0,inspect='',adult=false,varyPrivate=false,intersections=false}={}){
   if(!Number.isInteger(samples)||samples<0||!Number.isInteger(seed)||seed<0||seed>0xffffffff)
     throw Error('Supply a non-negative sample count and uint32 seed')
+  if(varyPrivate&&!adult)throw Error('Use --adult with --vary-private to load the optional bank')
   const main=read('core'),extra=adult?read('core-adult'):null
   const start=performance.now()
   const core=decodeCore(gunzipSync(main),extra?gunzipSync(extra):null)
@@ -173,12 +174,25 @@ export function auditShapes({samples=0,seed=1,lod=0,inspect='',adult=false,inter
   const triangles=core.lods[lod].map(i=>core.vertex[i])
   const reference=new Float32Array(triangles.length)
   analyse(morph.positions,triangles,reference,true)
-  const recipe=generateAppearance(seed)
+  const optional=varyPrivate?core.modifiers.filter(m=>m.adult):[]
+  // Only this offline geometry check exercises optional values. The shared
+  // population generator never samples or transmits them.
+  function sample(id){
+    const person=generateAppearance(id)
+    let counter=Math.imul(id^(id>>>16),0x9e3779b9)>>>0
+    for(const m of optional){
+      counter=(Math.imul(counter,1664525)+1013904223)>>>0
+      const t=counter/4294967296
+      person.morphs[m.id]=m.min+(m.max-m.min)*t
+    }
+    return person
+  }
+  const recipe=sample(seed)
   const selected=inspect&&core.modifiers.find(m=>m.id===inspect)
   if(inspect&&!selected)throw Error('Unknown or disabled modifier '+inspect)
   const report={node:process.version,cpu:cpus()[0]?.model.trim(),revision:core.revision,seed,lod,samples,
     gzipBytes:main.length+(extra?.length??0),inflateAndDecodeMs:rounded(elapsed),
-    triangles:triangles.length/3,activeControls:core.modifiers.length}
+    triangles:triangles.length/3,activeControls:core.modifiers.length,variedOptional:optional.length}
   if(selected){
     const neutral=morph.set(recipe.morphs).slice()
     report.inspect={...selected}
@@ -202,7 +216,7 @@ export function auditShapes({samples=0,seed=1,lod=0,inspect='',adult=false,inter
   const contactAudit={clear:0,pairs:0,worst:null}
   let invalid=0,worst=null
   for(let i=0;i<samples;i++){
-    const id=(seed+i)>>>0,person=generateAppearance(id)
+    const id=(seed+i)>>>0,person=sample(id)
     const start=performance.now()
     const p=morph.set(person.morphs)
     times.push(performance.now()-start)
@@ -248,7 +262,8 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
   const args={}
   for(const flag of process.argv.slice(2)){
     const [name,value]=flag.slice(2).split('=')
-    if(['adult','intersections'].includes(name))args[name]=true
+    if(name==='vary-private')args.varyPrivate=true
+    else if(['adult','intersections'].includes(name))args[name]=true
     else if(['samples','seed','lod'].includes(name))args[name]=Number(value)
     else if(name==='inspect')args.inspect=value
     else throw Error('Unknown flag '+flag)

@@ -47,3 +47,19 @@ node tools/human/thumbnails.mjs --check
 The first command builds the inspector, runs one guarded, offline browser and writes `assets/human/thumbnails.webp`. The second checks dimensions, WebP format, the 160 KiB limit and visible content per tile without a browser. To reuse an open review browser after building the inspector, call `renderThumbnails(browser)` and `reviewInspector(browser, folder)` sequentially. The caller owns that browser's cleanup.
 
 The sheet has 63 public choices on an 8 × 8 grid. Each tile is rendered at twice its final width and downsampled to 128 pixels. Profiles use `generateAppearance(profileSeed(name), name)`. Style groups keep pose and framing fixed within each comparison. The three removal options for shirts, legwear and shoes use a crossed, clothed silhouette. [The index](../src/human/thumbnails.js) exports the row-major mapping. Rebuild when adding a style, changing generation, altering a profile seed or replacing the asset banks.
+
+## Reproduce an individual or a region
+
+Use `node tools/human/population.mjs --seed 237 --start 60 --count 30` for the third population page. The first tile is address zero. Every JSON line includes the address, personal seed, occupation, version, asset revision and public H1 code. Paste the code under **H1 preset**. Add `--full` for the normalized fields that a receiving player reconstructs. The command streams to standard output and honours backpressure. It can resume at any address through 4,294,967,295.
+
+Pass `--region district.json` to change the population mix. The file is a UTF-8 JSON object of at most 16 KiB. For example, the following profile samples mostly civilians in colder weather.
+
+```json
+{"weights":{"Civilian":12,"Medic":2,"Builder":3},"climate":"cold","minAge":22,"maxAge":76,"diversity":0.85}
+```
+
+Use whole, nonnegative occupation weights. Omitted occupations have zero weight when a custom mix is given. The default is the inspector's ten civilian shares plus one for each other profile. Climates are mild, hot, arid and cold. Diversity ranges from zero to two. An optional palette takes one to 64 integer RGB colours. The atlas validates every profile and field. It generates each address independently. Changes to local clothes or infection do not reroll the underlying person.
+
+In **Equipment**, choose an issued preset to apply the game's garment, trim and accessory recipes to any inspected identity. Return to **Own outfit** to remove the override. The equipment sheet includes 12 examples, with fatigue, a wet pack, infection and a rear view. The setting travels with the exported tile view. H1 still describes the person's own style. Full mascot shells have a separate silhouette and stay outside the 136 fitted choices. Weight, normal, batch and memory inspections include worn gear.
+
+Use `node tools/human/core-diagnostics.mjs --adult --vary-private --samples=2048 --intersections` to check the optional geometry offline. Both flags are needed to vary the optional controls. The ordinary population generator and public inspector never sample them.
