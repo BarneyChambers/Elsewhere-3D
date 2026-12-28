@@ -10,6 +10,9 @@ import {decodeRig} from '../src/human/rig.js'
 import {AdaptiveSkeleton} from '../src/human/pose.js'
 import {decodeOutfit,fitOutfit} from '../src/human/outfit.js'
 import {fitGear,gearCover,gearItems} from '../src/human/gear.js'
+import {ClothSurface} from '../src/human/gear-surface.js'
+import {humanStyle,wornHuman} from '../src/human/wardrobe.js'
+import {skull} from '../src/human/gear-fit.js'
 import {motionReference} from '../tools/human/benchmark.mjs'
 import {auditOutfits} from '../tools/human/outfit-audit.mjs'
 import {stateDefaults,styleDefaults} from '../Elsewhere/characters/appearance.js'
@@ -23,6 +26,146 @@ const outfitFor=(positions,options={})=>fitOutfit(pack,{...rig,positions},
   {style:{...styleDefaults,beard:'full',hat:'cap'},state:stateDefaults},null,options)
 const gear=(...ids)=>ids.reduce((s,id)=>equip(s,id),blank)
 const poseFor=shape=>new AdaptiveSkeleton(rig,skeleton).fit(createMorph(core).set(shape))
+
+function wearing(shape,check){
+  const pose=poseFor(shape)
+  let outfit,layer
+  const wear=(state,lod=0)=>{
+    const style=humanStyle(styleDefaults,state)
+    outfit=fitOutfit(pack,{...rig,positions:pose.positions},{style,state:stateDefaults},outfit,{lod,...gearCover(state)})
+    layer=fitGear(pose,state,layer,{core,rig,outfit,lod})
+    assert.ok(layer.group.children.length<=1)
+    return {outfit,geometry:layer.group.children[0]?.geometry}
+  }
+  try{check(pose,wear)}finally{outfit?.dispose();layer?.dispose();pose.dispose()}
+}
+
+test('numeric sleeves, base layers and the uppermost inset remain stable after a dye edit',()=>{
+  const initial=Object.freeze({...styleDefaults,outer:'coat',feet:'boots'})
+  const skin=top=>humanStyle(initial,gear(top))
+  assert.equal(skin('tank').top,'vest')
+  assert.equal(skin('thermal').top,'longshirt')
+  assert.equal(skin('thermal').outer,'none')
+  assert.equal(skin('rolledShirt').top,'shirt')
+  assert.equal(skin('blouse').top,'longshirt')
+  assert.equal(skin('refereeShirt').top,'shirt')
+  assert.equal(skin('skates').feet,'boots')
+  const fitted=gear('thermal','rolledShirt','hoodie','fieldJacket','cargos','trainers')
+  const style=humanStyle(initial,fitted)
+  assert.deepEqual(style,humanStyle(initial,{...fitted,items:[...fitted.items].reverse()}))
+  assert.equal(style.topColor,fitted.items[2].color)
+  assert.equal(style.outerColor,fitted.items[3].color)
+  assert.equal(style.outer,'jacket')
+  const worn=wornHuman({equip:{base:'found_thermal',body:'jacket'}},fitted)
+  assert.deepEqual(worn.items.map(g=>g.id),['thermal','fieldJacket'])
+  assert.equal(humanStyle(initial,worn).topColor,fitted.items[0].color)
+  assert.equal(humanStyle(initial,worn).feet,'boots')
+  assert.equal(humanStyle(initial,wornHuman({},fitted)),initial)
+})
+
+test('a safety vest retains the shirt and projects both reflective bands onto the fitted fabric',()=>{
+  wearing({gender:.2,weight:.65},(pose,wear)=>{
+    const state=gear('tee','highVis','cargos')
+    for(let lod=0;lod<4;lod++){
+      const {outfit,geometry}=wear(state,lod)
+      assert.equal(outfit.style.topColor,state.items[0].color)
+      assert.equal(outfit.style.outer,'none')
+      const {color,position,skinWeight}=geometry.attributes
+      const surface=new ClothSurface(pose,outfit)
+      const bands=new Set()
+      let close=0
+      for(let i=0;i<position.count;i++){
+        let sum=0
+        for(let k=0;k<4;k++)sum+=skinWeight.getComponent(i,k)
+        assert.ok(Math.abs(sum-1)<1e-6)
+        if(color.getZ(i)<.44)continue
+        const x=position.getX(i)*1000,y=position.getY(i)*1000
+        const hit=surface.hit(x,y)
+        if(hit&&Math.abs(hit.depth-position.getZ(i)*1000)<21){
+          close++
+          bands.add(y>1000*(pose.at.pelvis.bind.y*.7+pose.at.neck_01.bind.y*.3))
+        }
+      }
+      assert.ok(close>6)
+      assert.equal(bands.size,2)
+    }
+    const field=gear('fieldJacket','cargos')
+    assert.ok(wear(field).geometry.index.count>300)
+    assert.equal(wear(field,2).geometry,undefined)
+    assert.equal(wear(gear('tee','jeans')).geometry,undefined)
+  })
+})
+
+test('the rigid pack bears on each carrier with a small gap, independent of the equip order',()=>{
+  for(const weight of [.08,.97])wearing({weight,gender:weight},(pose,wear)=>{
+    const base=pose.at.pelvis.bind.y,span=pose.at.neck_01.bind.y-base
+    for(const id of ['vest','plateCarrier','heavyPlate']){
+      const n=wear(gear(id)).geometry.attributes.position.count
+      const {geometry}=wear(gear('daypack',id))
+      const {position:p,skinWeight:w}=geometry.attributes
+      let front=-Infinity,rear=Infinity
+      for(let i=0;i<p.count;i++){
+        const y=(p.getY(i)-base)/span
+        if(y<.24||y>.84||Math.abs(p.getX(i))>span*.255)continue
+        if(i<n)rear=Math.min(rear,p.getZ(i))
+        else if(Math.abs(w.getY(i)-.1)<1e-5)front=Math.max(front,p.getZ(i))
+      }
+      assert.ok(rear-front>.001&&rear-front<.009,id)
+      assert.deepEqual(wear(gear(id,'daypack')).geometry.attributes.position.array,p.array)
+    }
+  })
+})
+
+test('the ridged camera back contacts a shirt and rides above an armoured chest',()=>{
+  wearing({muscle:.76},(pose,wear)=>{
+    const {outfit,geometry}=wear(gear('tee','bodyCam'))
+    const p=geometry.attributes.position
+    const centroid=(points,start)=>[0,1,2].map(axis=>{
+      let value=0
+      for(let k=start;k<start+4;k++)value+=points.getComponent(k,axis)*250
+      return value
+    })
+    const [x,y,z]=centroid(p,0)
+    const hit=new ClothSurface(pose,outfit).hit(x,y)
+    assert.ok(z-hit.depth>0&&z-hit.depth<5)
+    const q=wear(gear('tee','bodyCam','plateCarrier')).geometry.attributes.position
+    assert.ok(centroid(q,q.count-p.count)[2]>z+15)
+  })
+})
+
+test('all shield components share the left forearm, with the grip close to the limb',()=>{
+  wearing({height:.91,muscle:.55},(pose,wear)=>{
+    const arm=pose.at.lowerarm_l,axis=pose.at.hand_l.bind.clone().sub(arm.bind).normalize()
+    const q=arm.bind.clone()
+    for(const id of ['riotShield','roundShield','heaterShield']){
+      const {position:p,skinIndex,skinWeight}=wear(gear(id)).geometry.attributes
+      let gap=Infinity
+      for(let i=0;i<p.count;i++){
+        assert.equal(skinIndex.getX(i),pose.nodes.indexOf(arm))
+        assert.equal(skinWeight.getX(i),1)
+        q.fromBufferAttribute(p,i).sub(arm.bind)
+        gap=Math.min(gap,q.addScaledVector(axis,-q.dot(axis)).length())
+      }
+      assert.ok(gap<.035)
+    }
+  })
+})
+
+test('the surgical mask clears the nose while optical frames stay close to the bridge',()=>{
+  wearing({gender:.2,height:.36},(pose,wear)=>{
+    const {cy,cz,depth}=skull(pose.positions)
+    for(const id of ['surgicalMask','spectacles']){
+      const {position:p}=wear(gear(id)).geometry.attributes
+      let reach=-Infinity
+      for(let i=0;i<p.count;i++){
+        if(Math.abs(p.getX(i))>.015||Math.abs(p.getY(i)*1000-cy)>52)continue
+        reach=Math.max(reach,(p.getZ(i)*1000-cz)/depth)
+      }
+      const gap=reach-111.5
+      assert.ok(id==='spectacles'?gap>-13&&gap<4:gap>4&&gap<22)
+    }
+  })
+})
 
 test('every non-fabric accessory in the wearable catalogue reaches an equipment pattern',()=>{
   const separate=new Set(['undershirt','shirt','midlayer','jacket','coat','underwear','trousers',

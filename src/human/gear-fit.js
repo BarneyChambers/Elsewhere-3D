@@ -1,10 +1,14 @@
 import {Vector3,Quaternion} from 'three'
 import {Tailor} from '../wardrobe/tailor.js'
 import {garments} from '../wardrobe/catalogue.js'
+import {ClothSurface} from './gear-surface.js'
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
 const mix=(a,b,t)=>a+(b-a)*t
 const mm=v=>v.clone().multiplyScalar(1000)
+const pendants=new Set(['tie','cravat','cross','silverChain','pearls','lanyard'])
+const spectacles=new Set(['spectacles','readers','shades','aviators','safetyGlasses'])
+const respirators=new Set(['surgicalMask','halfMask','gasMask','scbaMask','balaclava'])
 
 // The authored patterns use a shared millimetre frame relative to the eye
 // line. A custom face can move the bridge, ear plane and crown independently.
@@ -84,6 +88,7 @@ export class GearPattern extends Tailor{
     super(pose.reference,0,Math.min(2,lod),seed,blood,{width:1,physique:{neck:1}})
     this.shift=-1000*pose.minY
     this.sections=shell(pose,rig,outfit)
+    this.surface=new ClothSurface(pose,outfit)
     this.skull=skull(pose.positions)
     this.limbs=limbs(pose)
     this.toPalette=new Uint16Array(pose.reference.bones.length)
@@ -96,7 +101,28 @@ export class GearPattern extends Tailor{
     this.scale=this.sections.span/510
   }
 
+  // The source tailor expects a regular panel grid. These garments have
+  // arbitrary triangles and UV seams, so find the loaded surface directly.
+  add(j,c,x,y,z,shade=1){
+    const i=super.add(j,c,x,y,z,shade)
+    if(j!=='Spine02'||this.far||y<1040||y>1422)return i
+    const id=this.g.id,slot=garments[id].slot
+    const scarf=id==='scarf'&&y<1396&&z>105
+    const neck=pendants.has(id)&&z>80
+    const sling=slot==='shoulderBag'&&Math.abs(z)>83
+    const strap=slot==='backpack'&&this.hero&&!this.armour&&z>55&&z<151&&Math.abs(x)>75
+    if(!neck&&!sling&&!strap&&!scarf)return i
+    const point=this.points[i],sign=Math.sign(z)
+    const hit=this.surface.hit(point.x,point.y-this.shift,sign)
+    if(!hit)return i
+    const relief=scarf?z-149:neck?clamp(z-132,-4,25):0
+    point.z=hit.depth+sign*((sling?11:strap?13:7)+relief)
+    this.surface.stitches.push([i,hit])
+    return i
+  }
+
   skin(j,x,y,z){
+    if(this.device)return this.bone('Spine')
     if(j==='Spine02'||j==='Spine'||j==='Hips'&&y>950){
       // The HM08 upper spine covers most of the rib cage. Match its shorter
       // lumbar segments or straps trail behind when the wearer crouches.
@@ -108,29 +134,62 @@ export class GearPattern extends Tailor{
     return super.skin(j,x,y,z)
   }
 
+  mountPlate(start){
+    const {base,span}=this.sections
+    this.plate={vertices:this.points.length,count:this.triangles.length}
+    let rear=Infinity
+    for(let i=start/4;i<this.points.length;i++){
+      const p=this.points[i],height=(p.y-this.shift-base)/span
+      if(height>.24&&height<.84&&Math.abs(p.x)<130*this.scale)rear=Math.min(rear,p.z)
+    }
+    if(Number.isFinite(rear))this.plateRear=rear
+  }
+
   mountPack(start){
     // Luggage patterns flag the rigid frame with a shared lumbar blend.
     // Move those flagged vertices together onto the upper back. Keep both
     // shoulder and belt straps on their own continuous surface weights.
+    const {base,span,around}=this.sections
+    const rear=this.plateRear??Math.min(...around.slice(5,11).map(s=>s.z-s.radius+8))
+    const frame=[]
+    let front=-Infinity
     for(let j=start;j<this.rig.length;j+=4){
       if(this.rig[j]===this.joints.Spine02&&this.rig[j+1]===this.joints.Spine01&&this.rig[j+2]===.78){
         this.rig[j]=this.joints.Spine
         this.rig[j+2]=.1
+        const p=this.points[j/4],height=(p.y-this.shift-base)/span
+        frame.push(p)
+        if(height>.24&&height<.84&&Math.abs(p.x)<130*this.scale)front=Math.max(front,p.z)
       }
+    }
+    if(Number.isFinite(front)){
+      const dz=clamp(rear-front-4,-128,65)
+      for(const p of frame)p.z+=dz
     }
   }
 
   fit(j,x,y,z){
     const p=new Vector3()
+    if(this.device)return this.device(p,x,y,z)
     if(j==='Head'){
       const {cx,cy,cz,width,upper,lower,depth}=this.skull
-      const slot=garments[this.g.id].slot,offset=y-1640
-      const frame=slot==='eyewear'
-      // Move optical frames to the eye line and preserve space for the nose.
-      const clearance=frame?9:slot==='faceCovering'||slot==='respirator'?5:0
-      return p.set(cx+x*width,cy+this.shift+offset*(offset>0?upper:lower),cz+depth*z+clearance)
+      const id=this.g.id,offset=y-1640
+      // Position rims just in front of the brows and close the temples
+      // onto the ears. Respirators turn under the shorter HM08 chin.
+      if(spectacles.has(id)){
+        const bridge=clamp(1-Math.abs(x)/80,0,1)
+        x*=1-.19*bridge
+        z-=(5+9*bridge)*clamp(z/88,0,1)
+      }else if(respirators.has(id)&&z>0){
+        const lowerLip=clamp((-offset-20)/45,0,1)
+        const chin=clamp((-offset-75)/42,0,1)
+        z-=(3+9*lowerLip+26*chin)*clamp(z/96,0,1)
+      }
+      return p.set(cx+x*width,cy+this.shift+offset*(offset>0?upper:lower),cz+depth*z)
     }
-    const seg=this.limbs[j]
+    // Some authored cuffs name the upper limb even below the elbow.
+    // Switch axes at the joint and keep a rigid shield on one forearm.
+    const seg=this.limbs[y<1110&&j.endsWith('Arm')&&!j.endsWith('ForeArm')?j.replace('Arm','ForeArm'):j]
     if(seg){
       p.set(x,y,z).sub(seg.origin)
       const axial=p.dot(seg.forward)
@@ -147,7 +206,8 @@ export class GearPattern extends Tailor{
     // Rigid accessories outside the shell keep their thickness. Inner
     // webs and strap paths stretch with each sampled torso section.
     const front=clamp(z,-123,123),across=clamp(x,-172,172)
-    return p.set(across*sx+(x-across)*this.scale,base+t*span+this.shift,
+    const shoulder=clamp((y-1320)/130,0,1)*clamp((Math.abs(x)-35)/75,0,1)
+    return p.set(across*sx+(x-across)*this.scale,base+(t-.054*shoulder)*span+this.shift,
       mid+front*sz+(z-front)*this.scale)
   }
 }

@@ -9,9 +9,17 @@ The existing wardrobe remains the authority for recovered equipment, paired slot
 3. Apply the union of the outfit and equipment masks to the body surface. The glove uses the wearer's own hand topology with a small offset, defined cuff and original finger weights. The mask stops just inside that cuff so the underlying arm meets it.
 4. Release the equipment layer with `dispose()` when replacing an actor. Its material and geometry belong to that character.
 
-[The fitter](../src/human/gear-fit.js) measures the neutral head, eye line, torso and limb segments after morphing. Torso clearance includes the selected shirt or coat. Shoulder straps follow the spine while rear pack cases move on a shared upper-back mount. The patterns for leg protection, watches and shields are mapped onto each side's own bind frame. The carried gear merges into one indexed draw. Inventory effects remain in the gameplay layer.
+[The fitter](../src/human/gear-fit.js) measures the neutral head, eye line, torso and limb segments after morphing. It turns the lower edge of a respirator under the fitted chin and moves spectacle temples towards the ears. All parts of a carried shield stay on the left forearm, including the grip and visor. Gloves follow the individual fingers. The carried gear and garment details merge into one indexed draw. Inventory effects remain in the gameplay layer.
 
-This bridge covers accessories and gloves. Shirt, trousers, shoes and other foundation garments use the fitted outfit library. A whole-body novelty costume still needs the original costume route. Equipment uses its authored colours, material fade, cracks and wear. It does not simulate cloth or pack inertia.
+## Clothing and load order
+
+[The wardrobe adapter](../src/human/wardrobe.js) keeps the chosen character style until a recovered or explicitly saved garment occupies that area. It resolves the slots before drawing so a dye edit or a different equip order preserves the layering. Tank tops use the sleeveless cut. The thermal base has long sleeves. A rolled shirt uses a short sleeve. The jacket's inset panel shows the exposed shirt or midlayer with its own pattern and dye. A closed coat covers that inset.
+
+[Garment details](../src/human/gear-trim.js) add open waistcoats and safety vests over the actual chosen shirt, reflective bands, field pockets, cargo flaps and selected zippers. Small flaps and fasteners drop out beyond the two closest detail levels. The fitted safety vest remains at all four levels. [Cloth contacts](../src/human/gear-surface.js) sample the shirt, outer layer or trouser triangles and blend their joint weights at each stitch. The temporary search index is discarded after fitting.
+
+The fitter builds the chest plate before the pack regardless of equip order. At close range the native backpack patterns supply shaped pockets, binding, straps and buckles. Their rigid cases share an upper-back mount. The frame targets 4 mm of space behind the measured chest plate or the back of the garment. A radio, body camera, torch or medal sits in a single local frame sampled from the outer surface. The lens and casing move as one piece.
+
+The catalogue contains 369 cuts, including 217 separately fitted equipment patterns. Several fabric IDs share the same fitted mesh, including specialised footwear and one-piece suits. Four whole-body mascot shells keep the original costume route. Equipment uses the authored colours, material fade, cracks and wear. The fit uses skin weights and static contact points. It does not simulate pack inertia or collisions between every pair of moving accessories.
 
 ## Borrowed helmets and chest lamps
 

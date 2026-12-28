@@ -15,45 +15,54 @@ export function wornHuman(g,fitted){
   return {...fitted,items:fitted.items.filter(item=>ids.has(item.id))}
 }
 
+// Slot priority is independent of equip order. In particular, changing the
+// dye of a shirt can move it to the end of a saved wardrobe.
+export function clothingLayers(wardrobe){
+  const slots=Object.create(null)
+  for(const g of wardrobe?.items??[])slots[garments[g.id]?.slot]=g
+  const base=slots.suit??slots.dress??slots.shirt??slots.undershirt
+  const middle=slots.midlayer,outer=slots.coat??slots.jacket
+  const vest=!outer&&middle&&middle.sleeve===0?middle:null
+  const bottom=slots.suit??slots.dress??slots.trousers??slots.shorts??slots.skirt
+  return {slots,base,middle,outer,vest,bottom}
+}
+
+function topCut(g){
+  const sleeve=g.sleeve??garments[g.id].sleeve??1
+  return sleeve===0?'vest':sleeve<.75?'shirt':'longshirt'
+}
+
 export function humanStyle(initial,wardrobe){
   if(!wardrobe)return initial
   const style={...initial}
-  let level=0
-  for(const {id,color,sleeve,pattern} of wardrobe.items){
-    const slot=garments[id]?.slot
-    const draw=(place,cut)=>{
-      style[place]=cut
-      style[place+'Color']=color
-      style[place+'Pattern']=pattern
-      if(place==='top'||place==='outer')style.pattern=pattern
-    }
-    switch(slot){
-      case 'shirt':
-        if(!level)style.outer='none'
-        draw('top',id==='stringer'||sleeve==='none'?'vest':sleeve==='long'||/Shirt|flannel|tunic/.test(id)?'longshirt':'shirt')
-        break
-      case 'undershirt':
-        style.underwearColor=color
-        break
-      case 'midlayer':
-        if(!level)draw('outer','jacket')
-        break
-      case 'jacket': case 'coat':
-        level=1
-        draw('outer',slot)
-        break
-      case 'trousers': case 'shorts': case 'skirt':
-        draw('bottom',slot==='trousers'?'pants':slot)
-        break
-      case 'footwear':
-        draw('feet',/Boots|wellies|sabatons/.test(id)?'boots':'shoes')
-        break
-      case 'suit': case 'dress':
-        style.outer='none'
-        draw('top','longshirt')
-        draw('bottom',slot==='dress'?'skirt':'pants')
-        break
-    }
+  const {slots,base,middle,outer,vest,bottom}=clothingLayers(wardrobe)
+  function draw(g,place,cut){
+    style[place]=cut
+    style[place+'Color']=g.color
+    style[place+'Pattern']=g.pattern
   }
+  if(slots.underwear||slots.undershirt)style.underwearColor=(slots.underwear??slots.undershirt).color
+  if(base||middle)style.outer='none'
+  if(base)draw(base,'top',topCut(base))
+  // The open jacket has one inset panel. It shows the visible middle
+  // garment where present. A closed coat has no exposed shirt panel.
+  if(outer){
+    if(middle)draw(middle,'top',topCut(middle))
+    draw(outer,'outer',garments[outer.id].slot)
+  }else if(middle&&!vest){
+    if(middle.id==='jumper')draw(middle,'top','longshirt')
+    else draw(middle,'outer',middle.id==='poncho'?'coat':'jacket')
+  }
+  if(base||middle||outer){
+    style.topPattern??='plain'
+    style.pattern=style.outer==='none'?style.topPattern:style.outerPattern
+  }
+  if(bottom){
+    const item=garments[bottom.id]
+    const skirt=item.slot==='skirt'||item.slot==='dress'
+    draw(bottom,'bottom',skirt?'skirt':item.slot==='shorts'||item.shortLegs?'shorts':'pants')
+  }
+  const feet=slots.footwear
+  if(feet)draw(feet,'feet',/Boots|wellies|sabatons|skates/.test(feet.id)?'boots':'shoes')
   return style
 }

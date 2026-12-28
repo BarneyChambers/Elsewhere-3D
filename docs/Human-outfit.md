@@ -48,7 +48,7 @@ Run `pnpm test tests/human-material.test.mjs tests/human-avatar.test.mjs` for la
 
 ## Cost and limits
 
-The 44 fitted pieces and seven WebP sheets use 3,113,732 compressed bytes and 4,259,138 unpacked bytes. For the default shirt, trousers, shoes, cropped hair, brows and eyes, the following counts exclude the body, optional equipment and shared textures. The closest level includes lashes, teeth and tongue.
+The 44 fitted pieces and seven WebP sheets use 3,110,090 compressed bytes and 4,255,688 unpacked bytes. For the default shirt, trousers, shoes, cropped hair, brows and eyes, the following counts exclude the body, optional equipment and shared textures. The closest level includes lashes, teeth and tongue.
 
 | Level | Draws | Triangles | Vertices | Index and attribute bytes |
 | --- | ---: | ---: | ---: | ---: |

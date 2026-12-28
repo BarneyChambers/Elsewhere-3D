@@ -1,12 +1,15 @@
 import {BufferAttribute,BufferGeometry,Color,DoubleSide,Group,Matrix4,MeshStandardMaterial,SkinnedMesh,Vector3} from 'three'
 import {garments} from '../wardrobe/catalogue.js'
-import {accessories,accessoriesIds,gloves} from '../wardrobe/equipment.js'
+import {accessories,accessoriesIds,gloves,plates} from '../wardrobe/equipment.js'
 import {headgear} from '../wardrobe/headgear.js'
 import {luggage} from '../wardrobe/luggage.js'
 import {costumeProps} from '../wardrobe/costume-props.js'
 import {onSide} from '../wardrobe/patterns.js'
 import {surfaceNormals} from './core-surface.js'
 import {GearPattern} from './gear-fit.js'
+import {chestMount} from './gear-surface.js'
+import {garmentTrim,trimClothes} from './gear-trim.js'
+import {clothingLayers} from './wardrobe.js'
 import {sourceCount,bodyCount} from './outfit-pack.js'
 
 const patterns={...headgear,...luggage,...costumeProps,...Object.fromEntries(accessoriesIds.map(id=>[id,accessories]))}
@@ -77,18 +80,33 @@ function sleeve(b,items,pose,rig,core,hidden,skin){
   }
 }
 
-function build(pose,wardrobe,items,options,hidden){
+function build(pose,wardrobe,items,options,hidden,layers,trim){
   const {rig,core}=options
   const b=new GearPattern(pose,wardrobe.seed,options)
+  const {slots,base,middle,outer}=layers
+  b.sleeveTop=(outer??middle??base)?.id
+  b.armour=plates[slots.chestArmour?.id]
+  b.softVest=b.close&&slots.chestArmour?.id==='vest'
+  b.hasPack=!!slots.backpack
+  b.toolRig=slots.specialist?.id==='toolRig'
   const hands=[],skin=[]
-  for(const g of items){
+  // Build the plate first so the pack can seat on its actual back panel.
+  const order=slots.chestArmour?[slots.chestArmour,...items.filter(g=>g!==slots.chestArmour)]:items
+  for(const g of order){
     if(slot(g)==='gloves'){hands.push(g);continue}
+    // The detailed harness reads the armour dimensions even when the
+    // saved pack precedes the vest. Other garments have their own fit.
+    b.hero=b.close&&slot(g)==='backpack'
+    b.device=chestMount(b,g.id)
     b.start(g)
     const start=b.rig.length
     patterns[g.id](b,g)
+    if(slot(g)==='chestArmour')b.mountPlate(start)
     if(slot(g)==='backpack')b.mountPack(start)
   }
+  b.device=null
   if(hands.length)sleeve(b,hands,pose,rig,core,hidden,skin)
+  if(trim)trimClothes(b,trim)
   if(!b.triangles.length)return null
   const n=b.points.length,geometry=new BufferGeometry()
   const positions=new Float32Array(n*3),colors=new Uint8Array(n*3)
@@ -110,6 +128,7 @@ function build(pose,wardrobe,items,options,hidden){
     colors[k+1]=Math.min(255,Math.round(255*c.g))
     colors[k+2]=Math.min(255,Math.round(255*c.b))
   }
+  b.surface.bind(indices,weights)
   for(let k=0;k<skin.length;k+=2){
     const dst=4*skin[k],src=skin[k+1]*4
     for(let j=0;j<4;j++){
@@ -140,7 +159,9 @@ function emptyGear(){
 export function fitGear(pose,wardrobe,previous,options={}){
   const layer=previous??emptyGear(),items=gearItems(wardrobe,options.helmet)
   layer.hidden.fill(0)
-  const geometry=items.length?build(pose,wardrobe,items,options,layer.hidden):null
+  const layers=clothingLayers(wardrobe)
+  const trim=garmentTrim(layers,options.lod)
+  const geometry=items.length||trim?build(pose,wardrobe,items,options,layer.hidden,layers,trim):null
   if(!geometry){layer.dispose();return layer}
   let mesh=layer.group.children[0]
   if(mesh){
