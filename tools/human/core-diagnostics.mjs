@@ -7,6 +7,7 @@ import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {generateAppearance} from '../../Elsewhere/characters/population.js'
 import {createMorph,createSurface,decodeCore} from '../../src/human/core.js'
+import {surfaceNormals,surfacePositions} from '../../src/human/core-surface.js'
 
 const read=name=>readFileSync(new URL('../../assets/human/'+name+'.bin',import.meta.url))
 const rounded=x=>Math.round(x*10000)/10000
@@ -100,6 +101,60 @@ function analyse(p,triangles,reference,initial=false){
   }
   return {small,rotated,collapsed}
 }
+// A millimetre grid projected through the unposed face. The foremost
+// triangle at each sample supplies depth and a barycentric shading normal.
+// This catches both collapsed silhouettes and spurious shading creases.
+const width=168,height=210
+function facialSamples(core,lod){
+  const p=surfacePositions(core,core.base),n=surfaceNormals(core,core.base,undefined,lod)
+  const out=new Float32Array(width*height*4),tri=core.lods[lod]
+  for(let k=0;k<tri.length;k+=3){
+    const a=tri[k]*3,b=tri[k+1]*3,c=tri[k+2]*3
+    if(p[a+1]<.56||p[a+2]<.035)continue
+    const ax=(p[a]+.084)*1000,ay=(p[a+1]-.596)*1000
+    const bx=(p[b]+.084)*1000,by=(p[b+1]-.596)*1000
+    const cx=(p[c]+.084)*1000,cy=(p[c+1]-.596)*1000
+    const dx=bx-ax,dy=by-ay,ex=cx-ax,ey=cy-ay,det=dx*ey-ex*dy
+    if(det<=1e-7)continue
+    const x0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),x1=Math.min(width-1,Math.ceil(Math.max(ax,bx,cx)))
+    const y0=Math.max(0,Math.floor(Math.min(ay,by,cy))),y1=Math.min(height-1,Math.ceil(Math.max(ay,by,cy)))
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+      const u=((x-ax)*ey-(y-ay)*ex)/det,v=((y-ay)*dx-(x-ax)*dy)/det,w=1-u-v
+      if(u<0||v<0||w<0)continue
+      const i=4*(y*width+x),z=p[a+2]*w+p[b+2]*u+p[c+2]*v
+      if(z<=out[i])continue
+      out[i]=z
+      for(let h=0;h<3;h++)out[i+1+h]=n[a+h]*w+n[b+h]*u+n[c+h]*v
+    }
+  }
+  return out
+}
+export function facialAccuracy(core,lod){
+  const source=facialSamples(core,0),sample=facialSamples(core,lod)
+  let points=0,error=0,angle=0,over6mm=0,lip=0,nose=0
+  for(let i=0;i<source.length;i+=4){
+    const x=Math.abs((i/4)%width-84),y=596+Math.floor(i/(4*width))
+    if(source[i]<.102||x>64||y<622||y>781)continue
+    points++
+    const delta=Math.abs(sample[i]-source[i])*1000
+    error+=Math.min(10,delta)
+    if(delta>6){
+      over6mm++
+      if(y>=646&&y<=677&&x<36)lip++
+      if(y>=678&&y<=719&&x<26)nose++
+    }
+    let dot=0,a=0,b=0
+    for(let j=1;j<=3;j++){
+      const s=sample[i+j],r=source[i+j]
+      dot+=s*r
+      a+=s*s
+      b+=r*r
+    }
+    angle+=Math.acos(Math.max(-1,Math.min(1,dot/(Math.sqrt(a*b)||1))))*180/Math.PI
+  }
+  return {points,meanNormalDegrees:rounded(angle/points),meanCappedDepthMm:rounded(error/points),over6mm,lip,nose}
+}
+
 function quantiles(values){
   if(!values.length)return null
   values.sort((a,b)=>a-b)
@@ -140,6 +195,7 @@ export function auditShapes({samples=0,seed=1,lod=0,inspect='',adult=false,inter
   const current=morph.set(recipe.morphs)
   report.bounds=box(current,0,13380).map(rounded)
   report.shape=analyse(current,triangles,reference)
+  report.restFace=facialAccuracy(core,lod)
   if(intersections)report.crossings=crossings(current,triangles)
   if(!samples)return report
   const times=[],height=[],turns=[],slivers=[],details=[],blinks=[],faceBytes=[]

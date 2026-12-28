@@ -39,13 +39,25 @@ The compiler measures facing vertex pairs, local edge lengths and minimum separa
 
 Use `node tools/human/core-diagnostics.mjs --seed=33 --intersections --inspect=nose-scale-horiz-decr-incr` to inspect one actor or add `--samples=2048` for a CPU audit. Choose a level with `--lod=1` or a separately loaded anatomy control with `--adult`. The intersection scan checks non-adjacent triangles for non-coplanar interior crossings. It excludes edge-only contact and does not prove a mesh free of all defects.
 
-On Node 24.24.0, Ryzen 9 5950X, main pack, LOD 0, seeds 1–2048, an audit found no collapsed triangles or nonfinite bounds. 2,041 bodies had no detected crossings. Seven had 81 triangle pairs in total, with 32 around the lips of seed 1105. For seeds 1–128 the correction reduced 5,039 crossing pairs to zero. The audit covers unposed civilian bodies. It does not measure GPU or clothing time.
+On Node 24.24.0, Ryzen 9 5950X, main pack, LOD 0, seeds 1–2048, the initial audit found no collapsed triangles or nonfinite bounds. Seven bodies had 81 crossing pairs in total. A scan restricted to 3,124 lower-face triangles isolated all 81 at oblique lip seams, inside the cheek and under the nose. Wider cheek support, additional lip contacts and short chords under the nostrils resolved those cases. The revised regional scan found zero crossings across the same 2,048 seeds. Complete body scans on the seven flagged seeds also passed at LOD 0 and 1. The initial timing sample below covers unposed civilian bodies and excludes GPU and clothing time.
 
 | Local CPU operation | Median | 95th percentile |
 | --- | ---: | ---: |
 | Apply a new generated body | 3.98 ms | 4.79 ms |
 | Edit nose width and update the surface | 0.22 ms | 0.28 ms |
 | Update a blink with normals | 0.048 ms | 0.062 ms |
+
+## Facial detail by distance
+
+The compiler gives extra weight to facial curvature, preserves individual eyelid and lip rings at near and medium distances, and keeps shoulder and neckline points on the distant mesh. All levels use the original adjacency graph for their shading normals. The diagnostics report compares 18,616 frontal samples at 1 mm spacing against the unposed LOD 0 mesh. Absolute depth errors are capped at 10 mm for the mean, and large errors are counted independently.
+
+| Level | Body triangles | Mean normal error | Mean capped depth error | Samples over 6 mm |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 10,800 | 0.65° | 0.19 mm | 6 |
+| 2 | 4,350 | 2.44° | 0.76 mm | 107 |
+| 3 | 1,750 | 4.30° | 1.24 mm | 257 |
+
+The earlier reductions averaged 5.5°, 11.4° and 20.0° respectively. No nasal sample exceeded 6 mm in the revised meshes. Four lip samples did at the farthest level. All four rest meshes passed the whole-body crossing test. In a separate check of 20 generated bodies, the lower-detail proxies still had occasional intersections in narrow folds. The highest counts were six pairs per medium or distant body. Precise editing and close inspection use the original high-detail surface.
 
 ## Storage and extension
 

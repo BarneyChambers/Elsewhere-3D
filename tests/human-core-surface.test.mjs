@@ -5,7 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {generateAppearance} from '../Elsewhere/characters/population.js'
 import {createMorph,decodeCore} from '../src/human/core.js'
 import {createSurface,surfaceNormals,surfacePositions} from '../src/human/core-surface.js'
-import {crossings} from '../tools/human/core-diagnostics.mjs'
+import {crossings,facialAccuracy} from '../tools/human/core-diagnostics.mjs'
 
 const core=decodeCore(gunzipSync(readFileSync('assets/human/core.bin')))
 
@@ -42,6 +42,44 @@ test('surface LODs preserve the source body, UV seams and smooth normals',()=>{
     }
   }
   assert.throws(()=>createSurface(core,99))
+})
+
+test('near and medium levels retain eyelid and lip rings and share the original shading',()=>{
+  const {base,vertex,lods}=core
+  const morph=createMorph(core)
+  const points=morph.set(generateAppearance(2230721493).morphs)
+  const source=surfaceNormals(core,points)
+  const minima=[0,1600,900,300]
+  for(let lod=1;lod<lods.length;lod++){
+    const kept=new Set(lods[lod])
+    let face=0
+    for(let i=0;i<vertex.length;i++){
+      const k=3*vertex[i],x=Math.abs(base[k]),y=base[k+1],z=base[k+2]
+      if(kept.has(i)&&z>.093&&y>.61&&y<.784)face++
+      if(lod<3&&y>.658&&y<.665&&z>.138&&x<.030)assert.ok(kept.has(i))
+      if(lod<3&&y>.723&&y<.738&&x>.016&&x<.047&&z>.134)assert.ok(kept.has(i))
+      if(lod===1&&y>.68&&y<.701&&z>.147&&x<.021)assert.ok(kept.has(i))
+    }
+    assert.ok(face>=minima[lod])
+    const quality=facialAccuracy(core,lod)
+    assert.ok(quality.meanNormalDegrees<[0,1,3,5][lod])
+    assert.ok(quality.meanCappedDepthMm<[0,.25,.9,1.5][lod])
+    assert.equal(quality.nose,0)
+    if(lod<3)assert.equal(quality.lip,0)
+    assert.deepEqual(surfaceNormals(core,points,undefined,lod),source)
+    assert.equal(crossings(base,lods[lod].map(i=>vertex[i])).count,0)
+  }
+})
+
+test('the lip seam, inner cheeks and nostril fold stay separate on prior contact outliers',()=>{
+  const morph=createMorph(core)
+  for(const lod of [0,1]){
+    const triangles=core.lods[lod].map(i=>core.vertex[i])
+    for(const seed of [211,213,226,410,706,1105,1557]){
+      const points=morph.set(generateAppearance(seed).morphs)
+      assert.equal(crossings(points,triangles).count,0,'LOD '+lod+' seed '+seed)
+    }
+  }
 })
 
 test('sparse uploads reproduce full positions and normals including cleared expressions',()=>{

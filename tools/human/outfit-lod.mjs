@@ -1,6 +1,14 @@
 import {MeshoptSimplifier} from 'meshoptimizer'
 import {writeFit} from '../../src/human/outfit-fit.js'
 
+// A single large triangle spanning two moving joints cuts through a
+// bent knee. Spend the distance budget on hems and flexing panels first.
+const panelTargets={
+  shirt:[.42,.212,.095],longshirt:[.41,.21,.11],vest:[.48,.245,.14],
+  pants:[.54,.32,.178],shorts:[.42,.23,.129],skirt:[.72,.46,.31],
+  briefs:[.42,.2,.12],jacket:[.43,.185,.105]
+}
+
 export async function levelBuilder(coords){
   await MeshoptSimplifier.ready
   const base=Float32Array.from(coords.flat(),v=>v*.1)
@@ -17,7 +25,7 @@ export async function levelBuilder(coords){
     // outer locks still cover the complete hairstyle at a distance.
     const length=source.obj.solidIndices??index.length
     let current=Uint32Array.from(index.subarray(0,length))
-    const ratios=hair?[.44,.13,.042]:eye?[.39,.153,.074]:[.37,.128,.052]
+    const ratios=panelTargets[info.id]??(hair?[.44,.13,.042]:eye?[.39,.153,.074]:[.37,.128,.052])
     const levels=[]
     for(const ratio of ratios){
       const count=Math.max(brow?12:24,Math.floor(length*ratio/3))

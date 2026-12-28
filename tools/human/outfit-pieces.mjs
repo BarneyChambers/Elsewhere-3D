@@ -101,7 +101,7 @@ export const garments=[
   {id:'shoes',source:'shoes02',slot:'feet'},
   {id:'boots',source:'shoes03',slot:'feet'},
   {id:'fedora',source:'fedora01',slot:'hat'},
-  {id:'cap',source:'fedora01',slot:'hat',kind:'jersey'},
+  {id:'cap',source:'HM08',slot:'hat',kind:'jersey'},
   {id:'undershirt',source:'female_sportsuit01',slot:'top',select:v=>v<871||v>1756,
     hidden:above(3.4),kind:'jersey'},
   {id:'briefs',source:'female_casualsuit02',slot:'bottom',select:v=>v<422||v>=667&&v<1565,
@@ -145,16 +145,6 @@ export function tailor(item,base){
       const clearance=.041+.087*Math.max(0,Math.min(1,(.45-y)*.67))
       row[6]+=x*clearance
       row[8]+=(z-.14)*clearance
-    }
-  }
-  if(item.id==='cap'){
-    const points=fitted(base,item.shape)
-    for(let i=0;i<points.length;i++){
-      const [x,y,z]=points[i],row=item.shape.rows[i]
-      const back=Math.max(0,Math.min(1,(1.52-z)*1.5)),rim=Math.max(0,Math.min(1,(8.1-y)*3))
-      row[6]-=back*rim*x*.19
-      row[7]-=Math.max(y-8,0)*.13
-      row[8]+=rim*(.23*(1-back)-.13*back*(z-.5))
     }
   }
   return item

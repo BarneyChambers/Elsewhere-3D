@@ -1069,6 +1069,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Tools** [inspector entry](tools/human/inspect/app.js) · [camera and overlays](tools/human/inspect/stage.js) · [review fixtures](tools/human/inspect/catalogue.js) · [inspection controls](tools/human/inspect/panels.js) · [animation sampling](tools/human/inspect/motion.js) · [contact sheets](tools/human/inspect/sheets.js) · [thumbnail plan](tools/human/inspect/tiles.js)
 - **Tests** [inspector and render plans](tests/human-inspect.test.mjs)
 - **Docs** [human inspector](docs/Human-inspector.md)
+- **Tools** [panelled cap and peak](tools/human/outfit-cap.mjs)
 - **Docs** [Survivor studio](docs/Survivor-studio.md) · [character provenance](docs/Character-provenance.json)
 - **Source** [studio draft](src/wardrobe/studio-draft.js) · [studio layout](src/wardrobe/studio-view.js) · [studio styles](src/wardrobe/studio.css)
 - **Tests** [survivor studio](tests/survivor-studio.test.mjs)

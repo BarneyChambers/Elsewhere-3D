@@ -253,7 +253,7 @@ export function colorPiece(attribute,start,item,style,motif){
   const print=motif?pattern(slot):0,lining=motif&&twoTone?pattern('top'):0
   for(let i=0;i<item.vertices;i++){
     const c=twoTone&&zone[i]?patch:primary
-    const tint=slot==='top'&&zone[i]?zone[i]/255:1
+    const tint=(slot==='top'||id==='cap')&&zone[i]?zone[i]/255:1
     attribute.setXYZ(start+i,c.r*tint,c.g*tint,c.b*tint)
     if(motif)motif.setX(start+i,twoTone&&zone[i]?lining:print)
   }

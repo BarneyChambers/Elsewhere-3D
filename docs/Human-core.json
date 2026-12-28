@@ -42,7 +42,7 @@
   "renderVertices": 14517,
   "contacts": {
     "toes": 8034,
-    "mouth": 4191,
+    "mouth": 5670,
     "thighs": 121
   },
   "lods": [
@@ -53,25 +53,25 @@
     },
     {
       "triangles": 10800,
-      "vertices": 5947,
-      "error": 0.0009131733677349985
+      "vertices": 5913,
+      "error": 0.001379888504743576
     },
     {
-      "triangles": 3600,
-      "vertices": 2090,
-      "error": 0.002290174597874284
+      "triangles": 4350,
+      "vertices": 2485,
+      "error": 0.003164057619869709
     },
     {
-      "triangles": 1050,
-      "vertices": 685,
-      "error": 0.005418532527983189
+      "triangles": 1750,
+      "vertices": 1056,
+      "error": 0.006462325807660818
     }
   ],
   "packs": {
     "core": {
-      "sha256": "ad180175544025fc65ae7ba3eb54b5cac98b08d456006a448bfac9e59286d26f",
-      "bytes": 3677707,
-      "rawBytes": 15809866,
+      "sha256": "d83ca01776a2c81411596a2d0b889d97e255db6f2966763d591f293be2009869",
+      "bytes": 3699487,
+      "rawBytes": 15836314,
       "uniqueTargets": 713,
       "entries": 1874414
     },

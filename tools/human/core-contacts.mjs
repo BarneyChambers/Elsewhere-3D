@@ -18,7 +18,9 @@ export function compileContacts(mesh){
   const foot=body.filter(i=>base[3*i+1]<-.70)
   const jaw=body.filter(i=>base[3*i+1]>.62&&base[3*i+1]<.70&&base[3*i+2]>.10)
   const lip=jaw.filter(i=>base[3*i+2]>.12)
-  const cheek=jaw.filter(i=>base[3*i+2]>.105&&Math.abs(base[3*i])>.02)
+  const cheek=jaw.filter(i=>base[3*i+2]>.105&&Math.abs(base[3*i])>.009)
+  const nostril=jaw.filter(i=>base[3*i+1]>.681&&base[3*i+1]<.697&&
+    base[3*i+2]>.148&&Math.abs(base[3*i])<.022)
   const thigh=body.filter(i=>base[3*i+1]>-.30&&base[3*i+1]<.02&&Math.abs(base[3*i])<.10)
 
   const planes={}
@@ -66,11 +68,22 @@ export function compileContacts(mesh){
   opposing(feet,foot,.013,.001,-.25,.1,8)
   edges(feet,foot,.015,.33)
   const mouth=zone('mouth')
-  opposing(mouth,lip,.008,.00052,-.4,.23,7)
+  opposing(mouth,lip,.008,.00062,-.31,.16,12)
   // The oral cavity and outer cheek face in opposite directions. Preserve
   // tissue thickness here rather than separating two external surfaces.
   opposing(mouth,cheek,.022,.0017,-.5,.75,5,-1)
   edges(mouth,jaw,.008,.32)
+  // The underside of the nose can fold over its own surface. A short
+  // same-facing chord across neighbouring quads also constrains shear
+  // that would survive individual edge or opposite-normal tests.
+  for(const a of nostril)for(const b of nostril){
+    if(a<=b||adjacent.get(a).has(b))continue
+    const i=3*a,j=3*b
+    if(n[i]*n[j]+n[i+1]*n[j+1]+n[i+2]*n[j+2]<.72)continue
+    const x=base[i]-base[j],y=base[i+1]-base[j+1],z=base[i+2]-base[j+2]
+    const r=Math.sqrt(x*x+y*y+z*z)
+    if(r>.00005&&r<.0038)mouth(a,b,x/r,y/r,z/r,.25*r)
+  }
   const legs=zone('thighs')
   for(const a of thigh)if(base[3*a]>.0001)for(const b of thigh){
     const i=3*a,j=3*b

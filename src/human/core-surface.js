@@ -1,13 +1,13 @@
 // A physical point can have several UVs. Compute normals on the welded
-// topology, then copy each result to every corner of that point. The graph
-// is immutable and shared by all actors using this mesh and LOD.
+// topology, then copy each result to every corner of that point. Coarser
+// levels reference a subset of the exact same vertices. Keep source normals
+// there too, so angular cheek triangles do not introduce new shading creases
+// when a character crosses a distance threshold. One graph serves all LODs.
 const cache=new WeakMap()
 function topology(core,lod){
   if(!core.lods[lod])throw Error('Unknown human surface level')
-  let levels=cache.get(core)
-  if(!levels)cache.set(core,levels=[])
-  if(levels[lod])return levels[lod]
-  const n=core.base.length/3,vertices=core.vertex,index=core.lods[lod]
+  if(cache.has(core))return cache.get(core)
+  const n=core.base.length/3,vertices=core.vertex,index=core.lods[0]
   const first=new Uint16Array(n),next=new Uint16Array(vertices.length)
   for(let i=0;i<vertices.length;i++){
     const v=vertices[i]
@@ -23,7 +23,9 @@ function topology(core,lod){
   for(let k=0;k<triangles.length;k++)faces[write[triangles[k]]++]=k-k%3
   const ids=[]
   for(let i=0;i<n;i++)if(first[i])ids.push(i)
-  return levels[lod]={first,next,triangles,starts,faces,ids:new Uint16Array(ids)}
+  const graph={first,next,triangles,starts,faces,ids:new Uint16Array(ids)}
+  cache.set(core,graph)
+  return graph
 }
 
 export function surfacePositions(core,points,out=new Float32Array(core.vertex.length*3)){

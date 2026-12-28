@@ -49,7 +49,7 @@ export function inspectCoverage(core,rig,pose,fit,{width=256,height=368,angle=0,
       const x0=Math.max(0,Math.ceil(x+Math.min(0,u,p))),x1=Math.min(width-1,Math.floor(x+Math.max(0,u,p)))
       const y0=Math.max(0,Math.ceil(y+Math.min(0,v,q))),y1=Math.min(height-1,Math.floor(y+Math.max(0,v,q)))
       const hide=!kind&&fit.hidden[i]&&fit.hidden[k]&&fit.hidden[l]
-      const protectedSkin=!kind&&!hide&&protectedAt(core.base[a],core.base[a+1],core.base[a+2])
+      const rest=core.base
       const shade=.52+.48*Math.abs(det)/Math.hypot(det,scale*(v*r-w*q),scale*(w*p-u*r))
       const red=shade*(color?color.getX(i)**.45*255:206)
       const green=shade*(color?color.getY(i)**.45*255:159)
@@ -64,7 +64,13 @@ export function inspectCoverage(core,rig,pose,fit,{width=256,height=368,angle=0,
         const d=z+t*w+s*r
         if(d<zbuf[at])continue
         zbuf[at]=d
-        result[at]=kind|| (protectedSkin?2:1)
+        // A reduced triangle can span a knee or a neckline. Test the
+        // interpolated rest position at this sample, never just a corner.
+        const h=1-t-s
+        result[at]=kind||(protectedAt(
+          h*rest[a]+t*rest[b]+s*rest[c],
+          h*rest[a+1]+t*rest[b+1]+s*rest[c+1],
+          h*rest[a+2]+t*rest[b+2]+s*rest[c+2])?2:1)
         pixels[3*at]=red;pixels[3*at+1]=green;pixels[3*at+2]=blue
       }
     }

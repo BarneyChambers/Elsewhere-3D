@@ -8,6 +8,7 @@ import {anchorTable,parseObj,parseBinding,directive,compileItem} from './outfit-
 import {garments,hairIds,range,facialHair,tailor,hairZones,trimLashes} from './outfit-pieces.mjs'
 import {atlas,portrait,iris} from './outfit-textures.mjs'
 import {levelBuilder} from './outfit-lod.mjs'
+import {baseballCap} from './outfit-cap.mjs'
 
 const root=fileURLToPath(new URL('../..',import.meta.url))
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
@@ -96,7 +97,7 @@ export async function buildOutfit(system,basePath){
   const cloth=atlas(1536),hair=atlas(1536)
   const cell=i=>[i%4*384,Math.floor(i/4)*384,384,384]
   for(const [i,recipe] of garments.entries()){
-    const source=sourceItem(recipe.source)
+    const source=recipe.id==='cap'?baseballCap(base.coords):sourceItem(recipe.source)
     const tile=await cloth.add(recipe.kind==='jersey'?null:source.material(),cell(i),recipe.kind??'cloth')
     add(tailor({...recipe,...source,map:'cloth',tile},base.coords))
   }

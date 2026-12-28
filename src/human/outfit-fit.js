@@ -102,13 +102,31 @@ export function writeFit(target,start,item,p,style,state,cut){
       // change length more than short layers. Keep the cap silhouette clear.
       y+=head*((.019+volume*.043)*clamp(1-h*2,0,1)-length*end*clamp((h-.38)*.41,.06,.66))
       if(cut.hat)y=Math.min(y,top-head*.07)
+    }else if(slot==='top'||slot==='outer'){
+      if(style.bottom==='skirt'){
+        const flare=.107*clamp((.211-y)*8,0,1)*clamp((.31-Math.abs(x))*12,0,1)
+        x*=1+flare
+        z+=(z-.022)*flare
+      }
+      if(cut.lod>=2){
+        // A coarser chest triangle becomes an inscribed chord. Restore its
+        // small loss of clearance on the two lowest clothing levels.
+        const ease=(cut.lod===3?.006:.003)*clamp((.29-Math.abs(x))*14,0,1)*
+          clamp((.56-y)*18,0,1)*clamp((y-.15)*6,0,1)
+        z+=Math.sign(z-.022)*ease
+        x+=x*ease*4
+      }
+    }else if(item.id==='briefs'&&style.bottom==='skirt'){
+      x*=.965
+      z-=(z-.022)*.047
     }else if(slot==='hat'){
       // Headgear anchors lie on the scalp itself. Add a lining allowance
       // around the fitted temples and crown, including the cap's folded rim.
-      const room=item.id==='cap'?1.17:1.105
-      x=mid+(x-mid)*room
-      y+=.018*head
-      z=depth+(z-depth)*1.103
+      if(item.id==='fedora'){
+        x=mid+(x-mid)*1.105
+        y+=.018*head
+        z=depth+(z-depth)*1.103
+      }
     }else if(slot==='beard'){
       const k=beard-1
       y+=delta[j+1]*dy*k

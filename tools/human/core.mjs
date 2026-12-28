@@ -9,6 +9,7 @@ import {gunzipSync,gzipSync} from 'node:zlib'
 import {MeshoptSimplifier} from 'meshoptimizer'
 import {parameterTable,revision,sourceTable} from './core-parameters.mjs'
 import {compileContacts} from './core-contacts.mjs'
+import {surfaceNormals} from '../../src/human/core-surface.js'
 
 const game=fileURLToPath(new URL('../../',import.meta.url))
 const data='src/mpfb/data/',targets=data+'targets/',baseFile=data+'3dobjs/base.obj'
@@ -47,6 +48,44 @@ function openSource(root){
   return {read,files:files.filter(f=>!excluded.includes(f)),excluded,sources}
 }
 
+function smooth(value,low,high){
+  const t=Math.min(1,Math.max(0,(value-low)/(high-low)))
+  return t*t*(3-2*t)
+}
+
+// Attribute error over the entire standing body undervalues the nose,
+// eyelids and lips. Weight changes in the facial normals separately and
+// hold thin contact folds in place where an expression can expose them.
+function facialDetail(mesh){
+  const {base,vertex,uv}=mesh
+  const expanded=new Float32Array(vertex.length*3),normals=surfaceNormals(mesh,base)
+  const attributes=new Float32Array(vertex.length*5)
+  const near=new Uint8Array(vertex.length),middle=new Uint8Array(vertex.length),far=new Uint8Array(vertex.length)
+  for(let i=0;i<vertex.length;i++){
+    const v=vertex[i]*3,p=i*3
+    expanded[p]=base[v]
+    expanded[p+1]=base[v+1]
+    expanded[p+2]=base[v+2]
+    const x=Math.abs(base[v]),y=base[v+1],z=base[v+2]
+    const mask=smooth(z,.03,.11)*(1-smooth(y,.758,.79))*smooth(y,.57,.63)
+    const weight=mask*(.9+.35*smooth(z,.122,.15))
+    attributes[i*5]=uv[2*i]
+    attributes[i*5+1]=uv[2*i+1]
+    for(let c=0;c<3;c++)attributes[i*5+2+c]=normals[p+c]*weight
+    const lip=y>.658&&y<.665&&z>.138&&x<.030
+    const lid=y>.723&&y<.738&&x>.016&&x<.047&&z>.134
+    const nose=y>.68&&y<.701&&z>.147&&x<.021
+    if(lip||lid)middle[i]=1
+    // A long diagonal across the underside of several toes can collapse
+    // when their independent length controls change.
+    const sole=y<-.812&&z>.05
+    if(lip||lid||nose||sole)near[i]=1
+    // Do not span the open lapel with one long chest triangle.
+    if(y>.503&&y<.524&&z>.03&&x<.23)far[i]=1
+  }
+  return {expanded,attributes,levels:[[10800,3,near],[4350,2,middle],[1750,2.5,far]]}
+}
+
 async function meshFromOBJ(text){
   if(!text.startsWith('#')||!text.includes('CC0')||!text.includes('basemesh hm08'))throw Error('Expected CC0 HM08 mesh')
   const positions=[],tex=[],vertex=[],uv=[],index=[],map=new Map()
@@ -73,19 +112,19 @@ async function meshFromOBJ(text){
     throw Error('Invalid HM08 topology')
   const base=new Float32Array(positions),seams=new Uint16Array(vertex),coords=new Float32Array(uv)
   const lods=[new Uint16Array(index)],errors=[0]
-  const expanded=new Float32Array(vertex.length*3)
-  for(let i=0;i<expanded.length;i++)expanded[i]=base[vertex[Math.floor(i/3)]*3+i%3]
+  const mesh={base,vertex:seams,uv:coords,lods,errors}
+  const {expanded,attributes,levels}=facialDetail(mesh)
   await MeshoptSimplifier.ready
-  for(const triangles of [10800,3600,1050]){
+  for(const [triangles,w,locks] of levels){
     // Use a subset of already-mapped vertices, so every level shares one
     // correspondence table, one skin and identical target displacements.
     const [reduced,error]=MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(index),expanded,3,
-      coords,2,[.05,.05],null,triangles*3,.06,['RegularizeLight','Prune','PreserveFolds'])
+      attributes,5,[.03,.03,w,w,w],locks,triangles*3,.07,['RegularizeLight','Prune','PreserveFolds'])
     if(!reduced.length||reduced.length>=lods.at(-1).length)throw Error('LOD reduction stalled')
     lods.push(Uint16Array.from(reduced))
     errors.push(error)
   }
-  return {base,vertex:seams,uv:coords,lods,errors}
+  return mesh
 }
 
 function parseTarget(bytes,vertexCount,path){
