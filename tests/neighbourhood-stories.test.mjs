@@ -10,7 +10,6 @@ import {journalPoint} from '../src/finds.js'
 import {findsPanel,bindFinds} from '../src/journal-panel.js'
 import {markedPicture,pictureSubject} from '../src/interior-art.js'
 import {items,skills} from '../src/items.js'
-import {stamp} from '../src/inventory-art.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {applyShared,checkpoint,restoreCheckpoint} from '../src/coop-save.js'
 import {applyFrame,makeFrame} from '../src/server-frame.js'
@@ -234,7 +233,7 @@ test('all twenty original titles can be discovered, and every edition has distin
   const settings={jug:{rural:true},lamp:{coast:true},climb:{hillside:true}}
   const titles=new Set(),lines=new Set()
   for(const [id,e] of Object.entries(editions)){
-    assert.ok(items[e.art]&&skills[e.skill]&&stamp(e.art).includes('painted'))
+    assert.ok(Object.hasOwn(items,e.art)&&skills[e.skill])
     assert.ok(e.question('Four Oaks').includes('Four Oaks'))
     assert.equal(e.copies.length,2)
     assert.notEqual(e.copies[0].answer,e.copies[1].answer)

@@ -308,8 +308,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Assign a keepsake to a building | [collections](src/souvenirs.js) · [drawings](src/item-art/souvenirs.js) → [ground floors](src/interior.js) · [sealed stores](src/stock/equipment.js) → [guide](src/stock/sources.js) | [origins and saves](tests/souvenirs.test.mjs) |
 | Keep a garment's cut and dye on the ground | [dropped fabric and folds](src/item-models/folded.js) → [standalone clothing](src/wardrobe/outfit-mesh.js) · [pack details](src/wardrobe/luggage.js) · [costume cases](src/item-models/costumes.js) · [badge drawings](src/item-art/stagewear.js) | [folded gear](tests/folded-gear.test.mjs) · [dyes](tests/recovered-fabric.test.mjs) |
 | Shape a worn household object | [salvage](src/item-models/salvage.js) · [pigments](src/item-models/enamel.js) → [object on the ground](src/drop-models.js) | [ground coverage](tests/loose-goods.test.mjs) |
-| Build a venue collectible | [pigments and fittings](src/item-models/enamel.js) · [landmarks](src/item-models/landmarks.js) · [town and country](src/item-models/souvenirs.js) → [floor models](src/drop-models.js) | [distinct silhouettes](tests/loose-finds.test.mjs) |
-| Lay out a recording or paper trail | [printed goods](src/item-models/papers.js) · [travel goods and sleeves](src/item-models/finds.js) → [floor models](src/drop-models.js) | [finds on the ground](tests/loose-finds.test.mjs) |
+| Build a venue collectible | [pigments and fittings](src/item-models/enamel.js) · [landmarks](src/item-models/landmarks.js) · [town and country](src/item-models/souvenirs.js) → [floor models](src/drop-models.js) | [distinct silhouettes](tests/loose-goods.test.mjs) |
+| Lay out a recording or paper trail | [printed goods](src/item-models/papers.js) · [travel goods and sleeves](src/item-models/finds.js) → [floor models](src/drop-models.js) | [finds on the ground](tests/loose-goods.test.mjs) |
 | Leave space for dropped items | [pick a reachable surface](src/stock/placing.js) → [manual drop](src/survival.js) · [loose stack](src/stock/loose.js) | [walls and crowded floors](tests/placing.test.mjs) |
 | Drop a stack on the ground | [public stack and label](src/stock/loose.js) → [world placement](src/game.js) · [floor models](src/drop-models.js) · [small parts](src/item-models/shapes.js) · [first aid](src/item-models/care.js) · [materials](src/item-models/supplies.js) · [packed camp](src/item-models/camp.js) → [scene](src/renderer.js) · [vicinity](src/inventory.js) | [loose goods](tests/loose-goods.test.mjs) |
 | Put a carried item onto a counter | [object models](src/item-models/objects.js) → [counter dimensions](src/item-models/counter.js) · [table frame](src/interior-props.js) | [counter rotation](tests/table-displays.test.mjs) |
@@ -953,9 +953,8 @@ Fit households and workplaces to the walkable polygon and the [shared household 
 - **Source** [salvage shapes](src/item-models/salvage.js)
 - **Source** [enamel finishes](src/item-models/enamel.js) · [institutional keepsakes](src/item-models/landmarks.js) · [souvenirs](src/item-models/souvenirs.js)
 - **Source** [maps and printed paper](src/item-models/papers.js) · [motoring, music and travel](src/item-models/finds.js)
-- **Tests** [models for finds](tests/loose-finds.test.mjs)
 - **Tests** [surface clearance](tests/placing.test.mjs)
-- **Tests** [loose goods](tests/loose-goods.test.mjs)
+- **Tests** [loose goods and finds](tests/loose-goods.test.mjs)
 - **Source** [shapes in common](src/item-models/objects.js) · [countertop shapes](src/item-models/counter.js)
 - **Source** [tabletop models](src/display-models.js) · [interior-props](src/interior-props.js) · [interior-stock](src/interior-stock.js) · [furnishings](src/furnishings.js) · [room-style](src/room-style.js) · [attics](src/attics.js) · [halls](src/halls.js) · [seating](src/seating.js) · [loose-props](src/loose-props.js)
 - **Tests** [attics](tests/attics.test.mjs) · [interior](tests/interior.test.mjs) · [floor-plans](tests/floor-plans.test.mjs) · [stairs](tests/stairs.test.mjs) · [compact-homes](tests/compact-homes.test.mjs)
