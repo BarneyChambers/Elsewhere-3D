@@ -1085,6 +1085,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Source** [crew identity and Team avatars](src/human/companions.js) · [integration](tests/human-companions.test.mjs) · [crew and town continuity](docs/Human-companions.md)
 - **Source** [clothing attachment surfaces](src/human/gear-surface.js) · [fitted garment trim](src/human/gear-trim.js)
 - **Tests** [public bank sharing and extension lifetime](tests/human-library.test.mjs)
+- **Source** [seat, foot rail and palm contact](src/human/seat-fit.js) · [fitted seated poses](tests/human-seat.test.mjs)
 - **Docs** [Survivor studio](docs/Survivor-studio.md) · [character provenance](docs/Character-provenance.json)
 - **Source** [studio draft](src/wardrobe/studio-draft.js) · [studio layout](src/wardrobe/studio-view.js) · [studio styles](src/wardrobe/studio.css)
 - **Tests** [survivor studio](tests/survivor-studio.test.mjs)

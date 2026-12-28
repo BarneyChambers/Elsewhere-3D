@@ -1,3 +1,4 @@
+import {settle,seatPalms} from './seat-fit.js'
 import {Bone,Group,Quaternion,Skeleton,Vector3} from 'three'
 
 // Names in the motion bank and in the MPFB game rig. Only the animator's
@@ -169,7 +170,7 @@ export class AdaptiveSkeleton{
       if(!moved)break
     }
   }
-  follow({ground=true,soles,grip=false,carry=false,curl=.1,rightCurl=curl,posture=.5,clearance=0,neutral=false}={}){
+  follow({ground=true,soles,seat,grip=false,carry=false,curl=.1,rightCurl=curl,posture=.5,clearance=0,neutral=false}={}){
     const pelvis=this.at.pelvis
     this.root.position.y=-this.minY+clearance
     for(const j of this.mapped){
@@ -213,6 +214,7 @@ export class AdaptiveSkeleton{
         for(const j of this.mapped)if(j!==pelvis)forward(j)
       }
     }
+    if(!neutral&&seat)settle(this,seat,soles,reach)
     this.propOffset.set(0,0,0)
     if(!neutral&&carry)this.carry()
     if(!neutral&&grip)for(const {arm,fore,hand} of this.limbs){
@@ -229,6 +231,10 @@ export class AdaptiveSkeleton{
         a.subVectors(index.bind,little.bind).normalize()
         j.rotation.multiply(q.setFromAxisAngle(a,(left?-curl:rightCurl)*(j.name.startsWith('thumb')?.18:1.1)))
       }
+    }
+    if(!neutral&&seat?.hands&&!grip){
+      for(const j of this.fingers)forward(j)
+      seatPalms(seat,this,reach)
     }
     for(const j of this.nodes){
       if(!j.parent)continue

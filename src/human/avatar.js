@@ -164,6 +164,7 @@ export class HumanAvatar{
     motion.posture=Math.min(1,this.person.style.posture+(infection+1)*.061)
     motion.clearance=this.clearance
     motion.soles=this.soles
+    motion.seat=input.seat
     motion.curl=input.curl
     motion.rightCurl=input.rightCurl
     motion.carry=input.carry
