@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
+import {surveyWater} from '../Elsewhere/src/boat-water.js'
+import {boatWater} from '../src/boat-water.js'
+import {Space} from '../src/space.js'
+import {depthAt} from '../src/swim.js'
 import {Land,transferList} from '../src/tiles.js'
 import {GRID,HALF,SIZE,tile,tileKey,surface} from '../src/geo.js'
 import {T} from '../src/mesh.js'
@@ -129,24 +133,47 @@ test('an inland survey and a shelf use the same local elevation and wave gain fo
   }
 })
 
-test('real transmitted freshwater, island and compact shelf packets drive a visible submerged floor',()=>{
-  for(const [seed,p] of [['Delta-2',[-115949.5,135346.5]],['Halcyon',[-1979628.5,-815309.5]],['Halcyon',[-2016295.5,-854567.5]]]){
-    const src=new Land(new World(seed)).generate(...p.map(tile),0,'coarse')
-    const d=structuredClone(src,{transfer:transferList(src)})
-    const before=d.waterColumns.slice()
-    const data=surveyedColumn(d,p)
-    const g={space:{get:()=>d},time:0,seedInt:98}
-    const level=surface(d.heights,d.origin,...p)
-    const camera=lensDepth(g,p,level-.8)
-    assert.ok(camera>.34&&camera<1.27)
-    const floor=floorGeometry(d),top=ground(d)
-    assert.ok(floor.index.count>0)
-    const i=(p[0]-d.origin[0]+HALF)*GRID/SIZE,j=(p[1]-d.origin[1]+HALF)*GRID/SIZE
-    const k=Math.round(i)+width*Math.round(j)
-    const height=top.attributes.position.getY(k)-floor.attributes.position.getY(k)
-    near(height,columnDepth(wetVertex(vertexColumns(d),k)))
-    assert.ok(Math.abs(height-data.depth)<1)
-    assert.deepEqual(d.waterColumns,before)
-    floor.dispose();top.dispose()
+function checkSubmergedFloor(d,p,data){
+  const g={space:{get:()=>d},time:0,seedInt:98}
+  const level=surface(d.heights,d.origin,...p)
+  const camera=lensDepth(g,p,level-.8)
+  assert.ok(camera>.34&&camera<1.27)
+  const floor=floorGeometry(d),top=ground(d)
+  assert.ok(floor.index.count>0)
+  const i=(p[0]-d.origin[0]+HALF)*GRID/SIZE,j=(p[1]-d.origin[1]+HALF)*GRID/SIZE
+  const k=Math.round(i)+width*Math.round(j)
+  const height=top.attributes.position.getY(k)-floor.attributes.position.getY(k)
+  near(height,columnDepth(wetVertex(vertexColumns(d),k)))
+  assert.ok(Math.abs(height-data.depth)<1)
+  floor.dispose();top.dispose()
+}
+
+test('surveyed columns transfer once and agree across boating, swimming and the submerged floor',()=>{
+  const world=new World('Halcyon'),delta=new World('Delta-2')
+  for(const [w,p,bytes] of [
+    [delta,[-115949.5,135346.5],32768],
+    [world,[-1979628.5,-815309.5],32768],
+    [world,[-2016295.5,-854567.5],2],
+    [world,[-568286.5,-2733338.5],0]
+  ]){
+    const d=new Land(w).generate(...p.map(tile),0,'coarse'),transfer=transferList(d)
+    assert.equal(d.waterColumns?.byteLength??0,bytes)
+    if(bytes)assert.equal(transfer.filter(b=>b===d.waterColumns.buffer).length,1)
+    const copy=structuredClone(d,{transfer}),space=new Space()
+    const before=copy.waterColumns?.slice()
+    space.add(copy)
+    if(bytes)assert.equal(d.waterColumns.byteLength,0)
+    const reference=surveyWater(w,p),water=boatWater(space,p)
+    assert.equal(water.kind,reference.kind)
+    assert.equal(water.estimated,reference.estimated)
+    if(bytes){
+      const data=surveyedColumn(copy,p)
+      assert.equal(data.depth,water.depth)
+      checkSubmergedFloor(copy,p,data)
+    }
+    assert.ok(Math.abs(water.level-reference.level)<.001)
+    assert.ok(Math.abs(water.depth-reference.depth)<.025)
+    assert.equal(depthAt(space,p),1)
+    assert.deepEqual(copy.waterColumns,before)
   }
 })

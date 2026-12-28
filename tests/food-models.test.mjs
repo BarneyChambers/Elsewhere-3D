@@ -13,9 +13,10 @@ function vertices({data}){
   return points
 }
 
-test('each provision fits in a palm as a single finite indexed mesh, including raw ingredients',()=>{
+test('each provision has a distinct palm-sized shape and a finite indexed mesh, including raw ingredients',()=>{
   assert.ok(foods.length>=196)
-  const drawn=new Map()
+  assert.equal(models.size,foods.length)
+  const geometry=new Map()
   for(const [id,mesh] of models){
     const {data,indices}=mesh
     assert.ok(data.every(Number.isFinite),id)
@@ -26,9 +27,11 @@ test('each provision fits in a palm as a single finite indexed mesh, including r
     const pts=vertices(mesh)
     assert.ok(pts.every(p=>p.every(v=>Math.abs(v)<.17)),id)
     for(let j=0;j<3;j++)assert.ok(pts.some(p=>p[j]<0)&&pts.some(p=>p[j]>0),id)
-    const signature=Buffer.from(data.buffer,data.byteOffset,data.byteLength).toString('base64')
-    assert.ok(!drawn.has(signature),id+' looks the same as '+drawn.get(signature))
-    drawn.set(signature,id)
+    // Equal buffers also collide here. Ignore colour, ordering and submillimetre detail.
+    const points=pts.map(p=>p.map(v=>Math.round(v*1000)).join(','))
+    const key=[...new Set(points)].sort().join('|')
+    assert.ok(!geometry.has(key),id+' shares geometry with '+geometry.get(key))
+    geometry.set(key,id)
   }
 })
 
@@ -41,15 +44,5 @@ test('the cup, can or bottle rim reaches the lips at the existing point in the d
     const offset=gripOffset(id)
     assert.equal(offset,mugs.includes(id)?.071:bottles.includes(id)?.129:id==='soda'?.069:.058,id)
     if(sip(id))assert.ok(vertices(model).some(p=>Math.abs(p[1]-offset)<.002),id)
-  }
-})
-
-test('every provision has a distinct shape even with colours, vertex order and submillimetre features removed',()=>{
-  const geometry=new Map()
-  for(const id of foods){
-    const points=vertices(models.get(id)).map(p=>p.map(v=>Math.round(v*1000)).join(','))
-    const key=[...new Set(points)].sort().join('|')
-    assert.ok(!geometry.has(key),id+' shares geometry with '+geometry.get(key))
-    geometry.set(key,id)
   }
 })

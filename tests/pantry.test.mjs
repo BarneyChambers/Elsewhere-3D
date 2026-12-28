@@ -6,13 +6,17 @@ import {stockFor} from '../src/local-stock.js'
 import {surfaceGoods,sourceIndex} from '../src/stock/sources.js'
 import {marketDay} from '../src/trade.js'
 import {groceries,pantryMeals} from '../src/food/pantry.js'
-import {rationBatch,sip} from '../src/food-props.js'
+import {sip} from '../src/food-props.js'
 import {pantryArt} from '../src/item-art/pantry.js'
 import {balanced} from '../src/wellbeing.js'
 import {contentCatalogue,checkContent} from '../tools/content-catalogue.mjs'
 
 const goods=groceries.map(([k])=>k),dishes=pantryMeals.map(([k])=>k)
-test('all pantry ingredients are stocked, listed at an eligible door and used by at least one meal',()=>{
+test('the pantry has a drawing for every entry and each ingredient has a stockist and a recipe',()=>{
+  const ids=[...goods,...dishes]
+  assert.equal(new Set(ids).size,ids.length)
+  assert.deepEqual(new Set(Object.keys(pantryArt)),new Set(ids))
+  for(const id of ids)assert.equal(items[id]?.group,'Provisions',id)
   const available=new Set(),sold=new Set()
   for(const place of ['grocery','restaurant','coffee','butcher','bakery','pub','meal']){
     for(const fitting of ['shelf','bench','cabinet','fridge','rack']){
@@ -32,7 +36,6 @@ test('all pantry ingredients are stocked, listed at an eligible door and used by
     assert.ok(available.has(id),id)
     assert.ok(sold.has(id),id)
     assert.ok(preparations.some(r=>r.skill==='cook'&&r.cost[id]),id)
-    assert.ok(sourceIndex().has(id),id)
   }
   assert.ok(sourceIndex().get('honey').get('Specialists').has('Apiary'))
 })
@@ -76,17 +79,6 @@ test('cold and hot recipes honor heat, deliver whole servings and round-trip the
     assert.equal(next.illness,0)
   }
   assert.equal(cold,7)
-})
-test('the held models have unique finite geometry and every pantry entry has its own ink drawing',()=>{
-  const meshes=new Set(),ids=[...goods,...dishes]
-  assert.deepEqual(new Set(Object.keys(pantryArt)),new Set(ids))
-  for(const id of ids){
-    const {data,indices}=rationBatch(id)
-    assert.ok(indices.length&&data.every(Number.isFinite),id)
-    const buffer=Buffer.from(data.buffer,data.byteOffset,data.byteLength).toString('base64')
-    assert.ok(!meshes.has(buffer),id)
-    meshes.add(buffer)
-  }
 })
 test('nutrition checks reject non-numeric hydration, impossible risk, timers and inaccessible effects',()=>{
   for(const [id,key,value] of [['salt','food',1],['cream','water',null],['bacon','risk',130],

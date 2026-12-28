@@ -5,7 +5,8 @@ import {Game} from '../src/game.js'
 import {add,basis,dist,dot,inShape,lerp,normal,sub} from '../src/geo.js'
 import {insideFloor} from '../src/floor-space.js'
 import {roomBatch,upperRoom} from '../src/interior.js'
-import {Batch,BatchLayout,STRIDE} from '../src/mesh.js'
+import {Space} from '../src/space.js'
+import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {sit} from '../src/seating.js'
 import {approaches,inWell} from '../src/stair-frame.js'
 import {navePiece,naveSizes} from '../src/venues/naves.js'
@@ -14,6 +15,7 @@ import {overlap} from '../src/interior-space.js'
 import {matWidth,matLength} from '../src/venues/prayer-halls.js'
 import {withinReach} from '../src/vicinity.js'
 import {inspectVisit} from '../tools/venue-survey.mjs'
+import {checkApproach} from './venue-fixture.mjs'
 
 // Use the player's capsule. Starting in the doorway or on the landing
 // prevents a clear, isolated pocket from counting as an accessible aisle.
@@ -127,6 +129,26 @@ function checkHall({room,door,space}){
   }
 }
 
+function checkChapel(small){
+  assert.ok(small.area<100)
+  assert.equal(small.room.hall,'nave')
+  assert.equal(small.room.finish.tex,T.fir)
+  const bench=small.sector.fixtures.find(f=>f.room===small.room.id&&f.type==='seat')
+  assert.ok(bench)
+  const space=new Space(),{door}=small,q=basis(door.p,door.u)
+  space.add(small.sector)
+  space.open.add(door.id)
+  const spot=add(bench.p,bench.front,bench.depth*.5+.438)
+  let p=q(0,.53)
+  for(const end of [q(dot(sub(spot,door.p),door.u),.53),spot]){
+    p=space.move(p,sub(end,p),door.y,.334)
+    assert.ok(Math.hypot(...sub(p,end))<.01,'the aisle must lead to the front of the pew')
+  }
+  const g={space,p,y:door.y,room:small.room,yaw:0,walkView:true,message:assert.fail}
+  assert.ok(sit(g,bench))
+  assert.equal(g.seat.seat,bench)
+}
+
 for(const [id,pews,stores,landmarks] of [
   ['bell-gable',1,5,{lectern:1}],
   ['stave',6,9,{timberPost:4,organ:1}],
@@ -141,6 +163,9 @@ for(const [id,pews,stores,landmarks] of [
 ])test(id+' keeps the street entrance, aisles, stairs and storage accessible',()=>{
   const visit=inspectVisit(id)
   const {room:base,space,sector,door}=visit
+  if(['stave','basilica','folded','carved-temple'].includes(id))checkApproach(id,visit)
+  if(id==='bell-gable')checkChapel(visit)
+  if(id==='friday')assert.ok(visit.area>350&&base.mats.length>=4)
   const deck=space.level(base,1)
   for(const [type,n] of Object.entries(landmarks))assert.equal(base.fittings.filter(f=>f.type===type).length,n,type)
   assert.equal(!!base.gallery?.worship,id!=='bell-gable')

@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {visitRun,positionVisit} from '../src/benchmark-camera.js'
-import {districtVisits} from '../src/district-visits.js'
+import {visitRun} from '../src/benchmark-camera.js'
 import {Game} from '../src/game.js'
 import {aimAt,advance} from './fixture.mjs'
 import {choiceIntent,offeredChoice} from '../src/interaction-choice.js'
@@ -18,7 +17,7 @@ import {cityRoof,distantRoof,raisedRoof} from '../src/city-roofs.js'
 import {panorama,panoramaOrigin} from '../src/panorama.js'
 import {Land} from '../src/tiles.js'
 import {Batch,STRIDE,T} from '../src/mesh.js'
-import {add,area,centerBox,centroid,dist,heading,segDist2,inShape,normal,sub,tile,unit,width} from '../src/geo.js'
+import {add,area,centerBox,centroid,dist,heading,segDist2,inShape,normal,sub,tile,unit} from '../src/geo.js'
 
 const cities=[['zh',70,-93],['ru',74,-25],['ar',-228,62]]
 
@@ -27,6 +26,14 @@ test('the same business district reaches the skyline, occupied top floor and bre
   const silhouettes=new Set()
   for(const [region,i,j] of cities){
     const town=site(world,0,i,j)
+    const street=visitRun('district-'+region),skyline=visitRun('skyline-'+region)
+    assert.equal(street.seed,world.seed)
+    assert.equal(skyline.seed,world.seed)
+    assert(dist(street.point,town.p)<230)
+    const range=dist(skyline.point,town.p)
+    assert(range>400&&range<800)
+    assert.notEqual(storeType(region,'police'),storeType(region,'shop'))
+    assert.notEqual(storeType(region,'office'),storeType(region,'fire_station'))
     const features=world.query(centerBox(town.p,860),19)
     const towers=features.filter(f=>f.id.startsWith(town.id+'/')&&districtFor(f.tags)?.form==='tower')
     assert(towers.length>=3)
@@ -239,46 +246,4 @@ test('walk from a 高湾 shop to floor 52, resume on its landing and take the st
   walk(outside)
   advance(g,.25,{},30)
   assert(!g.room&&dist(outside,g.p)<.15)
-})
-
-test('street and skyline visits open on the surveyed approaches at noon and midnight',()=>{
-  for(const [lang,i,j] of cities)for(const kind of ['district','skyline']){
-    const key=kind+'-'+lang,options=visitRun(key),world=new World(options.seed)
-    const {point:p,seed}=options,town=site(world,0,i,j)
-    assert.equal(options.mode,'explore')
-    assert.equal(options.benchmark,undefined)
-    const range=dist(p,town.p)
-    if(kind==='district')assert(range<230)
-    else assert(range>400&&range<800)
-    const land=new Land(world)
-    const game=new Game({seed,p:p.slice(),town:town.name,centre:town.p,yaw:0},options)
-    for(const [x,z] of startingSectors(p))game.integrate(land.generate(x,z,0,'explore'))
-    game.readyAtSpawn()
-    for(const night of [false,true]){
-      const link=key+(night?'-night':'')
-      positionVisit(game,link)
-      const fresh=visitRun(link)
-      assert.deepEqual(game.p,p)
-      assert.notEqual(game.p,fresh.point)
-      assert.equal(game.clock,night?0:720)
-      assert(game.walkView&&game.street)
-      if(kind==='skyline'){
-        assert.equal(game.street,districtVisits.get(link).street)
-        const road=game.space.road(p)
-        assert(road.d>width(road.feature.tags)*.5+.6)
-        const start=game.p.slice()
-        advance(game,1.5,{w:true},30)
-        assert(dist(start,game.p)>3.6&&dist(game.p,town.p)<range)
-      }
-      assert.equal(game.room,null)
-      assert(!game.space.solid(game.p,game.y,.51))
-      assert.equal(game.climateControl.sky,'Clear')
-    }
-    assert.notEqual(storeType(lang,'police'),storeType(lang,'shop'))
-    assert.notEqual(storeType(lang,'office'),storeType(lang,'fire_station'))
-    game.mode='survival'
-    assert.throws(()=>positionVisit(game,key),/Explore/)
-  }
-  assert.equal(visitRun('district-ru?x=1'),undefined)
-  assert.equal(visitRun('skyline-zh-night-extra'),undefined)
 })

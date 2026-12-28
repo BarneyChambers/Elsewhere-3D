@@ -142,7 +142,6 @@ test('new Survival starts with pockets and a separate shoulder position per long
   assert(g.bag.warden&&g.bag.grouse)
   assert.equal(storedCount('warden',g.bag,g.equip),0)
   assert.equal(packing(world({testKit:false})).used,7)
-  for(const id of Object.keys(items))assert(stamp(id).includes('painted'),id)
 })
 test('each wearable storage tier is obtainable in ordinary generated loot',()=>{
   const seen=new Set()

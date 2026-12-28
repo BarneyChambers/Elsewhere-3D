@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world,aimAt} from './fixture.mjs'
 import {items} from '../src/items.js'
+import {recordings} from '../src/recordings.js'
+import {papers} from '../src/papers.js'
 import {looseId,groundName} from '../src/stock/loose.js'
 import {STRIDE,T} from '../src/mesh.js'
 import {detailDrops,looseGeometry,looseMaterial,objectBatch} from '../src/drop-models.js'
@@ -91,40 +93,64 @@ test('a second weapon lies still when the held copy cycles, sharing only the fin
   active.dispose()
 })
 
-test('every item outside the wardrobe can rest on a roof or floor in one bounded mesh',()=>{
+// Reordering vertices or changing the dye alone cannot satisfy these
+// comparisons. The model has to carry its own shape or printed details.
+function shape(mesh){
+  const p=mesh.attributes.position
+  const points=new Set()
+  for(let i=0;i<p.count;i++)points.add([p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*1000)).join(','))
+  return [...points].sort().join('|')
+}
+
+test('every item outside the wardrobe rests within its floor space, with distinct finds and face-up prints',()=>{
+  const shown=new Map(),prints=new Set([...Object.keys(papers),...recordings.map(r=>r.id)])
   let total=0
   for(const [id,it] of Object.entries(items)){
-    if(Object.hasOwn(inventoryGear,id))continue
+    const collectible=it.group==='Finds'||it.group==='Salvage'
+    if(Object.hasOwn(inventoryGear,id)){
+      assert.ok(!collectible&&!id.endsWith('Seeds'),id)
+      continue
+    }
     const mesh=looseGeometry(id)
-    assert.ok(mesh?.index?.count,id)
-    const {min,max}=mesh.boundingBox
-    assert.ok(Math.abs(min.y-.006)<.00001&&max.y>.006&&max.y<1,id)
-    assert.ok(Math.abs(max.x+min.x)<.00001&&Math.abs(max.z+min.z)<.00001,id)
-    assert.ok(Math.hypot(max.x,max.z)<=dropRadius(id),id+' overhangs its floor space')
-    assert.ok(mesh.boundingSphere.radius>0&&mesh.boundingSphere.radius<2,id)
-    assert.equal(!!mesh.getAttribute('partData'),!['grenade','sword'].includes(id)&&
-      (!!it.slot&&['gun','blade'].includes(it.slot)||/^fw\d+$/.test(id)),id)
-    mesh.dispose()
-    total++
+    assert.ok(mesh?.index?.count>0,id)
+    try{
+      const {min,max}=mesh.boundingBox
+      assert.ok(Math.abs(min.y-.006)<.00001&&max.y>.006&&max.y<1,id)
+      assert.ok(Math.abs(max.x+min.x)<.00001&&Math.abs(max.z+min.z)<.00001,id)
+      assert.ok(Math.hypot(max.x,max.z)<=dropRadius(id),id+' overhangs its floor space')
+      assert.ok(mesh.boundingSphere.radius>0&&mesh.boundingSphere.radius<2,id)
+      assert.equal(!!mesh.getAttribute('partData'),!['grenade','sword'].includes(id)&&
+        (!!it.slot&&['gun','blade'].includes(it.slot)||/^fw\d+$/.test(id)),id)
+      if(collectible){
+        const key=shape(mesh)
+        assert.ok(!shown.has(key),id+' is indistinguishable from '+shown.get(key))
+        shown.set(key,id)
+      }
+      if(prints.delete(id))assert.ok(max.y<.073&&max.x>.04&&max.z>.04,id)
+      if(id.endsWith('Seeds'))assert.ok(max.y<.07&&max.z>.05,id)
+      total++
+    }finally{
+      mesh.dispose()
+    }
   }
+  assert.deepEqual([...prints],[])
+  assert.ok(shown.size>=236)
   assert.equal(total+Object.keys(inventoryGear).length,Object.keys(items).length)
   assert.ok(total>=744)
 })
 
-test('dropped camp equipment, salvage and first aid keep their own unlit models, including every seed packet',()=>{
+test('dropped finds, camp equipment, salvage and first aid use bounded unlit models',()=>{
   const seen=new Set()
   for(const [id,it] of Object.entries(items)){
-    if(!['Camp','Supplies','Care','Salvage'].includes(it.group)||/^fw\d+$/.test(id)||id==='grenade')continue
+    const gear=['Camp','Supplies','Care','Salvage'].includes(it.group)&&!/^fw\d+$/.test(id)&&id!=='grenade'
+    if(!gear&&it.group!=='Finds'&&it.group!=='Salvage')continue
     const {data,indices}=objectBatch(id)
     assert.ok(indices.length<=3000&&indices.length>0&&data.every(Number.isFinite),id)
     for(let i=8;i<data.length;i+=STRIDE)assert.notEqual(data[i],T.light,id)
-    const signature=Buffer.from(data.buffer,data.byteOffset,data.byteLength).toString('base64')
-    assert.ok(!seen.has(signature),id)
-    seen.add(signature)
-    if(id.endsWith('Seeds')){
-      const geo=looseGeometry(id)
-      assert.ok(geo.boundingBox.max.y<.07&&geo.boundingBox.max.z>.05,id)
-      geo.dispose()
+    if(gear){
+      const signature=Buffer.from(data.buffer,data.byteOffset,data.byteLength).toString('base64')
+      assert.ok(!seen.has(signature),id)
+      seen.add(signature)
     }
   }
 })

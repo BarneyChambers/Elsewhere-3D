@@ -9,7 +9,6 @@ import {cultivars,packetFor,gardenDishes} from '../src/food/garden.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {Batch,STRIDE} from '../src/mesh.js'
 import {buildPlot} from '../src/garden-props.js'
-import {rationBatch} from '../src/food-props.js'
 import {stockFor} from '../src/local-stock.js'
 import {surfaceGoods,sourceIndex} from '../src/stock/sources.js'
 import {contentCatalogue,checkContent} from '../tools/content-catalogue.mjs'
@@ -85,14 +84,16 @@ test('nurseries and produce counters each have the right half of every crop pair
     for(const id of expected){
       assert.ok(possible.has(packets?packetFor(id):id),id)
       assert.ok(!possible.has(packets?id:packetFor(id)))
-      assert.ok(sourceIndex().get(id).has('Grow'))
     }
     for(let n=0;n<600;n++)for(const id of Object.keys(stockFor({...source,id:venue+'/'+n},804)))seen.add(id)
   }
-  for(const id of expected)assert.ok(seen.has(id)&&seen.has(packetFor(id)),id)
+  for(const id of expected){
+    assert.ok(seen.has(id)&&seen.has(packetFor(id)),id)
+    assert.ok(sourceIndex().get(id).has('Grow'),id)
+  }
 })
 test('each named crop has distinct geometry, fits its plot and makes a useful kitchen ingredient',()=>{
-  const models=new Set(),servings=new Set()
+  const models=new Set()
   const ids=Object.keys(cultivars)
   for(const crop of ids){
     assert.ok(gardenDishes.some(row=>row[7][crop]),crop)
@@ -109,12 +110,9 @@ test('each named crop has distinct geometry, fits its plot and makes a useful ki
     }
   }
   assert.equal(models.size,ids.length*2)
-  for(const id of ids.concat(gardenDishes.map(([key])=>key))){
-    const {data,indices}=rationBatch(id)
-    assert.ok(indices.length&&data.every(Number.isFinite),id)
-    assert.ok(!servings.has(data.join(',')),id)
-    servings.add(data.join(','))
-  }
+  const foods=ids.concat(gardenDishes.map(([id])=>id))
+  assert.equal(new Set(foods).size,foods.length)
+  for(const id of foods)assert.equal(items[id]?.group,'Provisions',id)
 })
 test('prepare each new recipe, including a compound ingredient used by two hot dishes',()=>{
   for(const [id] of gardenDishes){

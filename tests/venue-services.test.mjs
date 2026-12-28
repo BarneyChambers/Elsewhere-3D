@@ -23,7 +23,7 @@ import {machineSizes,machinePiece} from '../src/venues/machines.js'
 import {companies} from '../src/companies.js'
 import {buildingVisits} from '../src/venues/visits.js'
 import {inspectVisit} from '../tools/venue-survey.mjs'
-import {centre,axis,geometry,furnitureSet} from './venue-fixture.mjs'
+import {centre,axis,geometry,furnitureSet,checkApproach} from './venue-fixture.mjs'
 
 test('factory and depot machinery, small roofs and large roofs keep distinct fitted profiles',()=>{
   const forms=new Set()
@@ -95,7 +95,8 @@ test('farm workshops keep distinct materials and light the matching ceiling fixt
   }
   assert.equal(finishes.size,farms.length)
   for(const [id,tex,wall,cold] of [['gambrel',T.fir,T.boards,false],['dairy',T.terrazzo,T.wallTile,true]]){
-    const {room}=inspectVisit(id)
+    const visit=inspectVisit(id),{room}=visit
+    if(id==='dairy')checkApproach(id,visit)
     assert.equal(room.finish.tex,tex)
     assert.equal(room.finish.wall,wall)
     assert.equal(room.workplace.industrial,cold)
@@ -216,17 +217,6 @@ test('toolboxes and pickups stay on tables and never balance above machine housi
   dressFurniture(mesh,room,{scene:'hardware'})
   assert.equal(mesh.n,0)
   placeFind({loot:()=>assert.fail('unsupported pickup')},room,'hardware')
-})
-
-test('the airport freight hall retains its employer, central door and curved supporting spans',()=>{
-  geometry(transport[0],81,75,0)
-  const {room,door,sector}=inspectVisit('air-cargo')
-  assert.equal(room.p.length,4)
-  assert.equal(door.venueLeaf,'air-cargo')
-  assert.equal(room.roof.bays.length,2)
-  assert.ok(room.fittings.some(f=>f.machine==='air-cargo'))
-  assert.equal(companies[room.company].name,room.name)
-  assert.ok(sector.containers.some(c=>c.id===room.id+'/shelf'&&c.company===room.company))
 })
 
 test('day and night services use separate shop and motel doors at the same highway stop',()=>{

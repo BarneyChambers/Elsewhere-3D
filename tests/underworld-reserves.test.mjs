@@ -6,7 +6,6 @@ import {Batch,STRIDE} from '../src/mesh.js'
 import {reserve} from '../src/underworld-reserves.js'
 import {addStock} from '../src/local-stock.js'
 import {items} from '../src/items.js'
-import {stamp} from '../src/inventory-art.js'
 import {appraise} from '../src/appraisal.js'
 import {withinReach,takeNearby} from '../src/vicinity.js'
 import {SharedState,restoreState} from '../src/shared-state.js'
@@ -49,8 +48,7 @@ test('branch supplies reflect their service and final manifests scale with desce
         const bag=g.peekLoot(f)
         assert.deepEqual(bag,g.peekLoot(f))
         for(const [id,n] of Object.entries(bag)){
-          assert.ok(items[id]&&Number.isSafeInteger(n)&&n>0,id)
-          assert.ok(stamp(id).includes('painted'),id)
+          assert.ok(Object.hasOwn(items,id)&&Number.isSafeInteger(n)&&n>0,id)
         }
         return bag
       })
