@@ -190,6 +190,97 @@ test('a safety vest retains the shirt and projects both reflective bands onto th
   })
 })
 
+test('closed helmet lids have consistent shading while open headwear retains the hair above its rim',()=>{
+  wearing({gender:.37,height:.76},(pose,wear)=>{
+    const {cy,upper}=skull(pose.positions)
+    for(const id of ['hardHat','flightHelmet'])for(let lod=0;lod<4;lod++){
+      const {position,normal}=wear(gear(id),lod).geometry.attributes
+      const y=cy+upper*(id==='hardHat'?161:171)
+      let lid=0
+      for(let i=0;i<position.count;i++){
+        if(Math.abs(position.getY(i)*1000-y)>.05)continue
+        // The native rings face inward. Three reverses them as a unit on
+        // the double-sided shell. A single opposite normal cuts a dark slot.
+        assert.ok(normal.getY(i)<-.8,id)
+        lid++
+      }
+      assert.ok(lid>=7)
+    }
+    const body={...rig,positions:pose.positions},p={style:{...styleDefaults,hat:'cap'},state:stateDefaults}
+    let fit
+    const height=id=>{
+      fit=fitOutfit(pack,body,p,fit,gearCover(gear(id)))
+      const {position,hmFibre}=fit.group.getObjectByName('HM08 hair').geometry.attributes
+      let top=-Infinity
+      for(let i=0;i<position.count;i++)if(hmFibre.getX(i)<=0)top=Math.max(top,position.getY(i))
+      return top
+    }
+    try{
+      for(const hair of ['long01','afro01','short02']){
+        p.style.hair=hair
+        const scalp=pose.positions[3*881+1]
+        assert.ok(height('snapback')<scalp)
+        assert.ok(height('visorCap')>scalp+.003)
+        assert.ok(height('headphones')>scalp+.003)
+      }
+    }finally{fit?.dispose()}
+  })
+})
+
+test('football pads hug the jersey on both sides and keep separate shoulder shells at distance',()=>{
+  for(const weight of [.14,.94])wearing({gender:weight,weight},(pose,wear)=>{
+    const base=pose.at.pelvis.bind.y,span=pose.at.neck_01.bind.y-base
+    const arm=pose.at.upperarm_l.bind
+    for(let lod=0;lod<4;lod++){
+      const {geometry,outfit}=wear(gear('jersey','footballPads'),lod)
+      const {position:p}=geometry.attributes,surface=new ClothSurface(pose,outfit)
+      const x=arm.x*460,y=1000*(base+span*.67)
+      for(const side of [-1,1]){
+        const shirt=surface.hit(side*x,y,side)
+        const pad=surface.ray(geometry.index.array,side*x,y,side,0,1,2,p.array)
+        const clearance=side*(pad.depth-shirt.depth)
+        assert.ok(clearance>9&&clearance<49)
+        let width=0
+        for(let i=0;i<p.count;i++)width=Math.max(width,side*p.getX(i))
+        assert.ok(width>arm.x+.025&&width<arm.x+.137)
+      }
+      assert.ok(geometry.index.count/3<(lod>1?510:1800))
+    }
+  })
+})
+
+test('spare pouches move aside for sewn-on armour pockets and the title belt clears the hip crease',()=>{
+  wearing({weight:.82,gender:.6},(pose,wear)=>{
+    const base=pose.at.pelvis.bind.y,span=pose.at.neck_01.bind.y-base
+    for(let lod=0;lod<4;lod++){
+      const single=wear(gear('pouches'),lod).geometry.attributes.position
+      assert.ok(single.array.some((x,k)=>k%3===0&&Math.abs(x)<.067))
+      for(const plate of ['plateCarrier','heavyPlate']){
+        const start=wear(gear(plate),lod).geometry.attributes.position.count
+        const p=wear(gear(plate,'pouches'),lod).geometry.attributes.position
+        const sides=new Set()
+        for(let i=start;i<p.count;i++){
+          assert.ok(Math.abs(p.getX(i))>.085)
+          sides.add(Math.sign(p.getX(i)))
+        }
+        assert.equal(sides.size,2)
+      }
+      const {outfit,geometry}=wear(gear('stringer','trunks','championship'),lod)
+      const {position:p}=geometry.attributes,surface=new ClothSurface(pose,outfit)
+      for(let i=0;i<p.count;i++){
+        const height=(p.getY(i)-base)/span
+        assert.ok(height>.032&&height<.211)
+      }
+      const y=1000*(base+.123*span)
+      for(const side of [-1,1]){
+        const shirt=surface.hit(0,y,side)
+        const belt=surface.ray(geometry.index.array,0,y,side,0,1,2,p.array)
+        assert.ok(side*(belt.depth-shirt.depth)>3)
+      }
+    }
+  })
+})
+
 test('the rigid pack bears on each carrier with a small gap, independent of the equip order',()=>{
   for(const weight of [.08,.97])wearing({weight,gender:weight},(pose,wear)=>{
     const base=pose.at.pelvis.bind.y,span=pose.at.neck_01.bind.y-base

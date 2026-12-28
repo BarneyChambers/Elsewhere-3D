@@ -108,9 +108,35 @@ export class GearPattern extends Tailor{
     this.finishData[(this.points.length-1)*4]=materials[this.g.material]?.metalness??0
   }
 
+  // The wardrobe draws its own ring normals. The merged Three mesh
+  // recomputes them from each triangle. A fan rooted on the front rim
+  // would pull the entire lid into one vertex and invert its shading.
+  loft(j,c,rows,n,power,caps=3,skip){
+    if(!caps||j!=='Head'&&this.g.id!=='footballPads')return super.loft(j,c,rows,n,power,caps,skip)
+    const bands=super.loft(j,c,rows,n,power,0,skip)
+    for(const top of [false,true]){
+      if(!(caps&(top?2:1)))continue
+      const row=top?rows.length-1:0,band=bands[row]
+      const [y,,,x=0,z=0,color=c]=rows[row]
+      const center=this.add(j,color,x,y,z,top?1:.86)
+      for(let k=0;k<band.length;k++){
+        const a=band[k],b=band[(k+1)%band.length]
+        this.triangles.push(center,top?b:a,top?a:b)
+      }
+    }
+    return bands
+  }
+
   // The source tailor expects a regular panel grid. These garments have
   // arbitrary triangles and UV seams, so find the loaded surface directly.
   add(j,c,x,y,z,shade=1){
+    if(j==='Hips'&&this.g.id==='championship'){
+      // Centre the title plate on the waist between the vest and trunks.
+      // The inherited belt extended across the hip crease while running.
+      x*=this.far?.964:.94
+      z+=clamp(z/91,-1,1)*(this.far?7:3)
+      y=1044+(y-990)*.61
+    }
     const i=super.add(j,c,x,y,z,shade)
     if(j!=='Spine02'||this.far||y<1040||y>1422)return i
     const id=this.g.id,slot=garments[id].slot

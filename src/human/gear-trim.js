@@ -27,7 +27,7 @@ const height=(b,y)=>b.sections.base+(y-990)/440*b.sections.span
 // A panel row uses fractions of the actual garment width. Vertical
 // coordinates follow the pelvis and neck, or the hip and knee for cargo
 // pockets. Each point keeps all four influences from its cloth triangle.
-function row(b,sign,y,left,right,n,color,rise,light=1,thigh=false){
+function row(b,sign,y,left,right,n,color,rise,light=1,thigh=false,binding=.8){
   const side=thigh?sign:0
   if(thigh){
     const id=sign>0?'l':'r',at=b.surface.pose.at
@@ -47,7 +47,7 @@ function row(b,sign,y,left,right,n,color,rise,light=1,thigh=false){
     const depth=hit.depth+sign*edge*(1-.45*u*u),across=x+u*edge
     const p=new Vector3(thigh?depth:across,y+b.shift,thigh?across:depth)
     const i=b.pin(p,[0,0,0,0],0)
-    b.paint(color,light*(end?.8:1))
+    b.paint(color,light*(end?binding:1))
     b.surface.stitches.push([i,hit])
     points.push(i)
   }
@@ -95,7 +95,7 @@ function frontZip(b,g){
   join(b,pull(1360),pull(1393))
 }
 
-function shoulder(b,side,c,front,rim){
+function shoulder(b,side,c,front,rim,lift=9){
   let last=front
   const steps=b.close?5:3
   for(let r=1;r<steps;r++){
@@ -103,7 +103,7 @@ function shoulder(b,side,c,front,rim){
       if(i==null||rim[k]==null)return null
       const p=b.points[i].clone().lerp(b.points[rim[k]],r/steps)
       const hit=b.surface.crest(p.x,p.z)
-      if(hit)p.y=Math.max(p.y,hit.depth+b.shift)+9
+      if(hit)p.y=Math.max(p.y,hit.depth+b.shift)+lift
       else p.y+=b.scale*(32-12*k/(front.length-1))
       const j=b.pin(p,b.bone('Spine',side>0?'LeftShoulder':'RightShoulder',.32),0)
       if(hit)b.surface.stitches.push([j,hit])
@@ -124,13 +124,13 @@ function vestPanel(b,g){
   const rows=[[1019,.06,.95,dark],[1027,.048,.98,c],[1061,.042,.98,c],
     [1066,.042,.98,hi?tape:c],[1096,.042,.98,hi?tape:c],[1101,.042,.98,c],
     [1141,.05,.98,c],[1146,.05,.98,hi?tape:c],[1175,.05,.98,hi?tape:c],[1180,.05,.98,c],
-    [1220,.075,.97,c],[1256,.13,.89,c],[1298,.218,.787,c],[1339,.326,.778,c],
+    [1200,.055,.98,c],[1220,.075,.97,c],[1238,.097,.94,c],[1256,.13,.89,c],[1298,.218,.787,c],[1339,.326,.778,c],
     [1378,.411,.79,c],[1403,.493,.76,c]]
   for(const side of sides){
     let front,back,last
     for(const [y,gap,end,color] of rows){
       const n=b.close?10:b.far?4:6
-      const a=row(b,1,y,gap*side,end*side,n,color,9)
+      const a=row(b,1,y,gap*side,end*side,n,color,y>=1175&&y<=1298?14:9)
       const d=row(b,-1,y,-.01*side,end*side,n,color,9)
       join(b,front,a);join(b,back,d)
       front=a;back=d
@@ -151,6 +151,58 @@ function vestPanel(b,g){
     // Attach over the top of each shoulder, keeping the rear neckline free.
     const rim=row(b,-1,1403,.493*side,.76*side,b.close?10:b.far?4:6,c,10)
     shoulder(b,side,c,front,rim)
+  }
+}
+
+// Two curved breast plates join the back over the collarbones. Their
+// inner edges part at the neck. Each upper arm carries its own hinged
+// shoulder cup rather than stretching a rigid box across the sternum.
+export function footballPads(b,g){
+  const c=g.color,dark=tint(c,.49),edge=tint(c,.76),cord=0x43444a
+  const n=b.count(8,6,4)
+  const rows=[[1194,.106,.52,11,dark],[1204,.055,.621,19,edge],
+    [1226,.043,.719,26,c],[1274,.044,.765,31,c],[1314,.057,.767,32,c],
+    [1356,.074,.781,29,c],[1384,.207,.79,26,c],[1403,.41,.79,19,edge]]
+  for(const side of sides){
+    let front,back
+    for(const [y,gap,end,rise,color] of rows){
+      if(b.far&&(y===1204||y===1274||y===1384))continue
+      const d=row(b,-1,y,(y>1380?.31:0)*side,end*side,n,color,rise*.74)
+      const a=row(b,1,y,gap*side,end*side,n,color,rise,1,false,.46)
+      join(b,front,a);join(b,back,d)
+      front=a;back=d
+    }
+    shoulder(b,side,c,front,back,22)
+    const arm=side===1?'LeftArm':'RightArm'
+    b.loft(arm,c,[[1358,70,81,side*231,2,dark],[1366,76,89,side*229,2,edge],
+      [1397,85,99,side*217,1],[1434,88,110,side*203,0],
+      [1468,78,98,side*191,0],[1496,57,78,side*180,-2],[1511,29,41,side*175,-4]],14,.82)
+    if(!b.far){
+      // The short overlapping outer flap follows the upper arm.
+      b.loft(arm,c,[[1399,51,87,side*261,0,edge],[1408,55,94,side*257,0],
+        [1449,58,97,side*234,0],[1481,47,71,side*219,0]],12,.8)
+      if(b.close)for(const s of sides)b.ball(arm,cord,side*270,1426,s*93,6,6,5,6)
+    }
+  }
+  for(const y of b.far?[1249]:[1222,1254,1286,1318,1350]){
+    const lace=h=>row(b,1,h,-.108,.108,4,cord,38)
+    join(b,lace(y),lace(y+8))
+  }
+}
+
+// The carrier already has three sewn-on front pockets. Additional
+// ammunition rides on the flanks, clear of the thighs on a high step.
+export function beltPouches(b,g){
+  const c=g.color,edge=tint(c,.67)
+  for(const s of sides)for(const angle of [.94,1.34]){
+    const dx=Math.sin(angle)*s,dz=Math.cos(angle)
+    const x=187*dx,z=151*dz
+    const box=(col,y,d,w,h,t)=>b.box('Hips',col,x+d*dx,y,z+d*dz,w,h,t,0,angle*s)
+    box(c,992,0,63,96,47)
+    if(b.far)continue
+    box(edge,1017,18,66,43,27)
+    box(c,1007,32,20,34,6)
+    if(b.close)box(0x282b31,998,36,10,9,5)
   }
 }
 

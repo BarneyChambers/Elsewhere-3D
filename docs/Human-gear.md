@@ -21,6 +21,10 @@ The fitter builds the chest plate before the pack regardless of equip order. At 
 
 The catalogue contains 369 cuts, including 217 separately fitted equipment patterns. Several fabric IDs share the same fitted mesh, including specialised footwear and one-piece suits. Four whole-body mascot shells keep the original costume route. Equipment uses the authored colours, material fade, cracks and wear. The fit uses skin weights and static contact points. It does not simulate pack inertia or collisions between every pair of moving accessories.
 
+Closed helmets use a centre fan on each end of the native ring surfaces. The lid and walls have consistent winding so recomputed vertex normals keep the crown evenly lit. A visor tucks hair into its band and preserves the crown. Earphones and open headpieces leave crown height alone.
+
+Football pads use separate upper-arm shells, fitted front and back panels, lacing and raised shoulder bridges. The plate carrier and heavy armour include sewn-on centre pockets. Optional pouches move to the flanks with either carrier. Worn alone, the same pouches keep their original arrangement. The boxing title belt rests above the hip crease. Its reduced meshes allow extra clearance at the waist.
+
 ## Material and condition
 
 `humanStyle(initial, wardrobe, blood)` attaches temporary references to the visible panels. The shirt inset, outer layer, lower garment, footwear and opaque foundation can each have their own saved wetness, grime, wear, stains and surface finish. A panel number occupies the upper four bits of the existing print attribute. The lower four bits still select the pattern. The two shoes currently use a shared cut and finish. Socks do not add a visible layer.

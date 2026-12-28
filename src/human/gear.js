@@ -8,7 +8,7 @@ import {onSide} from '../wardrobe/patterns.js'
 import {surfaceNormals} from './core-surface.js'
 import {GearPattern} from './gear-fit.js'
 import {chestMount} from './gear-surface.js'
-import {garmentTrim,trimClothes} from './gear-trim.js'
+import {beltPouches,footballPads,garmentTrim,trimClothes} from './gear-trim.js'
 import {clothingLayers} from './wardrobe.js'
 import {sourceCount,bodyCount} from './outfit-pack.js'
 import {equipmentMaterial,exposeCloth} from './outfit-materials.js'
@@ -16,14 +16,17 @@ import {equipmentMaterial,exposeCloth} from './outfit-materials.js'
 const patterns={...headgear,...luggage,...costumeProps,...Object.fromEntries(accessoriesIds.map(id=>[id,accessories]))}
 const sealed=new Set(['dinosaurHead','hazmatHood','eodHelmet','spaceHelmet','raceHelmet','powerHelmet','greatHelm','scrapHelmet'])
 const faceSlots=new Set(['respirator','faceCovering','eyewear'])
+const openCrowns=new Set(['headphones','halo','antennae','laurel','bunnyEars','catEars','devilHorns','warCrown'])
 const slot=item=>garments[item.id]?.slot
 
 export function gearCover(wardrobe,helmet){
   const items=wardrobe?.items??[],slots=items.map(slot)
   const fullFace=helmet==='closed'||items.some(g=>sealed.has(g.id))
+  const crown=items[slots.indexOf('headwear')]?.id
   return {
     helmet:!!helmet||slots.includes('helmet')||items.some(g=>g.id==='balaclava'),
     headwear:slots.includes('headwear'),
+    ...(crown==='visorCap'?{openCrown:'visor'}:openCrowns.has(crown)?{openCrown:true}:{}),
     faceCover:fullFace||slots.includes('respirator')||slots.includes('faceCovering'),
     fullFace
   }
@@ -103,7 +106,9 @@ function build(pose,wardrobe,items,options,hidden,layers,trim){
     b.device=chestMount(b,g.id)
     b.start(g)
     const start=b.rig.length
-    patterns[g.id](b,g)
+    if(g.id==='footballPads'&&b.surface.cloth?.attributes.skinIndex)footballPads(b,g)
+    else if(g.id==='pouches'&&['plateCarrier','heavyPlate'].includes(slots.chestArmour?.id))beltPouches(b,g)
+    else patterns[g.id](b,g)
     if(slot(g)==='chestArmour')b.mountPlate(start)
     if(slot(g)==='backpack')b.mountPack(start)
   }

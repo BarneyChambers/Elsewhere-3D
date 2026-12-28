@@ -52,7 +52,7 @@ export function transferWeights(anchors,item,{indices,weights}){
   return {indices:ids,weights:values}
 }
 
-export function outfitLayers(pack,style,state,{lod=0,helmet=false,faceCover=false,headwear=false,fullFace=false}={}){
+export function outfitLayers(pack,style,state,{lod=0,helmet=false,faceCover=false,headwear=false,openCrown=false,fullFace=false}={}){
   const {items}=pack
   const pick=(slot,id)=>Object.hasOwn(items,id)&&items[id].slot===slot?items[id]:null
   const outer=pick('outer',style.outer),hat=helmet||headwear?null:pick('hat',style.hat)
@@ -75,7 +75,8 @@ export function outfitLayers(pack,style,state,{lod=0,helmet=false,faceCover=fals
       ['ponytail01','short03','short04','afro01','braid01'].includes(item.id)
     return outfitDetail(item,preserve?2:lod,beard)
   })
-  return {layers,hat:!!hat||headwear,beard,lod}
+  const cover=openCrown==='visor'?'visor':!!hat||headwear&&!openCrown
+  return {layers,hat:cover,beard,lod}
 }
 
 function partScale(shape,i,p){
@@ -98,6 +99,9 @@ export function writeFit(target,start,item,p,style,state,cut){
   // The bob has an inflated lower shelf. Its last row must turn in
   // towards the sideburn before reaching the tips in front of the ears.
   const sideEase=item.id==='short02'?.119:item.id==='short01'||item.id==='short03'?.068:.042
+  const visor=cut.hat==='visor'
+  const bandX=Math.max(.001,Math.abs(p[5399*3]-p[11998*3])*.584)
+  const bandZ=Math.max(.001,Math.abs(p[962*3+2]-p[5320*3+2])*.536)
   const length=(style.hairLength??.5)-.5,volume=(style.hairVolume??.5)-.5
   for(let i=0,j=0,out=start*3;i<n;i++,j+=3,out+=3){
     const u=blend[i*2]/weightUnit,v=blend[i*2+1]/weightUnit,w=1-u-v
@@ -111,7 +115,14 @@ export function writeFit(target,start,item,p,style,state,cut){
       const temple=tucked?clamp((Math.abs(x-mid)/head-.17)*9,0,1)*
         clamp((h-.206)*6.6,0,1)*clamp((.66-h)*8,0,1):0
       const room=1+.14*volume+root*(.021-.096*Math.min(0,volume))-temple*(sideEase+.082*Math.max(0,volume))
-      const volumeScale=cut.hat?Math.min(room,1.03-.27*clamp((.45-h)*8,0,1)):room
+      let volumeScale=room
+      if(visor&&h>.09&&h<.59){
+        // Tuck large styles just inside the open band, retaining the
+        // strand volume above its rim and behind the neck.
+        const reach=Math.hypot((x-mid)/bandX,(z-depth)/bandZ)
+        const pressure=clamp((h-.09)*10,0,1)*clamp((.59-h)*7,0,1)
+        if(reach*room>1)volumeScale+=pressure*(1/reach-room)
+      }else if(cut.hat&&!visor)volumeScale=Math.min(room,1.03-.27*clamp((.45-h)*8,0,1))
       x=mid+(x-mid)*volumeScale
       z=depth+(z-depth)*volumeScale
       // The first part of a lock keeps its root on the scalp. Long tips
@@ -123,7 +134,7 @@ export function writeFit(target,start,item,p,style,state,cut){
         z+=(z-depth)*margin
         y+=head*margin*.43*clamp(1-h*2.5,0,1)
       }
-      if(cut.hat)y=Math.min(y,top-head*.07)
+      if(cut.hat&&!visor)y=Math.min(y,top-head*.07)
     }else if(slot==='top'||slot==='outer'){
       if(slot==='top'&&item.id!=='longshirt'){
         // Raise both sides of the neckline together, including the
