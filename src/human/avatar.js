@@ -136,7 +136,7 @@ export class HumanAvatar{
     body.layers.mask=layers
     inWorld(body,world,sight)
     body.material.map=library.outfit.skinFor(person)
-    skinAppearance(body.material,person)
+    skinAppearance(body.material,person,!cover.faceCover)
     this.weather(state,blood)
     this.head.fromArray(positions,3*6785)
     this.head.x=0

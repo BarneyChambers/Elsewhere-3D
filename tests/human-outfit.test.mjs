@@ -9,7 +9,7 @@ import {decodeCore,createMorph} from '../src/human/core.js'
 import {decodeRig} from '../src/human/rig.js'
 import {decodeOutfit,fitOutfit} from '../src/human/outfit.js'
 import {parseOutfit,bodyCount} from '../src/human/outfit-pack.js'
-import {transferWeights,outfitLayers} from '../src/human/outfit-fit.js'
+import {transferWeights,outfitLayers,writeFit} from '../src/human/outfit-fit.js'
 import {outfitDetail} from '../src/human/outfit-lod.js'
 import {generateAppearance,styleOptions,styleDefaults,stateDefaults} from '../Elsewhere/characters/appearance.js'
 import {parseBinding} from '../tools/human/outfit-geometry.mjs'
@@ -273,6 +273,25 @@ test('beard layers share animated roots, soften the centre part and precede the 
     const short=Math.hypot(...[0,1,2].map(d=>cropped.getComponent(1,d)-cropped.getComponent(0,d)))
     assert.ok(short<long*.58)
   }finally{fit.dispose()}
+})
+
+test('short side locks taper in at the ears throughout the volume control',()=>{
+  const hair=pack.items.short02,points=new Float32Array(hair.vertices*3),p=core.base
+  const top=p[881*3+1],height=top-p[791*3+1],depth=(p[962*3+2]+p[5320*3+2])*.5
+  let previous=0
+  for(const hairVolume of [0,.67,1]){
+    writeFit(points,0,hair,p,{...styleDefaults,hairVolume},stateDefaults,{hat:false,lod:0})
+    let temple=0,tip=0
+    for(let i=0;i<points.length;i+=3){
+      const h=(top-points[i+1])/height,x=Math.abs(points[i])/height
+      if(h<=.356||h>.55||points[i+2]<depth-.02*height)continue
+      if(h<.465)temple=Math.max(x,temple)
+      else tip=Math.max(x,tip)
+    }
+    assert.ok(temple>previous&&temple<.39)
+    assert.ok(tip>.3&&tip<temple-.02)
+    previous=temple
+  }
 })
 
 test('baseball peak projects beyond the fedora, the shirt reaches the elbows and distant hair keeps its crown',()=>{

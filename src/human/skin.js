@@ -33,6 +33,8 @@ function detailTile(material){
 const common=`
 varying vec3 vHuman;
 uniform vec4 hmDetail,hmMarks,hmAge,hmWeather,hmDamage,hmComplexion;
+uniform vec4 hmBeard;
+uniform vec3 hmRootTint;
 #ifdef HM_CLOSE
   uniform sampler2D hmGrain;
 #endif
@@ -127,6 +129,37 @@ const detail=`
   hmRelief=.000085*hmPore-.000184*folds+.00014*cut+.000063*stretch-.000037*ridge;
 `
 
+// Match the upper lip, cheek and sideburn curves of the compiled beard.
+// This soft root layer stays with the skin between sparse, animated fibres.
+const roots=`
+  float fuzz=0.;
+  if(dot(hmBeard,vec4(1.))>0.&&hp.y>.59&&hp.y<.78&&hp.z>.06){
+    float x=hpAbs.x,y=hp.y+.0021*(detailNoise.g-.5),z=hp.z;
+    float corner=smoothstep(.01,.033,x);
+    float top=.6787-.0091*corner;
+    float low=.669-.0117*corner;
+    float whisker=smoothstep(.127,.135,z)*(1.-smoothstep(.028,.036,x))*
+      smoothstep(low-.005,low+.001,y)*(1.-smoothstep(top-.002,top+.003,y))*
+      (.78+.22*smoothstep(.0,.007,x));
+    float lower=.6429+.012*smoothstep(.012,.03,x)+.0058*(1.-smoothstep(.0,.010,x));
+    float upper=.6574+.0359*smoothstep(.026,.0747,x);
+    float line=mix(lower,upper,smoothstep(.019,.032,x));
+    float jaw=(1.-smoothstep(line-.003,line+.006,y))*smoothstep(.111-.68*x,.126-.66*x,z);
+    float goatee=jaw*(1.-smoothstep(.025,.031,x+.006*(1.-smoothstep(.617,.648,y))));
+    float earEdge=.009*(1.-smoothstep(.691,.712,y));
+    float side=smoothstep(.054,.063,x)*(1.-smoothstep(.069,.076,x))*smoothstep(.066,.076,z)*
+      (1.-smoothstep(.089+earEdge,.103+earEdge,z))*smoothstep(.668,.684,y)*(1.-smoothstep(.736,.77,y));
+    vec4 mask=hmBeard*vec4(side,whisker,goatee,jaw);
+    fuzz=max(max(mask.x,mask.y),max(mask.z,mask.w))*(1.-lip);
+    #ifdef HM_CLOSE
+      fuzz*=1.+(.38*(pits.g-.5)+.22*(dots.x-.5))*micro;
+      hmRelief+=.00013*fuzz*(pits.g-.5)*micro;
+    #endif
+    fuzz=min(fuzz,.96);
+    skin=mix(skin,min(hmRootTint,1.35*skin+.048),fuzz);
+  }
+`
+
 const layers=`
   vec3 hp=vHuman;
   vec3 hpAbs=vec3(abs(hp.x),hp.yz);
@@ -196,6 +229,7 @@ const layers=`
   #ifdef HM_CLOSE
     ${detail}
   #endif
+  ${roots}
   float decay=hmWeather.w;
   float grey=dot(skin,vec3(.299,.587,.114));
   skin=mix(skin,vec3(.78,.84,.62)*grey,decay*.88);
@@ -223,9 +257,10 @@ const relief=`
 
 const stops=[0xf1cdbb,0xdfaa90,0xc38769,0x9f654a,0x724334,0x503129].map(c=>new Color(c))
 const tint=new Color()
+const silver=new Color(0xa19789)
 export function skinMaterial(map,close=true){
   const mat=new MeshStandardMaterial({map,roughness:.59,name:'HM08 skin'})
-  const params={}
+  const params={hmRootTint:{value:new Color()},hmBeard:{value:new Vector4(0,0,0,0)}}
   if(close){
     mat.defines.HM_CLOSE=1
     params.hmGrain=detailTile(mat)
@@ -245,7 +280,7 @@ export function skinMaterial(map,close=true){
         float tZone=saturate(.86*nose+.73*forehead+.45*cheek);
         float moisture=max(hmComplexion.w,hmComplexion.z*(.36+.64*tZone));
         roughnessFactor=clamp(roughnessFactor-.265*moisture-.062*tZone-lip*(.125-.056*vermilion)
-          -.044*tone+.034*age+.16*hmPore,.27,.87);`)
+          -.044*tone+.034*age+.16*hmPore+.11*fuzz,.27,.87);`)
       .replace('#include <normal_fragment_maps>',relief)
       .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
         material.specularColor*=.67+.14*tone+.16*moisture;
@@ -254,12 +289,17 @@ export function skinMaterial(map,close=true){
   return mat
 }
 
-export function skinAppearance(mat,{style:s,morphs:m,seed,state}){
+export function skinAppearance(mat,{style:s,morphs:m,seed,state},visibleBeard=true){
   const u=mat.userData,f=s.tone*(stops.length-1),i=Math.min(stops.length-2,Math.floor(f))
   mat.color.copy(stops[i]).lerp(stops[i+1],f-i).multiply(tint.setHex(s.skinTint))
   mat.color.r*=.929+.142*s.undertone
   mat.color.b*=1.179-.358*s.undertone
   u.hmDetail.value.set(s.freckles,s.moles,s.stubble,s.bodyHair)
+  const cut=visibleBeard?s.beard:'none',whole=cut==='full'||cut==='stubble'
+  const density=cut==='stubble'?.26:.6+.41*(s.beardLength??.5)
+  u.hmBeard.value.set(whole||cut==='sideburns'?density:0,
+    whole||cut==='moustache'||cut==='goatee'?density:0,cut==='goatee'?density:0,whole?density:0)
+  u.hmRootTint.value.setHex(s.beardColor??0).lerp(silver,Math.pow(s.grey||0,2.55)).multiplyScalar(.68)
   u.hmMarks.value.set(s.birthmarks,s.scars,s.tattoos,s.stretchMarks)
   const age=Math.min(1,Math.max(0,((m.age??35)-18)/72))
   const crease=Math.max(0,(age-.2)*.94)

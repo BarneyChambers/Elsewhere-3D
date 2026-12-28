@@ -89,6 +89,39 @@ test('complexion range preserves ordered brightness, undertone, age and autonomo
   material.dispose()
 })
 
+test('follicle tint follows the chosen beard, greying and length and clears under a face covering',()=>{
+  const p=generateAppearance(91)
+  Object.assign(p.style,{beard:'full',beardColor:0x281418,grey:0,beardLength:.5})
+  for(const close of [true,false]){
+    const material=skinMaterial(new Texture(),close),{hmBeard,hmRootTint}=material.userData
+    const shader={...ShaderLib.standard,uniforms:{}}
+    material.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.hmBeard,hmBeard)
+    assert.equal(shader.uniforms.hmRootTint,hmRootTint)
+    const mask=beard=>{
+      p.style.beard=beard
+      skinAppearance(material,p)
+      return hmBeard.value.toArray().map(n=>Number(n>0))
+    }
+    assert.deepEqual(mask('none'),[0,0,0,0])
+    assert.deepEqual(mask('moustache'),[0,1,0,0])
+    assert.deepEqual(mask('goatee'),[0,1,1,0])
+    assert.deepEqual(mask('sideburns'),[1,0,0,0])
+    assert.deepEqual(mask('stubble'),[1,1,0,1])
+    const cropped=hmBeard.value.w
+    Object.assign(p.style,{grey:0,beardLength:0})
+    assert.deepEqual(mask('full'),[1,1,0,1])
+    const dark=hmRootTint.value.r,short=hmBeard.value.w
+    Object.assign(p.style,{grey:1,beardLength:1})
+    skinAppearance(material,p)
+    assert.ok(hmRootTint.value.r>dark)
+    assert.ok(hmBeard.value.w>short&&short>cropped)
+    skinAppearance(material,p,false)
+    assert.equal(hmBeard.value.lengthSq(),0)
+    material.dispose()
+  }
+})
+
 test('close skin shares and releases one mipmapped tile while distant materials omit it',()=>{
   const a=skinMaterial(new Texture()),b=skinMaterial(new Texture()),c=skinMaterial(new Texture(),false)
   const tile=a.userData.hmGrain.value

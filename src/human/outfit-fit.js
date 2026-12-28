@@ -95,6 +95,9 @@ export function writeFit(target,start,item,p,style,state,cut){
   const beard=(cut.beard==='stubble'?.21:.45+(style.beardLength??.5)*1.27)+(state.beardGrowth||0)*.85
   const breadth=Math.sqrt(Math.min(1,beard))
   const tucked=slot==='hair'&&['short01','short02','short03','short04','braid01','ponytail01'].includes(item.id)
+  // The bob has an inflated lower shelf. Its last row must turn in
+  // towards the sideburn before reaching the tips in front of the ears.
+  const sideEase=item.id==='short02'?.119:item.id==='short01'||item.id==='short03'?.068:.042
   const length=(style.hairLength??.5)-.5,volume=(style.hairVolume??.5)-.5
   for(let i=0,j=0,out=start*3;i<n;i++,j+=3,out+=3){
     const u=blend[i*2]/weightUnit,v=blend[i*2+1]/weightUnit,w=1-u-v
@@ -106,8 +109,8 @@ export function writeFit(target,start,item,p,style,state,cut){
       const h=(top-y)/head
       const end=(zone[i]&63)/63,root=clamp((.69-h)*4,0,1)
       const temple=tucked?clamp((Math.abs(x-mid)/head-.17)*9,0,1)*
-        clamp((h-.23)*6,0,1)*clamp((.66-h)*8,0,1):0
-      const room=1+.14*volume+root*(.021-.096*Math.min(0,volume))-temple*(.042+.061*Math.max(0,volume))
+        clamp((h-.206)*6.6,0,1)*clamp((.66-h)*8,0,1):0
+      const room=1+.14*volume+root*(.021-.096*Math.min(0,volume))-temple*(sideEase+.082*Math.max(0,volume))
       const volumeScale=cut.hat?Math.min(room,1.03-.27*clamp((.45-h)*8,0,1)):room
       x=mid+(x-mid)*volumeScale
       z=depth+(z-depth)*volumeScale

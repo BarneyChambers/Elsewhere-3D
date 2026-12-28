@@ -35,6 +35,8 @@ Hair cards use an inner cap and outer wisps drawn in that order. [The groom](../
 
 The full beard has 3,801 short cards divided into a foundation, main locks and longer tips. Each group of four vertices shares one animated point on a facial triangle. The two moustache lobes follow the upper lip while the roots of the sideburns blend into the temples. The beard draws before the translucent hairstyle in the same batch, so even partially transparent hairline pixels cannot hide the shorter hairs beneath them. Stubble narrows and shortens the locks. Longer growth concentrates at the jaw.
 
+The skin material also shades the roots between whiskers, especially where distance removes individual locks. The tint uses the chosen beard colour, length and greying. It follows the chin, upper lip, sideburn and cheek curves of the compiled beard. A face covering suppresses both the locks and the tint. Short haircuts taper inward at the temples while retaining separate volume at the crown.
+
 A continuous-knit edge binds the newly cut vest and shirt openings. The [baseball cap](../tools/human/outfit-cap.mjs) takes three local skull anchors for each point and carries its curved peak on the same anchors as its forehead band.
 
 Each cloth vertex has a fabric index from the wardrobe catalogue. Set `topPattern`, `bottomPattern`, `outerPattern`, `hatPattern` or `feetPattern` on the local style. The torso accepts `pattern` as a fallback. The jacket's inset inherits the shirt's dye and print. Abrasion, slashes, moisture and stains stay in bind coordinates. Dark lining remains visible beneath torn patches. Loose cloth and hair use skeletal deformation without separate physics simulations.
