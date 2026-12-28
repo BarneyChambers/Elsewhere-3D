@@ -165,6 +165,19 @@ export class AdaptiveSkeleton{
       const lift=Math.abs(air)<.012?0:air
       this.root.position.y+=lift+clearance-this.floor()
     }
+    // A crouching crowd rig bends a short upper chest. HM08 has a longer
+    // chest and shorter lower spine. Aim the chest at the sampled neck
+    // position to preserve the head contact without stretching any bones.
+    if(!neutral&&this.reference.headTarget){
+      const chest=this.at.spine_03,neck=this.at.neck_01
+      a.copy(neck.offset).applyQuaternion(chest.rotation)
+      b.copy(this.at.head.offset).applyQuaternion(neck.rotation)
+      c.copy(this.reference.headTarget).sub(this.root.position).sub(b).sub(chest.point)
+      if(c.lengthSq()>.0001){
+        chest.rotation.premultiply(q.setFromUnitVectors(a.normalize(),c.normalize()))
+        for(const j of this.mapped)if(j!==pelvis)forward(j)
+      }
+    }
     if(!neutral&&grip)for(const {arm,fore,hand} of this.limbs){
       d.copy(hand.sourcePoint)
       d.y-=this.root.position.y

@@ -11,6 +11,8 @@ import {infectedFemale,infectedRig} from '../infected-identity.js'
 import {garments,detail} from './catalogue.js'
 import {streetCover} from '../weather-cover.js'
 import {clamp,decay} from '../geo.js'
+import {availableHumans} from '../human/library.js'
+import {CrowdHumans} from '../human/crowd.js'
 
 // A full costume has its own integrated head. Keep it and any helmet
 // selected by the player instead of drawing a second shell on top.
@@ -156,9 +158,11 @@ export class FittingRoom{
     this.pending=new Map()
     this.casters=new Set()
     this.pool=pool
+    this.humans=availableHumans()?new CrowdHumans(view,rigs,infected,pool):null
     this.tick=0
   }
   begin(){
+    this.humans?.begin()
     this.tick++
     this.promotions=0
     this.used=0
@@ -176,6 +180,7 @@ export class FittingRoom{
     }
   }
   reset(){
+    this.humans?.reset()
     for(const [id,entry] of this.cache)this.release(id,entry)
     this.pending.clear()
     this.cutting=null
@@ -293,7 +298,7 @@ export class FittingRoom{
     if(this.infected)material.defines.TAILORED_HORDE=1
     return this.materials[key]=material
   }
-  show(game,actor,model,lod,band,index,matrix,peer,traits,fittedLook){
+  show(game,actor,model,lod,band,index,matrix,peer,traits,fittedLook,keepRig=false){
     if(!peer&&!actor.attire||this.used>=detail.budgets[this.view.quality])return false
     // Preserve large, otherwise unmistakable silhouettes into the far
     // band. Most distant workers can use the existing occupation atlas.
@@ -305,6 +310,11 @@ export class FittingRoom{
     // Threats retain a readable silhouette at range. A seated variant can
     // stow bulky pieces without opting into a peer's synchronous rebuild.
     const state=peer||fittedLook||actorOutfit(game,actor,this.infected)
+    if(!peer&&!keepRig&&lod<2&&!detail.silhouettes.has(preset)&&
+       this.humans?.show(game,actor,model,band,index,matrix,state,gear,blood)){
+      this.used++
+      return this.replace(band,index)
+    }
     let entry=this.cache.get(id)
     if(entry&&(peer&&(entry.state!==peer||entry.traits!==traits)||entry.model!==model||entry.blood!==blood||entry.gear!==gear||
       entry.state.seed!==state.seed||entry.state.stage!==state.stage||entry.code!==actor.attire)){
@@ -359,6 +369,9 @@ export class FittingRoom{
       a.copyAt(0,band.geometry.attributes[key],index)
       a.needsUpdate=true
     }
+    return this.replace(band,index)
+  }
+  replace(band,index){
     // The crowd compacts replaced bodies before appending fragments.
     // Other clients still suppress reserved rows in the vertex shader.
     band.instanceMatrix.array[16*index+15]=3

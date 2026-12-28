@@ -25,6 +25,7 @@ export class AssemblyPool{
   }
   stop(){
     this.failed=true
+    clearTimeout(this.forget)
     for(const lane of this.lanes){
       clearTimeout(lane.timer)
       lane.ticket=null
@@ -35,17 +36,43 @@ export class AssemblyPool{
   get available(){
     return this.lanes.some(lane=>!lane.ticket)
   }
+  // Share the first tailoring lane and its public HM08 library across
+  // both healthy and infected promotions. The other lane, where present,
+  // stays available to ordinary garments. No private asset is forwarded.
+  submitHuman(values){
+    const lane=this.lanes[0]
+    if(!lane||lane.ticket||typeof GAME_FILES==='undefined'||!GAME_FILES.human?.core)return null
+    const core=lane.human?undefined:GAME_FILES.human.core
+    const ticket=this.send(lane,{values,core})
+    if(!ticket)return null
+    lane.human=true
+    clearTimeout(this.forget)
+    this.forget=setTimeout(()=>{
+      lane.human=false
+      try{lane.worker.postMessage({forget:true})}catch{this.stop()}
+    },45000)
+    this.forget.unref?.()
+    return ticket
+  }
   submit(sk,model,look,options){
     const lane=this.lanes.find(lane=>!lane.ticket)
     if(!lane)return null
-    const ticket=lane.ticket={result:null}
     try{
       if(!this.poses.has(sk))this.poses.set(sk,bindPose(sk))
       const pose=this.poses.get(sk)
       const bind=lane.pose===pose?null:pose
       lane.pose=pose
+      return this.send(lane,{bind,model,look,options})
+    }catch{
+      this.stop()
+      return null
+    }
+  }
+  send(lane,data){
+    const ticket=lane.ticket={result:null}
+    try{
       lane.timer=setTimeout(()=>this.stop(),10000)
-      lane.worker.postMessage({bind,model,look,options})
+      lane.worker.postMessage(data)
       return ticket
     }catch{
       this.stop()

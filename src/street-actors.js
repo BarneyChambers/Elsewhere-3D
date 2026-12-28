@@ -276,7 +276,7 @@ export class StreetActors{
       m.elements[11]=e.missing
       b.setMatrixAt(i,m)
       b.geometry.attributes.crossPose.setXY(i,0,0)
-      const fitted=this.fittings.show(g,e.body,model,lod,b,i,m,null,null,e.clothes)
+      const fitted=this.fittings.show(g,e.body,model,lod,b,i,m,null,null,e.clothes,seam||capture||car||e.door)
       // Subdued fallback while the fitted, individually dyed pieces are
       // in the assembly worker. Keep allies visually distinct.
       b.setColorAt(i,a.role==='medic'?this.colour.setRGB(.56,.86,.69):
@@ -334,6 +334,8 @@ export class StreetActors{
       b.geometry.attributes.crossPose.setXY(i,seat+overlay,!overlay?0:a.crouch?.24:a.speed>.1?.43:.93)
       const peer=entry.look??={equip:{}}
       peer.dna=a.dna
+      peer.human=a.human
+      peer.humanState=a.humanState
       peer.wardrobe=a.wardrobe
       peer.outfit=a.outfit
       for(let j=0;j<visibleGear.length;j++)peer.equip[visibleGear[j]]=a.wear?.[j]

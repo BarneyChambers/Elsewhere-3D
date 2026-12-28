@@ -199,7 +199,7 @@ export function createMorph(core){
   const weights=new Float64Array(core.targets.length),oldWeights=new Int32Array(core.targets.length)
   const changes=new Uint16Array(positions.length/3),marked=new Uint8Array(changes.length)
   const values=Object.create(null),energy=Object.create(null),factor=Object.create(null)
-  let count=0,version=0,posed=null,poseIds,poseMarks,poseCount=0,poseVersion=-1
+  let count=0,version=0
   function set(input={}){
     constrain(core,input??{},values,energy)
     factors(factor,values,core.profiles)
@@ -251,11 +251,37 @@ export function createMorph(core){
     if(count)version++
     return positions
   }
-  function pose(input={}){
+  set()
+  const sample=expressionLayer(core,positions,factor)
+  return {set,pose:input=>sample(input,version),positions,changes,get changedCount(){return count},get version(){return version},
+    bake:()=>positions.slice(),value:id=>values[id]}
+}
+
+// Immutable crowd fits receive only a worker's baked coordinates. Their
+// optional facial layer shares action targets with the editor and needs no
+// time history, dirty solver buffers or full anatomical accumulator.
+export function bakedMorph(core,positions,descriptor){
+  check(!core.adult&&positions instanceof Float32Array&&positions.length===core.base.length)
+  for(let i=0;i<positions.length;i++)check(Number.isFinite(positions[i])&&Math.abs(positions[i])<10)
+  const values=Object.create(null),factor=Object.create(null)
+  constrain(core,descriptor,values,Object.create(null))
+  factors(factor,values,core.profiles)
+  const original={...descriptor}
+  function set(input){
+    for(const {id} of core.modifiers)if(original[id]!==input[id])throw Error('Cannot change a baked crowd shape')
+    return positions
+  }
+  return {positions,set,pose:expressionLayer(core,positions,factor),version:1,changedCount:0,
+    bake:()=>positions.slice(),value:id=>values[id]}
+}
+
+function expressionLayer(core,positions,factor){
+  let posed=null,poseIds,poseMarks,poseCount=0,poseVersion=-1
+  return function pose(input={},version=1){
     if(!posed){
       posed=new Float32Array(positions.length)
-      poseIds=new Uint16Array(changes.length)
-      poseMarks=new Uint8Array(changes.length)
+      poseIds=new Uint16Array(positions.length/3)
+      poseMarks=new Uint8Array(positions.length/3)
     }
     if(poseVersion!==version){
       posed.set(positions)
@@ -287,7 +313,4 @@ export function createMorph(core){
     }
     return posed
   }
-  set()
-  return {set,pose,positions,changes,get changedCount(){return count},get version(){return version},
-    bake:()=>positions.slice(),value:id=>values[id]}
 }

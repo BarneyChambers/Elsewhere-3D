@@ -4,7 +4,7 @@ import {stepMatrix} from './infected-footwork.js'
 
 // Offset to the centre of the head and the contact patch of the hand,
 // measured from the four rest meshes (including hair and the hard hat).
-const head=[[.119,.077],[.119,-.016],[.137,.119],[.108,.025]]
+export const headContact=[[.119,.077],[.119,-.016],[.137,.119],[.108,.025]]
 const palm=[[.044,-.159,.012],[.047,-.146,.023],[.046,-.18,.067],[.045,-.167,.019]]
 const offsets={Spine02:[0,.33],Spine01:[1,.66],LeftShoulder:[1],RightShoulder:[1],
   neck:[1,.79],head_end:[2],headfront:[2]}
@@ -77,7 +77,7 @@ export class RagdollAtlas{
     })
     const points=layout.lookup.map((id,i)=>{
       const bone=bones[id],p=bone.point.clone()
-      if(i===2)p.add(v.set(0,...head[model]).applyQuaternion(bone.rotation))
+      if(i===2)p.add(v.set(0,...headContact[model]).applyQuaternion(bone.rotation))
       if(i===14||i===18){
         v.fromArray(palm[model])
         if(i===18)v.x*=-1
