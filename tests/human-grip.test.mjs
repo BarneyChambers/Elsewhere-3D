@@ -8,7 +8,7 @@ import {motionReference} from '../tools/human/benchmark.mjs'
 import {createLibrary} from '../src/human/avatar.js'
 import {Survivor} from '../src/survivor.js'
 import {equipHuman} from '../src/human/persistence.js'
-import {selectGun} from '../src/field-state.js'
+import {selectGun,reloadField,updateField} from '../src/field-state.js'
 import {world} from './fixture.mjs'
 
 const V=Vector3
@@ -70,6 +70,25 @@ function checkHands(actor,id,h){
       assert.ok(Math.abs(support.z-.231)<.026,message+' forearm support '+support.z)
     }
   }
+  if(id==='courier'){
+    // A fingertip crossing the back plane is visible through the handle
+    // in the eye pass. Probe the real skinned surface of both hands.
+    const digit=pose.nodes.map(j=>/^(thumb|index|middle|ring|pinky)_/.test(j.name))
+    const tip=pose.nodes.map(j=>j.name.includes('_03_'))
+    let deep=0,through=0,total=0
+    for(let i=0;i<skinIndex.count;i++){
+      if(!digit[skinIndex.getX(i)])continue
+      body.getVertexPosition(i,p).applyMatrix4(body.matrixWorld).sub(base.position).sub(shift).applyQuaternion(q)
+      total++
+      if(p.y>-.072&&p.y<.022&&Math.abs(p.x)<.015&&p.z<.003){
+        // The heel of the palm rests behind the prop by design.
+        if(p.z<-.044){if(tip[skinIndex.getX(i)])through++}
+        else deep++
+      }
+    }
+    assert.ok(through===0,message+' fingers behind the grip '+through)
+    assert.ok(deep<total*.018,message+' finger samples inside '+deep+' of '+total)
+  }
   const head=pos(pose.at.head.bone),height=head.y-base.position.y-shift.y
   assert.ok(height>-.14&&height<.48,message+' head to held item height '+height)
 }
@@ -88,6 +107,42 @@ test('both hands and the visible prop stay together as adult height varies, incl
   }finally{library.dispose()}
 })
 
+test('fitted hands leave the prop on reload and settle on their original contacts',async()=>{
+  const library=await createLibrary(read,async()=>new Texture())
+  const actor=await fighter('hiker',library),g=world({mode:'explore',outfit:'hiker'})
+  try{
+    for(const id of ['courier','warden'])for(const h of [0,.5,1]){
+      const {pose}=aim(actor,g,id,h)
+      const support=()=>{
+        const {position,rotation}=actor.fieldPose
+        return pos(pose.at.middle_01_l.bone).sub(position).sub(actor.humanPropOffset).applyQuaternion(rotation.clone().invert())
+      }
+      const rest=support()
+      g.loaded[id]=0
+      assert.ok(reloadField(g))
+      const dt=g.reload.length/24
+      let travel=0
+      for(let i=0;i<29;i++){
+        g.time+=dt
+        updateField(g,dt,{})
+        actor.pose(g,g.time,dt)
+        actor.root.updateMatrixWorld(true)
+        travel=Math.max(travel,support().distanceTo(rest))
+        if(id==='courier'){
+          const {position,rotation}=actor.fieldPose
+          const palm=pos(pose.at.middle_01_r.bone).sub(position).sub(actor.humanPropOffset)
+          palm.applyQuaternion(rotation.clone().invert())
+          assert.ok(palm.distanceTo(new V(-.043,-.023,-.002))<.016,'sidearm hand releases its grip')
+        }
+      }
+      assert.ok(travel>.12,id+' support hand travelled '+travel)
+      assert.ok(g.loaded[id]>0&&!g.reload)
+      assert.ok(support().distanceTo(rest)<.01,id+' returned within 10 mm')
+      checkHands(actor,id,h)
+    }
+  }finally{actor.dispose();library.dispose()}
+})
+
 test('first-person clothing, gloves and bare arms all share the new palette, then retire after refitting',async()=>{
   const library=await createLibrary(read,async()=>new Texture())
   const actor=await fighter('hiker',library),g=world({mode:'explore',outfit:'hiker'})
@@ -101,18 +156,32 @@ test('first-person clothing, gloves and bare arms all share the new palette, the
     const arms=eye.scene.children.filter(o=>o.isSkinnedMesh)
     assert.ok(arms.length>=2)
     assert.ok(arms.some(m=>m.name==='HM08 worn gear'))
-    let released=0
+    let released=0,materials=0,bent=0,still=0
     for(const m of arms){
       assert.equal(m.skeleton,avatar.pose.skeleton)
       assert.ok(m.geometry.index.count)
+      const drop=m.geometry.getAttribute('sleeveDrop')
+      assert.ok(drop,'each visible sleeve uses the same camera correction')
+      for(const i of m.geometry.index.array){
+        const w=drop.getX(i)
+        if(w>.9)bent++
+        if(w===0)still++
+      }
+      const shader={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:''}
+      m.material.onBeforeCompile(shader)
+      assert.match(shader.vertexShader,/mvPosition.xyz.*sleeveDrop/)
+      assert.equal(shader.uniforms.hmSleeve,eye.sleeve)
+      m.material.addEventListener('dispose',()=>materials++)
       m.geometry.addEventListener('dispose',()=>released++)
     }
+    assert.ok(still>500&&bent>100)
     eye.attach(actor)
     assert.equal(released,0)
     delete g.equip.hands
     aim(actor,g,'warden',.75)
     eye.attach(actor)
     assert.equal(released,arms.length)
+    assert.equal(materials,arms.length)
     assert.ok(!eye.scene.getObjectByName('HM08 worn gear'))
     assert.ok(eye.scene.getObjectByName('HM08 body'))
     actor.dispose()

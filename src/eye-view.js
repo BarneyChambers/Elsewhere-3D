@@ -32,7 +32,9 @@ export function sleeveGeometry(mesh,eye=false){
     const drop=new T.BufferAttribute(new Float32Array(mask.length*2),2)
     const point=new T.Vector3()
     const rest=name=>{
-      const i=mesh.skeleton.bones.findIndex(b=>b.name===name)
+      const prefix=name.endsWith('Hand')?'hm_hand_':'hm_lowerarm_'
+      const target=prefix+(name.startsWith('Left')?'l':'r')
+      const i=mesh.skeleton.bones.findIndex(b=>b.name===name||b.name===target)
       return new T.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[i].clone().invert())
     }
     for(const side of ['Left','Right']){
@@ -54,19 +56,44 @@ export function sleeveGeometry(mesh,eye=false){
   return geo
 }
 
+// The world skin also supplies dirt, lighting and fabric uniforms to
+// the eye pass. Only this small material wrapper owns a different vertex
+// program. Keep the source textures and the animated palette shared.
+function eyeMaterial(source,sleeve){
+  const {name,map,roughness,side,vertexColors}=source
+  const mat=new T.MeshStandardMaterial({name,map,roughness,side,vertexColors})
+  mat.color=source.color
+  mat.defines={...source.defines}
+  mat.customProgramCacheKey=()=>source.customProgramCacheKey()+'-sleeves-v1'
+  mat.onBeforeCompile=(shader,renderer)=>{
+    source.onBeforeCompile(shader,renderer)
+    shader.uniforms.hmSleeve=sleeve
+    shader.vertexShader='attribute vec2 sleeveDrop; uniform float hmSleeve;\n'+
+      shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+        mvPosition.xyz+=vec3(-.105*sleeveDrop.y,-.574,.037)*sleeveDrop.x*hmSleeve;
+        gl_Position=projectionMatrix*mvPosition;`)
+  }
+  return mat
+}
+
 export class EyeView {
   constructor(){
     this.scene=new T.Scene()
     this.cam=new T.PerspectiveCamera(49,1,.045,3)
     this.matrix=new T.Matrix4()
     this.probe=[0,0]
+    this.sleeve={value:1}
     this.sway=this.dip=this.obstructed=0
     this.active=false
   }
   detach(actor){
     if(this.owner!==actor)return
     if(this.human){
-      for(const obj of this.scene.children)if(obj.isSkinnedMesh)obj.geometry.dispose()
+      for(const obj of this.scene.children)if(obj.isSkinnedMesh){
+        obj.geometry.dispose()
+        obj.material.dispose()
+      }
+      this.lights=null
     }else{
       this.arms?.geometry.dispose()
       this.material?.dispose()
@@ -86,9 +113,9 @@ export class EyeView {
     const shared=new T.Matrix4()
     for(const mesh of [avatar.body,cloth,equipment]){
       if(!mesh)continue
-      const slice=sleeveGeometry(mesh)
+      const slice=sleeveGeometry(mesh,true)
       if(!slice.index.count){slice.dispose();continue}
-      const arms=new T.SkinnedMesh(slice,mesh.material)
+      const arms=new T.SkinnedMesh(slice,eyeMaterial(mesh.material,this.sleeve))
       arms.name=mesh.name
       arms.bindMode=T.DetachedBindMode
       arms.bind(mesh.skeleton,mesh.bindMatrix)
@@ -98,7 +125,7 @@ export class EyeView {
       this.arms??=arms
       this.scene.add(arms)
     }
-    humanLights(this.scene)
+    this.lights=humanLights(this.scene)
     const prop=this.prop=new T.Mesh(source?.geometry||avatar.body.geometry,source?.material||avatar.body.material)
     prop.frustumCulled=false
     this.scene.add(prop)
@@ -144,6 +171,8 @@ export class EyeView {
       // These tools touch the world. Keep its real depth and projection
       // so the sleeves and socket always agree with the vehicle panel.
       this.attach(player)
+      this.sleeve.value=0
+      if(view.uniforms?.day)this.lights?.(view.uniforms,g.room)
       this.prop.visible=false
       this.arms.matrix.copy(this.arms.bindMatrix)
       this.arms.matrixWorldNeedsUpdate=true
@@ -157,6 +186,8 @@ export class EyeView {
     }
     const optic=g.gunOptics?.[id],source=view.props.get(id,optic)
     this.attach(player,source)
+    this.sleeve.value=1
+    if(view.uniforms?.day)this.lights?.(view.uniforms,g.room)
     const {arms,prop,cam}=this
     prop.visible=true
     prop.geometry=source.geometry

@@ -34,6 +34,17 @@ await reviewSession('live-human',async({page,click,snap,dir,key,ready,record})=>
   await key('End')
   await page.waitForTimeout(900)
   await verify('eyes')
+  // Exercise the real input, ammunition and reload animation together.
+  await page.keyboard.down('t')
+  try{await page.waitForTimeout(88)}finally{await page.keyboard.up('t')}
+  await page.waitForTimeout(330)
+  await key('r')
+  await page.waitForSelector('.courier.refilling',{state:'attached'})
+  await page.waitForTimeout(335)
+  await verify('reload')
+  await page.waitForSelector('.courier.refilling',{state:'detached'})
+  await page.waitForTimeout(155)
+  await verify('returned')
   await page.keyboard.down('y')
   await page.waitForTimeout(760)
   await verify('aim')

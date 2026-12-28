@@ -1,4 +1,4 @@
-import {gripPoint,closeThumb} from './grasp.js'
+import {gripPoint,closeFingers} from './grasp.js'
 import {settle,seatPalms} from './seat-fit.js'
 import {plantFeet} from './terrain.js'
 import {Bone,Group,Quaternion,Skeleton,Vector3} from 'three'
@@ -238,7 +238,7 @@ export class AdaptiveSkeleton{
         a.subVectors(index.bind,little.bind).normalize()
         j.rotation.multiply(q.setFromAxisAngle(a,(left?-curl:rightCurl)*(j.name.startsWith('thumb')?.18:1.1)))
       }
-      if(!neutral&&grasp)closeThumb(j,grasp)
+      if(!neutral&&grasp)closeFingers(j,grasp)
     }
     if(!neutral&&seat?.hands&&(!grip||vehicle)){
       for(const j of this.fingers)forward(j)
