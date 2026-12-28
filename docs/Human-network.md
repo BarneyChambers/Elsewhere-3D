@@ -32,6 +32,12 @@ The [lobby validator](../src/dna-format.mjs) removes private anatomical values a
 
 The eleven-character `humanWear` string encodes the fixed order of `stateDefaults`. Each character carries six bits. Ordinary intensity values use 64 levels, weight has 63 levels centered on zero, and infection has seven values including healthy. Invalid tags are rejected. Updates replace the current state, allowing a fresh sample to repair a skipped packet. Compact multi-seat frames carry the tag at array position 24 and keep the identity with the existing infrequent profile. Conditions can change without resending a mesh, DNA or appearance code. Reuse is scoped to one role and connection epoch. The server's distance grid and the client's peer visibility budget still decide who appears.
 
+### Clothing on a peer
+
+An H1 profile defines its own starter clothes. When the player equips gear, a peer may need both a complete dressed fallback and the subset of items that should cover those custom clothes. A fitted packet prefixes the wardrobe array with `@` and a hexadecimal mask. Bit zero selects the first item, and each successive bit selects the next. The 46-row limit allows at most 12 digits. The original 8,192-character limit includes the prefix. Encodings with leading zeros, out-of-range bits, empty masks or missing H1 profiles are rejected.
+
+No fitted wardrobe is needed for an unmodified H1 starter. Changing back to it clears the old overlay. Explicit outfits still send their complete wardrobe. Direct Team links negotiate `humanLayers: 1` alongside the appearance contract. Earlier links keep the original clothing format. The mask is temporary display data and cannot enter inventory, a save, or a server wardrobe command.
+
 ## Visible teammates
 
 [PeerPlayers](../src/peer-view.js) ranks the visible players before closer people outside the camera. A player sharing the local vehicle or boat keeps priority. A conservative sphere covers animated limbs. The last camera projection is discarded when the world origin moves. Until the camera is available, the direction of view supplies the ranking.

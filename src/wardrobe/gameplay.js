@@ -5,6 +5,7 @@ import {inventoryGear} from './ratings.js'
 import {costumeCare,ownsOutfit} from './costume-loot.js'
 import {conflicts,damage,dress,equip,validate} from './wardrobe.js'
 import {wornSlots as worn} from './loadout.js'
+import {bindPeerLayers,wornHuman} from '../human/wardrobe.js'
 
 const visible=new WeakMap(),encoded=new WeakMap()
 const profiles=new WeakMap()
@@ -118,9 +119,36 @@ export function readAppearance(code,authority=false){
   })
   return validate({preset,seed,stage,items:result})
 }
-export function peerAppearance(g){
+// A fitted peer packet can include legacy starter garments that are only
+// for the fallback rig. Mark equipped rows by index, without sending IDs
+// for hidden gear, private traits, or a second copy of the fitted outfit.
+// There are at most 46 rows including paired items, within JS safe integers.
+const masked=new WeakMap(),maxDigits=Math.ceil((slots.length+paired.length)/4)
+export function readPeerAppearance(code,layers){
+  if(typeof code!=='string'||code.length>8192)throw Error('Invalid peer appearance size')
+  if(code[0]!=='@')return readAppearance(code)
+  const start=code.indexOf('[')
+  if(!layers||start<2||start>1+maxDigits)throw Error('Invalid clothing layers')
+  const raw=code.slice(1,start),mask=Number.parseInt(raw,16)
+  if(mask.toString(16)!==raw)throw Error('Invalid clothing layers')
+  return bindPeerLayers(readAppearance(code.slice(start)),mask)
+}
+
+export function peerAppearance(g,layers=true){
   const state=visibleWardrobe(g)
   if(!state)return ''
+  if(layers&&g.human&&!g.wardrobe){
+    if(masked.has(state))return masked.get(state)
+    const overlay=wornHuman(g,state)
+    let mask=0
+    for(const item of overlay?.items??[])mask+=2**state.items.indexOf(item)
+    const code=mask?'@'+mask.toString(16)+appearanceCode(state):''
+    // An empty code leaves the sender's starter rig and H1 clothing
+    // intact on the receiving client, even for oversized edits.
+    const value=code.length<=8192?code:''
+    masked.set(state,value)
+    return value
+  }
   const code=appearanceCode(state)
   // Pathological developer builds with all damage channels edited on
   // dozens of parts stay local. Remote peers still see the base outfit.

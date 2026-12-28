@@ -13,6 +13,7 @@ import {changeBuild} from '../src/wardrobe/dna.js'
 import {starterDNA} from '../src/wardrobe/identity.js'
 import {generateAppearance,encodeAppearance} from '../Elsewhere/characters/appearance.js'
 import {equipHuman} from '../src/human/persistence.js'
+import {wornHuman} from '../src/human/wardrobe.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {wearOutfit,visibleWardrobe} from '../src/wardrobe/gameplay.js'
 
@@ -61,10 +62,11 @@ function peers(t){
       }
     }
   }
-  async function connect(legacy=false){
+  async function connect(legacy=false,layers=true){
     function description(g){
       const code=JSON.parse(output(g))
       if(legacy)delete code.survivor
+      if(!layers)delete code.humanLayers
       return JSON.stringify(code)
     }
     await act(a,'invite')
@@ -216,6 +218,31 @@ test('Team syncs a public human separately, sending only the new condition after
   assert.equal(teammate(b).human,undefined)
   sockets[1].channel.onmessage({data:JSON.stringify(['human',publicCode,'bad'])})
   assert.ok(!teammate(b)&&sockets[1].closed)
+})
+
+test('Team distinguishes actual equipment from the fallback wardrobe, including unequip',async t=>{
+  const {a,b,connect,sockets,drain}=peers(t)
+  equipHuman(a,encodeAppearance(generateAppearance(12)))
+  a.equip={armour:'vest'}
+  await connect()
+  const projected=g=>wornHuman(g,visibleWardrobe(g))
+  assert.deepEqual(teammate(b).wardrobe,visibleWardrobe(a))
+  assert.deepEqual(projected(teammate(b)),projected(a))
+  a.equip={}
+  stepExpedition(a,.11);drain()
+  assert.equal(projected(teammate(b)),undefined)
+  sockets[1].channel.onmessage({data:JSON.stringify(['wardrobe','@-1[1,2,-1]',''])})
+  assert(!teammate(b)&&sockets[1].closed)
+})
+
+test('an earlier Team human profile retains the original wardrobe format',async t=>{
+  const {a,b,connect}=peers(t)
+  equipHuman(a,encodeAppearance(generateAppearance(12)))
+  a.equip={armour:'vest'}
+  await connect(false,false)
+  assert.equal(teammate(b).human,a.human)
+  assert.deepEqual(teammate(b).wardrobe,visibleWardrobe(a))
+  assert.equal(wornHuman(teammate(b),teammate(b).wardrobe),teammate(b).wardrobe)
 })
 
 test('a wardrobe-only peer still receives the old attire shape and sees the selected rig',async t=>{

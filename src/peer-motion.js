@@ -4,7 +4,7 @@ import {turn,dist2,mix,clamp} from './geo.js'
 import {isBike} from './cycles/catalogue.js'
 import {factoryOrder} from './coach/catalogue.js'
 import {poseSlots as visibleGear,accessorySlots} from './wardrobe/loadout.js'
-import {peerAppearance,readAppearance} from './wardrobe/gameplay.js'
+import {peerAppearance,readPeerAppearance} from './wardrobe/gameplay.js'
 import {peerAction,sampleAction,visualBoard} from './peer-actions.js'
 import {validPeerHelm} from './peer-wire.js'
 import {validDNA,validPublicHuman,readHumanWear} from './dna-format.mjs'
@@ -163,7 +163,8 @@ export class PeerMotion{
     if(timed&&!Object.hasOwn(data,'appearance'))data={...data,appearance:last?.data.appearance}
     if(data.appearance){
       try{
-        const wardrobe=last?.data.appearance===data.appearance?last.data.wardrobe:readAppearance(data.appearance)
+        const same=last?.data.appearance===data.appearance&&!!last.data.human===!!data.human
+        const wardrobe=same?last.data.wardrobe:readPeerAppearance(data.appearance,!!data.human)
         data={...data,wardrobe}
       }catch{return}
     }

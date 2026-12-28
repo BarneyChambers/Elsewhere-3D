@@ -18,7 +18,7 @@ export function readDescription(text,seed,room){
   if(a.type!==(room?'answer':'offer'))throw Error(room?'Paste the guest’s answer.':'Paste the host’s invitation.')
   if(room&&a.room!==room)throw Error('That answer belongs to another invitation.')
   return {type:a.type,room:a.room,sdp:a.sdp,wardrobe:a.wardrobe===1,survivor:a.survivor===1,
-    ...a.survivor===1&&a.humanContract===humanContract&&{human:true}}
+    ...a.survivor===1&&a.humanContract===humanContract&&{human:true,...a.humanLayers===1&&{humanLayers:true}}}
 }
 function servers(address){
   if(!address)return []
@@ -93,6 +93,7 @@ export class ExpeditionLink {
       this.wardrobe=offer.wardrobe
       this.survivor=offer.survivor
       this.human=!!offer.human
+      this.humanLayers=!!offer.humanLayers
       await peer.setRemoteDescription({type:'offer',sdp:offer.sdp})
     }
     await peer.setLocalDescription(offer?await peer.createAnswer():await peer.createOffer())
@@ -109,7 +110,7 @@ export class ExpeditionLink {
     const {type,sdp}=peer.localDescription
     if(!/^a=candidate:/m.test(sdp))throw Error('No network candidates')
     const code=JSON.stringify({protocol,room:this.room,generator:GENERATOR_ID,seed:this.seed,type,sdp,wardrobe:1,survivor:1,
-      ...(!offer||this.human)&&{humanContract}})
+      ...(!offer||this.human)&&{humanContract},...(!offer||this.humanLayers)&&{humanLayers:1}})
     if(code.length>codeLimit)throw Error('Oversized invitation')
     return code
   }
@@ -117,6 +118,7 @@ export class ExpeditionLink {
     this.wardrobe=answer.wardrobe
     this.survivor=answer.survivor
     this.human=!!answer.human
+    this.humanLayers=!!answer.humanLayers
     await this.peer.setRemoteDescription({type:'answer',sdp:answer.sdp})
     if(!this.open)this.deadline=Date.now()+45000
   }

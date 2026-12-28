@@ -3,7 +3,7 @@ import {decay,dist,dist2,facing,readableDistance,turn} from './geo.js'
 import {shareViewLink} from '../Elsewhere/app/view-link.js'
 import {codeLimit,ExpeditionLink,readDescription} from './expedition-link.js'
 import {validDNA,publicHuman,validPublicHuman,humanWear,readHumanWear} from './dna-format.mjs'
-import {peerAppearance,readAppearance} from './wardrobe/gameplay.js'
+import {peerAppearance,readPeerAppearance} from './wardrobe/gameplay.js'
 
 // A connection belongs to one live game. Descriptions, network addresses
 // and peer positions never enter the survivor or the exported world.
@@ -58,7 +58,7 @@ function broadcast(g,s,idle=false){
   if(s.link.wardrobe){
     // Older Team builds accept exactly two entries. Negotiate the optional
     // Studio code separately, and send it only with appearance changes.
-    const code=peerAppearance(g),dna=s.link.survivor?g.dna??'':''
+    const code=peerAppearance(g,!!s.link.humanLayers),dna=s.link.survivor?g.dna??'':''
     if(code!==(s.appearance??'')||dna!==(s.sentDNA??'')){
       if(s.link.send(s.link.survivor?['wardrobe',code,dna]:['wardrobe',code])){
         s.appearance=code
@@ -90,7 +90,7 @@ function receive(g,s,m){
   if(m[0]==='wardrobe'){
     if(!s.link.wardrobe||m.length!==(s.link.survivor?3:2))return false
     if(s.link.survivor&&m[2]!==''&&!validDNA(m[2]))return false
-    s.wardrobe=readAppearance(m[1])
+    s.wardrobe=readPeerAppearance(m[1],s.link.humanLayers&&!!s.human)
     s.dna=m[2]||undefined
     if(s.actor){
       s.actor.wardrobe=s.wardrobe

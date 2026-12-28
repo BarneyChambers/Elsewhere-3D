@@ -2,10 +2,21 @@ import {garments} from '../wardrobe/catalogue.js'
 import {inventoryGear} from '../wardrobe/ratings.js'
 import {wornSlots} from '../wardrobe/loadout.js'
 
+// The fallback renderer needs the whole dressed body while the public
+// avatar loads. Keep the visible overlay separate from validated clothing
+// records, so a remote selection cannot become a saved or owned garment.
+const overlays=new WeakMap()
+export function bindPeerLayers(state,mask){
+  if(!Number.isSafeInteger(mask)||mask<1||mask>=2**state.items.length)throw Error('Invalid clothing layers')
+  const items=state.items.filter((_,i)=>Math.floor(mask/2**i)%2)
+  overlays.set(state,{...state,items})
+  return state
+}
+
 // The custom profile already owns its starting clothes. Project equipped
 // inventory items over those colours, never the legacy rig's default costume.
 export function wornHuman(g,fitted){
-  if(g.wardrobe)return fitted
+  if(g.wardrobe)return overlays.get(g.wardrobe)??fitted
   const ids=new Set()
   for(const slot of wornSlots){
     const item=g.equip?.[slot]

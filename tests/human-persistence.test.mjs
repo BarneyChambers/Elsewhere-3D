@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {decodeAppearance,encodeAppearance,generateAppearance,stateDefaults} from '../Elsewhere/characters/appearance.js'
 import {validPublicHuman,publicHuman,humanContract,humanWear,readHumanWear} from '../src/dna-format.mjs'
 import {equipHuman,advanceAppearance} from '../src/human/persistence.js'
+import {humanStyle,wornHuman} from '../src/human/wardrobe.js'
+import {visibleWardrobe,appearanceCode,readAppearance} from '../src/wardrobe/gameplay.js'
+import {dress} from '../src/wardrobe/wardrobe.js'
 import {parseSurvivor,starterDNA,starterLook,starterSelection,saveStarterLook,survivorCode,
   MAX_SURVIVOR_CODE_LENGTH} from '../src/wardrobe/identity.js'
 import {validateSurvivor} from '../src/survivor-save.js'
@@ -197,6 +200,54 @@ test('peer metadata sends one code, suppresses repeats, and transmits condition 
   assert.equal(unpackPeer(dirty,4,40,initial),null)
   motion.add({...fresh,humanState:{},seq:99},100)
   assert.equal(motion.frames.at(-1).data.seq,3)
+})
+
+test('relay and dedicated peers preserve custom clothes, equipped dyes and the dressed fallback',()=>{
+  const person=decodeAppearance(human)
+  Object.assign(person.style,{top:'vest',topColor:0xcc2233,bottom:'skirt',bottomColor:0x1166ee,outer:'none',feet:'shoes'})
+  const code=encodeAppearance(person)
+  const style=g=>humanStyle(person.style,wornHuman(g,visibleWardrobe(g)))
+  for(const dedicated of [false,true]){
+    const g=world({human:code,testKit:false}),motion=new PeerMotion()
+    let seq=0
+    const send=()=>{
+      const data=wire({...pose(g,false,dedicated),seq:++seq,human:code,outfit:g.outfit})
+      motion.add(data,seq*20)
+      const peer=motion.frames.at(-1).data
+      assert.equal(peer.seq,seq)
+      assert.deepEqual(visibleWardrobe(peer),visibleWardrobe(g))
+      assert.deepEqual(style(peer),style(g))
+      return data
+    }
+    assert.ok(!send().appearance)
+    g.equip={armour:'vest',feet:'boots'}
+    g.fabrics={boots:{color:0x551122,pattern:'plain'}}
+    const fitted=send()
+    assert.equal(style(g).feetColor,0x551122)
+    assert.ok(fitted.appearance.length<=8192&&!fitted.appearance.includes(code))
+    assert.throws(()=>readAppearance(fitted.appearance))
+    const ref=motion.frames.at(-1).data.wardrobe
+    send()
+    assert.equal(motion.frames.at(-1).data.wardrobe,ref)
+    g.equip={}
+    send()
+    g.wardrobe=dress(36,123)
+    assert.equal(send().appearance,appearanceCode(g.wardrobe))
+  }
+})
+
+test('invalid layer masks and descriptors on legacy peers cannot replace the last valid sample',()=>{
+  const g=world({human}),motion=new PeerMotion()
+  g.equip={armour:'vest'}
+  const data={...pose(g,false),human,seq:1}
+  motion.add(data,10)
+  assert.equal(motion.frames.length,1)
+  const body=appearanceCode(visibleWardrobe(g))
+  for(const prefix of ['@','@0','@00','@-1','@1x','@100','@10000000000000','@'+'1'.repeat(8192)])
+    motion.add({...data,seq:2,appearance:prefix+body},20)
+  motion.add({...data,seq:2,appearance:'@1'+body.padEnd(8192,' ')},20)
+  motion.add({...data,seq:2,human:undefined},20)
+  assert.equal(motion.frames.at(-1).data.seq,1)
 })
 
 test('dedicated correction applies only validated appearance state and skips unmodified updates',()=>{
