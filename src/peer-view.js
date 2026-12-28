@@ -5,6 +5,9 @@ import {opticChoices,weaponFit} from './weapon-design.js'
 import {moves} from './combat.js'
 import {selectedQuality,flashesAllowed} from './display-options.js'
 import {visibleGear} from './peer-motion.js'
+import {validPublicHuman} from './dna-format.mjs'
+import {PeerHumans} from './human/peers.js'
+import {dropHuman} from './human/live.js'
 import {blades,weaponMove} from './melee-kit.js'
 import {ordnance} from './ordnance.js'
 import {setMechanism,setMelee} from './weapon-finish.js'
@@ -33,6 +36,7 @@ export function peerMarker(g,view){
 
 const distanceLimit=[17**2,27**2,38**2]
 const empty=[]
+const rigName=a=>Object.hasOwn(outfits,a.outfit)?a.outfit:'hiker'
 
 // Share geometry, lighting and the finish sheet with the local prop cache.
 // The remote mechanism needs its own uniforms even with identical equipment.
@@ -46,21 +50,23 @@ function peerFinish(base){
 // Only the presentation sees this character and its car. Never add either to
 // the local vehicle registry, contact queries, companion AI or save slots.
 export class PeerView{
-  constructor(load=Survivor.create){
+  constructor(load=Survivor.create,humans){
     this.load=load
+    this.humans=humans
     this.car={u:[0,0]}
     this.shot={};this.reload={};this.toss={};this.inverse=new Quaternion()
     this.pose={equip:{},gunOptics:{},melee:{readyUntil:0},effects:{},loaded:{},horde:{nearest:Infinity},attack:0,stagger:0,pitch:.12,stamina:100,
       velocity:[0,0],vehicles:{peer:this.car},footfall(){}}
-    this.elapsed=0
+    this.elapsed=this.idle=0
   }
   reset(){
     this.prop?.removeFromParent()
     this.finish?.dispose()
     this.finish=this.prop=this.handOffset=this.cut=null
     this.actor?.dispose()
-    this.actor=this.outfit=null
-    this.elapsed=this.retry=0
+    this.actor=this.outfit=this.failedHuman=null
+    this.pose.human=this.pose.humanState=undefined
+    this.elapsed=this.retry=this.idle=0
     this.pose.space=this.pose.room=this.pose.deathTime=this.pose.gesture=this.pose.interaction=null
     this.pulse=this.land=this.lastSwing=this.loadPulse=null
   }
@@ -218,6 +224,7 @@ export class PeerView{
     }
   }
   hide(){
+    if(this.actor?.humanAvatar)dropHuman(this.actor)
     if(this.actor?.root.visible){
       this.actor.root.visible=false
       this.actor.root.removeFromParent()
@@ -251,7 +258,7 @@ export class PeerView{
       this.hide()
       return car
     }
-    this.prepare(view,Object.hasOwn(outfits,a.outfit)?a.outfit:'hiker')
+    this.prepare(view,rigName(a))
     if(!this.actor)return car
     const {root}=this.actor,s=this.pose,visible=root.visible
     if(!visible)view.scene.add(root)
@@ -261,14 +268,16 @@ export class PeerView{
     // Keep the interpolated root at display rate. Sample the expensive
     // skeleton and boot placement less often when it occupies few pixels.
     this.elapsed+=dt
-    if(!aboard&&!s.helm&&!car&&!chair&&!s.driving&&visible&&!a.events?.length&&this.elapsed<(d>35**2?1/12:d>14**2?1/24:0)){
+    if(!aboard&&!s.helm&&!car&&!chair&&!s.driving&&visible&&!a.events?.length&&this.elapsed<(d>35**2?1/12:d>14**2?1/24:0)&&
+      s.human===a.human&&this.humans?.pending?.peer!==this){
       root.rotation.y=Math.PI-a.yaw
+      if(s.human&&this.actor.samplePose)this.humans?.show(this,false)
       return null
     }
     s.p=at.p;s.y=at.y;s.yaw=at.yaw;s.camYaw=a.camYaw??at.yaw;s.time=g.time
     s.dna=a.dna
-    s.human=a.human
-    s.humanState=a.humanState
+    if(s.human!==a.human)s.human=validPublicHuman(a.human)?a.human:undefined
+    s.humanState=s.human?a.humanState:undefined
     s.wardrobe=a.wardrobe
     for(let i=0;i<visibleGear.length;i++)s.equip[visibleGear[i]]=a.wear?.[i]
     s.speed=car||chair||a.paused?0:a.speed
@@ -290,7 +299,10 @@ export class PeerView{
     const id=this.held(!aboard&&view.props&&d<distanceLimit[view.quality]?a.kit:null)
     s.pitch=a.pitch??s.pitch;s.focus=a.focus??s.focus
     this.actions(a)
-    this.actor.pose(s,g.time,this.elapsed)
+    if(this.humans&&s.human&&this.actor.samplePose){
+      this.actor.samplePose(s,g.time,this.elapsed)
+      this.humans.show(this)
+    }else this.actor.pose(s,g.time,this.elapsed)
     this.propPose(view,id)
     this.elapsed=0
     return car
@@ -311,8 +323,9 @@ export class PeerPlayers{
   nextLoad=0
   reused=0
   decodes=0
-  constructor(load){this.load=load}
+  constructor(load,humans=new PeerHumans()){this.load=load;this.humans=humans}
   reset(){
+    this.humans.reset()
     for(const v of this.entries.values())v.reset()
     this.entries.clear()
     this.order.length=this.rides.length=this.distant.length=this.bursts.length=0
@@ -323,7 +336,7 @@ export class PeerPlayers{
     // two teammates exchange places. Never transfer gameplay or FX state.
     for(let i=this.order.length-1;i>=limit;i--){
       const donor=this.order[i]
-      if(!donor.actor||donor.outfit!==receiver.sample.outfit)continue
+      if(!donor.actor||donor.outfit!==rigName(receiver.sample))continue
       donor.hide()
       receiver.reset()
       receiver.outfit=donor.outfit
@@ -339,26 +352,29 @@ export class PeerPlayers{
     const {entries,order,rides,distant}=this
     order.length=rides.length=distant.length=this.shadows=0
     this.frame++
+    const samples=g.peers?.length?g.peers:g.peer?[g.peer]:empty
+    this.humans.begin(view,dt,samples.length)
     const sin=Math.sin(g.camYaw),cos=Math.cos(g.camYaw)
-    let loading=false
-    for(const a of g.peers?.length?g.peers:g.peer?[g.peer]:empty){
+    for(const a of samples){
       const role=a.role||'peer'
       let v=entries.get(role)
-      if(!v){v=new PeerView(this.load);entries.set(role,v);v.phase=0}
+      if(!v){v=new PeerView(this.load,this.humans);entries.set(role,v);v.phase=0}
+      if(v.outfit&&v.outfit!==rigName(a))v.reset()
       const x=a.p[0]-g.p[0],z=a.p[1]-g.p[1]
       v.distance=x*x+z*z+(a.y-g.y)**2
-      v.rank=v.distance*(v.actor?.root.visible?.67:1)+(x*sin-z*cos<-.5?220:0)
+      v.pixels=this.humans.pixels(view,a)
+      const penalty=v.pixels===0?68**2:v.pixels===null&&x*sin-z*cos<-.5?220:0
+      v.rank=v.distance*(v.actor?.root.visible?.67:1)+penalty
       if(a.helm&&a.helm===g.helm?.id||a.passenger&&a.passenger===g.driving||a.car&&a.car.id===g.passenger)v.rank=-1
       v.seen=this.frame
       v.phase=(v.phase+Math.abs(a.speed)*dt/1.46)%1
       v.sample=a
       order.push(v)
-      if(v.pending)loading=true
     }
     for(const [role,v] of entries)if(v.seen!==this.frame){v.reset();entries.delete(role)}
     order.sort((a,b)=>a.rank-b.rank)
-    const limit=view.citizens?[3,5,7][view.quality]:Infinity
-    let budget=limit
+    const limit=view.citizens?this.humans.limit:Infinity
+    let budget=limit,spare=this.humans.limit
     // Adaptive graphics must not drop nearby gunfire or explosion captions.
     let voices=[4,8,12][selectedQuality(view)]
     for(let i=0;i<order.length;i++){
@@ -366,18 +382,22 @@ export class PeerPlayers{
       const a=v.sample,shadow=this.shadows<6?soles[this.shadows]:null
       const detail=budget>0&&v.distance<(a.car||a.passenger?[15,26,39][view.quality]:68)**2
       if(detail&&!v.actor&&!v.pending&&i<limit)this.reuse(v,limit)
-      const promote=detail&&(v.actor||v.pending||!loading&&this.frame>=this.nextLoad)
+      const promote=detail&&(v.actor||v.pending||!this.decoding&&this.frame>=this.nextLoad)
       const car=v.sync(view,g,dt,shadow,a,!!promote)
       if(car)rides.push(car)
       if(shadow?.w)this.shadows++
-      if(promote&&v.pending&&!loading){
-        loading=true
+      if(promote&&v.pending&&!this.decoding){
+        // The old scene may disappear during a GLB decode. Retain this
+        // single reservation until the decoder releases its buffers.
+        this.decoding=v.pending
+        const done=()=>{this.decoding=null}
+        v.pending.then(done,done)
         this.decodes++
         this.nextLoad=this.frame+3
       }
       if(v.actor?.root.visible||v.pending){
         budget--;v.idle=0
-      }else if(v.actor&&(v.idle+=dt)>1)v.reset()
+      }else if(v.actor&&((v.idle+=dt)>1||spare--<=0))v.reset()
       if(!v.actor?.root.visible&&!a.helm&&!a.car&&!a.passenger&&!g.aircrew?.has(a.role)&&v.distance<120**2&&
          g.space.get(a.p)&&!(g.photo?.hide&&g.photo.subject==='free'))distant.push(v)
       // A sample can be drawn twice (for instance on a context restore).
@@ -405,6 +425,7 @@ export class PeerPlayers{
         }
       }
     }
+    this.humans.finish()
     this.advanceBursts(dt)
     return rides
   }
