@@ -425,7 +425,7 @@
       "hidden": 1466,
       "indexDeltas": [
         8181,
-        4128,
+        4131,
         1848
       ]
     },
@@ -695,13 +695,13 @@
         5320,
         0.19221
       ],
-      "vertices": 1140,
-      "indices": 6678,
+      "vertices": 1052,
+      "indices": 6162,
       "hidden": 0,
       "indexDeltas": [
-        2466,
-        852,
-        345
+        2274,
+        786,
+        315
       ]
     },
     "undershirt": {
@@ -1480,7 +1480,7 @@
     "oldMale": 98402
   },
   "packed": {
-    "size": 3113732,
-    "sha256": "d5c40fedf3820d4990aea6be4ec0a041d3e57f59a15a333e72ca9b9e86eaad82"
+    "size": 3110090,
+    "sha256": "e2f1010c2a75a3f4902d3b9a41e1c8ae2e44b0362a6decb91cac38e53a20da8d"
   }
 }

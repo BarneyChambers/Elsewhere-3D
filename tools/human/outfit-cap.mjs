@@ -35,7 +35,7 @@ export function baseballCap(base){
     }
   }
 
-  let prev
+  let prev,bandTop,bandBottom
   const sections=[[.972,-.01,112],[1.018,-.01,216],[1.028,.012,251],[1.028,.052,207],
     [1.019,.066,133],[1.016,.079,244],[1.017,.17,218],[1.009,.29,247],
     [.977,.43,245],[.924,.56,246],[.84,.685,251],[.718,.786,249],[.555,.864,249],
@@ -48,25 +48,33 @@ export function baseballCap(base){
       const r=radius+(seam?.009:0)
       ring.push(point(.82*x*r,7.695+h+z*radius*.083,.557+z*r*1.048,seam?tone-38:tone))
     }
-    if(prev)bridge(prev,ring)
+    if(h===.052){
+      // Leave a front opening and reuse both rows in the visor. A second
+      // floating strip would split away on a rounded or wide forehead.
+      bandBottom=prev
+      bandTop=ring
+      bridge(prev.slice(8,41),ring.slice(8,41),false)
+    }else if(prev)bridge(prev,ring)
     prev=ring
   }
   const center=point(0,8.709,.557,242)
   for(let j=0;j<prev.length;j++)faces.push([prev[j],prev[(j+1)%prev.length],center])
 
   const brim=[]
-  for(let j=0;j<=24;j++){
-    const s=j/12-1,x=.728*s,cos=Math.sqrt(1-(x/.82)**2)
-    const start=.536+cos*1.048,end=2.321-.286*s*s-.327*s**8
-    const y=7.713+.083*cos,bind=anchor(x,y,start)
-    const edges=[]
-    for(const [t,depth,tone] of [[0,0,144],[.32,0,245],[.77,0,243],[.9,0,182],[.93,0,253],
-      [.98,0,228],[1,-.009,238],[1,-.032,170],[.98,-.04,104],[.54,-.04,111],[0,-.04,112]]){
+  for(let j=-8;j<=8;j++){
+    const col=(48+j)%48,angle=2*Math.PI*j/48
+    const x=.82*1.028*Math.sin(angle),cos=Math.cos(angle),s=x/.73
+    const start=.557+cos*1.048*1.028,end=2.321-.286*s*s-.327*s**8
+    const y=7.747+.083*cos*1.028,bind=rows[bandTop[col][0]].slice(0,6)
+    const edges=[bandTop[col]]
+    for(const [t,depth,tone] of [[.084,0,144],[.32,0,245],[.77,0,243],[.9,0,182],[.93,0,253],
+      [.98,0,228],[1,-.009,238],[1,-.032,170],[.98,-.04,104],[.54,-.04,111],[.084,-.04,112]]){
       const side=x*(1+.042*t-.031*t**5)
-      const dip=(.11+.076*s*s)*t+.062*t*t+.097*s*s
+      const dip=(.11+.16*s*s)*t+.067*t*t
       edges.push(point(side,y+depth-dip,start+(end-start)*t,tone,bind))
     }
-    if(brim.length)bridge(brim.at(-1),edges)
+    edges.push(bandBottom[col])
+    if(brim.length)bridge(brim.at(-1),edges,false)
     brim.push(edges)
   }
   for(const [j,line] of [brim[0],brim.at(-1)].entries()){

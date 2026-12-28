@@ -259,3 +259,20 @@ test('baseball peak projects beyond the fedora, the shirt reaches the elbows and
   assert.ok(front>20)
   fit.dispose()
 })
+
+test('the baseball brim is sewn to both edges of the headband, forming one continuous shell',()=>{
+  const {index,vertices}=pack.items.cap
+  const graph=Array.from({length:vertices},()=>new Set()),edges=new Map()
+  for(let i=0;i<index.length;i+=3)for(let k=0;k<3;k++){
+    const a=index[i+k],b=index[i+(k+1)%3]
+    graph[a].add(b)
+    graph[b].add(a)
+    const key=Math.min(a,b)*vertices+Math.max(a,b)
+    edges.set(key,(edges.get(key)||0)+1)
+  }
+  const reached=new Set([0])
+  for(const i of reached)for(const v of graph[i])reached.add(v)
+  assert.equal(reached.size,vertices)
+  assert.equal([...edges.values()].filter(n=>n===1).length,48)
+  assert.ok([...edges.values()].every(n=>n<=2))
+})
