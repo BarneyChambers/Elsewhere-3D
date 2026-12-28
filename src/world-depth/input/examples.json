@@ -1,0 +1,278 @@
+{
+  "identity": "Inert dock roles for input contract tests. Distances are squared metres. Timing uses milliseconds.",
+  "cases": [
+    {
+      "seed": "0",
+      "state": {
+        "revision": 4,
+        "focus": "map-button",
+        "settings": {
+          "muted": true,
+          "motion": "low",
+          "textScale": 2,
+          "pointerLock": "denied"
+        },
+        "bindings": {
+          "use": [
+            "F9"
+          ],
+          "forward": [
+            "KeyW"
+          ]
+        }
+      },
+      "input": {
+        "key": "use",
+        "actor": "visitor-02",
+        "hint": "board",
+        "bindings": [
+          "F9"
+        ],
+        "cost": 0,
+        "cue": "boarding",
+        "cancel": "Escape"
+      },
+      "context": {
+        "planKey": "[\"generator-test\",\"0\",\"world\",1]",
+        "mode": "hold",
+        "layer": "world",
+        "capture": false,
+        "remap": "ready",
+        "edge": "input-6",
+        "phase": "press",
+        "binding": "F9",
+        "candidates": [
+          {
+            "actor": "visitor-01",
+            "eligible": false,
+            "priority": 9,
+            "distance2": 0,
+            "role": "a"
+          },
+          {
+            "actor": "visitor-03",
+            "eligible": true,
+            "priority": 2,
+            "distance2": 2,
+            "role": "out"
+          },
+          {
+            "actor": "visitor-02",
+            "eligible": true,
+            "priority": 2,
+            "distance2": 2,
+            "role": "in"
+          },
+          {
+            "actor": "visitor-04",
+            "eligible": true,
+            "priority": 1,
+            "distance2": 0,
+            "role": "transfer"
+          }
+        ]
+      },
+      "expected": {
+        "changes": {
+          "revision": 5,
+          "focus": "visitor-02",
+          "returnFocus": "map-button",
+          "planKey": "[\"generator-test\",\"0\",\"world\",1]",
+          "acceptedEdges": {
+            "input-6": "[\"[\\\"generator-test\\\",\\\"0\\\",\\\"world\\\",1]\",\"input-6\",\"press\",\"hold\",null,\"F9\",\"use\",\"visitor-02\",\"board\",[\"F9\"],0,null,\"boarding\",\"Escape\"]"
+          },
+          "activePrompt": {
+            "key": "use",
+            "actor": "visitor-02",
+            "cancel": "Escape",
+            "edge": "input-6"
+          }
+        },
+        "events": [
+          {
+            "key": "use",
+            "actor": "visitor-02",
+            "edge": "input-6",
+            "role": "in"
+          }
+        ],
+        "receipt": {
+          "remainingMs": 0,
+          "planKey": "[\"generator-test\",\"0\",\"world\",1]",
+          "key": "use",
+          "actor": "visitor-02",
+          "edge": "input-6",
+          "mode": "hold",
+          "binding": "F9",
+          "hint": "board",
+          "cancel": "Escape",
+          "cost": 0,
+          "icon": "boarding",
+          "audio": null
+        },
+        "receiptCount": 1,
+        "mutations": [
+          {
+            "field": "layer",
+            "value": "hidden",
+            "reason": "hidden_layer"
+          },
+          {
+            "field": "capture",
+            "value": true,
+            "reason": "captured_input"
+          },
+          {
+            "field": "remap",
+            "value": "cancelled",
+            "reason": "remap_cancelled"
+          },
+          {
+            "field": "remap",
+            "value": "conflict",
+            "reason": "binding_conflict"
+          }
+        ]
+      },
+      "exitEdge": "exit-7"
+    },
+    {
+      "seed": "00",
+      "state": {
+        "revision": 0,
+        "focus": "keyboard-panel",
+        "settings": {
+          "muted": true,
+          "motion": "low",
+          "textScale": 2,
+          "pointerLock": "denied"
+        },
+        "bindings": {
+          "use": [
+            "F9"
+          ],
+          "forward": [
+            "KeyW"
+          ]
+        }
+      },
+      "input": {
+        "key": "use",
+        "actor": "visitor-04",
+        "hint": "board",
+        "bindings": [
+          "F9"
+        ],
+        "cost": 0,
+        "blocked": null,
+        "cue": "boarding",
+        "cancel": "Escape"
+      },
+      "context": {
+        "planKey": "[\"generator-test\",\"00\",\"world\",1]",
+        "mode": "assisted",
+        "assistMs": 320,
+        "heldMs": 320,
+        "layer": "world",
+        "capture": false,
+        "remap": "ready",
+        "edge": "input-6",
+        "phase": "press",
+        "binding": "F9",
+        "candidates": [
+          {
+            "actor": "visitor-05",
+            "eligible": true,
+            "priority": 4,
+            "distance2": 8,
+            "role": "bus"
+          },
+          {
+            "actor": "visitor-04",
+            "eligible": true,
+            "priority": 4,
+            "distance2": 1,
+            "role": "shuttle"
+          },
+          {
+            "actor": "visitor-06",
+            "eligible": true,
+            "priority": 3,
+            "distance2": 0,
+            "role": "walk"
+          },
+          {
+            "actor": "visitor-07",
+            "eligible": false,
+            "priority": 6,
+            "distance2": 0,
+            "role": "ferry"
+          }
+        ]
+      },
+      "expected": {
+        "changes": {
+          "revision": 1,
+          "focus": "visitor-04",
+          "returnFocus": "keyboard-panel",
+          "planKey": "[\"generator-test\",\"00\",\"world\",1]",
+          "acceptedEdges": {
+            "input-6": "[\"[\\\"generator-test\\\",\\\"00\\\",\\\"world\\\",1]\",\"input-6\",\"press\",\"assisted\",320,\"F9\",\"use\",\"visitor-04\",\"board\",[\"F9\"],0,null,\"boarding\",\"Escape\"]"
+          },
+          "activePrompt": {
+            "key": "use",
+            "actor": "visitor-04",
+            "cancel": "Escape",
+            "edge": "input-6"
+          }
+        },
+        "events": [
+          {
+            "key": "use",
+            "actor": "visitor-04",
+            "edge": "input-6",
+            "role": "shuttle"
+          }
+        ],
+        "receipt": {
+          "remainingMs": 0,
+          "planKey": "[\"generator-test\",\"00\",\"world\",1]",
+          "key": "use",
+          "actor": "visitor-04",
+          "edge": "input-6",
+          "mode": "assisted",
+          "binding": "F9",
+          "hint": "board",
+          "cancel": "Escape",
+          "cost": 0,
+          "icon": "boarding",
+          "audio": null
+        },
+        "receiptCount": 1,
+        "mutations": [
+          {
+            "field": "layer",
+            "value": "hidden",
+            "reason": "hidden_layer"
+          },
+          {
+            "field": "capture",
+            "value": true,
+            "reason": "captured_input"
+          },
+          {
+            "field": "remap",
+            "value": "cancelled",
+            "reason": "remap_cancelled"
+          },
+          {
+            "field": "remap",
+            "value": "conflict",
+            "reason": "binding_conflict"
+          }
+        ]
+      },
+      "exitEdge": "exit-7"
+    }
+  ]
+}
