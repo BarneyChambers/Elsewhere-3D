@@ -1,5 +1,6 @@
 // HM08 geometry and authored offsets. The skeleton, fitted garments and face
 // all use original OBJ vertex IDs. UV seam duplicates only exist at upload.
+import {foldGuard} from './folds.js'
 import {modifiers} from '../../Elsewhere/characters/modifiers.js'
 export {createSurface,surfacePositions,surfaceNormals} from './core-surface.js'
 
@@ -207,7 +208,8 @@ export function createMorph(core){
   const weights=new Float64Array(core.targets.length),oldWeights=new Int32Array(core.targets.length)
   const changes=new Uint16Array(positions.length/3),marked=new Uint8Array(changes.length)
   const values=Object.create(null),energy=Object.create(null),factor=Object.create(null)
-  let count=0,version=0
+  const fitting=core.adult?foldGuard(core):null
+  let count=0,version=0,torsoScale=1
   function set(input={}){
     constrain(core,input??{},values,energy)
     factors(factor,values,core.profiles)
@@ -242,6 +244,12 @@ export function createMorph(core){
     }
     // Restore the entire affected patch from exact integer sums before
     // solving. Thus corrections never compound across edits or undo.
+    const guard=fitting?.check(oldWeights,changes,count)
+    if(guard)for(const i of guard.ids)if(!marked[i]){
+      marked[i]=1
+      touched|=core.masks[i]
+      changes[count++]=i
+    }
     if(touched)for(const zone of core.contacts)if(touched&zone.bit){
       for(const i of zone.ids)if(!marked[i]){
         marked[i]=1
@@ -255,6 +263,7 @@ export function createMorph(core){
       positions[v+1]=core.base[v+1]+accumulator[v+1]*scale
       positions[v+2]=core.base[v+2]+accumulator[v+2]*scale
     }
+    if(guard)torsoScale=guard.project(positions,oldWeights,accumulator,scale)
     if(touched)for(const zone of core.contacts)if(touched&zone.bit)preserveSeparation(positions,zone.rows)
     if(count)version++
     return positions
@@ -262,7 +271,7 @@ export function createMorph(core){
   set()
   const sample=expressionLayer(core,positions,factor)
   return {set,pose:input=>sample(input,version),positions,changes,get changedCount(){return count},get version(){return version},
-    bake:()=>positions.slice(),value:id=>values[id]}
+    get torsoScale(){return torsoScale},bake:()=>positions.slice(),value:id=>values[id]}
 }
 
 // Immutable crowd fits receive only a worker's baked coordinates. Their

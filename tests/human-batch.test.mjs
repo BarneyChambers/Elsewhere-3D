@@ -49,3 +49,10 @@ test('optional bank geometry stress explicitly opts in and actually varies every
   assert.equal(b.variedOptional,0)
   assert.equal(a.invalid,0)
 })
+
+test('extreme compound edits keep the fitted torso and rear folds apart',()=>{
+  for(const seed of [15,70,147,509]){
+    const a=auditShapes({adult:true,varyPrivate:true,seed,intersections:true})
+    assert.equal(a.crossings.count,0,'seed '+seed)
+  }
+})

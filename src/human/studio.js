@@ -74,9 +74,16 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
   const find=id=>panel.querySelector('#'+id)
   const state={mode:'Basic',region:'Body',linked:true,query:'',preset:'Civilian',sculpt:false}
   let controls=[],saved=savedLooks(),person
-  let height
-  fitting.readHeight=metres=>{
+  let height,torsoScale=1
+  fitting.readHeight=(metres,scale=1)=>{
     height=metres
+    torsoScale=scale
+    const hint=find('fitNotice')
+    if(hint){
+      const limited=scale<1
+      hint.textContent=limited?'Torso fit reduced to '+Math.round(scale*100)+'% to prevent overlap':'Full torso fit'
+      hint.classList.toggle('limited',limited)
+    }
     const label=find('standingHeight')
     if(label)label.textContent=(height*100).toFixed(1)+' cm'
   }
@@ -142,7 +149,7 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
       btn('save','Save this look')+'<div>'+saved.map(({image},i)=>'<figure><button data-saved="'+i+'" aria-label="Load look '+(i+1)+'"><img src="'+image+'" alt=""></button>'+
         '<button data-remove="'+i+'" aria-label="Remove look '+(i+1)+'">Remove</button></figure>').join('')+'</div></details>')
     el.innerHTML=rows.join('')
-    if(height)fitting.readHeight(height)
+    if(height)fitting.readHeight(height,torsoScale)
     const reset=panel.querySelector('[data-sculpt="reset"]')
     reset.textContent=state.query?'Reset matches':'Reset area'
     const profiles=el.querySelector('.sculptProfiles')
@@ -155,7 +162,8 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
     if(state.mode!=='Expert')state.linked=true
     panel.innerHTML='<div class="sculptNav"><div class="sculptModes">'+['Basic','Advanced','Expert'].map(m=>btn(m,m,state.mode===m)).join('')+
       '<input type="search" id="sculptSearch" aria-label="Search controls" placeholder="Search features"></div>'+
-      '<div class="sculptRegions">'+Object.keys(regions).map(r=>btn(r,title(r),r===state.region)).join('')+'</div></div>'+
+      '<div class="sculptRegions">'+Object.keys(regions).map(r=>btn(r,title(r),r===state.region)).join('')+'</div>'+
+      (adultEnabled()?'<div id="fitNotice" role="status"></div>':'')+'</div>'+
       '<div class="sculptScroll" id="sculptFields" tabindex="0"></div>'+
       '<div class="sculptBar">'+btn('compare','Compare')+(state.mode==='Expert'?btn('symmetry',state.linked?'Linked':'Separate',state.linked):'')+
       btn('layer',fitting.layerPreview?'Outfit':'Base layer',fitting.layerPreview)+

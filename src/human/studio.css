@@ -148,3 +148,9 @@
 .fitting[data-light=Warm]{background:radial-gradient(ellipse at 40% 45%,#bda382,#756052 49%,#211f26 95%)}
 .fitting[data-light=Overcast]{background:radial-gradient(ellipse at 43% 38%,#b6c6d1,#778a94 46%,#233843 96%)}
 .fitting[data-light=Moonlight]{background:radial-gradient(ellipse at 60% 35%,#537190,#223856 44%,#060f20 87%)}
+
+.sculptNav #fitNotice{
+  padding:5px var(--gutter);font:600 15px/1.25 Barlow,sans-serif;color:var(--studio-muted);
+  background:#0e2631;text-align:left
+}
+.sculptNav #fitNotice.limited{color:var(--studio-accent);background:#312a22}

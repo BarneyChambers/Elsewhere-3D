@@ -137,3 +137,40 @@ test('the optional regional macro grid leaves head, hands and feet fixed at ever
   assert.equal(corrections[0].repair.originalRows,19156)
   assert.ok(corrections[0].repair.inputs.every(name=>manifest.sources[name].pack==='core-adult'))
 })
+
+test('a guarded torso edit remains deterministic through unaffected edits, reload, nested fits and undo',()=>{
+  const m=createMorph(core),other=createMorph(core)
+  const q={gender:0,cupsize:1,firmness:0,'breast-trans-down-up':-1,'breast-dist-decr-incr':-1}
+  const p=m.set(q).slice(),scale=m.torsoScale
+  assert.ok(scale>0&&scale<1)
+  for(const delta of [.6,0,-.5]){
+    const next={...q,'nose-scale-horiz-decr-incr':delta}
+    other.set(next)
+    assert.deepEqual(m.set(next),other.bake())
+    assert.equal(m.torsoScale,scale)
+    assert.ok(m.changedCount<2000)
+    assert.deepEqual(other.set({height:.94,age:65,...next}),m.set({height:.94,age:65,...next}))
+    m.set(q)
+    assert.deepEqual(m.positions,p)
+    assert.equal(m.torsoScale,scale)
+  }
+  assert.deepEqual(m.set({gender:0}),createMorph(decodeCore(bytes)).set({gender:0}))
+  assert.equal(m.torsoScale,1)
+  assert.deepEqual(m.set(q),p)
+  m.set(q)
+  assert.equal(m.changedCount,0)
+})
+
+test('hashed box query agrees with a separate grid scan including adjacent, large and separated pairs',async()=>{
+  const {surfaceQuery}=await import('../src/human/folds.js')
+  const {crossings}=await import('../tools/human/core-diagnostics.mjs')
+  const faces=Uint16Array.from([0,1,2,3,4,5,0,2,6])
+  const query=surfaceQuery(faces)
+  for(const size of [1,.015]){
+    for(const distance of [.1,1.5,-.2,.5]){
+      const p=Float32Array.from([0,0,0,1,0,0,0,1,0,distance,.15,-1,distance,.15,1,distance,.2,0,-1,0,1],v=>v*size)
+      assert.equal(query(p),crossings(p,faces).count>0)
+      assert.equal(query(p,new Uint8Array([1,0,1])),false)
+    }
+  }
+})

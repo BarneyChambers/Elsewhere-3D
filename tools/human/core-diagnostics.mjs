@@ -6,6 +6,7 @@ import {cpus} from 'node:os'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {generateAppearance} from '../../Elsewhere/characters/population.js'
+import {crosses} from '../../src/human/folds.js'
 import {createMorph,createSurface,decodeCore} from '../../src/human/core.js'
 import {surfaceNormals,surfacePositions} from '../../src/human/core-surface.js'
 
@@ -19,25 +20,6 @@ const box=(p,start,end)=>{
     span[3+c]=Math.max(span[3+c],p[i])
   }
   return span
-}
-
-// Restrict to crossings through the interior of a segment, excluding
-// coincident seams and contact between immediate neighbours.
-function crosses(p,a,b,c,d,e){
-  const ux=p[d]-p[c],uy=p[d+1]-p[c+1],uz=p[d+2]-p[c+2]
-  const vx=p[e]-p[c],vy=p[e+1]-p[c+1],vz=p[e+2]-p[c+2]
-  const dx=p[b]-p[a],dy=p[b+1]-p[a+1],dz=p[b+2]-p[a+2]
-  const px=dy*vz-dz*vy,py=dz*vx-dx*vz,pz=dx*vy-dy*vx
-  const det=ux*px+uy*py+uz*pz
-  if(Math.abs(det)<1e-14)return false
-  const x=p[a]-p[c],y=p[a+1]-p[c+1],z=p[a+2]-p[c+2]
-  const u=(x*px+y*py+z*pz)/det
-  if(u<=0||u>=1)return false
-  const qx=y*uz-z*uy,qy=z*ux-x*uz,qz=x*uy-y*ux
-  const v=(dx*qx+dy*qy+dz*qz)/det
-  if(v<=0||u+v>=1)return false
-  const t=(vx*qx+vy*qy+vz*qz)/det
-  return t>1e-6&&t<1-1e-6
 }
 
 export function crossings(points,triangles){
@@ -214,12 +196,17 @@ export function auditShapes({samples=0,seed=1,lod=0,inspect='',adult=false,varyP
   if(!samples)return report
   const times=[],height=[],turns=[],slivers=[],details=[],blinks=[],faceBytes=[]
   const contactAudit={clear:0,pairs:0,worst:null}
+  const projection={affected:0,minimum:1}
   let invalid=0,worst=null
   for(let i=0;i<samples;i++){
     const id=(seed+i)>>>0,person=sample(id)
     const start=performance.now()
     const p=morph.set(person.morphs)
     times.push(performance.now()-start)
+    if(morph.torsoScale<1){
+      projection.affected++
+      projection.minimum=Math.min(projection.minimum,morph.torsoScale)
+    }
     const bounds=box(p,0,13380)
     const score=analyse(p,triangles,reference)
     if(intersections){
@@ -235,6 +222,7 @@ export function auditShapes({samples=0,seed=1,lod=0,inspect='',adult=false,varyP
     height.push(bounds[4]-bounds[1])
   }
   if(intersections)report.contactAudit=contactAudit
+  if(varyPrivate)report.projection=projection
   const face={...recipe.morphs}
   surface.update(morph)
   const expression={'eye-left-closure':0,'eye-right-closure':0}

@@ -250,7 +250,7 @@ export class Fitting{
     if(this.inspectHead&&!this.revealHeadgear)person.style.hat='none'
     if(this.layerPreview)Object.assign(person.style,{top:'none',bottom:'none',outer:'none',feet:'none',hat:'none'})
     rig.avatar.fit(person)
-    this.readHeight?.(rig.avatar.pose.height)
+    this.readHeight?.(rig.avatar.pose.height,rig.avatar.morph.torsoScale)
     rig.avatar.root.visible=true
     if(rig.skin)rig.skin.visible=false
     this.floorDirty=true

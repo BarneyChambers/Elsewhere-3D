@@ -78,3 +78,11 @@ The pinned adult torso macro `female-old-minmuscle-minweight-maxcup-averagefirmn
 The compiler estimates the missing local shape using the two neighbouring firmness endpoints. It adds the average departure from linear interpolation at the nearest age, muscle and weight corners with weights 1, 2 and 2. This is an estimated shape. The rest of the graph uses the original authored columns. A regression checks spatial support for every local macro. The revised optional bank occupies 170,769 compressed bytes and 676,648 inflated bytes. The public and optional archives still have independent verification.
 
 The midline correction now also protects the rear of the pelvis. It applies the same joint displacement to both sides only if the two points cross their minimum separation.
+
+## Combined controls
+
+For an enabled extension the runtime builds a spatial hash of the triangles affected by the optional torso controls. It allocates that scratch space only on the first relevant edit. No per-frame collision scan runs during animation. A change to a feature outside that group does not trigger recomputation. The guard keeps the requested values intact for serialization and undo.
+
+If surfaces cross, the guard finds a safe factor for the combined torso displacement at a resolution of 1/128. Trials start near the contacting points. Before accepting a trial the guard rechecks the affected torso, expanding the checked area as needed. The displacement is recomputed from integer sums. A change to a different body region does not weaken the original adjustments. Shared scratch buffers are synchronous, hold no history between people and disappear with the optional bank.
+
+The first uniform stress sample found 510 affected bodies. With the repaired macro, pelvic separation and overlap guard, all 2,048 rest bodies passed the independent full-mesh grid scan. 321 used a local torso factor below 1. The smallest was 0.3984375. The median full bake took 5.48 ms and p95 9.20 ms, down from 13.31 ms p95 with a full query at every trial. These are CPU-only checks at LOD 0 with extreme combinations of individually valid controls. Self-contact during motion, lower levels of detail, coincident triangles and intentional overlap between clothing layers need separate inspection.
