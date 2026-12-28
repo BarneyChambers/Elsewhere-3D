@@ -1,6 +1,6 @@
 # Fitted drivers, passengers and boat crews
 
-A live H1 survivor uses the vehicle's existing driver or boat animation first. The visible character then fits to the occupied cushion, the footwell and the controls. This applies to detail levels 0 and 1. Cycles retain their separate rider path.
+A live H1 survivor uses the vehicle's existing driver, rider or boat animation first. The visible character then fits to the occupied seat, the foot supports and the controls. This applies to detail levels 0 and 1.
 
 ## Coordinates and contacts
 
@@ -16,6 +16,16 @@ The pose first bends the upper spine or settles the passenger toward the backres
 
 This is a contact approximation. It does not simulate cushion compression or check every surface of a custom vehicle. The cockpit lip, curved windscreens, unusual trim and the door opening during entry can still intersect extreme builds.
 
+## Bicycles, motorcycles and sidecars
+
+The cycle adapter recovers the banked frame from the steered grip and uses `footPoint` from the model builder. The two platforms follow opposite sides of the crank circle and stay level relative to the frame. The rider can point a toe to extend the leg. A second pass measures the drawn shoe against the pedal or peg after the pelvis has settled. The hips rest on a narrow strip of the saddle so a descending thigh cannot lift the whole body.
+
+At a stop the left boot supports the bike. A short rider slides toward that foot when the saddle is too high. If bottom dead centre is beyond the rider's reach even with toe extension, the rider stands forward over the crank. The 1.35 m build used this stance on 26 of the 90 sampled cycle plans. It remained seated on the lower BMX. The 1.71 m and 2.43 m builds remained seated throughout the moving cycle sweep. No rider or cycle changes scale. A sidecar passenger uses the tub cushion, footwell and hand supports instead of the saddle.
+
+The saddle is a tapered support approximation. The solver does not check every frame tube, pannier or engine cover for contact. The approach, lift and initial step across the bike remain under the existing mount animation.
+
 ## Verification
 
 Run `pnpm test tests/human-vehicle.test.mjs tests/boat-view.test.mjs tests/animation.test.mjs`. The H1 tests move the scene origin, suspension and hull frame. They check the drawn seat, shoes, hands, hair and head against representative legacy and generated cabins, plus representative boat passengers. They sample both steering locks and centre on all 53 boat plans with three different physiques. The fitted grip tolerance is 2 mm. A full reversible boarding cycle verifies that the fit restores the original scale and leaves the body revision untouched.
+
+For cycles the tests interpolate the skinned shoe triangles at the narrow cleats and the rounded peg surface. A local sweep on city, mountain, cargo and BMX bicycles plus a superbike and chopper measured 1–5 mm of clearance at those support points. The complete 90-plan steering sweep covered three builds and three angles per plan. All 810 poses kept both grip sockets within 2 mm of the moving handles.

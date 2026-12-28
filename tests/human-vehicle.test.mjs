@@ -12,6 +12,8 @@ import {boarding,updateBoard} from '../src/boarding.js'
 import {carRotation} from '../src/driver.js'
 import {cabins,wheelCenter,ringPoint,rim,turnRange,shiftPoint} from '../src/cabin.js'
 import {coachPlan} from '../src/coach/plan.js'
+import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
+import {footPoint,gripPoint} from '../src/cycles/rig.js'
 import {lever} from '../src/gearbox.js'
 import {makeBoat} from '../src/boats/motion.js'
 import {boatOrder,boatTypes} from '../src/boats/catalogue.js'
@@ -210,4 +212,101 @@ test('a fitted cabin adjustment fades on exit and never changes the standing sha
   assert.equal(a.pose.height,height)
   assert.equal(a.morph.version,shape)
   assert.ok(actor.humanPose.terrain)
+})
+
+// A pedal may sit entirely between shoe vertices. Interpolate the
+// actual drawn triangles at the cleats or the rounded top of a peg.
+function platform(a,b,c,foot,pedal){
+  const ux=b.x-a.x,uz=b.z-a.z,vx=c.x-a.x,vz=c.z-a.z
+  const det=ux*vz-uz*vx
+  let gap=Infinity
+  if(Math.abs(det)<1e-10)return gap
+  for(const x of pedal?[-.038,-.032,-.026,0,.026,.032,.038]:[-.01,0,.01]){
+    const top=pedal?(x?.015:.011):Math.sqrt(.02*.02-x*x)
+    for(const z of [-.036,-.018,0,.018,.036]){
+      const dx=foot[0]+x-a.x,dz=foot[2]+z-a.z
+      const u=(dx*vz-dz*vx)/det,v=(dz*ux-dx*uz)/det
+      if(u<0||v<0||u+v>1)continue
+      const y=a.y+u*(b.y-a.y)+v*(c.y-a.y)
+      gap=Math.min(gap,y-foot[1]-top)
+    }
+  }
+  return gap
+}
+
+function cycleContact(actor,v,p,frame,passenger){
+  const a=actor.humanAvatar,feet=[-1,1].map(side=>footPoint(p,side,v.crank))
+  const grips=[-1,1].map(side=>frame.world(passenger?[p.seatX+.226,.654,p.sideZ+side*.266]:
+    gripPoint(p,side,v.wheelAngle)))
+  sockets(actor,grips)
+  const palm=[Infinity,Infinity],peg=[Infinity,Infinity],road=[Infinity,Infinity]
+  const seatX=passenger?p.seatX+.061:p.seatX,seatZ=passenger?p.sideZ:0
+  const seatY=passenger?.5855:p.seat+(p.pedal?0:.01)
+  let bottom=Infinity
+  for(const m of [a.body,a.outfit.group.getObjectByName('HM08 cloth')]){
+    const {attributes,index,drawRange}=m.geometry
+    const vertices=new Map(),ids=index.array.subarray(0,drawRange.count)
+    for(const id of new Set(ids)){
+      const name=a.pose.nodes[attributes.skinIndex.getX(id)].name
+      if(!/^(hand|middle|thumb|pinky|index|ring|foot|ball|pelvis)/.test(name))continue
+      const j=attributes.position.getX(id)>0?0:1
+      m.getVertexPosition(id,point).applyMatrix4(m.matrixWorld)
+      if(/^(hand|middle|thumb|pinky|index|ring)/.test(name))
+        palm[j]=Math.min(palm[j],point.distanceTo(grips[j]))
+      const {x,y,z}=frame.local(point)
+      if(name==='pelvis'&&Math.abs(x-seatX)<.123&&Math.abs(z-seatZ)<(passenger?.17:p.pedal?.063:.119))
+        bottom=Math.min(bottom,y-seatY)
+      if(!/^(foot|ball)/.test(name))continue
+      if(passenger)assert.ok(Math.abs(z-p.sideZ)<.278&&x-p.seatX<.752)
+      road[j]=Math.min(road[j],y)
+      vertices.set(id,point.clone())
+    }
+    if(passenger)continue
+    for(let i=0;i<ids.length;i+=3){
+      const a=vertices.get(ids[i]),b=vertices.get(ids[i+1]),c=vertices.get(ids[i+2])
+      if(!a||!b||!c)continue
+      const j=attributes.position.getX(ids[i])>0?0:1
+      peg[j]=Math.min(peg[j],platform(a,b,c,feet[j],p.pedal))
+    }
+  }
+  const message=JSON.stringify({bike:p.key,phase:v.crank,peg,bottom,palm,road})
+  assert.ok(palm.every(x=>x<.028),message)
+  if(passenger)assert.ok(road.every(y=>y>.314&&y<.33),message)
+  else{
+    assert.ok(peg[1]>-.002&&peg[1]<.009,message)
+    const left=v.v?peg[0]:road[0]
+    assert.ok(left>-.002&&left<.01,message)
+  }
+  const hip=frame.local(point.setFromMatrixPosition(a.pose.at.pelvis.bone.matrixWorld))
+  if(a.motion.seat.standing)assert.ok(hip.x-seatX>.241&&bottom===Infinity,message)
+  else if(v.v)assert.ok(bottom>-.006&&bottom<.016,message)
+  assert.deepEqual(a.root.scale.toArray(),[1,1,1])
+  for(const {thigh,calf,foot} of a.pose.limbs)
+    for(const [j,k] of [[thigh,calf],[calf,foot]])assert.ok(Math.abs(k.point.distanceTo(j.point)-k.offset.length())<1e-6)
+}
+
+for(const [rig,height] of builds)test(rig+' rides turning handlebars, full crank circles, pegs and a sidecar',async t=>{
+  const {actor,g}=await person(t,rig,height)
+  for(const key of ['citybike','mountain','cargo','bmx','superbike','chopper','sidecar']){
+    const v=orderVehicle(buildOrder('low-tide',key)),p=coachPlan(v)
+    Object.assign(v,{p:anchor.slice(),y:1.757,bank:-.135,pitch:.117,ride:.011,u:[.6,-.8],
+      yaw:Math.atan2(.6,.8),v:4,hp:100,fuel:100,pedalling:p.pedal})
+    g.vehicles[v.id]=v
+    g.driving=v.id
+    g.passenger=key==='sidecar'
+    for(let i=0;i<(p.pedal?12:3);i++){
+      v.wheelAngle=[-.44,0,.44][i%3]
+      v.crank=Math.PI*i/6
+      v.p[0]+=.09
+      cycleContact(actor,v,p,pose(actor,g,v,carRotation(v),i),g.passenger)
+    }
+    if(g.passenger){
+      g.passenger=false
+      cycleContact(actor,v,p,pose(actor,g,v,carRotation(v),13),false)
+    }else{
+      v.v=v.bank=v.pitch=v.ride=v.wheelAngle=v.crank=0
+      v.pedalling=false
+      cycleContact(actor,v,p,pose(actor,g,v,carRotation(v),13),false)
+    }
+  }
 })

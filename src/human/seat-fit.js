@@ -63,7 +63,8 @@ export function cushion(avatar){
   return result
 }
 
-function sample(pose,{position,skinWeight,skinIndex,scale},i){
+// Shared scratch point. Read it before sampling another vertex.
+export function sample(pose,{position,skinWeight,skinIndex,scale},i){
   rest.fromBufferAttribute(position,i)
   p.set(0,0,0)
   for(let k=i*4;k<i*4+4;k++){
@@ -73,6 +74,7 @@ function sample(pose,{position,skinWeight,skinIndex,scale},i){
     scratch.subVectors(rest,j.bind).applyQuaternion(j.rotation).add(j.point)
     p.addScaledVector(scratch,w*scale)
   }
+  return p
 }
 
 // A short-lived height field under the hands. Rasterize the worn trousers

@@ -5,6 +5,7 @@ import {coachPlan} from '../coach/plan.js'
 import {isBike} from '../cycles/catalogue.js'
 import {driverOffset} from '../driver.js'
 import {cushion,palmDown,seatLow} from './seat-fit.js'
+import {cycleTarget} from './cycle-fit.js'
 
 const xAxis=new Vector3(1,0,0),scratch=new Vector3(),axis=new Vector3(),pole=new Vector3()
 const goal=new Vector3(),turn=new Quaternion(),inverse=new Quaternion()
@@ -65,20 +66,31 @@ function fit(avatar){
 export function vehicleTarget(avatar,actor,g){
   if(!avatar.soles||(!g.driving&&!g.board&&!g.helm))return
   const boat=g.helm,vehicle=boat||g.vehicles[g.driving||g.board.id]
-  if(!vehicle||!boat&&isBike(vehicle))return
+  if(!vehicle)return
+  const cycle=!boat&&isBike(vehicle)?coachPlan(vehicle):null
+  if(cycle&&!(cycle.sidecar&&g.passenger))
+    return cycleTarget(fit(avatar),avatar,actor,g,vehicle,cycle,hands)
   const weight=g.board?clamp((g.board.seated-.45)/.55,0,1):1
   if(!(weight>0))return
   const index=g.helmSeat??0,rig=boat&&boatRider(boat.plan,index,boat.steer)
   if(boat&&!rig)return
   const seat=fit(avatar)
   seat.weight=weight*weight*(3-2*weight)
-  seat.hands=boat?index>0:!!g.passenger
+  seat.hands=boat?index>0:!!g.passenger&&!cycle
   seat.hold=g.board?.hold??1
   seat.boat=!!boat
+  seat.sidecar=!!cycle
   seat.tiller=!!boat?.plan?.tiller
   seat.offset.set(0,0,0)
   seat.roof=Infinity
-  if(boat){
+  if(cycle){
+    // The passenger is supported by the tub rather than the saddle.
+    seat.level=.5855-.679
+    seat.deck=.317-.679
+    seat.recess=0
+    seat.grip[0].set(.266,-.025,.165)
+    seat.grip[1].set(-.266,-.025,.165)
+  }else if(boat){
     const plan=boat.plan
     seat.level=plan.layout==='bench'?-.105:-.09
     seat.deck=rig.leftFoot[1]-rig.p[1]
@@ -140,7 +152,7 @@ function hands(pose,seat,reach,forward,scale){
       goal.z-=pose.height*.041
     }else{
       goal.copy(seat.grip[i])
-      if(seat.boat)goal.add(pose.at.pelvis.sourcePoint)
+      if(seat.boat||seat.sidecar)goal.add(pose.at.pelvis.sourcePoint)
       goal.sub(root.position).divideScalar(scale)
       goal.sub(scratch.copy(seat.socket[i]).applyQuaternion(hand.rotation))
     }
