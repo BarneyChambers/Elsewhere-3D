@@ -21,6 +21,12 @@ The fitter builds the chest plate before the pack regardless of equip order. At 
 
 The catalogue contains 369 cuts, including 217 separately fitted equipment patterns. Several fabric IDs share the same fitted mesh, including specialised footwear and one-piece suits. Four whole-body mascot shells keep the original costume route. Equipment uses the authored colours, material fade, cracks and wear. The fit uses skin weights and static contact points. It does not simulate pack inertia or collisions between every pair of moving accessories.
 
+## Material and condition
+
+`humanStyle(initial, wardrobe, blood)` attaches temporary references to the visible panels. The shirt inset, outer layer, lower garment, footwear and opaque foundation can each have their own saved wetness, grime, wear, stains and surface finish. A panel number occupies the upper four bits of the existing print attribute. The lower four bits still select the pattern. The two shoes currently use a shared cut and finish. Socks do not add a visible layer.
+
+Equipment stores gloss and metalness in two normalized bytes per vertex. This lets a buckle catch light differently from its strap while retaining a single draw. The gear and clothing materials read the same ambient weather, infection and damage. Weather changes update uniforms in place. Changing saved garment condition or the blood preference requires a refit, which also refreshes equipment dyes. Turning blood off suppresses both saved stains and actor blood.
+
 ## Borrowed helmets and chest lamps
 
 [Anchors](../src/human/anchors.js) reuse the existing cycle shell and torch. Call `anchorHelmet(actor,avatar)` after fitting the live character and `anchorHelmet(actor)` before releasing or hiding that avatar. The borrowed mesh moves onto the fitted head bone. Its crown height, visor depth and temple clearance follow the skull. The cycle system still owns its paint, visibility and disposal. Swapping bikes cannot revive a retired shell. Removing the custom appearance restores the original parent and local transform.

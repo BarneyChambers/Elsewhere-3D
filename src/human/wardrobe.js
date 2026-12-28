@@ -32,16 +32,23 @@ function topCut(g){
   return sleeve===0?'vest':sleeve<.75?'shirt':'longshirt'
 }
 
-export function humanStyle(initial,wardrobe){
+export function humanStyle(initial,wardrobe,blood=true){
   if(!wardrobe)return initial
-  const style={...initial}
+  // Keep physical finishes local to the rendered copy. The same saved
+  // character can wear different recovered items in successive fits.
+  const fabric={blood}
+  const style={...initial,fabric}
   const {slots,base,middle,outer,vest,bottom}=clothingLayers(wardrobe)
   function draw(g,place,cut){
+    fabric[place]=g
     style[place]=cut
     style[place+'Color']=g.color
     style[place+'Pattern']=g.pattern
   }
-  if(slots.underwear||slots.undershirt)style.underwearColor=(slots.underwear??slots.undershirt).color
+  if(slots.underwear||slots.undershirt){
+    fabric.underwear=slots.underwear??slots.undershirt
+    style.underwearColor=fabric.underwear.color
+  }
   if(base||middle)style.outer='none'
   if(base)draw(base,'top',topCut(base))
   // The open jacket has one inset panel. It shows the visible middle

@@ -2,20 +2,23 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Texture} from 'three'
-import {garments} from '../src/wardrobe/catalogue.js'
-import {dress,equip} from '../src/wardrobe/wardrobe.js'
+import {AnimationMixer,Texture} from 'three'
+import {garments,materials,patterns} from '../src/wardrobe/catalogue.js'
+import {dress,equip,infect} from '../src/wardrobe/wardrobe.js'
+import {motionClips} from '../src/stride.js'
 import {decodeCore,createMorph} from '../src/human/core.js'
 import {decodeRig} from '../src/human/rig.js'
 import {AdaptiveSkeleton} from '../src/human/pose.js'
 import {decodeOutfit,fitOutfit} from '../src/human/outfit.js'
+import {shapeFor} from '../src/human/avatar.js'
+import {inspectCoverage} from '../src/human/outfit-coverage.js'
 import {fitGear,gearCover,gearItems} from '../src/human/gear.js'
 import {ClothSurface} from '../src/human/gear-surface.js'
 import {humanStyle,wornHuman} from '../src/human/wardrobe.js'
 import {skull} from '../src/human/gear-fit.js'
 import {motionReference} from '../tools/human/benchmark.mjs'
 import {auditOutfits} from '../tools/human/outfit-audit.mjs'
-import {stateDefaults,styleDefaults} from '../Elsewhere/characters/appearance.js'
+import {generateAppearance,stateDefaults,styleDefaults} from '../Elsewhere/characters/appearance.js'
 
 const read=id=>new Uint8Array(gunzipSync(readFileSync(new URL('../assets/human/'+id+'.bin',import.meta.url))))
 const core=decodeCore(read('core')),rig=decodeRig(read('rig'))
@@ -61,6 +64,97 @@ test('numeric sleeves, base layers and the uppermost inset remain stable after a
   assert.equal(humanStyle(initial,worn).topColor,fitted.items[0].color)
   assert.equal(humanStyle(initial,worn).feet,'boots')
   assert.equal(humanStyle(initial,wornHuman({},fitted)),initial)
+})
+
+test('shirt, jacket, trousers and footwear keep separate saved condition, fabric and print',()=>{
+  const wet=equip(blank,'tee',{material:'cotton',pattern:'stripe',condition:{wet:.93,dirty:.38}})
+  const suit=equip(wet,'fieldJacket',{material:'leather',condition:{worn:.7,blood:.62}})
+  const wardrobe=equip(equip(suit,'jeans',{condition:{torn:.9}}),'workBoots',{condition:{muddy:.74}})
+  const p={state:stateDefaults,style:humanStyle(styleDefaults,wardrobe)},body={...rig,positions:core.base}
+  const fit=fitOutfit(pack,body,p)
+  try{
+    const cloth=fit.group.getObjectByName('HM08 cloth'),{hmLocal,hmFabric,exposure}=cloth.material.userData
+    const {hmMotif}=cloth.geometry.attributes,{jacket}=pack.items
+    for(let i=0;i<jacket.vertices;i++){
+      const value=hmMotif.getX(i)
+      assert.equal(value>>4,jacket.zone[i]?1:2)
+      if(jacket.zone[i])assert.equal(value&15,patterns.indexOf('stripe'))
+    }
+    assert.equal(hmLocal[4],Math.fround(.93))
+    assert.equal(hmLocal[5],Math.fround(.38))
+    assert.equal(hmLocal[8],0)
+    assert.equal(hmLocal[10],Math.fround(.62))
+    assert.equal(hmLocal[11],Math.fround(.7))
+    assert.equal(hmLocal[15],Math.fround(.9))
+    assert.equal(hmLocal[17],Math.fround(.74))
+    assert.equal(hmFabric[4],Math.fround(materials.cotton.roughness))
+    assert.equal(hmFabric[8],Math.fround(materials.leather.roughness))
+    const version=hmMotif.version
+    p.style=humanStyle(styleDefaults,wardrobe,false)
+    fitOutfit(pack,body,p,fit)
+    assert.equal(hmMotif.version,version)
+    assert.equal(hmLocal[10],0)
+    fit.weather({...stateDefaults,blood:1,wetness:.72,infection:5})
+    assert.deepEqual(exposure.toArray(),[.72,.45,0,.7])
+    assert.equal(hmLocal[4],Math.fround(.93))
+    p.style={...p.style,fabric:undefined}
+    fitOutfit(pack,body,p,fit)
+    assert.equal(hmLocal.every(value=>value===0),true)
+    assert.ok(hmMotif.array.every(v=>v<16))
+  }finally{fit.dispose()}
+})
+
+test('the merged equipment keeps distinct fastener finishes and accepts weather without a rebuild',()=>{
+  const pose=poseFor({}),outfit=outfitFor(pose.positions)
+  const state=equip(gear('workGloves','daypack'),'hardHat',{material:'steel'})
+  const gearLayer=fitGear(pose,state,null,{rig,core,outfit})
+  try{
+    const mesh=gearLayer.group.children[0],g=mesh.geometry
+    const {exposure}=mesh.material.userData
+    const {hmFinish}=g.attributes
+    assert.ok(hmFinish.array.some((v,i)=>i%2&&v===0))
+    assert.ok(hmFinish.array.some((v,i)=>i%2&&v>100))
+    const weather={...stateDefaults,dirt:.4,blood:.92,wetness:.7,wear:.46,infection:5}
+    gearLayer.weather(weather,true)
+    assert.equal(mesh.geometry,g)
+    assert.equal(exposure.z,.92)
+    assert.equal(exposure.w,1)
+    gearLayer.weather(weather,false)
+    assert.equal(exposure.z,0)
+    assert.equal(exposure.x,.7)
+    assert.equal(g.attributes.hmFinish,hmFinish)
+    gearLayer.weather(stateDefaults)
+    assert.deepEqual(exposure.toArray(),[0,0,0,0])
+  }finally{gearLayer.dispose();pose.dispose();outfit.dispose()}
+})
+
+test('a crouching stage-five wearer retains the rear skirt lining at the second reduced level',async()=>{
+  const {scene,skeleton,animations}=await motionReference()
+  const mixer=new AnimationMixer(scene),{clips}=motionClips(animations,skeleton,'hiker',true)
+  const wardrobe=infect(gear('tee','skirt','stockings','heels'),5)
+  const person=generateAppearance(48)
+  person.style=humanStyle(person.style,wardrobe)
+  person.state.infection=5
+  const positions=createMorph(core).set(shapeFor(person,person.state))
+  const pose=new AdaptiveSkeleton(rig,skeleton).fit(positions)
+  const fit=fitOutfit(pack,{...rig,positions},person,null,{lod:2})
+  try{
+    const clip=clips.Crouch_Idle_Loop
+    mixer.clipAction(clip).play()
+    mixer.setTime(.29*clip.duration)
+    pose.follow({ground:true,grip:true})
+    pose.root.updateMatrixWorld(true);pose.skeleton.update()
+    const result=inspectCoverage({...core,index:core.lods[2]},rig,pose,fit,{width:400,height:588,angle:2.6})
+    assert.equal(result.leaks,0)
+    assert.ok(result.gaps/result.area<.01)
+    for(const lod of [0,1,3]){
+      fitOutfit(pack,{...rig,positions},person,fit,{lod})
+      assert.equal(fit.hidden[4402]+fit.hidden[11020],0)
+    }
+    person.style.bottom='none'
+    fitOutfit(pack,{...rig,positions},person,fit,{lod:2})
+    assert.equal(fit.hidden[4402]+fit.hidden[11020],0)
+  }finally{mixer.stopAllAction();pose.dispose();fit.dispose()}
 })
 
 test('a safety vest retains the shirt and projects both reflective bands onto the fitted fabric',()=>{

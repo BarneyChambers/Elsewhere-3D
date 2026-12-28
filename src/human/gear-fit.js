@@ -1,6 +1,6 @@
 import {Vector3,Quaternion} from 'three'
 import {Tailor} from '../wardrobe/tailor.js'
-import {garments} from '../wardrobe/catalogue.js'
+import {garments,materials} from '../wardrobe/catalogue.js'
 import {ClothSurface} from './gear-surface.js'
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
@@ -99,6 +99,13 @@ export class GearPattern extends Tailor{
       anchor.y+=this.shift
     }
     this.scale=this.sections.span/510
+  }
+
+  paint(c,shade){
+    super.paint(c,shade)
+    // This merged equipment mesh has no cloth-print selector. Carry the
+    // metal fraction in its place alongside the tailor's gloss channel.
+    this.finishData[(this.points.length-1)*4]=materials[this.g.material]?.metalness??0
   }
 
   // The source tailor expects a regular panel grid. These garments have

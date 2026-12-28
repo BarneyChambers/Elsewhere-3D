@@ -42,6 +42,6 @@ export function palette(name,s){
   if(name==='hair')return [s.hairColor,s.browColor,s.beardColor].join('/')
   if(name==='eyes')return [s.irisLeft,s.irisRight].join('/')
   if(name==='cloth')return [s.topColor,s.outerColor,s.bottomColor,s.feetColor,s.hatColor,s.underwearColor,
-    s.topPattern,s.outerPattern,s.bottomPattern,s.feetPattern,s.hatPattern,s.pattern].join('/')
+    s.topPattern,s.outerPattern,s.bottomPattern,s.feetPattern,s.hatPattern,s.pattern,!!s.fabric].join('/')
   return s.mouthColor
 }

@@ -1,5 +1,5 @@
 import {Color,DoubleSide,MeshStandardMaterial,Vector4} from 'three'
-import {patterns} from '../wardrobe/catalogue.js'
+import {materials,patterns} from '../wardrobe/catalogue.js'
 
 // Layer local albedo and specular response on Three's lighting, preserving
 // the same fog, shadow and colour conversion as the rest of the actor.
@@ -51,6 +51,32 @@ const eyes=`
   diffuseColor.rgb*=eye;
 `
 
+const weather=`
+  if(dot(garmentWear,vec4(1.))>0.){
+    vec3 patchPos=weave*vec3(12.,9.,15.);
+    float soil=clothNoise(patchPos),grain=clothNoise(patchPos*11.);
+    float stain=soil*.58+clothNoise(patchPos*3.5)*.29+grain*.13;
+    float dust=smoothstep(.46,.82,stain+.13*garmentWear.y-.14*weave.y)*garmentWear.y;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.066,.038,.019),dust*.69);
+    vec2 chest=(weave.xy-vec2(.117,.414))*vec2(6.7,4.5);
+    float bleed=1.-smoothstep(.13,1.29,length(chest)+.81*(soil-.38));
+    float trail=clothNoise(weave*vec3(127.,11.,46.));
+    float blood=smoothstep(.53,.79,stain+.34*bleed+.10*trail+.081*garmentWear.z)*garmentWear.z;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.006,.003)*(.45+grain),blood*.92);
+    float wear=garmentWear.w;
+    float split=min(
+      min(clothSplit(weave.xy-vec2(-.116,.489),.061,.38,wear),clothSplit(weave.xy-vec2(-.122,.47),.036,.47,wear)),
+      min(clothSplit(weave.xy-vec2(.076,.171),.079,-.61,wear),clothSplit(weave.xy-vec2(-.108,-.397),.056,-.09,wear)));
+    split+=.76*(grain-.5);
+    float rub=smoothstep(.62,.84,stain+.043*wear)*wear;
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.87+vec3(.056,.044,.038),rub);
+    float fray=(1.-smoothstep(.86,2.8,split))*wear;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.35,.284,.194)*(.44+.88*grain),fray*.75);
+    diffuseColor.rgb*=1.-.91*wear*(1.-smoothstep(.44,1.06,split));
+    diffuseColor.rgb*=1.-garmentWear.x*.37;
+  }
+`
+
 // Marks follow the rest surface through a stride. A tear reveals a dark
 // lining, preserving the opaque foundation even under maximum damage.
 const cloth=`
@@ -60,7 +86,12 @@ const cloth=`
   float fade=1.-smoothstep(.22,.93,length(fwidth(spacing)));
   float fibre=smoothstep(.0,.85,sin(4050.*plane.x+2.8*sin(2760.*plane.y)));
   diffuseColor.rgb*=1.+.09*(fibre-.5)*(1.-smoothstep(.014,.047,length(fwidth(spacing))));
-  int motif=int(vMotif+.5);
+  int garment=int(vMotif+.5);
+  int panel=garment>>4;
+  int motif=garment&15;
+  vec4 finish=hmFabric[panel];
+  vec4 garmentWear=max(exposure,hmLocal[panel]);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.35,.25),finish.w)*finish.z;
   if(motif>0&&fade>0.){
     vec3 base=diffuseColor.rgb,ink=base;
     if(motif==1||motif==10){
@@ -97,33 +128,10 @@ const cloth=`
     }
     diffuseColor.rgb=mix(base,ink,fade);
   }
-  if(dot(exposure,vec4(1.))>0.){
-    vec3 patchPos=weave*vec3(12.,9.,15.);
-    float soil=clothNoise(patchPos),grain=clothNoise(patchPos*11.);
-    float stain=soil*.58+clothNoise(patchPos*3.5)*.29+grain*.13;
-    float dust=smoothstep(.46,.82,stain+.13*exposure.y-.14*weave.y)*exposure.y;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.066,.038,.019),dust*.69);
-    vec2 chest=(weave.xy-vec2(.117,.414))*vec2(6.7,4.5);
-    float bleed=1.-smoothstep(.13,1.29,length(chest)+.81*(soil-.38));
-    float trail=clothNoise(weave*vec3(127.,11.,46.));
-    float blood=smoothstep(.53,.79,stain+.34*bleed+.10*trail+.081*exposure.z)*exposure.z;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.006,.003)*(.45+grain),blood*.92);
-    float wear=exposure.w;
-    float split=min(
-      min(clothSplit(weave.xy-vec2(-.116,.489),.061,.38,wear),clothSplit(weave.xy-vec2(-.122,.47),.036,.47,wear)),
-      min(clothSplit(weave.xy-vec2(.076,.171),.079,-.61,wear),clothSplit(weave.xy-vec2(-.108,-.397),.056,-.09,wear)));
-    split+=.76*(grain-.5);
-    float rub=smoothstep(.62,.84,stain+.043*wear)*wear;
-    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.87+vec3(.056,.044,.038),rub);
-    float fray=(1.-smoothstep(.86,2.8,split))*wear;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.35,.284,.194)*(.44+.88*grain),fray*.75);
-    diffuseColor.rgb*=1.-.91*wear*(1.-smoothstep(.44,1.06,split));
-    diffuseColor.rgb*=1.-exposure.x*.37;
-  }
+  ${weather}
 `
 const textureNoise=`
   varying vec3 vTailorBind;
-  varying float vMotif;
   float clothSplit(vec2 p,float size,float slope,float wear){
     float width=size*(.16+.84*wear);
     float across=p.y+p.x*slope+.0018*sin(177.*p.x)+.0009*sin(471.*p.x);
@@ -179,6 +187,11 @@ export function outfitMaterial(name,map){
   if(name==='mouth')material.color.setScalar(.063)
   const focus=new Vector4(),exposure=new Vector4()
   material.userData={focus,exposure}
+  if(name==='cloth'){
+    material.userData.hmLocal=new Float32Array(panels.length*4)
+    material.userData.hmFabric=new Float32Array(panels.length*4)
+    setPanels(material.userData,null)
+  }
   material.customProgramCacheKey=()=>'outfit-v1-'+name
   material.onBeforeCompile=shader=>{
     shader.uniforms.focus={value:focus}
@@ -192,9 +205,21 @@ export function outfitMaterial(name,map){
         material.specularF90*=shade;
       `)
     }else if(name==='cloth'){
-      shader.vertexShader='attribute float hmMotif; varying float vMotif; varying vec3 vTailorBind;\n'+
+      const count=panels.length
+      shader.uniforms.hmFabric={value:material.userData.hmFabric}
+      shader.uniforms.hmLocal={value:material.userData.hmLocal}
+      shader.vertexShader='attribute float hmMotif; flat varying float vMotif; varying vec3 vTailorBind;\n'+
         shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vTailorBind=position; vMotif=hmMotif;')
-      fs=textureNoise+fs.replace('#include <color_fragment>','#include <color_fragment>\n'+cloth)
+      fs=textureNoise+`flat varying float vMotif;
+        uniform vec4 hmLocal[${count}], hmFabric[${count}];
+      `+fs.replace('#include <color_fragment>','#include <color_fragment>\n'+cloth)
+        .replace('#include <roughnessmap_fragment>',`
+          #include <roughnessmap_fragment>
+          roughnessFactor=clamp(finish.x-.38*garmentWear.x,.16,1.);
+        `).replace('#include <metalnessmap_fragment>',`
+          #include <metalnessmap_fragment>
+          metalnessFactor=finish.y;
+        `)
     }else if(name==='mouth'){
       // Enamel inside the closed mouth only receives indirect spill.
       // Include the wet reflection in occlusion, or it glows at the lip seam.
@@ -264,12 +289,71 @@ export function outfitMaterial(name,map){
   return material
 }
 
+// The low four bits name a fabric print. The upper four route a panel to
+// independent properties and saved condition without another draw or UV.
+const panels=['','top','outer','bottom','feet','hat','underwear']
+const sat=x=>Math.max(0,Math.min(1,x))
+function setPanels(data,fabric){
+  const {hmLocal,hmFabric}=data
+  if(data.panels===fabric)return
+  data.panels=fabric
+  for(let i=0,j=0;i<panels.length;i++,j+=4){
+    const garment=fabric?.[panels[i]],c=garment?.condition??{}
+    const cloth=materials[garment?.material]
+    hmLocal[j]=c.wet||0
+    hmLocal[j+1]=Math.max(c.dirty||0,c.muddy||0,c.rusted||0)
+    hmLocal[j+2]=fabric?.blood?c.blood||0:0
+    hmLocal[j+3]=Math.max(c.torn||0,c.worn||0,c.deteriorated||0,c.cracked||0)
+    hmFabric[j]=cloth?.roughness??.84
+    hmFabric[j+1]=cloth?.metalness??0
+    hmFabric[j+2]=(1-.17*(c.oil||0)-.23*(c.scorched||0)-.44*(c.burned||0))*
+      (.97+.03*(garment?.quality??1))
+    hmFabric[j+3]=sat((c.faded||0)*.34+(c.dusty||0)*.21+(c.worn||0)*.08+(c.deteriorated||0)*.13)
+  }
+}
+
+export function exposeCloth(exposure,state,blood=true){
+  const decay=Math.max(0,((state.infection??-1)+1)/6)
+  exposure.set(state.wetness||0,sat((state.dirt||0)+decay*.45),blood?state.blood||0:0,
+    sat((state.wear||0)+decay*.7))
+}
+
+// Equipment shares the same rest-space weather as the clothes. Its own
+// material and fastener gloss stay per vertex in the single equipment draw.
+export function equipmentMaterial(){
+  const material=new MeshStandardMaterial({name:'Fitted equipment',vertexColors:true,side:DoubleSide,roughness:.72})
+  const exposure=new Vector4(0,0,0,0)
+  material.userData.exposure=exposure
+  material.customProgramCacheKey=()=>'equipment-v1'
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.exposure={value:exposure}
+    shader.vertexShader='attribute vec2 hmFinish; varying vec2 vFinish; varying vec3 vTailorBind;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vTailorBind=position; vFinish=hmFinish;')
+    shader.fragmentShader=textureNoise+'uniform vec4 exposure; varying vec2 vFinish;\n'+
+      shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 weave=vTailorBind;
+        vec4 garmentWear=exposure;
+        garmentWear.w*=1.-smoothstep(.12,.62,vFinish.y);
+        ${weather}
+      `).replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=clamp(.94-1.1*vFinish.x-.28*garmentWear.x,.18,.96);
+      `).replace('#include <metalnessmap_fragment>',`
+        #include <metalnessmap_fragment>
+        metalnessFactor=vFinish.y;
+      `)
+  }
+  return material
+}
+
 export function finishMaterial(batch,style,state){
   const m=batch.mesh.material,{focus,exposure}=m.userData
   const wet=state.wetness||0,decay=Math.max(0,((state.infection??-1)+1)/6)
   switch(batch.name){
     case 'cloth':
-      exposure.set(wet,Math.min(1,(state.dirt||0)+decay*.45),state.blood||0,Math.min(1,(state.wear||0)+decay*.7))
+      setPanels(m.userData,style.fabric??null)
+      exposeCloth(exposure,state,style.fabric?.blood)
       m.roughness=.84-wet*.38
       break
     case 'eyes':
@@ -294,7 +378,9 @@ export function colorPiece(attribute,start,item,style,motif){
   const twoTone=slot==='eyes'||slot==='outer'
   const pattern=slot=>Math.max(0,patterns.indexOf(style[slot+'Pattern']??
     (slot==='top'||slot==='outer'?style.pattern:null)))
-  const print=motif?pattern(slot):0,lining=motif&&twoTone?pattern('top'):0
+  const encode=slot=>pattern(slot)+(style.fabric?Math.max(0,panels.indexOf(slot))*16:0)
+  const panel=id==='briefs'||id==='undershirt'?'underwear':slot
+  const print=motif?encode(panel):0,lining=motif&&twoTone?encode('top'):0
   for(let i=0;i<item.vertices;i++){
     const c=twoTone&&zone[i]?patch:primary
     const tint=(slot==='top'||id==='cap')&&zone[i]?zone[i]/255:1

@@ -3,7 +3,33 @@ import assert from 'node:assert/strict'
 import {ShaderChunk,ShaderLib,Texture} from 'three'
 import {generateAppearance} from '../Elsewhere/characters/appearance.js'
 import {skinMaterial,skinAppearance,exposeSkin} from '../src/human/skin.js'
+import {equipmentMaterial,outfitMaterial} from '../src/human/outfit-materials.js'
 import {inWorld} from '../src/human/lighting.js'
+
+test('cloth and equipment weather use the bind surface and preserve game lighting and fog',()=>{
+  const world={inPack:{value:0},shadowDepth:{value:null},lightMatrix:{value:null},
+    directSun:{value:1},quality:{value:2},roomLamp:{value:null}}
+  for(const material of [outfitMaterial('cloth',new Texture()),equipmentMaterial()]){
+    const shader={...ShaderLib.standard,uniforms:{}}
+    inWorld({material},world,{value:1})
+    material.onBeforeCompile(shader)
+    const {uniforms,vertexShader:vs,fragmentShader:fs}=shader
+    assert.equal(uniforms.exposure.value,material.userData.exposure)
+    assert.equal(uniforms.hmLight,world.lightMatrix)
+    assert.ok(vs.includes('vTailorBind=position'))
+    assert.ok(vs.indexOf('vTailorBind=position')<vs.indexOf('#include <skinning_vertex>'))
+    assert.ok(fs.includes('vec4 garmentWear='))
+    assert.ok(fs.indexOf('vec4 garmentWear=')<fs.indexOf('roughnessFactor=clamp('))
+    assert.ok(fs.includes('metalnessFactor='))
+    assert.ok(fs.includes('#include <fog_fragment>'))
+    if(uniforms.hmLocal){
+      assert.equal(uniforms.hmLocal.value.length,28)
+      assert.equal(uniforms.hmFabric.value.length,28)
+      assert.ok(fs.includes('hmFabric[panel]'))
+    }else assert.ok(vs.includes('vFinish=hmFinish'))
+    material.dispose()
+  }
+})
 
 test('blood preferences, ambient weather and complexion layer independently without shader rebuild',()=>{
   const person=generateAppearance(84)

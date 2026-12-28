@@ -1,4 +1,4 @@
-import {BufferAttribute,BufferGeometry,Color,DoubleSide,Group,Matrix4,MeshStandardMaterial,SkinnedMesh,Vector3} from 'three'
+import {BufferAttribute,BufferGeometry,Color,Group,Matrix4,SkinnedMesh,Vector3} from 'three'
 import {garments} from '../wardrobe/catalogue.js'
 import {accessories,accessoriesIds,gloves,plates} from '../wardrobe/equipment.js'
 import {headgear} from '../wardrobe/headgear.js'
@@ -11,6 +11,7 @@ import {chestMount} from './gear-surface.js'
 import {garmentTrim,trimClothes} from './gear-trim.js'
 import {clothingLayers} from './wardrobe.js'
 import {sourceCount,bodyCount} from './outfit-pack.js'
+import {equipmentMaterial,exposeCloth} from './outfit-materials.js'
 
 const patterns={...headgear,...luggage,...costumeProps,...Object.fromEntries(accessoriesIds.map(id=>[id,accessories]))}
 const sealed=new Set(['dinosaurHead','hazmatHood','eodHelmet','spaceHelmet','raceHelmet','powerHelmet','greatHelm','scrapHelmet'])
@@ -111,7 +112,7 @@ function build(pose,wardrobe,items,options,hidden,layers,trim){
   if(trim)trimClothes(b,trim)
   if(!b.triangles.length)return null
   const n=b.points.length,geometry=new BufferGeometry()
-  const positions=new Float32Array(n*3),colors=new Uint8Array(n*3)
+  const positions=new Float32Array(n*3),colors=new Uint8Array(n*3),finish=new Uint8Array(n*2)
   const indices=new Uint16Array(n*4),weights=new Float32Array(n*4)
   const c=new Color(),stain=new Color(0x631b14),dirt=new Color(0x574b36)
   for(let i=0,k=0,j=0;i<n;i++,k+=3,j+=4){
@@ -129,6 +130,8 @@ function build(pose,wardrobe,items,options,hidden,layers,trim){
     colors[k]=Math.min(255,Math.round(255*c.r))
     colors[k+1]=Math.min(255,Math.round(255*c.g))
     colors[k+2]=Math.min(255,Math.round(255*c.b))
+    finish[2*i]=Math.round(255*b.finishData[j+1])
+    finish[2*i+1]=Math.round(255*b.finishData[j])
   }
   b.surface.bind(indices,weights)
   for(let k=0;k<skin.length;k+=2){
@@ -140,6 +143,7 @@ function build(pose,wardrobe,items,options,hidden,layers,trim){
   }
   geometry.setAttribute('position',new BufferAttribute(positions,3))
   geometry.setAttribute('color',new BufferAttribute(colors,3,true))
+  geometry.setAttribute('hmFinish',new BufferAttribute(finish,2,true))
   geometry.setAttribute('skinIndex',new BufferAttribute(indices,4))
   geometry.setAttribute('skinWeight',new BufferAttribute(weights,4))
   geometry.setIndex(b.triangles)
@@ -150,7 +154,10 @@ function build(pose,wardrobe,items,options,hidden,layers,trim){
 function emptyGear(){
   const group=new Group()
   group.name='HM08 equipment'
-  return {group,hidden:new Uint8Array(sourceCount),dispose(){
+  return {group,hidden:new Uint8Array(sourceCount),weather(state,blood){
+    const mesh=group.children[0]
+    if(mesh)exposeCloth(mesh.material.userData.exposure,state,blood)
+  },dispose(){
     for(const mesh of group.children){mesh.geometry.dispose();mesh.material.dispose()}
     group.clear()
   }}
@@ -171,7 +178,7 @@ export function fitGear(pose,wardrobe,previous,options={}){
     mesh.geometry=geometry
     mesh.boundingSphere=mesh.boundingBox=null
   }else{
-    const material=new MeshStandardMaterial({name:'Fitted equipment',vertexColors:true,side:DoubleSide,roughness:.72})
+    const material=equipmentMaterial()
     mesh=new SkinnedMesh(geometry,material)
     mesh.name='HM08 worn gear'
     mesh.castShadow=mesh.receiveShadow=true

@@ -110,7 +110,7 @@ export class HumanAvatar{
     if(!this.outfit||morph.changedCount)pose.fit(positions)
     updateSurface(this)
     const {indices,weights}=library.rig
-    const style=humanStyle(person.style,wardrobe)
+    const style=humanStyle(person.style,wardrobe,blood)
     const cover=wardrobe?gearCover(wardrobe,helmet):{helmet}
     this.outfit=fitOutfit(library.outfit,{positions,indices,weights,morph},{style,state},this.outfit,{lod,...cover})
     if(wardrobe||this.gear){
@@ -147,6 +147,7 @@ export class HumanAvatar{
   weather(state,blood=true){
     this.infection=state.infection
     exposeSkin(this.body.material,state,blood)
+    this.gear?.weather?.(state,blood)
     this.outfit.weather(!blood&&state.blood?{...state,blood:0}:state)
   }
   update(time,input={}){
