@@ -100,6 +100,7 @@ export function writeFit(target,start,item,p,style,state,cut){
   // The bob has an inflated lower shelf. Its last row must turn in
   // towards the sideburn before reaching the tips in front of the ears.
   const sideEase=item.id==='short02'?.119:item.id==='short01'||item.id==='short03'?.068:.042
+  const fringe=cut.hat&&['bob01','bob02','braid01','short03'].includes(item.id)
   const visor=cut.hat==='visor'
   const bandX=Math.max(.001,Math.abs(p[5399*3]-p[11998*3])*.584)
   const bandZ=Math.max(.001,Math.abs(p[962*3+2]-p[5320*3+2])*.536)
@@ -130,7 +131,7 @@ export function writeFit(target,start,item,p,style,state,cut){
         const reach=Math.hypot((x-mid)/bandX,(z-depth)/bandZ)
         const pressure=clamp((h-.09)*10,0,1)*clamp((.59-h)*7,0,1)
         if(reach*room>1)volumeScale+=pressure*(1/reach-room)
-      }else if(cut.hat&&!visor)volumeScale=Math.min(room,1.03-.27*clamp((.45-h)*8,0,1))
+      }
       x=mid+(x-mid)*volumeScale
       z=depth+(z-depth)*volumeScale
       // The first part of a lock keeps its root on the scalp. Long tips
@@ -142,7 +143,36 @@ export function writeFit(target,start,item,p,style,state,cut){
         z+=(z-depth)*margin
         y+=head*margin*.43*clamp(1-h*2.5,0,1)
       }
-      if(cut.hat&&!visor)y=Math.min(y,top-head*.07)
+      if(cut.hat&&!visor){
+        // Compress only hair that reaches the lining. A constant factor
+        // lets a broad part through the crown and buries close cuts in
+        // the scalp. Keep the free locks below the brim at full volume.
+        y=Math.min(y,top-head*.09)
+        const drop=(top-y)/head
+        if(fringe&&drop>.235&&drop<.76&&z>depth){
+          // Sweep the part towards the ear as it emerges from the
+          // band. Turn in the same ellipse so the root stays seated.
+          const u=(x-mid)/bandX,v=(z-depth)/bandZ
+          const band=clamp((drop-.235)*8,0,1)*clamp((.76-drop)*3.8,0,1)
+          const tan=clamp(u*3.6,-1,1)*clamp((v-.15)*1.45,0,1)*band*.46
+          const cos=1/Math.sqrt(1+tan*tan)
+          x=mid+bandX*cos*(u+tan*v)
+          z=depth+bandZ*cos*(v-tan*u)
+        }
+        if(drop<.59){
+          const u=(x-mid)/bandX,v=(z-depth)/bandZ
+          const reach=Math.sqrt(u*u+v*v)
+          // Allow for longer chords in the simplified crown.
+          const slack=clamp((drop-.268)/.322,0,1)
+          const radius=Math.min(.92,.566+1.19*drop)-(cut.lod===3?.13:cut.lod===2?.058:0)
+          if(reach>radius){
+            const ratio=radius/reach
+            const tuck=ratio+(1-ratio)*slack*slack*(3-2*slack)
+            x=mid+(x-mid)*tuck
+            z=depth+(z-depth)*tuck
+          }
+        }
+      }
     }else if(slot==='top'||slot==='outer'){
       if(slot==='top'&&item.id!=='longshirt'){
         // Raise both sides of the neckline together, including the

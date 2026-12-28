@@ -105,6 +105,16 @@ test('the eight population sheets cover distinct people and reproduce every publ
   assert.throws(()=>sheetPlan('faces',{person,weights:{Civilian:0}}))
 })
 
+test('headwear sheet checks all cuts with both fitted hats on the same head',()=>{
+  const before=encodeAppearance(person)
+  const {tiles}=sheetPlan('headwear',{person})
+  const looks=tiles.map(({person:p})=>p.style.hair+'/'+p.style.hat).sort()
+  const expected=styleOptions.hair.flatMap(h=>styleOptions.hat.filter(k=>k!=='none').map(k=>h+'/'+k)).sort()
+  assert.deepEqual(looks,expected)
+  for(const tile of tiles)assert.deepEqual(tile.person.morphs,person.morphs)
+  assert.equal(encodeAppearance(person),before)
+})
+
 test('issued equipment previews match the visible items and stage while leaving H1 intact',()=>{
   const rows=batchCodes(sheetPlan('equipment',{person}))
   assert.equal(rows.length,12)

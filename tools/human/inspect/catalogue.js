@@ -55,7 +55,7 @@ export const facePages=8
 export const facesPerPage=30
 export const sheetLabels={
   faces:'Population',structure:'Face structure',builds:'Body profiles',extremes:'Slider limits',clothing:'Wardrobe',equipment:'Issued equipment',moods:'Expressions',
-  speech:'Speech shapes',motion:'Animation',infection:'Deterioration',skin:'Skin tones',hair:'Haircuts',
+  speech:'Speech shapes',motion:'Animation',infection:'Deterioration',skin:'Skin tones',hair:'Haircuts',headwear:'Hat fit',
   details:'Detail levels',lights:'Lighting',family:'Relatives',materials:'Surface layers'
 }
 
@@ -158,6 +158,15 @@ export function sheetPlan(id,{person,page=0,weights=defaultWeights,options={}}){
       break
     case 'hair':
       for(const hair of styleOptions.hair)add(modified(plain,{style:{hair}}),hair,'',{angle:-25,zoom:.85})
+      break
+    case 'headwear':
+      Object.assign(plan,{columns:6,width:235,height:236})
+      for(const hair of styleOptions.hair){
+        for(const hat of styleOptions.hat)if(hat!=='none'){
+          const q=modified(plain,{style:{hair,hat,hairVolume:1,hairLength:1}})
+          add(q,hair,hat,{angle:hat==='cap'?-32:22,zoom:.86})
+        }
+      }
       break
     case 'details':
       for(const framing of ['Body','Scale','Face'])for(let lod=0;lod<4;lod++){

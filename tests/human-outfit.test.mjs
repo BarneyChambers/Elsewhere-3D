@@ -345,6 +345,59 @@ test('short side locks taper in at the ears throughout the volume control',()=>{
   }
 })
 
+// Intersect the triangles with a plane parallel to the hat band. A cut
+// can fit at its vertices and still poke through on an edge between them.
+function outline(item,p,y){
+  const bounds=new Float64Array(8).fill(-Infinity)
+  const ix=item.index
+  for(let i=0;i<ix.length;i++){
+    const a=ix[i]*3,b=ix[i%3===2?i-2:i+1]*3
+    if((p[a+1]<y)===(p[b+1]<y))continue
+    const t=(y-p[a+1])/(p[b+1]-p[a+1])
+    const x=p[a]+(p[b]-p[a])*t,z=p[a+2]+(p[b+2]-p[a+2])*t
+    for(let k=0;k<8;k++){
+      const yaw=k*Math.PI/4
+      bounds[k]=Math.max(bounds[k],x*Math.cos(yaw)+z*Math.sin(yaw))
+    }
+  }
+  return bounds
+}
+
+test('hair clears the actual hat crown from eight angles and leaves the hanging ends free',()=>{
+  const morph=createMorph(core)
+  for(const [seed,profile] of [[4108770126,'Medic'],[1090324395,'Civilian'],[3209052962,'Athlete'],[3824906576,'Soldier']]){
+    const {morphs,style}=generateAppearance(seed,profile),p=morph.set(morphs)
+    const top=p[881*3+1],height=top-p[791*3+1]
+    for(let lod=0;lod<4;lod++)for(const hairVolume of [0,1]){
+      style.hairVolume=hairVolume
+      const cut=outfitLayers(pack,style,stateDefaults,{lod})
+      const hair=cut.layers.hair.at(-1),hat=cut.layers.cloth.at(-1)
+      assert.equal(hat.slot,'hat')
+      const fit=(item,c=cut)=>{
+        const points=new Float32Array(item.vertices*3)
+        writeFit(points,0,item,p,style,stateDefaults,c)
+        return points
+      }
+      const locks=fit(hair),cover=fit(hat)
+      for(const h of [.12,.16,.20,.225]){
+        const y=top-height*h
+        const outside=outline(hat,cover,y),inside=outline(hair,locks,y)
+        assert.ok(outside.every(Number.isFinite))
+        for(let i=0;i<8;i++)assert.ok(inside[i]<outside[i],
+          [seed,hat.id,hair.id,'LOD',lod,'volume',hairVolume,'at',h,i*45,'degrees',
+            Math.round((inside[i]-outside[i])*1000),'mm exposed'].join(' '))
+      }
+      if(lod===0){
+        const free=fit(hair,{...cut,hat:false})
+        for(let j=0;j<free.length;j+=3){
+          if(free[j+1]>top-height*.76)continue
+          for(let i=j;i<j+3;i++)assert.equal(locks[i],free[i])
+        }
+      }
+    }
+  }
+})
+
 test('baseball peak projects beyond the fedora, the shirt reaches the elbows and distant hair keeps its crown',()=>{
   const style={...styleDefaults,hair:'ponytail01',outer:'none',feet:'none',bottom:'pants'}
   const extent=(changes,slot,axis)=>{

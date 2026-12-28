@@ -19,6 +19,8 @@ Open `dist/Human Inspector.html` directly in a WebGL 2 browser. The file include
 
 ## Inspect a fit
 
+**Hat fit** shows the current head under a fedora and baseball cap for each available hairstyle, including the bald control. The samples deliberately set maximum length and volume. The two angles expose the outer part and brim. Select a tile and rotate the model to examine either temple or switch detail levels for a distant fit. The original H1 code stays unchanged until you choose a tile.
+
 Weights colours the selected joint's influence on every skinned batch. The skeleton skips the floor anchor. Normals and Batches replace materials temporarily without changing geometry. Fit check projects the current pose from the selected angle. Pink flags visible protected regions and yellow marks points on the unmasked silhouette absent from the dressed render. Check several angles. Hair cards are opaque in the projection, and outlines near a shoe can differ even when the clothing covers the skin.
 
 The detail sheet shows the four HM08 levels at equal framing, at decreasing canvas resolutions and with the face magnified. The final crowd proxy runs in the game. Use Assets for the public bank hashes, joint tree, fitted mesh inventory, texture sizes, expression channels and motion list. See [core checks](Human-core.md) and [outfit audit](Human-outfit.md) for source verification and geometric inspection.
