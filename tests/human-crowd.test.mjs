@@ -112,25 +112,25 @@ test('infection modifies a stable, adult, public recipe shared with the distant 
   for(let model=0;model<4;model++){
     const female=model%2===1
     const face=features(look,female)
-    const healthy=crowdPerson(look,model,true)
+    const healthy=crowdPerson(look,model)
     assert.equal(healthy.style.hairColor,face.hair)
     assert.equal(healthy.style.irisLeft,face.eyes)
     assert.equal(healthy.morphs.gender<.5,female)
     assert.ok(healthy.morphs.age>=18&&healthy.morphs.age<=90)
     for(let stage=0;stage<=5;stage++){
-      const zombie=crowdPerson(infect(look,stage),model,true)
+      const zombie=crowdPerson(infect(look,stage),model)
       assert.equal(zombie.state.infection,stage)
       assert.deepEqual(zombie.morphs,healthy.morphs)
       assert.deepEqual(zombie.style,healthy.style)
       assert.ok(shapeFor(zombie,zombie.state).weight<healthy.morphs.weight)
     }
-    if(model<3)assert.deepEqual(crowdPerson(look,model,false),healthy)
+    assert.deepEqual(crowdPerson(infect(look,-1),model),healthy)
   }
 })
 
 test('a transferred body matches the incremental solver for the same shape and every expression',()=>{
   const core=library.core,morph=createMorph(core)
-  const descriptor=crowdPerson(dress(1,811),0,false).morphs
+  const descriptor=crowdPerson(dress(1,811),0).morphs
   const points=morph.set(descriptor).slice()
   const frozen=bakedMorph(core,points,descriptor)
   assert.equal(frozen.set({...descriptor}),points)
@@ -150,7 +150,7 @@ function fixture(infected=true,pool=null){
   const cam=new PerspectiveCamera(50,1,.1,100)
   cam.position.y=1
   cam.updateMatrixWorld()
-  const view={scene:new Scene(),cam,frame:{height:960},quality:2,settings:{blood:true},
+  const view={scene:new Scene(),cam,frame:{height:960},origin:[0,0],quality:2,settings:{blood:true},
     material:uniforms=>new ShaderMaterial({uniforms})}
   const m=new Matrix4().makeTranslation(1,0,-3)
   const band=new InstancedMesh(new BoxGeometry(),view.material({poses:{value:{image:{data:sk.boneMatrices}}}}),4)
@@ -259,13 +259,15 @@ test('fade, wall, damage, frame pressure and identity recycling preserve the ins
     view.crowd={inFrustum:1000}
     reject()
     view.crowd.inFrustum=1
-    m.elements[14]=-50
+    m.elements[14]=-72
     reject()
     m.elements[14]=5
     reject()
     m.elements[14]=-3
     game.day=99
-    reject()
+    begin()
+    assert.ok(show())
+    assert.equal(first.mount.visible,true)
     idle.shift()()
     const infected=humans.cache.get(actor.id)
     assert.notEqual(infected,first)
@@ -279,6 +281,127 @@ test('fade, wall, damage, frame pressure and identity recycling preserve the ins
     assert.equal(humans.cache.size,0)
     assert.equal(view.scene.children.length,0)
   }finally{room.reset()}
+})
+
+test('LOD 3 eases an existing fit toward distance and reuses its shape without additional baking',async()=>{
+  const {room,humans,m,actor,view,idle,show,begin}=fixture()
+  const draw=()=>{begin();assert.ok(show())}
+  try{
+    begin()
+    show()
+    await humans.loaded
+    begin()
+    show()
+    idle.shift()()
+    draw()
+    const first=humans.cache.get(actor.id)
+    assert.equal(first.lod,1)
+    const body=first.avatar.morph.positions
+    m.elements[14]=-28
+    for(let k=0;k<11;k++)draw()
+    assert.equal(idle.length,0)
+    draw()
+    assert.equal(idle.length,1)
+    idle.shift()()
+    draw()
+    const far=humans.cache.get(actor.id)
+    assert.equal(far.lod,3)
+    assert.equal(first.mount.parent,null)
+    assert.equal(far.avatar.person,first.avatar.person)
+    assert.equal(far.avatar.morph.positions,body)
+    const stamp=far.sampled
+    m.elements[12]=2
+    draw()
+    assert.equal(far.mount.matrix.elements[12],2)
+    assert.equal(far.sampled,stamp)
+    actor.attack=.7
+    draw()
+    assert.ok(far.sampled>stamp)
+    view.crowd={inFrustum:60}
+    begin()
+    assert.equal(show(),false)
+    assert.equal(far.mount.visible,false)
+    view.crowd.inFrustum=1
+    m.elements[14]=-3
+    for(let k=0;k<3;k++)draw()
+    idle.shift()()
+    draw()
+    const close=humans.cache.get(actor.id)
+    assert.equal(close.lod,1)
+    assert.equal(close.avatar.morph.positions,body)
+    assert.equal(view.scene.children.length,1)
+  }finally{room.reset()}
+})
+
+test('street priority protects a visible named role without adding a draw or reordering encounters',async()=>{
+  const {room,humans,actor,view,idle,show,begin}=fixture(false)
+  const leader={...actor,id:'chief',role:'leader',hp:124,y:0,p:[0,-4]}
+  const named={...leader,id:'named',name:'Alex',p:[0,-4.2]}
+  const behind={...leader,id:'hidden',p:[0,1]}
+  const list=[actor,behind,leader,named].map((a,j)=>({actor:a,d:[4,1,16,17.64][j]}))
+  view.quality=0
+  const draw=()=>{
+    begin()
+    humans.reserve(list)
+    assert.equal(humans.reserved,named.id)
+    assert.equal(show(actor),false)
+    assert.equal(show(leader),false)
+    return show(named)
+  }
+  try{
+    assert.equal(draw(),false)
+    await humans.loaded
+    assert.equal(draw(),false)
+    idle.shift()()
+    assert.ok(draw())
+    assert.equal(humans.used,1)
+    assert.equal(humans.cache.get(named.id).mount.visible,true)
+    assert.deepEqual(list.map(e=>e.actor.id),['worker','hidden','chief','named'])
+  }finally{room.reset()}
+})
+
+test('injuries, exertion, rain and shelter update the rendered fit without mutating its recipe',async()=>{
+  for(const infected of [true,false]){
+    const {room,humans,game,actor,idle,show,begin}=fixture(infected)
+    actor.p=[0,-3]
+    actor.speed=2
+    game.rain=.8
+    try{
+      begin()
+      show()
+      await humans.loaded
+      begin()
+      show()
+      idle.shift()()
+      begin()
+      assert.ok(show())
+      const entry=humans.cache.get(actor.id),avatar=entry.avatar
+      const base=structuredClone(avatar.person)
+      const skin=avatar.body.material.userData
+      const cloth=avatar.outfit.group.children.find(m=>m.geometry.attributes.hmMotif).material.userData
+      assert.ok(skin.hmComplexion.value.w>.5)
+      assert.ok(skin.hmComplexion.value.z>.25)
+      actor.hp=34
+      actor.reaction={at:game.time}
+      begin()
+      assert.ok(show())
+      assert.ok(skin.hmDamage.value.x>.35)
+      assert.ok(skin.hmWeather.value.z>base.state.blood)
+      assert.ok(Math.abs(cloth.exposure.z-skin.hmWeather.value.z)<.001)
+      assert.ok(entry.input.pain>.8)
+      actor.hp=0
+      actor.room='shop'
+      begin()
+      assert.ok(show())
+      assert.equal(avatar.face.blink,1)
+      assert.equal(skin.hmComplexion.value.z,0)
+      assert.equal(skin.hmComplexion.value.w,base.state.wetness)
+      assert.ok(skin.hmWeather.value.y>=.38)
+      assert.equal(entry,humans.cache.get(actor.id))
+      assert.deepEqual(avatar.person,base)
+      assert.equal(idle.length,0)
+    }finally{room.reset()}
+  }
 })
 
 test('one existing worker lane bakes the public shape, reuses the core and leaves wardrobe requests available',async()=>{

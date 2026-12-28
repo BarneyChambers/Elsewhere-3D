@@ -328,7 +328,7 @@ export class FittingRoom{
       if(task?.ticket.result&&task.lod===1&&matches(task,actor,state,model,gear,blood))lod=1
     }
     if(!entry||entry.lod>lod||entry.lod<lod&&this.tick-entry.changed>detail.demotion){
-      const female=this.infected?infectedFemale(model):model===1
+      const female=this.infected||this.humans&&!peer?infectedFemale(model):model===1
       const geometry=(lod===1&&entry?.caster?.geometry)||this.geometry(game,actor,id,state,model,gear,
         {lod,blood,female,traits,crowd:this.infected},peer)
       if(!geometry&&!entry)return false

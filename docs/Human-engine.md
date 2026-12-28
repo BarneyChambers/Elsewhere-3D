@@ -36,4 +36,30 @@ The same H1 character now drives the start screen, Survivor Studio, live player,
 
 In the first two Chrome passes the Hiker and Mechanic rendered on desktop and at 390 pixels wide. Softening the brow cutoff and generating follicles on both face triangles improved the bearded starter. A second pass found hard hair highlights, stubble inherited by the Mechanic and a light line through closed lips. Recheck after the next rebuild. An offline game started in Northwick with the same Hiker visible on the street and in the backpack. The test session used the repository's pointer-free helper. All 100 selected tests of the editor, player, inventory and motion passed, plus 13 equipment, material and fitting checks. The multiplayer checks exercise session join, restart, player state and reconnection. Four novelty costumes retain their own complete silhouette.
 
-Next inspect contact sheets, improve the lips, hair and garment edges, and check hand and sole placement over the animation range. The initial collision audit identified 7 residual cases in 2,048 samples. Keep this open until a repeatable test identifies its cause. Release checks and publication are still pending.
+## Integrated review · 28 December
+
+The inspector renders a fixed population of 240 faces with and without styling. It also reproduces expressions, speech, lighting, relatives, motion, infection, materials, outfit coverage, extreme proportions and the four fitted mesh levels. The [render benchmark](Human-load.md) exercises the instanced fifth level. Its 1,000 distant bodies required four draws. Production retains the existing population limits. Visual review found two town rigs looking at the sky. Correcting their bind rotations fixed the heads in the 10, 50 and 100 actor rerenders.
+
+- The first body scan flagged seven of 2,048 shapes. The [local contact correction](Human-core.md) closed the lip and fold gaps. Rerunning `node tools/human/core-diagnostics.mjs --samples=2048 --intersections` on the public hero bank found zero invalid bodies and no nonadjacent transverse triangle crossings. This test covers rest bodies. It cannot certify every moving or dressed combination.
+- The [studio](Survivor-studio.md) now includes 26 skinned drag points and a 63-tile wardrobe. The offline browser review followed controls across portrait, landscape and desktop sizes, undo, region reset, favourites, invalid input and opt-in file validation. Anatomical controls stay inside opaque base layers.
+- [Equipment](Human-gear.md) now follows the adaptive rig, including first-person hands and sleeves, held items, a fitted riding helmet and the chest lamp. [Crowd promotion](Human-crowd.md) prioritizes named actors, preserves a visible figure while a replacement is prepared and carries injury severity into the fitted material. [Muscle and breathing fields](Human-tissue.md) run on the hero.
+- A review of the lowest fitted level showed a missing patch of scalp. Keeping the next denser cap for fragile cuts restored coverage. The upgraded portrait shader and collar were reviewed on the same seeds. Further inspection of headwear and poses is in progress.
+
+## Responsive refitting
+
+Use `node --expose-gc tools/human/hero-benchmark.mjs` to compare with the original CPU sample. This includes CPU mesh generation, morphing, binding and disposal between trials. It substitutes empty Three textures for DOM image decoding. On the original 5950X machine the first optimized run measured the following milliseconds across 32 warmed samples per edit.
+
+| Operation | Median | p95 |
+| --- | ---: | ---: |
+| Skin tone | 0.39 | 0.64 |
+| Left iris colour | 0.36 | 0.45 |
+| Hair length | 2.04 | 2.35 |
+| Nose width | 2.43 | 2.91 |
+| Left eye size | 2.16 | 2.38 |
+| Height | 8.81 | 9.35 |
+| Decode, build and fit a fresh hero | 13.74 | 24.71 |
+| Walk with both skeletons and face | 0.12 | 0.16 |
+
+Pigment edits originally took about 8 ms. The fitting code now records primitive dye and dimension values and checks changed body IDs against each piece's cage. Neutral sampling also restores any active breathing field. Regression tests compare the incrementally updated garment positions, normal vectors, colours, masks and prints with a clean build. A second memory run with two explicit collections separated by event-loop turns counted 31,161,987 bytes of ArrayBuffers after warmup and the same total after the next 35 builds and disposals. Heap changed by +36,096 bytes. Renderer caches and GPU memory are separate.
+
+Release review still needs the packed-game checks and complete paired CI. Keep both working branches aligned with the pinned atlas throughout.

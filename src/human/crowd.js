@@ -1,6 +1,8 @@
 import {Group} from 'three'
 import {generateAppearance} from '../../Elsewhere/characters/appearance.js'
-import {infectedFemale} from '../infected-identity.js'
+import {infectedFemale,rollInfectedBody} from '../infected-identity.js'
+import {hash,random} from '../geo.js'
+import {streetCover} from '../weather-cover.js'
 import {headContact} from '../ragdoll-pose.js'
 import {features} from '../wardrobe/portrait.js'
 import {uniformWithGear} from '../wardrobe/population.js'
@@ -21,16 +23,16 @@ const heights=[.54,.35,.583,.701]
 
 // The clothing key already identifies this resident in the world, saves,
 // the distant portrait and their belongings. Infection ages the same face.
-export function crowdPerson(look,model,infected){
+export function crowdPerson(look,model){
   const person=generateAppearance(look.seed>>>0)
   const {morphs:m,style:s,state}=person
-  const f=features({seed:look.seed,preset:look.preset,stage:-1},infected?infectedFemale(model):model===1)
+  const f=features({seed:look.seed,preset:look.preset,stage:-1},infectedFemale(model))
   const {mass,power}=f.physique
   m.gender=f.female?.18*m.gender:.82+.18*m.gender
   m.age=Math.round(19+65*f.age)
   m.weight=.5+.32*mass+.12*(m.weight-.5)
   m.muscle=.5+.35*power+.1*(m.muscle-.5)
-  m.height=(!infected&&model===3?.565:heights[model])+.1*(m.height-.5)
+  m.height=heights[model]+.1*(m.height-.5)
   s.irisLeft=s.irisRight=f.eyes
   s.hairColor=s.browColor=s.beardColor=f.hair
   s.hair=hair[f.hairstyle]
@@ -61,9 +63,43 @@ function schedule(fn){
   return ()=>clearTimeout(id)
 }
 
-function matches(entry,actor,model,look,gear,blood){
-  return entry.model===model&&entry.seed===look.seed&&entry.stage===look.stage&&
+function sameUniform(entry,actor,model,look,gear,blood){
+  return entry.model===model&&entry.seed===look.seed&&
     entry.code===actor.attire&&entry.gear===gear&&entry.blood===blood
+}
+
+const important=actor=>!!actor.name||actor.role==='leader'||actor.role==='medic'
+const sat=v=>Math.max(0,Math.min(1,v))
+
+// Reconstruct injury severity from the same health roll as the simulation.
+// This also handles a wounded resident first seen after a save or reconnect.
+function healthLimit(game,actor,infected){
+  if(!infected)return actor.role==='leader'?124:actor.role==='driver'?100:90
+  return rollInfectedBody(random(hash(actor.id,game.seedInt))).swift?69:98
+}
+
+function condition(entry,game,actor,infected,dead,y){
+  const {avatar}=entry,base=avatar.person.state,now=game.time
+  const hp=dead?0:actor.hp
+  const changed=hp!==entry.hp||dead!==entry.input.dead
+  if(!changed&&now>=entry.checked&&now-entry.checked<.16)return false
+  entry.checked=now
+  entry.hp=hp
+  entry.health??=healthLimit(game,actor,infected)
+  const injury=Number.isFinite(hp)?sat(1-hp/entry.health):0
+  const state=entry.condition??={...base}
+  const rain=sat(game.rain||0),p=actor.p
+  const sheltered=rain&&(actor.metro||actor.room||p&&(
+    game.space?.room?.(p,y)||streetCover(game,p,y)))
+  state.wetness=Math.max(base.wetness,sat(actor.damp||0),sheltered?0:.78*rain)
+  state.sweat=dead?0:Math.max(base.sweat,sat((actor.speed||0)*.18))
+  state.blood=base.blood+(1-base.blood)*injury*.86
+  state.bruising=Math.max(base.bruising,injury*.92)
+  state.scarring=Math.max(base.scarring,injury*.29)
+  state.wear=base.wear+(1-base.wear)*injury*.36
+  state.dirt=Math.max(base.dirt,dead?.38:actor.ragdoll?.21:0)
+  avatar.weather(state,entry.blood)
+  return changed
 }
 
 function layers(entry,mask){
@@ -72,15 +108,15 @@ function layers(entry,mask){
   if(entry.avatar.gear)for(const item of entry.avatar.gear.group.children)item.layers.mask=mask
 }
 
-function follow(entry,game,actor,infected){
+function follow(entry,game,actor,infected,dead){
   const {input,avatar}=entry
-  const dead=actor.hp<=0||actor.state==='dead'
   const attack=actor.attack>0
   input.dead=dead
   input.ground=!dead&&!actor.ragdoll&&!actor.vault
   input.grip=!dead&&(infected?attack:!!actor.gun)
   input.curl=dead?.12:input.grip?.67:attack?.49:.24
-  input.pain=dead?0:Math.min(1,Math.max(0,(actor.hitAt??-Infinity)+.4-game.time)*2.5)
+  const hit=actor.hitAt??actor.reaction?.at??-Infinity
+  input.pain=dead?0:sat(Math.max((hit+.4-game.time)*2.5,(actor.stagger||0)*1.6))
   input.mood=dead?null:attack?'Anger':infected?'Disgust':actor.see?'Fear':null
   input.intensity=attack?.86:.35
   input.jaw=dead?.09:attack?.76:0
@@ -110,6 +146,7 @@ export class CrowdHumans{
     this.now=now
     this.tick++
     this.used=this.candidates=0
+    this.reserved=null
     this.limit=budget[this.view.quality]
     for(const [id,entry] of this.cache){
       entry.mount.visible=false
@@ -119,6 +156,7 @@ export class CrowdHumans{
     if(this.loaded&&!this.cache.size&&!this.pending&&this.tick-this.last>retention)this.reset()
   }
   release(id,entry){
+    entry.mount.visible=false
     entry.mount.removeFromParent()
     entry.avatar.dispose()
     this.cache.delete(id)
@@ -143,22 +181,53 @@ export class CrowdHumans{
       if(this.loaded===pending)this.failed=error
     })
   }
-  lod(matrix,previous){
+  // Street encounters are already sorted for drawing and the weapon rig.
+  // Reserve one existing place for a visible named or command role without
+  // changing pose rows, hit order, or the population's total draw budget.
+  reserve(list){
+    const {cam,origin}=this.view
+    if(!cam?.isPerspectiveCamera||this.infected||list.length<=this.limit)return
+    let best=Infinity
+    const e=cam.matrixWorldInverse.elements,lens=cam.projectionMatrix.elements
+    for(const {actor:a,car,door,missing,d} of list){
+      if(car||door||missing||!a.attire||!important(a)||a.hp<=0||d>28**2)continue
+      const x=a.p[0]-origin[0],z=a.p[1]-origin[1],y=a.y+.9
+      const depth=-(e[2]*x+e[6]*y+e[10]*z+e[14])
+      if(depth<=0||Math.abs(e[0]*x+e[4]*y+e[8]*z+e[12])*lens[0]>depth+.5||
+         Math.abs(e[1]*x+e[5]*y+e[9]*z+e[13])*lens[5]>depth+1)continue
+      const score=d*(a.name?.45:a.role==='leader'?.65:1)
+      if(score<best){
+        best=score
+        this.reserved=a.id
+      }
+    }
+  }
+  lod(matrix,previous,priority){
     const {view}=this,{cam}=view
     if(!cam?.isPerspectiveCamera||!view.frame?.height)return 4
     const a=matrix.elements,e=cam.matrixWorldInverse.elements
     const scale=Math.hypot(a[4],a[5],a[6])
     const depth=-(e[2]*a[12]+e[6]*(a[13]+.9*scale)+e[10]*a[14]+e[14])
     if(depth<=0)return 4
-    const pixels=.9*scale*view.frame.height*cam.projectionMatrix.elements[5]/((view.scale||1)*depth)
+    const pixels=(priority?1.08:.9)*scale*view.frame.height*cam.projectionMatrix.elements[5]/((view.scale||1)*depth)
     return selectHumanLOD({pixels,quality:view.quality,frameMs:this.frameMs,
       count:view.crowd?.inFrustum||1,previous})
   }
   queue(task){
+    // A distance-only transition does not need a worker ticket or a new
+    // shape. Share the immutable rest points until the old cut is released.
+    if(task.previous){
+      task.person=task.previous.avatar.person
+      task.shape=shapeFor(task.person,task.person.state)
+      task.points=task.previous.avatar.morph.positions
+      this.pending=task
+      this.schedule(task)
+      return
+    }
     const {pool}=this
     const worker=pool?.submitHuman&&!pool.failed&&!this.workerFailed
     if(worker&&!pool.available)return
-    task.person=crowdPerson(task.look,task.model,this.infected)
+    task.person=crowdPerson(task.look,task.model)
     task.shape=shapeFor(task.person,task.person.state)
     if(worker){
       task.ticket=pool.submitHuman(task.shape)
@@ -176,7 +245,7 @@ export class CrowdHumans{
       let avatar
       try{
         const {id,model,shape,ticket,lod,look,gear,blood,person}=task
-        let points=ticket?.result?.positions
+        let points=task.points??ticket?.result?.positions
         if(!points){
           this.solver??=createMorph(library.core)
           points=this.solver.set(shape).slice()
@@ -205,12 +274,12 @@ export class CrowdHumans{
       }
     })
   }
-  request(actor,model,lod,look,gear,blood){
+  request(actor,model,lod,look,gear,blood,previous){
     const {id}=actor
     const task=this.pending
     if(task){
       if(task.id!==id)return
-      if(!matches(task,actor,model,look,gear,blood)){
+      if(!sameUniform(task,actor,model,look,gear,blood)||task.stage!==look.stage){
         this.cancel()
       }else{
         task.last=this.tick
@@ -221,30 +290,47 @@ export class CrowdHumans{
         return
       }
     }
-    this.queue({id,model,lod,look,gear,blood,code:actor.attire,seed:look.seed,stage:look.stage,last:this.tick})
+    this.queue({id,model,lod,look,gear,blood,code:actor.attire,seed:look.seed,stage:look.stage,last:this.tick,previous})
   }
   show(game,actor,model,band,index,matrix,look,gear,blood){
-    if(this.failed||this.candidates>=this.limit||actor.missing||matrix.elements[15]<.995)return false
+    if(this.reserved===actor.id)this.reserved=null
+    if(this.failed||this.candidates>=this.limit-Number(this.reserved!=null)||actor.missing||matrix.elements[15]<.995)return false
     const {facade,crossPose}=band.geometry.attributes
     if(facade&&(facade.getZ(index)>0||facade.getW(index)<-1))return false
     const data=band.material.uniforms.poses?.value?.image?.data
     if(!data)return false
     const entry=this.cache.get(actor.id)
-    const lod=this.lod(matrix,entry?.lod)
-    if(lod>2)return false
+    const lod=this.lod(matrix,entry?.lod,!this.infected&&important(actor))
+    if(lod>3||lod===3&&(this.frameMs>32||this.view.crowd?.inFrustum>40))return false
     this.candidates++
     this.last=this.tick
     if(!this.loaded)this.acquire()
     if(!this.library)return false
-    const same=entry&&matches(entry,actor,model,look,gear,blood)
-    if(!same||entry.lod!==lod&&this.tick-entry.changed>45)this.request(actor,model,lod,look,gear,blood)
+    const same=entry&&sameUniform(entry,actor,model,look,gear,blood)
+    // Carry the last fit through day changes while the next infection
+    // stage is built. A recycled ID or changed equipment cannot borrow it.
+    if(!same||entry.stage!==look.stage)this.request(actor,model,lod,look,gear,blood)
     if(!same)return false
+    if(entry.lod!==lod&&entry.stage===look.stage){
+      entry.streak=entry.wanted===lod&&entry.last===this.tick-1?entry.streak+1:1
+      entry.wanted=lod
+      if(entry.streak>=(lod<entry.lod?3:12))this.request(actor,model,lod,look,gear,blood,entry)
+    }else entry.streak=0
     const a=matrix.elements
-    if(!entry.pose.sample(data,a[3],a[7],crossPose.getX(index),crossPose.getY(index)))return false
+    const dead=actor.hp<=0||actor.state==='dead'
+    const changed=condition(entry,game,actor,this.infected,dead,a[13])
+    // Keep translation current at the far level. Idle animation can use
+    // a lower cadence, but reactions, attacks and falling bodies cannot.
+    if(entry.lod!==3||changed||actor.ragdoll||actor.attack>0||actor.reaction||game.photo||
+       entry.last!==this.tick-1||!(game.time>=entry.sampled&&game.time<entry.next)){
+      if(!entry.pose.sample(data,a[3],a[7],crossPose.getX(index),crossPose.getY(index)))return false
+      follow(entry,game,actor,this.infected,dead)
+      entry.sampled=game.time
+      entry.next=game.time+(actor.speed>.1?1/24:1/15)
+    }
     crowdTransform(entry.mount.matrix,matrix)
     entry.mount.matrixWorldNeedsUpdate=true
     if(entry.avatar.body.layers.mask!==band.layers.mask)layers(entry,band.layers.mask)
-    follow(entry,game,actor,this.infected)
     entry.mount.visible=true
     entry.last=this.tick
     this.used++

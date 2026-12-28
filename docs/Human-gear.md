@@ -13,9 +13,15 @@ The existing wardrobe remains the authority for recovered equipment, paired slot
 
 This bridge covers accessories and gloves. Shirt, trousers, shoes and other foundation garments use the fitted outfit library. A whole-body novelty costume still needs the original costume route. Equipment uses its authored colours, material fade, cracks and wear. It does not simulate cloth or pack inertia.
 
+## Borrowed helmets and chest lamps
+
+[Anchors](../src/human/anchors.js) reuse the existing cycle shell and torch. Call `anchorHelmet(actor,avatar)` after fitting the live character and `anchorHelmet(actor)` before releasing or hiding that avatar. The borrowed mesh moves onto the fitted head bone. Its crown height, visor depth and temple clearance follow the skull. The cycle system still owns its paint, visibility and disposal. Swapping bikes cannot revive a retired shell. Removing the custom appearance restores the original parent and local transform.
+
+`Gear.sync` calls `anchorLamp` when the torch is visible. Two triangle intersections on the outermost shirt, harness or armour define the contact points. A refit invalidates those intersections. Motion samples only the six chosen vertices and their joint influences, including the current breathing offsets. The clip leaves 15 mm for the torch housing. The original beam controller continues to use the lens's world position.
+
 ## Diagnostics
 
-Run `pnpm test tests/human-gear.test.mjs tests/human-outfit.test.mjs` for the catalogue sweep, coverage and skinning checks. The initial inventory contains 217 supported gear patterns. For a contact sheet, pass an output path outside the source tree.
+Run `pnpm test tests/human-gear.test.mjs tests/human-outfit.test.mjs tests/human-anchors.test.mjs` for the catalogue sweep, coverage, helmet clearance and lamp contacts. The initial inventory contains 217 supported gear patterns. For a contact sheet, pass an output path outside the source tree.
 
 ```sh
 node tools/human/outfit-audit.mjs 8 ../coverage.png --gear

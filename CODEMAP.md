@@ -1075,6 +1075,8 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Tools** [population benchmark](tools/human/load.mjs) · [browser runner](tools/human/load-review.mjs) · [scene](tools/human/load/scene.js) · [application](tools/human/load/app.js) · [interface](tools/human/load/index.html)
 - **Tools** [population cases](tools/human/load/plan.js) · [measurements](tools/human/load/measure.js) · [instancing](tools/human/load/material.js) · [contracts](tests/human-load.test.mjs) · [interpretation](docs/Human-load.md)
 - **Tests** [town and raider head alignment](tests/street-head.test.mjs)
+- **Source** [lamp and riding helmet anchors](src/human/anchors.js) · [moving contact tests](tests/human-anchors.test.mjs)
+- **Source** [outfit fit dependencies](src/human/outfit-dirty.js) · [incremental fitting](tests/human-refit.test.mjs) · [hero CPU benchmark](tools/human/hero-benchmark.mjs)
 - **Docs** [Survivor studio](docs/Survivor-studio.md) · [character provenance](docs/Character-provenance.json)
 - **Source** [studio draft](src/wardrobe/studio-draft.js) · [studio layout](src/wardrobe/studio-view.js) · [studio styles](src/wardrobe/studio.css)
 - **Tests** [survivor studio](tests/survivor-studio.test.mjs)

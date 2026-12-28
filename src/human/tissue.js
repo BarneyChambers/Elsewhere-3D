@@ -250,8 +250,12 @@ export function fitTissue(avatar){
   const muscle=morph.value('muscle'),mass=morph.value('weight')
   const build={power:.62+.76*muscle-.19*mass,soft:.58+.64*mass-.26*muscle}
   const reuse=sameTorso(avatar,avatar.tissue)?avatar.tissue:null
-  // A fit restores the cloth batch to its rest points. Restore the body
-  // and reset the driver history too, even if animation time is paused.
+  // A local edit can leave the entire animated layer resident. Reset only
+  // layers whose companion has gone back to rest, even when time is paused.
+  const clothKept=avatar.outfit.clothFitted===false
+  if(clothKept&&avatar.tissue?.values.some(Boolean)){
+    for(const layer of avatar.tissue.layers.slice(1))apply(layer,neutral)
+  }
   if(reuse&&reuse.values.some(Boolean))apply(reuse.layers[0],neutral)
   let regions
   const layers=[reuse?.layers[0]??compileLayer(avatar,avatar.body,regions??=fittedRegions(pose),build)]

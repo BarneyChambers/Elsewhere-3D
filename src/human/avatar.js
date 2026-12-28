@@ -111,7 +111,7 @@ export class HumanAvatar{
     const {indices,weights}=library.rig
     const style=humanStyle(person.style,wardrobe)
     const cover=wardrobe?gearCover(wardrobe,helmet):{helmet}
-    this.outfit=fitOutfit(library.outfit,{positions,indices,weights},{style,state},this.outfit,{lod,...cover})
+    this.outfit=fitOutfit(library.outfit,{positions,indices,weights,morph},{style,state},this.outfit,{lod,...cover})
     if(wardrobe||this.gear){
       this.gear=fitGear(pose,wardrobe,this.gear,{core:library.core,rig:library.rig,outfit:this.outfit,helmet,blood,lod})
       if(!this.gear.group.parent)this.root.add(this.gear.group)
@@ -129,7 +129,7 @@ export class HumanAvatar{
       m.layers.mask=layers
     }
     this.clearance=Math.max(0,pose.minY-this.outfit.soleY)
-    maskBody(this)
+    if(this.outfit.maskChanged||this.gear)maskBody(this)
     body.layers.mask=layers
     inWorld(body,world,sight)
     body.material.map=library.outfit.skinFor(person)

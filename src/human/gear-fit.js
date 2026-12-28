@@ -8,7 +8,7 @@ const mm=v=>v.clone().multiplyScalar(1000)
 
 // The authored patterns use a shared millimetre frame relative to the eye
 // line. A custom face can move the bridge, ear plane and crown independently.
-function skull(p){
+export function skull(p){
   const at=(i,axis)=>1000*p[i*3+axis]
   const cx=(at(5399,0)+at(11998,0))*.5
   const cy=(at(14650,1)+at(14658,1)+at(14722,1)+at(14730,1))*.25

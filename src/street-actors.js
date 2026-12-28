@@ -202,6 +202,9 @@ export class StreetActors{
       this.actors.set(key,e)
     }
     e.actor=a;e.car=car;e.d=d;e.seen=true
+    // A network snapshot may replace an actor record while preserving
+    // their ID. The fit must see current health and reaction timestamps.
+    if(!car&&!e.door)e.body=a
     // The seat belongs to the plate, even when a peer's interpolated car
     // is replaced. Do not replay prior hits on first sight of a damaged car.
     if(car){
@@ -275,6 +278,7 @@ export class StreetActors{
     }
     list.sort((a,b)=>a.d-b.d)
     while(list.length>liveRows){list.pop().seen=false;this.omitted++}
+    this.fittings?.humans?.reserve(list)
     for(const e of this.actors.values())if(!e.seen)this.retire(e)
     this.props.begin()
     this.wounds?.begin()

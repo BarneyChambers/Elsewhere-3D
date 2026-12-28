@@ -59,4 +59,6 @@ The GPU counter returned eight valid intervals per case. The hero median was 0.0
 
 The most expensive setup was ten individual fits, each with its own geometry and skeletal animation. The 1,000 case shares four low-detail meshes and a pose texture. The distant street fallback repeats four recognisable outfits and has coarse faces at these magnifications. The first resident images also exposed an unwanted head tilt on two rigs. The town bake and live solver now transfer the source head turn relative to each rig's bind axes. The regression test checks walking, idle and mounted poses even if both skeletons are already animated.
 
+A second pass with the same pose digest verified the head correction in the 10, 50 and 100 character images. Draw counts and triangles were unchanged. Median CPU times were 2.65, 0.70 and 1.00 ms respectively. Corresponding GPU medians were 1.58, 2.29 and 2.85 ms. The variation between these two short runs illustrates why single-sweep timing differences are insufficient evidence of a speedup.
+
 See [the inspector](Human-inspector.md) for pose-by-pose investigation, contact sheets and individual fit timings.

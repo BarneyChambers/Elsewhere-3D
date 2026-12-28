@@ -9,6 +9,7 @@ import {compressed} from './files.js'
 import {firePlume} from './fire.js'
 import {geometry} from './actors.js'
 import {ServiceTools} from './service-tools.js'
+import {anchorLamp} from './human/anchors.js'
 
 // Depth at a stitch on the front of the fitted shirt, including
 // pockets, harnesses and outer layers. Probe in the bind pose only
@@ -142,6 +143,11 @@ export class Gear{
     // The light is a separate prop attached to the animated spine.
     this.root.visible=visible&&g.torch&&!!actor.clothes
     if(!this.root.visible)return
+    if(anchorLamp(this,actor.humanAvatar)){
+      this.fitting=null
+      this.lens.getWorldPosition(view.uniforms.lampOrigin.value)
+      return
+    }
     const {lamp}=this.slots,{geometry,skeleton:s}=actor.clothes
     if(this.fitting!==geometry.id){
       this.fitting=geometry.id

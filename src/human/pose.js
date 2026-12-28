@@ -8,6 +8,7 @@ const segments={clavicle:'Shoulder',upperarm:'Arm',lowerarm:'ForeArm',hand:'Hand
 for(const [side,prefix] of [['l','Left'],['r','Right']]){
   for(const [bone,source] of Object.entries(segments))mapping[bone+'_'+side]=prefix+source
 }
+const soleCandidates=[new Uint16Array(13380),new Uint16Array(13380)]
 const up=new Vector3(0,1,0),xAxis=new Vector3(1,0,0)
 const a=new Vector3(),b=new Vector3(),c=new Vector3(),d=new Vector3(),q=new Quaternion()
 function centre(out,positions,ids){
@@ -111,12 +112,23 @@ export class AdaptiveSkeleton{
     // multiple heel, toe and rolling angles instead of scanning a mesh per tick.
     this.supports.length=0
     const picked=new Set()
+    // Collect each side once. Sweeping all body points for every pitch
+    // and roll pair dominated refits of otherwise small facial patches.
+    const [left,right]=soleCandidates
+    let nLeft=0,nRight=0
+    const near=this.minY+this.height*.04
+    for(let i=0;i<13380*3;i+=3){
+      if(positions[i+1]>near)continue
+      if(positions[i]>=0)left[nLeft++]=i
+      if(positions[i]<=0)right[nRight++]=i
+    }
     for(const leg of this.limbs){
-      const sign=Math.sign(leg.foot.bind.x)
+      const positive=leg.foot.bind.x>=0
+      const candidates=positive?left:right,count=positive?nLeft:nRight
       for(const pitch of [-2,-.45,0,.35,1.5])for(const roll of [-.4,0,.4]){
         let low=Infinity,at=-1
-        for(let i=0;i<13380*3;i+=3){
-          if(sign*positions[i]<0||positions[i+1]>this.minY+this.height*.04)continue
+        for(let k=0;k<count;k++){
+          const i=candidates[k]
           const y=positions[i+1]+pitch*positions[i+2]+roll*positions[i]
           if(y<low){low=y;at=i}
         }

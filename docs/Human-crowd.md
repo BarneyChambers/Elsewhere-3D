@@ -6,6 +6,10 @@ The game still authors a single animated pose and one hit record per inhabitant.
 
 The resident's world and clothing key supplies the appearance seed. The HM08 head and frame use that key, the existing build, hair, iris, skin palette and age channels. Clothing uses the actual items, dyes and wearable gear. Infection changes the condition and weight of that identity. The close model maps garments onto available fitted patterns, so seams, prints and exact silhouettes can differ at a distance. Distinctive costumes and specialist uniforms keep their original rigs. Remote player avatars have a separate path.
 
+The same world seed, resident ID, model and clothing reproduce the starting face on all four rigs. Switching infection stages holds the previous fit until its replacement is ready. The presentation follows the game's existing infection and death records. It does not create new story events that turn healthy actors into infected ones.
+
+Changes in health immediately update bruises, blood and wear. A wounded resident loaded from a checkpoint uses their saved HP and original health roll. Rain and movement affect exposed skin and clothing. Shelter, underground rooms and the blood visibility option are respected. The exposure checks run at most every 160 ms unless health changes. Temporary wetness and sweat on population actors are reconstructed from current conditions. The renderer never overwrites the identity recipe or the actor's inventory.
+
 Each nearby model reads the current animation texture, including interpolation, crossfades, stair corrections and live ragdoll poses. The four bind poses have different proportions. The adapter recovers joint rotations and local translations and aims the upper chest toward the same head centre used by the hit system. It preserves link lengths and the orientation of the head. A dying actor keeps their face, clothing and current palette. At rest their eyes stay closed and their facial animation clock stops.
 
 The existing bands handle distant people, missing limbs, wound captures, wall clips, occupied vehicles and camera fades. That preserves their dedicated shader controls. A replacement only suppresses one instance after a successful fit. Pass masks follow the original band. No actor state is changed by promotion.
@@ -14,7 +18,9 @@ The existing bands handle distant people, missing limbs, wound captures, wall cl
 
 Only the public library is accepted. One existing tailoring worker receives the compressed public bank once, retains one reusable solver and transfers baked coordinates without copying. The worker forgets the bank after 45 seconds without a new request. A blocked or unavailable worker leaves a bounded idle callback to do the same work. Every fitting room has one outstanding promotion and permits 1, 2 or 4 nearby models at the respective quality settings. Occupation, stage, seed, rig and blood settings are checked before reuse. Returning to the title cancels idle tasks, evicts fitted meshes and releases the library.
 
-Screen coverage, crowd density and frame time select LOD 1 or 2. The first includes facial animation. At greater distance existing instanced and fitted bands share the same pose rows. The game still limits each submitted horde to 250 actors. A thousand simultaneous candidates stress admission and culling. They do not represent a thousand individually rendered HM08 figures.
+Screen coverage, crowd density and frame time select LOD 1, 2 or 3. The first includes facial animation. LOD 3 shares the fitted identity, tracks placement continuously and updates idle poses at 15 Hz or moving ones at 24 Hz. Attacks, hits, falls and photo mode use the current sample. Above 40 infected in view or 32 ms smoothed frame time, existing distant bands take over that work.
+
+Distance changes reuse immutable baked positions. Screen-size hysteresis plus a three-frame promotion or twelve-frame demotion hold prevents rapid changes at a boundary. Street encounters can reserve one existing slot for a visible named person, leader or medic without changing the order of the weapon and collision system. The game still limits each submitted horde to 250 actors. The thousand-candidate CPU scenario below measures admission and culling at that limit.
 
 ## Reproduction
 

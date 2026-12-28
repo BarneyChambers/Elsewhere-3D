@@ -1,4 +1,5 @@
 import {BufferAttribute,BufferGeometry,Group,Mesh,SkinnedMesh,SRGBColorSpace,Texture} from 'three'
+import {cutChanged,dimensions,palette} from './outfit-dirty.js'
 import {parseOutfit,sourceCount} from './outfit-pack.js'
 import {outfitLayers,transferWeights,validateBody,writeFit} from './outfit-fit.js'
 import {colorPiece,finishMaterial,outfitMaterial} from './outfit-materials.js'
@@ -198,6 +199,8 @@ function createFitting(pack){
       const cut=outfitLayers(pack,style,state,options)
       this.style=style
       this.soleY=Infinity
+      this.clothFitted=false
+      this.maskChanged=false
       hidden.fill(0)
       headScale=Math.max(.45,Math.min(2,(body.positions[881*3+1]-body.positions[791*3+1])/.233))
       for(const [name,parts] of Object.entries(cut.layers)){
@@ -205,36 +208,53 @@ function createFitting(pack){
         const key=cut.lod+'/'+parts.map(a=>a.id).join('/')+(name==='hair'?':'+cut.beard:'')
         if(batch&&(batch.key!==key||batch.indices!==body.indices||batch.weights!==body.weights)){
           release(batch);batches.delete(name);batch=null
+          this.maskChanged=true
         }
         if(!parts.length)continue
-        if(!batch){
+        const fresh=!batch
+        if(fresh){
+          this.maskChanged=true
           batch=createBatch(name,pack,parts,body,key)
           batch.indices=body.indices;batch.weights=body.weights
           batches.set(name,batch)
           group.add(batch.mesh)
         }
         const g=batch.mesh.geometry,{position,color}=g.attributes,p=position.array
+        const size=dimensions(name,style,state,cut),dyes=palette(name,style)
+        const rewrite=fresh||size!==batch.size||cutChanged(batch,body.morph)
+        const tint=fresh||dyes!==batch.dyes
+        batch.morph=body.morph
+        batch.revision=body.morph?.version
+        batch.size=size
+        batch.dyes=dyes
+        if(rewrite)batch.soleY=Infinity
         for(const {start,item,rest} of batch.spans){
-          writeFit(p,start,item,body.positions,style,state,cut)
           for(const v of item.mask)hidden[v]=1
-          colorPiece(color,start,item,style,g.attributes.hmMotif)
+          if(tint)colorPiece(color,start,item,style,g.attributes.hmMotif)
+          if(!rewrite)continue
+          writeFit(p,start,item,body.positions,style,state,cut)
           if(rest)rest.set(p.subarray(3*start,3*(start+item.vertices)))
           if(item.slot==='feet'){
-            for(let k=3*start+1;k<3*(start+item.vertices);k+=3)this.soleY=Math.min(this.soleY,p[k])
+            for(let k=3*start+1;k<3*(start+item.vertices);k+=3)batch.soleY=Math.min(batch.soleY,p[k])
           }
         }
+        this.soleY=Math.min(this.soleY,batch.soleY)
         finishMaterial(batch,style,state)
+        if(tint){
+          color.needsUpdate=true
+          if(g.attributes.hmMotif)g.attributes.hmMotif.needsUpdate=true
+        }
+        if(!rewrite)continue
+        if(name==='cloth')this.clothFitted=true
         position.clearUpdateRanges()
         position.addUpdateRange(0,p.length)
         position.needsUpdate=true
-        color.needsUpdate=true
-        if(g.attributes.hmMotif)g.attributes.hmMotif.needsUpdate=true
         g.computeVertexNormals()
         if(name==='hair')shapeHair(batch,body.positions)
         g.boundingBox=g.boundingSphere=null
+        if(blink&&name==='hair')animate(batch,blink)
+        if(jaw&&name==='mouth')animate(batch,jaw)
       }
-      if(blink)animate(batches.get('hair'),blink)
-      if(jaw)animate(batches.get('mouth'),jaw)
       return this
     },
     dispose(){

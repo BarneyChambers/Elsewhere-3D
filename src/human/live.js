@@ -1,11 +1,13 @@
 import {Vector3} from 'three'
 import {decodeAppearance} from '../../Elsewhere/characters/appearance.js'
 import {availableHumans,humanLibrary,publicLibrary,retainLibrary,releaseLibrary} from './library.js'
+import {anchorHelmet} from './anchors.js'
 import {HumanAvatar} from './avatar.js'
 import {wornHuman} from './wardrobe.js'
 import {garments} from '../wardrobe/catalogue.js'
 
 export function dropHuman(actor){
+  anchorHelmet(actor)
   actor.view?.eyeView?.detach?.(actor)
   actor.humanAvatar?.dispose()
   actor.humanPropOffset=null
@@ -33,6 +35,7 @@ export function prepareHuman(actor){
 function fit(actor,g,lib,lod){
   let previous=actor.humanFit
   if(previous?.lod!==lod||previous.core!==lib.core){
+    anchorHelmet(actor)
     actor.humanAvatar?.dispose()
     actor.humanAvatar=new HumanAvatar(lib,actor.mesh.skeleton,lod)
     actor.root.add(actor.humanAvatar.root)
@@ -71,6 +74,11 @@ export function syncHuman(actor,g){
     console.warn('Character fit failed, using original rig',error)
     return
   }
+  followHuman(actor,g,avatar)
+}
+
+export function followHuman(actor,g,avatar){
+  anchorHelmet(actor,avatar.root.visible?avatar:null)
   if(!avatar.root.visible){actor.humanPropOffset=null;return}
   const input=actor.humanPose??={}
   input.state=actor.face.state
