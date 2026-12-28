@@ -1,4 +1,5 @@
 import {Helmet} from './cycles/helmet.js'
+import {syncHuman,dropHuman} from './human/live.js'
 import {fitSurvivor,hasFittedHelmet} from './wardrobe/live.js'
 import {FieldPose} from './field-pose.js'
 import {WeaponHands} from './combat-grip.js'
@@ -129,6 +130,10 @@ export class Survivor{
     this.poseSaved=false
   }
   pose(g,t,dt){
+    this.samplePose(g,t,dt)
+    if(g.human||this.humanAvatar||this.humanTicket||this.humanFailed)syncHuman(this,g)
+  }
+  samplePose(g,t,dt){
     const mounting=g.board?.bike
     const ride=mounting?g.vehicles[g.board.id]:g.driving?g.vehicles[g.driving]:null
     this.helmet.fit(ride&&!g.board?.hand&&!hasFittedHelmet(g.wardrobe)?ride:null)
@@ -489,6 +494,7 @@ export class Survivor{
     }
   }
   dispose(){
+    dropHuman(this)
     this.clothes?.geometry.dispose()
     this.outfitMaterial?.dispose()
     this.root.removeFromParent()

@@ -14,6 +14,7 @@ import {cargoMark,discardPlaced,syncCargo} from './camp/cargo.js'
 import {rackMark,rackBatch} from './camp/rack-model.js'
 import {openStreet} from './underworld-cut.js'
 import {portalIndices} from './mountain-pass.js'
+import {humanLights} from './human/lighting.js'
 import * as THREE from 'three'
 import {T,Batch,STRIDE} from './mesh.js'
 import {syncShower,clearShower} from './shower-water.js'
@@ -544,6 +545,7 @@ export class View {
     this.gl.setPixelRatio(1)
     this.gl.info.autoReset=false
     this.scene=new THREE.Scene()
+    this.humanLights=humanLights(this.scene)
     // The world root is always the identity. Update its children once after
     // posing, then reuse those transforms for shadows, mirrors and colour.
     this.scene.matrixAutoUpdate=this.scene.matrixWorldAutoUpdate=false
@@ -1405,6 +1407,7 @@ export class View {
       u.snow.value*=1-cover
       u.powder.value*=1-cover
     }
+    this.humanLights?.(u,g.room)
     this.shuttles(g)
     const showers=Math.max(0,u.rain.value-u.snow.value)
     u.shopPower.value=shopPower(g,u.day.value,cover)

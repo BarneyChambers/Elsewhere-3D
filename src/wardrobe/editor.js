@@ -1,3 +1,7 @@
+import {mountSculpt} from '../human/studio.js'
+import {encodeAppearance} from '../../Elsewhere/characters/appearance.js'
+import {fromStarter} from '../human/editor-model.js'
+import {survivorCode,starterDNA} from './identity.js'
 import {watchOverflow} from '../panel-focus.js'
 import {bodyTypes,buildFields,underwearField} from './physique.js'
 import {fields,groups,limitByte} from './dna.js'
@@ -62,6 +66,8 @@ export function mountEditor(fitting,app,stand){
     action('more'+i).setAttribute('aria-expanded','true')
     options.scrollIntoView({block:'nearest',inline:'nearest'})
   }
+  const sculpt=mountSculpt({box,fitting,getDraft:()=>draft,history,refresh:()=>refresh(),refreshPreview,report})
+  const detailed=one('.sculptStudio')
   function render(){
     const values=draft.values
     fitting.section=group
@@ -70,9 +76,17 @@ export function mountEditor(fitting,app,stand){
     for(const section of tools.querySelectorAll('[data-tool]'))section.hidden=section.dataset.tool!==tool
     action('preview').setAttribute('aria-expanded',String(tool==='preview'))
     action('code').setAttribute('aria-expanded',String(tool==='code'))
-    tabs.hidden=page.hidden=one('.dnaFooter').hidden=!!tool
+    const modern=!!draft.profile.human
+    tabs.hidden=page.hidden=one('.dnaFooter').hidden=!!tool||modern
+    detailed.hidden=!!tool||!modern
+    by('humanPerformance').hidden=!modern
     history()
     if(tool)return
+    if(modern){
+      expanded=undefined
+      sculpt.render()
+      return
+    }
     for(const b of tabs.querySelectorAll('button')){
       b.setAttribute('aria-selected',String(b.dataset.edit===group))
       b.tabIndex=b.dataset.edit===group?0:-1
@@ -133,7 +147,7 @@ export function mountEditor(fitting,app,stand){
     tools.scrollTop=0
     report('')
     if(tool==='code'){
-      code.value=draft.profile.outfit+'.'+draft.code
+      code.value=survivorCode(draft.profile.human?draft.profile:{...draft.profile,dna:draft.code})
       by('codeStatus').textContent=''
     }
     if(tool){
@@ -163,6 +177,7 @@ export function mountEditor(fitting,app,stand){
     setLight()
     setStage()
     fitting.pose=0
+    sculpt.reset()
     fitting.transition()
   }
   function editing(open){
@@ -176,17 +191,19 @@ export function mountEditor(fitting,app,stand){
   by('editBody').onclick=()=>{
     scroll=sheet.scrollTop
     fitting.draft=draft=new SurvivorDraft(app)
+    fitting.starterCode=app.human||encodeAppearance(fromStarter(app.outfit,draft.code))
     draft.locks=new Set(locks)
     tool=''
     editing(true)
     refresh()
     page.scrollTop=0
     fitting.setView(closeView(group))
-    action(group).focus({preventScroll:true})
+    if(draft.profile.human)detailed.querySelector('button').focus({preventScroll:true})
+    else action(group).focus({preventScroll:true})
   }
   function finish(apply){
     if(apply){
-      Object.assign(app,draft.profile)
+      Object.assign(app,draft.profile,{human:draft.profile.human,classicLook:!draft.profile.human})
       locks=draft.locks
     }
     fitting.draft=draft=null
@@ -236,11 +253,13 @@ export function mountEditor(fitting,app,stand){
   rig.onchange=()=>{
     if(!draft){
       app.outfit=rig.value
+      if(app.human)app.human=encodeAppearance(fromStarter(rig.value,starterDNA(rig.value)))
       fitting.setView(false)
       refreshPreview()
       return
     }
-    draft.choose(rig.value)
+    if(draft.profile.human)draft.sculpt(fromStarter(rig.value,starterDNA(rig.value)),undefined,rig.value)
+    else draft.choose(rig.value)
     if(tool==='code')showTool('')
     refresh()
   }
@@ -309,6 +328,7 @@ export function mountEditor(fitting,app,stand){
   const changeHistory=key=>{
     if(!draft||tool==='discard')return
     if(tool)showTool('')
+    fitting.compareCode=null
     draft[key]()
     refresh()
     if(document.activeElement===document.body)action(group).focus({preventScroll:true})
@@ -333,6 +353,12 @@ export function mountEditor(fitting,app,stand){
     if(key==='headgear'){
       fitting.revealHeadgear=!fitting.revealHeadgear
       fitting.force=fitting.dirty=true
+      return
+    }
+    if(key==='sculpt'){
+      draft.sculpt(fromStarter(draft.profile.outfit,draft.code))
+      refresh()
+      fitting.setView(false)
       return
     }
     if(key==='done'){finish(true);return}

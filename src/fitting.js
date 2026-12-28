@@ -1,5 +1,9 @@
 import {mountEditor} from './wardrobe/editor.js'
 import {studioIdentity} from './wardrobe/studio-draft.js'
+import {decodeAppearance,encodeAppearance} from '../Elsewhere/characters/appearance.js'
+import {fromStarter} from './human/editor-model.js'
+import {availableHumans,humanLibrary,retainLibrary,releaseLibrary} from './human/library.js'
+import {HumanAvatar} from './human/avatar.js'
 import {starterDNA} from './wardrobe/identity.js'
 import {outfitMesh} from './wardrobe/outfit-mesh.js'
 import {skinAtlas,fabricAtlas,clothVertex,clothFragment} from './wardrobe/weave.js'
@@ -16,6 +20,7 @@ const $=id=>document.getElementById(id)
 export const fittingHTML=app=>studioHTML(app,outfits)
 function discard(rig){
   if(!rig)return
+  rig.avatar?.dispose()
   rig.skin?.geometry.dispose()
   rig.skin?.material.dispose()
   rig.root.removeFromParent()
@@ -164,6 +169,9 @@ export class Fitting{
       if(!this.gl)this.create()
       this.setView(false)
       this.app=app
+      if(availableHumans()&&!app.human&&!app.dna&&!app.classicLook){
+        app.human=encodeAppearance(fromStarter(app.outfit,starterDNA(app.outfit)))
+      }
       stand.append(this.gl.domElement)
       this.unmountEditor=mountEditor(this,app,stand)
       this.dirty=true
@@ -214,9 +222,54 @@ export class Fitting{
       console.error(err)
     }
   }
+  previewHuman(code){
+    const rig=this.rig
+    if(!this.library){
+      if(!this.awaitingHumans&&!this.humanError){
+        const token=this.awaitingHumans={}
+        $('stageStatus').textContent='Fitting survivor…'
+        humanLibrary().then(lib=>{
+          if(token!==this.awaitingHumans)return
+          this.library=lib
+          retainLibrary()
+          this.force=this.dirty=true
+          if($('stageStatus'))$('stageStatus').textContent=''
+        }).catch(()=>{
+          if(token!==this.awaitingHumans)return
+          this.humanError=true
+          if($('stageStatus'))$('stageStatus').textContent='Detailed model unavailable. Showing classic look.'
+        })
+      }
+      return false
+    }
+    if(rig.avatar&&rig.avatar.morphBank!==this.library.core){
+      rig.avatar.dispose()
+      rig.avatar=null
+    }
+    if(!rig.avatar){
+      rig.avatar=new HumanAvatar(this.library,rig.mesh.skeleton)
+      rig.avatar.morphBank=this.library.core
+      rig.root.add(rig.avatar.root)
+    }
+    const person=decodeAppearance(code)
+    person.state.infection=this.stage??-1
+    rig.hasHeadgear=person.style.hat!=='none'
+    this.headgearChanged?.(this.inspectHead&&rig.hasHeadgear)
+    if(this.inspectHead&&!this.revealHeadgear)person.style.hat='none'
+    if(this.layerPreview)Object.assign(person.style,{top:'none',bottom:'none',outer:'none',feet:'none',hat:'none'})
+    rig.avatar.fit(person)
+    rig.avatar.root.visible=true
+    if(rig.skin)rig.skin.visible=false
+    this.floorDirty=true
+    return true
+  }
   sculpt(){
     const rig=this.rig,{mesh,name}=rig
     this.dirty=false
+    const human=this.compareCode||(this.draft?.profile||this.app).human
+    if(human&&this.previewHuman(human))return
+    if(rig.avatar)rig.avatar.root.visible=false
+    if(rig.skin)rig.skin.visible=true
     const code=(this.draft?.profile||this.app).dna??starterDNA(name)
     const hideGear=this.inspectHead&&!this.revealHeadgear
     if(rig.code===code&&rig.stage===this.stage&&rig.hideGear===hideGear){
@@ -313,7 +366,12 @@ export class Fitting{
     const dt=motion?Math.min(.08,(t-(this.last||t-16))*.001):this.poseChanged?.31:0
     this.poseChanged=false
     this.mixer.update(dt);this.face.animate(this.mixer.time,dt,{talking:this.pose===3})
-    if(this.rig.blendEnd){
+    const avatar=this.rig.avatar?.root.visible&&this.rig.avatar
+    if(avatar){
+      this.rig.root.position.y=0
+      avatar.update(this.mixer.time,{state:this.face.state,mood:this.mood,neutral:this.neutral,
+        curl:this.pose===2?.68:.12,viseme:this.viseme})
+    }else if(this.rig.blendEnd){
       const rig=this.rig
       rig.root.position.y=0
       if(this.mixer.time<rig.blendEnd){
@@ -329,21 +387,33 @@ export class Fitting{
     }
     // Blend in camera distance so the head stays in shot through the transition.
     const follow=1-THREE.MathUtils.smoothstep(1/this.zoom,1/faceZoom,1)
-    const target=(this.target??=new THREE.Vector3()).set(0,.94,0)
+    const height=avatar?avatar.pose.height+.06:1.88
+    const target=(this.target??=new THREE.Vector3()).set(0,height*.5,0)
     if(follow){
       const point=(this.headPoint??=new THREE.Vector3()).copy(this.rig.focus)
-      if(this.draft&&this.section==='Profile'&&this.zoom>faceZoom){
+      if(!avatar&&this.draft&&this.section==='Profile'&&this.zoom>faceZoom){
         point.lerp(this.rig.profileFocus,THREE.MathUtils.smoothstep(this.zoom,faceZoom,faceZoom*2))
       }
-      target.lerp(this.rig.head.localToWorld(point),follow)
+      target.lerp(avatar?avatar.focus(point):this.rig.head.localToWorld(point),follow)
     }
     target.y+=this.pan
-    const distance=Math.max(.66*faceZoom,2.95/this.cam.aspect)/this.zoom
+    const distance=Math.max(.66*faceZoom,2.95/this.cam.aspect)/this.zoom*
+      THREE.MathUtils.lerp(height/1.88,1,follow)
     this.cam.position.copy(target)
     this.cam.position.y+=THREE.MathUtils.lerp(.216,-.012,follow)
     this.cam.position.z+=distance
     this.cam.lookAt(target)
     this.gl.render(this.scene,this.cam)
+    if(avatar&&this.takePortrait){
+      const source=this.gl.domElement,thumbnail=document.createElement('canvas')
+      const aspect=source.width/source.height
+      thumbnail.width=Math.round(180*Math.min(1,aspect))
+      thumbnail.height=Math.round(180/Math.max(1,aspect))
+      thumbnail.getContext('2d').drawImage(source,0,0,thumbnail.width,thumbnail.height)
+      const save=this.takePortrait
+      this.takePortrait=null
+      save(thumbnail.toDataURL('image/webp',.84))
+    }
     if(this.floorDirty){
       if(this.framing==='body'&&el.style)this.placeFloor(el)
       this.floorDirty=false
@@ -358,6 +428,10 @@ export class Fitting{
     discard(this.rig)
     this.gl?.domElement.remove()
     this.gl?.renderLists.dispose()
+    if(this.library)releaseLibrary()
+    this.library=this.awaitingHumans=this.humanError=this.compareCode=null
+    this.mood=this.viseme=''
+    this.neutral=this.layerPreview=false
     this.rig=this.mixer=this.actions=this.active=this.pending=null
   }
 }

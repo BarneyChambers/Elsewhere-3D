@@ -2,7 +2,7 @@ import {esc,icon} from '../icons.js'
 import {fields,groups,profiles,cuts,pickIndex} from './dna.js'
 import {bodyTypes,physique,underwearField} from './physique.js'
 import {presets} from './catalogue.js'
-import {hasStarterOutfit} from './identity.js'
+import {hasStarterOutfit,MAX_SURVIVOR_CODE_LENGTH} from './identity.js'
 import {beardStyle,haircuts,hairShade,hairTones,irisTones,skinTones} from './portrait.js'
 
 const paths={
@@ -92,6 +92,7 @@ function tools(){
         <input type="range" id="studioLight" min=".25" max="2" step=".05" value="1"><output for="studioLight">100%</output></div>
       <label class="stackLabel" for="dnaStage">Infection</label>
       <select id="dnaStage" aria-label="Infection preview">${options(['Healthy','Infected I','Infected II','Infected III','Infected IV','Infected V','Infected VI'])}</select>
+      <div id="humanPerformance" hidden></div>
       <p>These settings only affect the preview. Your survivor starts healthy.</p>
       ${button('resetPreview','Reset preview','reset','secondary')}
     </section>
@@ -107,7 +108,7 @@ function tools(){
     <section id="studioCode" data-tool="code" hidden>
       <h3>Survivor code</h3>
       <p>Copy this look to use again, or paste another survivor code to load it.</p>
-      <textarea id="dnaCode" rows="4" maxlength="96" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="Survivor code" placeholder="Paste a survivor code"></textarea>
+      <textarea id="dnaCode" rows="4" maxlength="${MAX_SURVIVOR_CODE_LENGTH}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="Survivor code" placeholder="Paste a survivor code"></textarea>
       <div class="toolButtons">${button('export','Copy code','copy','secondary')}${button('import','Import','import','studioPrimary')}</div>
       <div id="codeStatus" role="status"></div>
     </section>
@@ -120,6 +121,7 @@ function tools(){
 }
 export function studioHTML(app,rigs){
   return header()+stage(app,rigs)+`<section class="dnaPanel" aria-label="Edit appearance" hidden>
+    <section class="sculptStudio" aria-label="Sculpt survivor" hidden></section>
     <div class="dnaTabs" role="tablist" aria-label="Character features">${tabs}</div>
     <section id="dnaPage" role="tabpanel" tabindex="0">
       <div class="dnaHeading">
@@ -129,6 +131,7 @@ export function studioHTML(app,rigs){
       <div class="dnaLayers" role="group" aria-label="Clothing layer">
         ${button('outfit','Outfit','shirt')}${button('underwear','Bra + G-string','body')}
       </div>
+      <button type="button" data-edit="sculpt" class="advancedLook">Sculpt in detail</button>
       <div id="buildRow" hidden></div>
       <div id="dnaRows"></div>
     </section>

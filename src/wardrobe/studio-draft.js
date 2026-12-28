@@ -1,3 +1,4 @@
+import {encodeAppearance} from '../../Elsewhere/characters/appearance.js'
 import {encodeDNA,decodeDNA,varyDNA,changeBuild} from './dna.js'
 import {underwearField} from './physique.js'
 import {identity,parseSurvivor,starterDNA} from './identity.js'
@@ -12,13 +13,13 @@ export function studioIdentity(code,stage,hide){
   return {state:hide&&hasHeadgear?{...state,items:visible}:state,traits,hasHeadgear}
 }
 
-const same=(a,b)=>a.dna===b.dna&&a.outfit===b.outfit
+const same=(a,b)=>a.dna===b.dna&&a.outfit===b.outfit&&a.human===b.human
 
 // The 3D preview reads the draft. Only Done commits a profile to New game.
 // Keep one history entry per gesture, including a switch between rigs.
 export class SurvivorDraft{
-  constructor({dna,outfit}){
-    this.initial=this.profile={dna,outfit}
+  constructor({dna,outfit,human}){
+    this.initial=this.profile={dna,outfit,...human&&{human}}
     this.locks=new Set()
     this.past=[]
     this.future=[]
@@ -32,8 +33,8 @@ export class SurvivorDraft{
   get canRedo(){return !!this.future.length}
   read(){return decodeDNA(this.code)}
   end(){this.gesture=undefined}
-  replace(dna,outfit=this.profile.outfit,gesture){
-    const next={dna,outfit}
+  replace(dna,outfit=this.profile.outfit,gesture,human){
+    const next={dna,outfit,...human&&{human}}
     if(same(next,this.profile))return
     if(gesture===undefined||this.gesture!==gesture){
       this.past.push(this.profile)
@@ -55,12 +56,15 @@ export class SurvivorDraft{
     this.past.push(this.profile)
     this.profile=this.future.pop()
   }
-  choose(outfit){this.replace(this.profile.dna,outfit)}
+  sculpt(person,gesture,outfit=this.profile.outfit){
+    this.replace(this.profile.dna,outfit,gesture,person&&encodeAppearance(person))
+  }
+  choose(outfit){this.replace(this.profile.dna,outfit,undefined,this.profile.human)}
   resetLook(){this.replace(undefined)}
   import(text,rigs){
     const value=parseSurvivor(text,this.profile.outfit,rigs)
     if(!value)return false
-    this.replace(value.dna,value.outfit)
+    this.replace(value.dna,value.outfit,undefined,value.human)
     return true
   }
   edit(dna,gesture){

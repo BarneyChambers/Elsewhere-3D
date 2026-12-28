@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {bindings} from './key-bindings.js'
+import {prepareHuman} from './human/live.js'
+import {humanLights} from './human/lighting.js'
 import {Survivor} from './survivor.js'
 
 // Both a focused canvas and a chosen shortcut use the same repaint.
@@ -41,6 +43,10 @@ export class PackStage{
     // Use the same close detail as Survivor Studio for this paused
     // preview. Its actor is separate from the one currently in play.
     actor.inventoryPreview=true
+    if(g.human){
+      await prepareHuman(actor)
+      if(pending!==this.pending||!canvas.isConnected||current!==app.game||fitting&&!fitting.active())return
+    }
     const pose=Object.assign(Object.create(g),{
       p:[0,0],y:0,room:null,velocity:[0,0],yaw:Math.PI,camYaw:Math.PI,pitch:.147,speed:0,
       crouch:false,air:false,sprint:false,stagger:0,health:100,driving:null,seat:null,board:null,flight:null,
@@ -82,7 +88,8 @@ export class PackStage{
     // Fit the full orbit, so a long item never clips or pumps the zoom as
     // the player turns. Leave the survivor centred whenever it already fits.
     const {camera,center,actor,angle}=this
-    const near=actor.blade?4.34:4.1
+    const scaleY=actor.humanAvatar?.root.visible?actor.humanAvatar.pose.height/1.78:1
+    const near=(actor.blade?4.34:4.1)*scaleY
     const scale=3.9/camera.aspect // 30° vertical field with a little margin
     let width=.55
     center.set(0,0,0)
@@ -94,14 +101,15 @@ export class PackStage{
       center.setLength(Math.max(0,end-Math.max(width,near/scale)))
     }
     const reach=Math.max(near,width*scale)
-    const height=.94*reach/near // keep the boots on the shadow as the camera backs up
+    const height=.94*scaleY*reach/near // keep the boots on the shadow as the camera backs up
     camera.position.set(center.x+reach*Math.sin(angle),height+.24,center.z+reach*Math.cos(angle))
     camera.lookAt(center.setY(height))
   }
   frameLook({yaw,pitch,zoom,height}){
     const {camera}=this
-    const reach=4.38*Math.max(1,.55/camera.aspect)/zoom
-    const y=.96+(height-.96)*Math.max(0,1-1/zoom)
+    const scaleY=this.actor.humanAvatar?.root.visible?this.actor.humanAvatar.pose.height/1.78:1
+    const reach=4.38*scaleY*Math.max(1,.55/camera.aspect)/zoom
+    const y=scaleY*(.96+(height-.96)*Math.max(0,1-1/zoom))
     const flat=reach*Math.cos(pitch)
     camera.position.set(-flat*Math.sin(yaw),y+reach*Math.sin(pitch),flat*Math.cos(yaw))
     camera.lookAt(0,y,0)
@@ -110,7 +118,11 @@ export class PackStage{
     const {gl,uniforms}=view,{target,camera,actor}=this
     // No held props, torch or particles in the dressing mirror. Keep those
     // objects attached to the live character, including on a network game.
-    const scene=fitting?(this.mirror??=new T.Scene()):view.scene
+    if(fitting&&!this.mirror){
+      this.mirror=new T.Scene()
+      humanLights(this.mirror)
+    }
+    const scene=fitting?this.mirror:view.scene
     const h=Math.min(896,Math.round(canvas.clientHeight*1.6)),w=Math.round(canvas.clientWidth*h/canvas.clientHeight)
     if(!w||!h)return
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}

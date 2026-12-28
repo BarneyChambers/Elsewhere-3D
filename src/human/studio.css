@@ -1,0 +1,66 @@
+.sculptStudio{
+  display:grid;grid-row:1/-1;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;min-width:0;
+  --sculpt-rule:1px solid var(--studio-line)
+}
+.creation .sculptStudio button,.creation .advancedLook{
+  font:600 16px/1 Barlow,sans-serif;min-height:37px;color:var(--studio-muted);padding:4px 10px;
+  text-transform:none;white-space:nowrap;letter-spacing:0;border-radius:4px
+}
+.creation .advancedLook{color:var(--studio-accent);border:1px solid #ffcb6970;width:100%;margin:6px 0 14px}
+.sculptNav{background:#081a24;border-bottom:var(--sculpt-rule)}
+.sculptModes,.sculptPresets,.sculptBar,.sculptField,.sculptRegions,.sculptGallery>div{display:flex;align-items:center;gap:5px}
+.sculptModes{padding:12px var(--gutter) 6px}
+.creation .sculptStudio .sculptModes button[aria-pressed=true]{
+  color:#081a24;background:var(--studio-accent);box-shadow:0 2px #a66330
+}
+.sculptRegions{padding:2px var(--gutter) 0;gap:0;justify-content:space-between;overflow-x:auto;scrollbar-width:thin}
+.creation .sculptStudio .sculptRegions button{
+  padding:0 5px;min-height:42px;font-size:16px;border-radius:0
+}
+.creation .sculptStudio button[aria-pressed=true]{
+  color:var(--studio-accent);box-shadow:inset 0 -3px var(--studio-accent);background:#ffbb4112
+}
+.creation .sculptStudio :is(select,input[type=search]){
+  font:500 17px/1 Barlow,sans-serif;min-height:37px;background:#0b202b;border:1px solid #92b8c655;
+  padding:6px 10px;min-width:0;border-radius:4px;color:var(--studio-text);text-transform:none
+}
+.creation .sculptModes input[type=search]{margin-left:6px;flex:1;width:12ch;background:#152e38}
+.sculptScroll{padding:16px var(--gutter) 24px;overflow:auto;min-width:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#63858e #081a24}
+.sculptPresets select{flex:1}
+.creation .sculptPresets button,.creation .sculptGallery button{background:#24414b;border:1px solid #92b8c645;color:#f1ece0}
+.sculptScroll details{padding:7px 0 9px;border-bottom:var(--sculpt-rule)}
+.sculptScroll details summary{padding:9px 0;cursor:pointer;color:var(--studio-accent);font:400 23px/1.1 var(--credit);letter-spacing:.045em;text-transform:uppercase}
+.sculptScroll details summary::marker{font-size:14px}
+.sculptScroll details summary small{font:var(--studio-small);color:#92acb3;vertical-align:middle}
+.sculptField{min-height:46px;gap:4px;border-top:1px solid #a8c4cb15}
+.sculptField label{display:flex;align-items:center;flex:1;gap:9px;font:500 17px/1.14 Barlow,sans-serif;color:#f5f1e7;min-width:0}
+.sculptField label span{flex:0 0 38%;overflow-wrap:anywhere}
+.sculptField :is(select,input){flex:1;min-width:0;margin:0}
+.sculptField output{font:500 12px/1.4 Mono,monospace;color:var(--studio-muted);width:5ch;text-align:right}
+.creation .sculptStudio button[data-default]{min-width:30px;color:#8aa8b1;font-size:20px;padding:3px}
+.creation .sculptField input[type=range]{appearance:auto;accent-color:var(--studio-accent);height:30px;cursor:pointer;width:60px;min-width:0;padding:0;background:none;box-shadow:none}
+.creation .sculptField input[type=color]{border:0;padding:0;min-height:31px;background:none;cursor:pointer}
+.sculptBar{border-top:var(--sculpt-rule);justify-content:space-between;gap:0;overflow-x:auto;scrollbar-width:thin;padding:9px 12px;background:#081a24}
+.creation .sculptBar button{padding:3px 6px}
+.creation .sculptBar button:first-child{color:var(--studio-accent)}
+.sculptGallery>div{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
+.sculptGallery figure{margin:0;display:grid;gap:4px}
+.sculptGallery img{width:100%;height:128px;object-fit:contain}
+.adultFit :is(input,p){max-width:100%;font:500 16px/1.35 Barlow,sans-serif;overflow-wrap:anywhere}
+#humanPerformance label{display:flex;align-items:center;gap:8px;padding:15px 0}
+#humanPerformance input[type=checkbox]{width:20px;height:20px;accent-color:var(--studio-accent)}
+@container sheet (max-width:1010px) or (max-height:630px){
+  .sculptModes,.sculptRegions,.sculptScroll{padding-inline:12px}
+  .creation .sculptStudio .sculptRegions button,.creation .sculptStudio button{font-size:15px;min-height:33px;padding-inline:6px}
+  .sculptScroll{padding-block:6px 14px}
+  .sculptBar{padding:5px 8px}
+  .sculptField{min-height:40px}
+  .sculptField label{font-size:16px}
+}
+@container sheet (max-width:480px){
+  .sculptModes{padding-block:5px}
+  .creation .sculptStudio .sculptRegions button{padding-inline:7px}
+  .creation .sculptStudio input[type=search]{font-size:15px;padding:4px 6px}
+  .sculptBar{flex-wrap:wrap;justify-content:space-evenly}
+  .sculptField label span{flex-basis:34%}
+}

@@ -1,0 +1,221 @@
+import {decodeAppearance,generateAppearance,profileNames,relatedAppearance,varyAppearance} from '../../Elsewhere/characters/appearance.js'
+import {regions,fromStarter,visibleControls,sculpt,words} from './editor-model.js'
+import {adultEnabled,disableAdult,enableAdult} from './library.js'
+import {starterDNA} from '../wardrobe/identity.js'
+import {emotions,visemes} from './face.js'
+
+const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
+const captions={macro:'Proportions',iris:'Eyes & brows',asym:'Asymmetry',stance:'Posture',clothes:'Clothing',
+  genitals:'Pelvic fit',breast:'Chest',Profile:'Nose & lips',grey:'Greying'}
+const title=id=>captions[id]||words(id)
+const hex=n=>'#'+n.toString(16).padStart(6,'0')
+const btn=(id,label,active=false)=>'<button type="button" data-sculpt="'+id+'" aria-pressed="'+active+'">'+label+'</button>'
+const select=(id,label,list,value)=>'<select aria-label="'+label+'" id="'+id+'">'+list.map(v=>
+  '<option value="'+v+'" '+(value===v?'selected':'')+'>'+title(v)+'</option>').join('')+'</select>'
+const field=(m,current,linked)=>{
+  const value=current[m.id]??m.default
+  const label=linked&&m.mirror?m.label.replace(/^Left /,''):m.label
+  const attr=' data-channel="'+m.id+'" aria-label="'+label+'"'
+  let input
+  if(m.choices)input='<select'+attr+'>'+m.choices.map(v=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+
+    title(v).replace(/(eyebrow|eyelashes|short|bob|long|afro|braid|ponytail)0*(\d+)/i,'$1 $2')+'</option>').join('')+'</select>'
+  else if(m.color)input='<input type="color"'+attr+' value="'+hex(value)+'">'
+  else{
+    const step=m.id==='age'?1:.001
+    input='<input type="range" min="'+m.min+'" max="'+m.max+'" step="'+step+'" value="'+value+'"'+attr+
+      ' style="--progress:'+100*(value-m.min)/(m.max-m.min)+'%"><output>'+display(m,value)+'</output>'
+  }
+  return '<div class="sculptField"><label><span>'+label+'</span>'+input+'</label>'+
+    '<button type="button" data-default="'+m.id+'" title="Reset '+label+'" aria-label="Reset '+label+'">↺</button></div>'
+}
+const display=(m,n)=>m.id==='age'?Math.round(n):Math.round(100*n)+'%'
+const firstPerson=draft=>draft.initial.human?decodeAppearance(draft.initial.human):
+  fromStarter(draft.initial.outfit,draft.initial.dna??starterDNA(draft.initial.outfit))
+const saveKey='elsewhere.human.gallery.1'
+function savedLooks(){
+  try{
+    const data=JSON.parse(localStorage.getItem(saveKey)||'[]')
+    if(!Array.isArray(data))return []
+    return data.slice(0,12).filter(item=>{
+      try{decodeAppearance(item.code);return typeof item.image==='string'&&item.image.length<90000&&
+        /^data:image\/webp;base64,[\w+/=]+$/.test(item.image)}catch{return false}
+    })
+  }catch{return []}
+}
+
+export function mountSculpt({box,fitting,getDraft,history,refresh,refreshPreview,report}){
+  const panel=box.querySelector('.sculptStudio')
+  const find=id=>panel.querySelector('#'+id)
+  const state={mode:'Basic',region:'Body',linked:true,query:'',preset:'Civilian',sculpt:false}
+  let controls=[],saved=savedLooks(),person
+  const read=()=>decodeAppearance(getDraft().profile.human)
+  const write=(next,gesture)=>{
+    getDraft().sculpt(next,gesture)
+    person=read()
+    history()
+    refreshPreview()
+  }
+  function fields(){
+    const el=find('sculptFields')
+    controls=visibleControls({...state,adult:adultEnabled()}).filter(m=>!state.linked||m.side!=='right')
+    const groups=new Map()
+    for(const m of controls){
+      if(!groups.has(m.category))groups.set(m.category,[])
+      groups.get(m.category).push(m)
+    }
+    const rows=[]
+    if(!state.query&&state.region==='Body')rows.push('<div class="sculptPresets">'+select('sculptPreset','Character profile',profileNames,state.preset)+
+      btn('roll','Randomise')+btn('family','Relative')+'</div>')
+    if(!controls.length)rows.push('<p>No matching controls. Try a shorter search.</p>')
+    for(const [name,items] of groups){
+      rows.push('<details open><summary>'+title(name)+' <small>'+items.length+'</small></summary>'+
+        items.map(m=>field(m,m.style?person.style:person.morphs,state.linked)).join('')+'</details>')
+    }
+    if(!state.query&&state.region==='Body'&&state.mode==='Expert')rows.push(
+      '<details class="adultFit"><summary>Adult tailoring · 18+</summary><p>Local, adult-only fit controls. Opaque base layers stay on. Optional controls are excluded from online profiles.</p>'+
+      (adultEnabled()?btn('disable','Unload extension'):'<label>Load Adult tailoring.bin from this release<input type="file" id="adultPack" accept=".bin"></label>')+'</details>')
+    if(!state.query)rows.push('<details class="sculptGallery"><summary>Favourite looks <small>'+saved.length+' / 12</small></summary>'+
+      btn('save','Save this look')+'<div>'+saved.map(({image},i)=>'<figure><button data-saved="'+i+'" aria-label="Load look '+(i+1)+'"><img src="'+image+'" alt=""></button>'+
+        '<button data-remove="'+i+'" aria-label="Remove look '+(i+1)+'">Remove</button></figure>').join('')+'</div></details>')
+    el.innerHTML=rows.join('')
+    el.scrollTop=0
+  }
+  function render(){
+    person=read()
+    if(state.mode!=='Expert')state.linked=true
+    panel.innerHTML='<div class="sculptNav"><div class="sculptModes">'+['Basic','Advanced','Expert'].map(m=>btn(m,m,state.mode===m)).join('')+
+      '<input type="search" id="sculptSearch" aria-label="Search controls" placeholder="Search features"></div>'+
+      '<div class="sculptRegions">'+Object.keys(regions).map(r=>btn(r,title(r),r===state.region)).join('')+'</div></div>'+
+      '<div class="sculptScroll" id="sculptFields" tabindex="0"></div>'+
+      '<div class="sculptBar">'+btn('compare','Compare')+(state.mode==='Expert'?btn('symmetry',state.linked?'Linked':'Separate',state.linked):'')+
+      btn('layer',fitting.layerPreview?'Outfit':'Base layer',fitting.layerPreview)+
+      btn('reset','Reset area')+btn('restore','Reset all')+btn('classic','Classic')+'</div>'
+    find('sculptSearch').value=state.query
+    fields()
+  }
+  function change(el){
+    const id=el.dataset.channel
+    const m=controls.find(c=>c.id===id)
+    if(!m)return
+    const v=m.color?parseInt(el.value.slice(1),16):m.choices?el.value:Number(el.value)
+    write(sculpt(person,id,v,state.linked),id)
+    if(el.type==='range'){
+      el.nextElementSibling.value=display(m,v)
+      el.style.setProperty('--progress',100*(v-m.min)/(m.max-m.min)+'%')
+    }
+  }
+  panel.oninput=e=>{
+    const el=e.target
+    if(el.id==='sculptSearch'){
+      state.query=el.value
+      fields()
+    }else if(el.dataset.channel)change(el)
+  }
+  panel.onchange=async e=>{
+    const el=e.target
+    if(el.id==='sculptPreset'){
+      state.preset=el.value
+      write(generateAppearance(seed(),state.preset))
+      render()
+    }else if(el.id==='adultPack'){
+      const file=el.files?.[0]
+      if(!file)return
+      try{
+        await enableAdult(file)
+        if(getDraft()?.profile.human){
+          fitting.layerPreview=true
+          refresh()
+          report('Adult tailoring enabled on this device.')
+        }
+      }catch(error){report(error.message)}
+    }else getDraft()?.end()
+  }
+  function save(){
+    try{
+      localStorage.setItem(saveKey,JSON.stringify(saved))
+      const old=find('sculptFields').scrollTop
+      render()
+      panel.querySelector('.sculptGallery').open=true
+      find('sculptFields').scrollTop=old
+    }catch{report('Device storage is full or unavailable. Copy the survivor code instead.')}
+  }
+  function compare(on){
+    fitting.compareCode=on?getDraft().initial.human:null
+    if(on&&!fitting.compareCode)fitting.compareCode=fitting.starterCode
+    fitting.dirty=fitting.force=true
+    panel.querySelector('[data-sculpt=compare]')?.setAttribute('aria-pressed',String(on))
+  }
+  panel.onclick=e=>{
+    const b=e.target.closest('button')
+    if(!b)return
+    const key=b.dataset.sculpt,draft=getDraft()
+    if(key==='compare'){compare(!fitting.compareCode);return}
+    if(fitting.compareCode)compare(false)
+    if(Object.hasOwn(regions,key)){
+      state.region=key
+      state.query=''
+      fitting.setView(['Face','Eyes','Profile','Hair','Skin'].includes(key))
+    }else if(['Basic','Advanced','Expert'].includes(key)){
+      state.mode=key
+      state.query=''
+    }else if(key==='symmetry')state.linked=!state.linked
+    else if(key==='layer')fitting.layerPreview=!fitting.layerPreview
+    else if(key==='classic'){
+      draft.sculpt(null)
+      fitting.layerPreview=false
+    }else if(key==='disable'){
+      disableAdult()
+      fitting.layerPreview=false
+    }else if(key==='restore'){
+      draft.sculpt(firstPerson(draft),undefined,draft.initial.outfit)
+    }else if(key==='roll')write(generateAppearance(seed(),state.preset))
+    else if(key==='family')write(relatedAppearance(person,seed()))
+    else if(key==='save'){
+      if(!fitting.rig?.avatar?.root.visible)return report('Wait for the model to load.')
+      const active=draft.profile.human
+      fitting.takePortrait=image=>{
+        saved=[{code:active,image},...saved.filter(s=>s.code!==active)].slice(0,12)
+        save()
+      }
+      fitting.force=true
+      return
+    }else if(b.dataset.saved!==undefined)write(decodeAppearance(saved[Number(b.dataset.saved)].code))
+    else if(b.dataset.remove!==undefined){
+      saved.splice(Number(b.dataset.remove),1)
+      save()
+      return
+    }else if(key==='reset'||b.dataset.default){
+      const base=firstPerson(draft)
+      let next=person
+      for(const m of controls){
+        if(key!=='reset'&&b.dataset.default!==m.id)continue
+        next=sculpt(next,m.id,(m.style?base.style:base.morphs)[m.id]??m.default,state.linked)
+      }
+      write(next)
+    }
+    const scroll=find('sculptFields').scrollTop
+    refresh()
+    if(!key||key==='layer'||key==='symmetry'||key==='reset')find('sculptFields').scrollTop=scroll
+  }
+  const preview=box.querySelector('#humanPerformance')
+  preview.innerHTML='<h4>Expression</h4>'+select('sculptMood','Facial expression',['Rest',...Object.keys(emotions)],'Rest')+
+    '<h4>Speech shape</h4>'+select('sculptSpeech','Speech shape',['Off',...Object.keys(visemes)],'Off')+
+    '<h4>Light</h4>'+select('sculptLamp','Light colour',['Daylight','Dusk','Overcast','Warm'], 'Daylight')+
+    '<label><input id="sculptNeutral" type="checkbox"> Neutral fitting pose</label>'
+  preview.onchange=()=>{
+    fitting.mood=preview.querySelector('#sculptMood').value
+    fitting.viseme=preview.querySelector('#sculptSpeech').value
+    fitting.neutral=preview.querySelector('#sculptNeutral').checked
+    fitting.key.color.setHex([0xfff0df,0xf8af79,0xc8dbff,0xffc87d][preview.querySelector('#sculptLamp').selectedIndex])
+    fitting.force=true
+  }
+  return {render,reset(){
+    for(const el of preview.querySelectorAll('select'))el.selectedIndex=0
+    preview.querySelector('input').checked=false
+    fitting.key.color.setHex(0xfff0df)
+    fitting.neutral=fitting.layerPreview=false
+    fitting.compareCode=null
+    fitting.viseme=fitting.mood=''
+    fitting.takePortrait=null
+  }}
+}
