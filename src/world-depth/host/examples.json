@@ -1,0 +1,600 @@
+{
+  "version": 1,
+  "contract": {
+    "ticket": "A-HOST.K01",
+    "signature": "applyCommand(state, input, context)",
+    "signatureDigest": "67faaf4a5c0cd7b3d5071370ece7d59c2ec1cc98311bf2f2df4666bc68c8a971",
+    "moduleDigest": "bacdee44465662c4482239b15c99ed7da0ac58c96e68e7070129599bd2762939"
+  },
+  "identity": {
+    "ticket": "A-ID.K02",
+    "fixtureDigest": "870e122559eddb4811cd33eecdb6aec51a9cbf17e008d965e2f33721398e9307",
+    "contract": {
+      "ticket": "A-ID.K01",
+      "signature": "resolveRole(state, input, context)",
+      "signatureDigest": "b860f58c32e73567ef40f01a8d8ac72921fd5e09f86d93218cf4015dc6d78023",
+      "moduleDigest": "2aa805c811ef28df79dae5e11082acf588301c1ca82653763ef39eee75884acd"
+    }
+  },
+  "purpose": "Two approved identity roles in each world. The second pack is an inert cross-target control. A flat game scene exercises the primary pack transfer and local frame delivery.",
+  "cases": [
+    {
+      "seed": "0",
+      "state": {
+        "schema": 1,
+        "world": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"0\",\"world\",1]",
+        "mode": "trusted-host",
+        "owner": "host-main",
+        "epoch": 3,
+        "grants": [
+          {
+            "connection": "seat-a",
+            "actor": "guest-a",
+            "payer": "lead-a",
+            "roles": [
+              "T010-0001",
+              "test-second-role"
+            ],
+            "eligible": true,
+            "capacity": 2
+          },
+          {
+            "connection": "seat-b",
+            "actor": "guest-b",
+            "payer": "lead-b",
+            "roles": [
+              "T010-0001",
+              "test-second-role"
+            ],
+            "eligible": true,
+            "capacity": 2
+          }
+        ],
+        "target": {
+          "id": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "role": "T010-0001",
+          "siteId": "cover/50/-1/-1/wood/2",
+          "kind": "pack",
+          "source": "drop/camp-kit",
+          "stock": 1,
+          "cargo": "wall",
+          "revision": 0,
+          "holder": null
+        },
+        "otherTargets": [
+          {
+            "id": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"test-second-role\",1]",
+            "role": "test-second-role",
+            "siteId": "cover/50/-1/-1/wood/2",
+            "kind": "pack",
+            "source": "drop/second-kit",
+            "stock": 1,
+            "cargo": "wall",
+            "revision": 0,
+            "holder": null
+          }
+        ],
+        "worldRevision": 0,
+        "committed": []
+      },
+      "input": {
+        "id": "request-01",
+        "actor": "guest-a",
+        "world": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"0\",\"world\",1]",
+        "kind": "pack.take",
+        "target": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+        "revision": 0,
+        "tick": 20,
+        "payload": {
+          "payer": "lead-a",
+          "cargo": "wall",
+          "count": 1
+        }
+      },
+      "context": {
+        "mode": "trusted-host",
+        "owner": "host-main",
+        "epoch": 3,
+        "connection": "seat-a",
+        "actor": "guest-a",
+        "payer": "lead-a",
+        "generator": "62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1",
+        "binding": {
+          "schema": 1,
+          "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"0\",\"world\",1]",
+          "role": "T010-0001",
+          "entity": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "siteId": "cover/50/-1/-1/wood/2"
+        },
+        "tick": 20,
+        "gameMs": 2000
+      },
+      "alternate": {
+        "input": {
+          "id": "request-01",
+          "actor": "guest-a",
+          "world": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"0\",\"world\",1]",
+          "kind": "pack.take",
+          "target": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"test-second-role\",1]",
+          "revision": 0,
+          "tick": 20,
+          "payload": {
+            "payer": "lead-a",
+            "cargo": "wall",
+            "count": 1
+          }
+        },
+        "context": {
+          "mode": "trusted-host",
+          "owner": "host-main",
+          "epoch": 3,
+          "connection": "seat-a",
+          "actor": "guest-a",
+          "payer": "lead-a",
+          "generator": "62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1",
+          "binding": {
+            "schema": 1,
+            "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"0\",\"world\",1]",
+            "role": "test-second-role",
+            "entity": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"test-second-role\",1]",
+            "siteId": "cover/50/-1/-1/wood/2"
+          },
+          "tick": 20,
+          "gameMs": 2000
+        }
+      },
+      "expected": {
+        "changes": {
+          "worldRevision": 1,
+          "grants": [
+            {
+              "connection": "seat-a",
+              "actor": "guest-a",
+              "payer": "lead-a",
+              "roles": [
+                "T010-0001",
+                "test-second-role"
+              ],
+              "eligible": true,
+              "capacity": 1
+            },
+            {
+              "connection": "seat-b",
+              "actor": "guest-b",
+              "payer": "lead-b",
+              "roles": [
+                "T010-0001",
+                "test-second-role"
+              ],
+              "eligible": true,
+              "capacity": 2
+            }
+          ],
+          "target": {
+            "id": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+            "role": "T010-0001",
+            "siteId": "cover/50/-1/-1/wood/2",
+            "kind": "pack",
+            "source": "drop/camp-kit",
+            "stock": 0,
+            "cargo": "wall",
+            "revision": 1,
+            "holder": "guest-a"
+          },
+          "committed": [
+            {
+              "receipt": {
+                "worldRevision": 1,
+                "id": "request-01",
+                "actor": "guest-a",
+                "payer": "lead-a",
+                "world": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"0\",\"world\",1]",
+                "kind": "pack.take",
+                "target": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+                "revision": 0,
+                "tick": 20,
+                "cargo": "wall",
+                "count": 1,
+                "source": "drop/camp-kit",
+                "role": "T010-0001",
+                "owner": "host-main",
+                "epoch": 3,
+                "gameMs": 2000,
+                "version": 1,
+                "remaining": 0
+              },
+              "event": {
+                "id": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"pack.taken\",\"request-01\"]",
+                "cause": "request-01",
+                "owner": "host-main",
+                "kind": "pack.taken",
+                "subjects": [
+                  "guest-a",
+                  "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]"
+                ],
+                "tick": 20,
+                "gameMs": 2000,
+                "version": 1,
+                "detail": {
+                  "payer": "lead-a",
+                  "source": "drop/camp-kit",
+                  "cargo": "wall",
+                  "count": 1
+                }
+              }
+            }
+          ]
+        },
+        "receipt": {
+          "worldRevision": 1,
+          "id": "request-01",
+          "actor": "guest-a",
+          "payer": "lead-a",
+          "world": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"0\",\"world\",1]",
+          "kind": "pack.take",
+          "target": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "revision": 0,
+          "tick": 20,
+          "cargo": "wall",
+          "count": 1,
+          "source": "drop/camp-kit",
+          "role": "T010-0001",
+          "owner": "host-main",
+          "epoch": 3,
+          "gameMs": 2000,
+          "version": 1,
+          "remaining": 0
+        },
+        "events": [
+          {
+            "id": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"pack.taken\",\"request-01\"]",
+            "cause": "request-01",
+            "owner": "host-main",
+            "kind": "pack.taken",
+            "subjects": [
+              "guest-a",
+              "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]"
+            ],
+            "tick": 20,
+            "gameMs": 2000,
+            "version": 1,
+            "detail": {
+              "payer": "lead-a",
+              "source": "drop/camp-kit",
+              "cargo": "wall",
+              "count": 1
+            }
+          }
+        ],
+        "receiptCount": 1,
+        "retryTick": 26,
+        "crossTarget": {
+          "reason": "id_conflict",
+          "field": "input.id",
+          "events": 0,
+          "worldRevision": 1,
+          "receipts": 1,
+          "originalStock": 0,
+          "otherStock": 1
+        },
+        "mutations": [
+          {
+            "path": [
+              "input",
+              "payload",
+              "cargo"
+            ],
+            "value": "rag",
+            "reason": "id_conflict",
+            "field": "input.id"
+          },
+          {
+            "path": [
+              "input",
+              "id"
+            ],
+            "value": "request-02",
+            "reason": "stale_revision",
+            "field": "input.revision"
+          }
+        ],
+        "resync": {
+          "world": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"0\",\"world\",1]",
+          "target": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "revision": 1,
+          "remaining": 0,
+          "holder": "guest-a"
+        }
+      }
+    },
+    {
+      "seed": "00",
+      "state": {
+        "schema": 1,
+        "world": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"00\",\"world\",1]",
+        "mode": "trusted-host",
+        "owner": "host-main",
+        "epoch": 3,
+        "grants": [
+          {
+            "connection": "seat-a",
+            "actor": "guest-a",
+            "payer": "lead-a",
+            "roles": [
+              "T010-0001",
+              "test-second-role"
+            ],
+            "eligible": true,
+            "capacity": 2
+          },
+          {
+            "connection": "seat-b",
+            "actor": "guest-b",
+            "payer": "lead-b",
+            "roles": [
+              "T010-0001",
+              "test-second-role"
+            ],
+            "eligible": true,
+            "capacity": 2
+          }
+        ],
+        "target": {
+          "id": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "role": "T010-0001",
+          "siteId": "cover/50/-1/-1/wood/0",
+          "kind": "pack",
+          "source": "drop/camp-kit",
+          "stock": 1,
+          "cargo": "wall",
+          "revision": 0,
+          "holder": null
+        },
+        "otherTargets": [
+          {
+            "id": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"test-second-role\",1]",
+            "role": "test-second-role",
+            "siteId": "cover/50/-1/-1/wood/0",
+            "kind": "pack",
+            "source": "drop/second-kit",
+            "stock": 1,
+            "cargo": "wall",
+            "revision": 0,
+            "holder": null
+          }
+        ],
+        "worldRevision": 0,
+        "committed": []
+      },
+      "input": {
+        "id": "request-01",
+        "actor": "guest-a",
+        "world": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"00\",\"world\",1]",
+        "kind": "pack.take",
+        "target": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+        "revision": 0,
+        "tick": 20,
+        "payload": {
+          "payer": "lead-a",
+          "cargo": "wall",
+          "count": 1
+        }
+      },
+      "context": {
+        "mode": "trusted-host",
+        "owner": "host-main",
+        "epoch": 3,
+        "connection": "seat-a",
+        "actor": "guest-a",
+        "payer": "lead-a",
+        "generator": "62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1",
+        "binding": {
+          "schema": 1,
+          "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"00\",\"world\",1]",
+          "role": "T010-0001",
+          "entity": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "siteId": "cover/50/-1/-1/wood/0"
+        },
+        "tick": 20,
+        "gameMs": 2000
+      },
+      "alternate": {
+        "input": {
+          "id": "request-01",
+          "actor": "guest-a",
+          "world": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"00\",\"world\",1]",
+          "kind": "pack.take",
+          "target": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"test-second-role\",1]",
+          "revision": 0,
+          "tick": 20,
+          "payload": {
+            "payer": "lead-a",
+            "cargo": "wall",
+            "count": 1
+          }
+        },
+        "context": {
+          "mode": "trusted-host",
+          "owner": "host-main",
+          "epoch": 3,
+          "connection": "seat-a",
+          "actor": "guest-a",
+          "payer": "lead-a",
+          "generator": "62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1",
+          "binding": {
+            "schema": 1,
+            "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"00\",\"world\",1]",
+            "role": "test-second-role",
+            "entity": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"test-second-role\",1]",
+            "siteId": "cover/50/-1/-1/wood/0"
+          },
+          "tick": 20,
+          "gameMs": 2000
+        }
+      },
+      "expected": {
+        "changes": {
+          "worldRevision": 1,
+          "grants": [
+            {
+              "connection": "seat-a",
+              "actor": "guest-a",
+              "payer": "lead-a",
+              "roles": [
+                "T010-0001",
+                "test-second-role"
+              ],
+              "eligible": true,
+              "capacity": 1
+            },
+            {
+              "connection": "seat-b",
+              "actor": "guest-b",
+              "payer": "lead-b",
+              "roles": [
+                "T010-0001",
+                "test-second-role"
+              ],
+              "eligible": true,
+              "capacity": 2
+            }
+          ],
+          "target": {
+            "id": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+            "role": "T010-0001",
+            "siteId": "cover/50/-1/-1/wood/0",
+            "kind": "pack",
+            "source": "drop/camp-kit",
+            "stock": 0,
+            "cargo": "wall",
+            "revision": 1,
+            "holder": "guest-a"
+          },
+          "committed": [
+            {
+              "receipt": {
+                "worldRevision": 1,
+                "id": "request-01",
+                "actor": "guest-a",
+                "payer": "lead-a",
+                "world": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"00\",\"world\",1]",
+                "kind": "pack.take",
+                "target": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+                "revision": 0,
+                "tick": 20,
+                "cargo": "wall",
+                "count": 1,
+                "source": "drop/camp-kit",
+                "role": "T010-0001",
+                "owner": "host-main",
+                "epoch": 3,
+                "gameMs": 2000,
+                "version": 1,
+                "remaining": 0
+              },
+              "event": {
+                "id": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"pack.taken\",\"request-01\"]",
+                "cause": "request-01",
+                "owner": "host-main",
+                "kind": "pack.taken",
+                "subjects": [
+                  "guest-a",
+                  "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]"
+                ],
+                "tick": 20,
+                "gameMs": 2000,
+                "version": 1,
+                "detail": {
+                  "payer": "lead-a",
+                  "source": "drop/camp-kit",
+                  "cargo": "wall",
+                  "count": 1
+                }
+              }
+            }
+          ]
+        },
+        "receipt": {
+          "worldRevision": 1,
+          "id": "request-01",
+          "actor": "guest-a",
+          "payer": "lead-a",
+          "world": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"00\",\"world\",1]",
+          "kind": "pack.take",
+          "target": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "revision": 0,
+          "tick": 20,
+          "cargo": "wall",
+          "count": 1,
+          "source": "drop/camp-kit",
+          "role": "T010-0001",
+          "owner": "host-main",
+          "epoch": 3,
+          "gameMs": 2000,
+          "version": 1,
+          "remaining": 0
+        },
+        "events": [
+          {
+            "id": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"pack.taken\",\"request-01\"]",
+            "cause": "request-01",
+            "owner": "host-main",
+            "kind": "pack.taken",
+            "subjects": [
+              "guest-a",
+              "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]"
+            ],
+            "tick": 20,
+            "gameMs": 2000,
+            "version": 1,
+            "detail": {
+              "payer": "lead-a",
+              "source": "drop/camp-kit",
+              "cargo": "wall",
+              "count": 1
+            }
+          }
+        ],
+        "receiptCount": 1,
+        "retryTick": 26,
+        "crossTarget": {
+          "reason": "id_conflict",
+          "field": "input.id",
+          "events": 0,
+          "worldRevision": 1,
+          "receipts": 1,
+          "originalStock": 0,
+          "otherStock": 1
+        },
+        "mutations": [
+          {
+            "path": [
+              "input",
+              "payload",
+              "cargo"
+            ],
+            "value": "rag",
+            "reason": "id_conflict",
+            "field": "input.id"
+          },
+          {
+            "path": [
+              "input",
+              "id"
+            ],
+            "value": "request-02",
+            "reason": "stale_revision",
+            "field": "input.revision"
+          }
+        ],
+        "resync": {
+          "world": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"00\",\"world\",1]",
+          "target": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "revision": 1,
+          "remaining": 0,
+          "holder": "guest-a"
+        }
+      }
+    }
+  ]
+}
