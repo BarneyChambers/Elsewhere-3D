@@ -459,6 +459,12 @@ Twelve shards check the pinned atlas. The [report lookup](tools/atlas-results.mj
 
 Each file has one home below. A link to a folder includes its supporting files. Open the offline code map to search individual paths, definitions and test names.
 
+
+### World depth A-CLOCK.B01
+
+Game rules and checks for A-CLOCK.B01.
+
+- **Source** [receive](src/world-depth/clock/client/receive.js)
 ### Application and saves
 
 Unpack the inline payloads, claim a save slot or start a separate copy. Validate survivor files and bind the simulation to input, the clock and persistence.
