@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src blob: data:">
+<title>Human inspector · Elsewhere</title>
+<style>/*styles*/</style>
+</head>
+<body>
+<header>
+  <h1>ELSEWHERE <span>/</span> HUMAN LAB</h1>
+  <nav><button id="single" aria-pressed="true">Inspector</button><button id="sheets">Contact sheets</button></nav>
+  <button id="assets">Assets</button>
+  <button id="show-notices">Credits</button>
+</header>
+<main id="layout">
+  <aside id="settings" aria-label="Identity and camera">
+    <h2>Identity</h2>
+    <div class="pair">
+      <label>Seed<input type="number" id="seed" min="0" max="4294967295" step="1"></label>
+      <label>Profile<select id="profile"></select></label>
+    </div>
+    <div class="actions"><button id="make">Generate</button><button id="next">Next seed →</button></div>
+    <label class="row">Starter<select id="starter"></select></label>
+    <div class="actions"><button id="code">H1 preset</button><button id="distribution">Population</button></div>
+    <h2>Stage</h2>
+    <label class="row">Light<select id="light"></select></label>
+    <label class="row">Orbit<input id="angle" type="range" min="-180" max="180"></label>
+    <label class="row">Zoom<input id="zoom" type="range" min=".55" max="2.5" step=".01"></label>
+    <label class="row">Detail<select id="lod"></select></label>
+    <h2>Animation</h2>
+    <label class="row">Pose<select id="clip"></select></label>
+    <div class="actions"><button id="play">Play</button><input id="phase" type="range" min="0" max="1" step=".001" aria-label="Pose time"></div>
+    <label class="row">Emotion<select id="mood"></select></label>
+    <label class="row">Strength<input id="intensity" type="range" min="0" max="1" step=".01"></label>
+    <label class="row">Speech<select id="viseme"></select></label>
+    <label class="row">Blink<input id="blink" type="range" min="0" max="1" step=".01"></label>
+    <label class="row">Look across<input id="gazeX" type="range" min="-1" max="1" step=".01"></label>
+    <label class="row">Look up<input id="gazeY" type="range" min="-1" max="1" step=".01"></label>
+    <label class="row">Finger curl<input id="curl" type="range" min="0" max="1" step=".01"></label>
+    <label class="check"><input id="grip" type="checkbox"> Hand grip targets</label>
+  </aside>
+  <section id="stage" aria-label="Character preview">
+    <canvas id="portrait" aria-label="Drag to orbit and scroll to zoom"></canvas>
+    <div id="frames" class="bar">
+      <button data-frame="Face">Face</button><button data-frame="Bust">Bust</button><button data-frame="Body">Body</button>
+    </div>
+    <div id="badge" class="bar"></div>
+    <div id="legend" hidden><span>0</span><b></b><span>100%</span></div>
+    <div class="footbar"><div id="caption"></div><button id="centre">Recenter</button></div>
+  </section>
+  <aside id="edit" aria-label="Character controls">
+    <h2>Diagnostics</h2>
+    <label class="row">Surface<select id="shade"></select></label>
+    <label class="row">Joint<select id="joint"></select></label>
+    <label class="check"><input id="skeleton" type="checkbox"> Show skeleton</label>
+    <div class="actions"><button id="audit">Fit check</button><button id="benchmark">Measure</button></div>
+    <h2>Parameters <span id="count"></span></h2>
+    <label class="row">Group<select id="category"></select></label>
+    <input type="search" id="search" placeholder="Search all parameters" aria-label="Search all parameters">
+    <label class="check"><input id="paired" type="checkbox" checked> Link left and right</label>
+    <div id="params"></div>
+  </aside>
+</main>
+<main id="gallery" hidden>
+  <aside>
+    <h2>Series</h2>
+    <div id="series"></div>
+    <p>Choose a tile to inspect that person, expression or pose.</p>
+    <button id="adjust">Population settings</button>
+  </aside>
+  <section>
+    <div id="toolbar">
+      <button id="prevPage" aria-label="Previous page">←</button>
+      <span id="sheetPage"></span>
+      <button id="nextPage" aria-label="Next page">→</button>
+      <span id="progress" role="status"></span>
+      <button id="save">Save PNG</button>
+      <button id="codes">Save recipes</button>
+    </div>
+    <div id="scroll"><canvas id="sheet" aria-label="Contact sheet"></canvas></div>
+  </section>
+</main>
+<footer id="metrics" aria-live="off"></footer>
+<p role="alert" id="message">Decoding the offline asset banks…</p>
+<dialog id="options">
+  <form method="dialog"><button class="close">Close</button></form>
+  <h2>Population settings</h2>
+  <p>Use these ranges when generating new people. The relative weights below apply to population and wardrobe sheets.</p>
+  <div class="pair">
+    <label>Youngest<input id="minAge" type="number" min="18" max="90" step="1" value="18"></label>
+    <label>Oldest<input id="maxAge" type="number" min="18" max="90" step="1" value="90"></label>
+    <label>Climate<select id="climate"></select></label>
+    <label>Spread<input id="diversity" type="number" min="0" max="2" step=".05" value="1"></label>
+  </div>
+  <h2>Relative weights</h2>
+  <div id="weights" class="pair"></div>
+  <button id="apply">Apply and regenerate</button>
+</dialog>
+<dialog id="recipe">
+  <form method="dialog"><button class="close">Close</button></form>
+  <h2>H1 preset</h2>
+  <p>Copy the current recipe or paste another H1 code. Imports always use the public model, with a shirt, legwear and shoes.</p>
+  <textarea id="human" rows="5" spellcheck="false" aria-label="H1 code"></textarea>
+  <div class="actions"><button id="copy">Copy preset</button><button id="load">Load preset</button></div>
+  <p id="copyStatus" role="status"></p>
+</dialog>
+<dialog id="details">
+  <form method="dialog"><button class="close">Close</button></form>
+  <h2 id="detailTitle"></h2>
+  <div id="detailBody"></div>
+</dialog>
+<!--credits-->
+<script type="application/json" id="data"><!--assets--></script>
+<script>/*bundle*/</script>
+</body>
+</html>

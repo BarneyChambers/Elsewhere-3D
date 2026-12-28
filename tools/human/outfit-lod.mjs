@@ -1,0 +1,52 @@
+import {MeshoptSimplifier} from 'meshoptimizer'
+import {writeFit} from '../../src/human/outfit-fit.js'
+
+export async function levelBuilder(coords){
+  await MeshoptSimplifier.ready
+  const base=Float32Array.from(coords.flat(),v=>v*.1)
+  return ({info,arrays},source)=>{
+    if(['mouth','beard','lashes'].includes(info.slot))return
+    const [ref,blend,delta,uv,zone,index]=arrays
+    const pos=new Float32Array(info.vertices*3)
+    const attrs=Float32Array.from(uv,v=>v/65535)
+    const item={...info,ref,blend,delta,uv,zone,index}
+    writeFit(pos,0,item,base,{},{},{})
+    const hair=info.slot==='hair',eye=info.slot==='eyes',brow=info.slot==='brows'
+    const lock=eye?irisLock(attrs,zone):null
+    // Wisp strips are a portrait-only layer. The drawn cap and authored
+    // outer locks still cover the complete hairstyle at a distance.
+    const length=source.obj.solidIndices??index.length
+    let current=Uint32Array.from(index.subarray(0,length))
+    const ratios=hair?[.44,.13,.042]:eye?[.39,.153,.074]:[.37,.128,.052]
+    const levels=[]
+    for(const ratio of ratios){
+      const count=Math.max(brow?12:24,Math.floor(length*ratio/3))
+      const target=Math.min(current.length,count*3)
+      const [smaller]=MeshoptSimplifier.simplifyWithAttributes(current,pos,3,attrs,2,
+        eye?[.16,.16]:[.045,.045],lock,target,.08,['Prune','PreserveFolds','RegularizeLight'])
+      if(!smaller.length||smaller.length>current.length||smaller.length%3)throw Error('Invalid clothing LOD: '+info.id)
+      // The simplifier preserves input order. Small signed deltas compress
+      // well and all levels address the same barycentric anchors.
+      arrays.push(Int16Array.from(smaller,(v,i)=>v-(smaller[i-1]??0)))
+      levels.push(smaller.length)
+      current=smaller
+    }
+    info.indexDeltas=levels
+  }
+}
+
+function irisLock(uv,zone){
+  const lock=new Uint8Array(zone.length)
+  // Retain a central corneal sample in each eye, including the distant
+  // level, or a broad triangle can recede through the eyelid rim.
+  for(const side of [0,1]){
+    let best=Infinity,selected=-1
+    for(let i=0;i<zone.length;i++)if(zone[i]===side){
+      const u=uv[i*2]-(side?.706:.294),v=uv[i*2+1]-(side?.704:.30)
+      if(u*u+v*v<best){best=u*u+v*v;selected=i}
+    }
+    if(selected<0)throw Error('Expected both eyes')
+    lock[selected]=1
+  }
+  return lock
+}

@@ -1,4 +1,5 @@
 import {sourceCount,bodyCount,weightUnit,offsetUnit} from './outfit-pack.js'
+import {outfitDetail} from './outfit-lod.js'
 
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 
@@ -61,11 +62,12 @@ export function outfitLayers(pack,style,state,{lod=0,helmet=false,faceCover=fals
   const bottom=pick('bottom',style.bottom)??items.briefs
   const clothes=[top,bottom.id==='skirt'&&items.briefs,bottom,pick('feet',style.feet),hat].filter(Boolean)
   const beard=style.beard&&style.beard!=='none'?style.beard:state.beardGrowth>.1?'stubble':'none'
-  const hair=[!helmet&&pick('hair',style.hair),!fullFace&&lod<2&&pick('brows',style.brows),
-    !fullFace&&lod<1&&pick('lashes',style.lashes),!faceCover&&lod<2&&beard!=='none'&&items.beard].filter(Boolean)
-  const layers={cloth:clothes,hair,eyes:lod<3&&!fullFace?[items.eyes]:[],
+  const hair=[!helmet&&pick('hair',style.hair),!fullFace&&pick('brows',style.brows),
+    !fullFace&&lod<1&&pick('lashes',style.lashes),!faceCover&&beard!=='none'&&items.beard].filter(Boolean)
+  const layers={cloth:clothes,hair,eyes:!fullFace?[items.eyes]:[],
     mouth:lod<1&&!faceCover?[items.teeth,items.tongue]:[]}
-  return {layers,hat:!!hat||headwear,beard}
+  for(const batch in layers)layers[batch]=layers[batch].map(item=>outfitDetail(item,lod,beard))
+  return {layers,hat:!!hat||headwear,beard,lod}
 }
 
 function partScale(shape,i,p){

@@ -10,6 +10,7 @@ import {decodeRig} from '../src/human/rig.js'
 import {decodeOutfit,fitOutfit} from '../src/human/outfit.js'
 import {parseOutfit,bodyCount} from '../src/human/outfit-pack.js'
 import {transferWeights,outfitLayers} from '../src/human/outfit-fit.js'
+import {outfitDetail} from '../src/human/outfit-lod.js'
 import {generateAppearance,styleOptions,styleDefaults,stateDefaults} from '../Elsewhere/characters/appearance.js'
 import {parseBinding} from '../tools/human/outfit-geometry.mjs'
 import {patterns} from '../src/wardrobe/catalogue.js'
@@ -174,7 +175,60 @@ test('distinct morphs, outfit choices, hats and distant simplifications maintain
       assert.ok(index.array.every(v=>v<a.position.count))
     }
   }
-  fitOutfit(pack,body,person(),fitted,{lod:3,helmet:true})
+  fitOutfit(pack,body,person(),fitted,{lod:3,helmet:true,fullFace:true,faceCover:true})
   assert.equal(fitted.group.children.length,1)
   fitted.dispose()
+})
+
+test('four detail levels retain both eyes and brows, reuse refits and compact skin bindings',()=>{
+  for(const item of Object.values(pack.items)){
+    if(['beard','lashes','mouth'].includes(item.slot))continue
+    assert.equal(item.lods.length,4,item.id)
+    let last=item.vertices
+    for(let lod=1;lod<=3;lod++){
+      const cut=outfitDetail(item,lod)
+      assert.equal(cut,outfitDetail(item,lod))
+      assert.ok(cut.vertices<=last,item.id)
+      assert.equal(new Set(cut.index).size,cut.vertices)
+      assert.equal(cut.mask,item.mask)
+      assert.equal(cut.index.length,item.lods[lod].length)
+      assert.equal(cut.uv.length,cut.vertices*2)
+      assert.equal(cut.delta.length,cut.vertices*3)
+      assert.equal(pack.binding(cut,rig).weights.length,cut.vertices*4)
+      if(item.id==='eyes')assert.equal(new Set(cut.zone).size,2)
+      last=cut.vertices
+    }
+  }
+  const body={...rig,positions:core.base},p=person(),fit=fitOutfit(pack,body,p)
+  const count=()=>fit.group.children.reduce((n,m)=>n+m.geometry.index.count/3,0)
+  const start=count(),sole=fit.soleY
+  let previous=start
+  for(let lod=1;lod<=3;lod++){
+    fitOutfit(pack,body,p,fit,{lod})
+    const total=count(),hair=fit.group.getObjectByName('HM08 hair').geometry.attributes
+    assert.ok(total<previous)
+    assert.ok(fit.group.getObjectByName('HM08 eyes'))
+    assert.ok(hair.hmFibre.array.some((v,i)=>i%2===0&&v===1))
+    assert.ok(Math.abs(sole-fit.soleY)<.005)
+    previous=total
+  }
+  assert.ok(previous<start*.08)
+  fitOutfit(pack,body,p,fit,{lod:0})
+  assert.equal(count(),start)
+  fit.dispose()
+})
+
+test('beard shapes select complete cards and the skirt always carries a fitted opaque lining',()=>{
+  const master=pack.items.beard
+  const small=outfitDetail(master,0,'moustache')
+  assert.ok(small.vertices<master.vertices/2&&small.vertices>16)
+  assert.ok(small.zone.every(v=>v===2))
+  for(let lod=0;lod<4;lod++){
+    const {layers}=outfitLayers(pack,{...styleDefaults,beard:'goatee',bottom:'skirt'},{},{lod})
+    const beard=layers.hair.find(p=>p.slot==='beard')
+    assert.ok(beard.zone.every(v=>v===2||v===3))
+    assert.equal(beard.index.length/6,beard.vertices/4)
+    const under=layers.cloth.findIndex(p=>p.id==='briefs')
+    assert.ok(under>0&&layers.cloth[under+1].id==='skirt')
+  }
 })

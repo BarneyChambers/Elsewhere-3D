@@ -1,5 +1,6 @@
 import {decodeAppearance,generateAppearance,profileNames,relatedAppearance,varyAppearance} from '../../Elsewhere/characters/appearance.js'
 import {attachSculpt,dragHandle} from './direct.js'
+import {profileSeed,tileIndex,tileColumns} from './thumbnails.js'
 import {regions,fromStarter,visibleControls,sculpt,words} from './editor-model.js'
 import {adultEnabled,disableAdult,enableAdult} from './library.js'
 import {starterDNA} from '../wardrobe/identity.js'
@@ -9,6 +10,18 @@ const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
 const captions={macro:'Proportions',iris:'Eyes & brows',asym:'Asymmetry',stance:'Posture',clothes:'Clothing',
   genitals:'Pelvic fit',breast:'Chest',Profile:'Nose & lips',grey:'Greying'}
 const title=id=>captions[id]||words(id)
+const cuts={short02:'Crop',short01:'Side part',short03:'Taper',short04:'Fringe',afro01:'Coils',
+  long01:'Long',bob01:'Bob',bob02:'Sweep',braid01:'Braid',ponytail01:'Ponytail',
+  longshirt:'Long sleeves',moustache:'Moustache',none:'None'}
+const labelFor=id=>cuts[id]||title(id).replace(/(eyebrow|eyelashes)0*(\d+)/i,'$1 $2')
+const tiles=(group,choices,active)=>'<div class="sculptTiles" role="group" aria-label="'+
+  (group==='profile'?'Starting looks':words(group))+'">'+choices.map(id=>{
+    const index=tileIndex(group,id),dx=index%tileColumns,dy=Math.floor(index/tileColumns)
+    const label=labelFor(id)
+    return '<button type="button" class="sculptTile" data-cut="'+group+'" data-choice="'+id+
+      '" aria-pressed="'+(active===id)+'" title="'+label+'"><span style="background-position:'+
+      100*dx/(tileColumns-1)+'% '+100*dy/(tileColumns-1)+'%" aria-hidden="true"></span><b>'+label+'</b></button>'
+  }).join('')+'</div>'
 const hex=n=>'#'+n.toString(16).padStart(6,'0')
 const btn=(id,label,active=false)=>'<button type="button" data-sculpt="'+id+'" aria-pressed="'+active+'">'+label+'</button>'
 const select=(id,label,list,value)=>'<select aria-label="'+label+'" id="'+id+'">'+list.map(v=>
@@ -20,7 +33,7 @@ const field=(m,current,linked)=>{
   const attr=' data-channel="'+m.id+'" aria-label="'+label+'"'
   let input
   if(m.choices)input='<select'+attr+'>'+m.choices.map(v=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+
-    title(v).replace(/(eyebrow|eyelashes|short|bob|long|afro|braid|ponytail)0*(\d+)/i,'$1 $2')+'</option>').join('')+'</select>'
+    labelFor(v)+'</option>').join('')+'</select>'
   else if(m.color)input='<input type="color"'+attr+' value="'+hex(value)+'">'
   else{
     const step=m.id==='age'?1:.001
@@ -28,7 +41,8 @@ const field=(m,current,linked)=>{
       ' style="--progress:'+100*(value-m.min)/(m.max-m.min)+'%"><output>'+display(m,value)+'</output>'
   }
   return '<div class="sculptField"><label><span>'+label+'</span>'+input+'</label>'+
-    '<button type="button" data-default="'+m.id+'" title="Reset '+label+'" aria-label="Reset '+label+'">↺</button></div>'
+    '<button type="button" data-default="'+m.id+'" title="Reset '+label+'" aria-label="Reset '+label+'">↺</button></div>'+
+    (m.choices?tiles(m.id,m.choices,value):'')
 }
 const display=(m,n)=>m.id==='age'?Math.round(n):Math.round(100*n)+'%'
 const firstPerson=draft=>draft.initial.human?decodeAppearance(draft.initial.human):
@@ -97,7 +111,9 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
     }
     const rows=[]
     if(!state.query&&state.region==='Body')rows.push('<div class="sculptPresets">'+select('sculptPreset','Character profile',profileNames,state.preset)+
-      btn('roll','Randomise')+btn('vary','Vary')+btn('family','Relative')+'</div>')
+      btn('roll','Randomise')+btn('vary','Vary')+btn('family','Relative')+'</div>'+
+      '<details class="sculptProfiles" '+(state.profiles?'open':'')+'><summary>Starting looks <small>'+profileNames.length+
+      '</small></summary>'+tiles('profile',profileNames,person.seed===profileSeed(person.profile)?person.profile:'')+'</details>')
     if(!controls.length)rows.push('<p>No matching controls. Try a shorter search.</p>')
     for(const [name,items] of groups){
       rows.push('<details open><summary>'+title(name)+' <small>'+items.length+'</small></summary>'+
@@ -110,10 +126,13 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
       btn('save','Save this look')+'<div>'+saved.map(({image},i)=>'<figure><button data-saved="'+i+'" aria-label="Load look '+(i+1)+'"><img src="'+image+'" alt=""></button>'+
         '<button data-remove="'+i+'" aria-label="Remove look '+(i+1)+'">Remove</button></figure>').join('')+'</div></details>')
     el.innerHTML=rows.join('')
+    const profiles=el.querySelector('.sculptProfiles')
+    if(profiles)profiles.ontoggle=()=>{if(profiles.isConnected)state.profiles=profiles.open}
     el.scrollTop=0
   }
   function render(){
     person=read()
+    state.preset=person.profile
     if(state.mode!=='Expert')state.linked=true
     panel.innerHTML='<div class="sculptNav"><div class="sculptModes">'+['Basic','Advanced','Expert'].map(m=>btn(m,m,state.mode===m)).join('')+
       '<input type="search" id="sculptSearch" aria-label="Search controls" placeholder="Search features"></div>'+
@@ -131,9 +150,25 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
     if(!m)return
     const v=m.color?parseInt(el.value.slice(1),16):m.choices?el.value:Number(el.value)
     write(sculpt(person,id,v,state.linked),id)
+    if(m.choices){
+      for(const b of panel.querySelectorAll('[data-cut="'+id+'"]'))b.setAttribute('aria-pressed',String(b.dataset.choice===v))
+      uncover(id)
+    }
     if(el.type==='range'){
       el.nextElementSibling.value=display(m,v)
       el.style.setProperty('--progress',100*(v-m.min)/(m.max-m.min)+'%')
+    }
+  }
+  function uncover(id){
+    if(id==='hat'){
+      fitting.revealHeadgear=true
+      fitting.force=fitting.dirty=true
+    }
+    if(state.region==='Outfit'&&fitting.layerPreview){
+      fitting.layerPreview=false
+      const b=panel.querySelector('[data-sculpt="layer"]')
+      b.textContent='Base layer'
+      b.setAttribute('aria-pressed','false')
     }
   }
   panel.oninput=e=>{
@@ -183,8 +218,25 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
     const key=b.dataset.sculpt,draft=getDraft()
     if(key==='compare'){compare(!fitting.compareCode);return}
     if(fitting.compareCode)compare(false)
+    if(b.dataset.cut){
+      const {cut,choice}=b.dataset
+      if(cut==='profile'){
+        state.profiles=true
+        write(generateAppearance(profileSeed(choice),choice))
+        render()
+        panel.querySelector('[data-cut="profile"][aria-pressed="true"]')?.focus({preventScroll:true})
+      }else{
+        const select=panel.querySelector('[data-channel="'+cut+'"]')
+        select.value=choice
+        change(select)
+        draft.end()
+      }
+      return
+    }
     if(Object.hasOwn(regions,key)){
+      report('')
       state.region=key
+      if(key==='Outfit')fitting.layerPreview=false
       state.query=''
       fitting.setView(close(),key)
     }else if(['Basic','Advanced','Expert'].includes(key)){
@@ -197,6 +249,7 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
       fitting.layerPreview=false
     }else if(key==='disable'){
       disableAdult()
+      report('Adult tailoring unloaded.')
       fitting.layerPreview=false
     }else if(key==='restore'){
       draft.sculpt(firstPerson(draft),undefined,draft.initial.outfit)

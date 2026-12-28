@@ -422,7 +422,12 @@
       ],
       "vertices": 3726,
       "indices": 19488,
-      "hidden": 1466
+      "hidden": 1466,
+      "indexDeltas": [
+        7206,
+        2493,
+        1008
+      ]
     },
     "longshirt": {
       "asset": "male_casualsuit03",
@@ -442,7 +447,12 @@
       ],
       "vertices": 1825,
       "indices": 9264,
-      "hidden": 2186
+      "hidden": 2186,
+      "indexDeltas": [
+        3423,
+        1182,
+        477
+      ]
     },
     "vest": {
       "asset": "male_casualsuit04",
@@ -460,9 +470,14 @@
         5320,
         0.20001000000000002
       ],
-      "vertices": 1124,
-      "indices": 5424,
-      "hidden": 1350
+      "vertices": 961,
+      "indices": 4584,
+      "hidden": 1110,
+      "indexDeltas": [
+        1695,
+        585,
+        237
+      ]
     },
     "pants": {
       "asset": "male_casualsuit04",
@@ -482,7 +497,12 @@
       ],
       "vertices": 971,
       "indices": 5136,
-      "hidden": 1126
+      "hidden": 1126,
+      "indexDeltas": [
+        1896,
+        654,
+        264
+      ]
     },
     "shorts": {
       "asset": "female_casualsuit02",
@@ -502,7 +522,12 @@
       ],
       "vertices": 1769,
       "indices": 8892,
-      "hidden": 317
+      "hidden": 317,
+      "indexDeltas": [
+        3285,
+        1134,
+        462
+      ]
     },
     "skirt": {
       "asset": "female_elegantsuit01",
@@ -522,7 +547,12 @@
       ],
       "vertices": 420,
       "indices": 2184,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        804,
+        276,
+        111
+      ]
     },
     "jacket": {
       "asset": "male_casualsuit05",
@@ -542,7 +572,12 @@
       ],
       "vertices": 2900,
       "indices": 12852,
-      "hidden": 2220
+      "hidden": 2220,
+      "indexDeltas": [
+        4752,
+        1812,
+        1263
+      ]
     },
     "coat": {
       "asset": "male_elegantsuit01",
@@ -562,7 +597,12 @@
       ],
       "vertices": 7003,
       "indices": 36990,
-      "hidden": 2384
+      "hidden": 2384,
+      "indexDeltas": [
+        13683,
+        4734,
+        1920
+      ]
     },
     "shoes": {
       "asset": "shoes02",
@@ -582,7 +622,12 @@
       ],
       "vertices": 1744,
       "indices": 9192,
-      "hidden": 2286
+      "hidden": 2286,
+      "indexDeltas": [
+        3396,
+        1176,
+        477
+      ]
     },
     "boots": {
       "asset": "shoes03",
@@ -602,7 +647,12 @@
       ],
       "vertices": 2542,
       "indices": 12384,
-      "hidden": 2286
+      "hidden": 2286,
+      "indexDeltas": [
+        4581,
+        1575,
+        627
+      ]
     },
     "fedora": {
       "asset": "fedora01",
@@ -622,7 +672,12 @@
       ],
       "vertices": 702,
       "indices": 3732,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        1380,
+        474,
+        192
+      ]
     },
     "cap": {
       "asset": "fedora01",
@@ -642,7 +697,12 @@
       ],
       "vertices": 702,
       "indices": 3732,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        1380,
+        474,
+        192
+      ]
     },
     "undershirt": {
       "asset": "female_sportsuit01",
@@ -662,7 +722,12 @@
       ],
       "vertices": 1367,
       "indices": 6780,
-      "hidden": 784
+      "hidden": 784,
+      "indexDeltas": [
+        2508,
+        867,
+        351
+      ]
     },
     "briefs": {
       "asset": "female_casualsuit02",
@@ -682,7 +747,12 @@
       ],
       "vertices": 1498,
       "indices": 7572,
-      "hidden": 317
+      "hidden": 317,
+      "indexDeltas": [
+        2796,
+        966,
+        393
+      ]
     },
     "short01": {
       "asset": "short01",
@@ -702,7 +772,12 @@
       ],
       "vertices": 3945,
       "indices": 12570,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        4854,
+        1434,
+        534
+      ]
     },
     "short02": {
       "asset": "short02",
@@ -722,7 +797,12 @@
       ],
       "vertices": 4137,
       "indices": 14184,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        4413,
+        1299,
+        615
+      ]
     },
     "short03": {
       "asset": "short03",
@@ -742,7 +822,12 @@
       ],
       "vertices": 3147,
       "indices": 9918,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        2535,
+        747,
+        240
+      ]
     },
     "short04": {
       "asset": "short04",
@@ -760,9 +845,14 @@
         5320,
         0.19221
       ],
-      "vertices": 1759,
-      "indices": 4686,
-      "hidden": 0
+      "vertices": 1549,
+      "indices": 4266,
+      "hidden": 0,
+      "indexDeltas": [
+        1383,
+        432,
+        372
+      ]
     },
     "bob01": {
       "asset": "bob01",
@@ -782,7 +872,12 @@
       ],
       "vertices": 6729,
       "indices": 26958,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        11184,
+        4797,
+        4071
+      ]
     },
     "bob02": {
       "asset": "bob02",
@@ -802,7 +897,12 @@
       ],
       "vertices": 2527,
       "indices": 8280,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        2967,
+        873,
+        453
+      ]
     },
     "braid01": {
       "asset": "braid01",
@@ -822,7 +922,12 @@
       ],
       "vertices": 5539,
       "indices": 18090,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        7281,
+        2169,
+        1674
+      ]
     },
     "long01": {
       "asset": "long01",
@@ -842,7 +947,12 @@
       ],
       "vertices": 4082,
       "indices": 13860,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        5421,
+        1602,
+        516
+      ]
     },
     "ponytail01": {
       "asset": "ponytail01",
@@ -862,7 +972,12 @@
       ],
       "vertices": 4817,
       "indices": 17592,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        7059,
+        2085,
+        681
+      ]
     },
     "afro01": {
       "asset": "afro01",
@@ -882,7 +997,12 @@
       ],
       "vertices": 3386,
       "indices": 8796,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        2889,
+        849,
+        273
+      ]
     },
     "eyebrow001": {
       "asset": "eyebrow001",
@@ -902,7 +1022,12 @@
       ],
       "vertices": 126,
       "indices": 576,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        213,
+        72,
+        33
+      ]
     },
     "eyebrow002": {
       "asset": "eyebrow002",
@@ -922,7 +1047,12 @@
       ],
       "vertices": 126,
       "indices": 576,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        210,
+        72,
+        36
+      ]
     },
     "eyebrow003": {
       "asset": "eyebrow003",
@@ -942,7 +1072,12 @@
       ],
       "vertices": 126,
       "indices": 576,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        210,
+        72,
+        36
+      ]
     },
     "eyebrow004": {
       "asset": "eyebrow004",
@@ -962,7 +1097,12 @@
       ],
       "vertices": 126,
       "indices": 576,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        213,
+        72,
+        36
+      ]
     },
     "eyebrow005": {
       "asset": "eyebrow005",
@@ -982,7 +1122,12 @@
       ],
       "vertices": 126,
       "indices": 576,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        210,
+        72,
+        36
+      ]
     },
     "eyebrow006": {
       "asset": "eyebrow006",
@@ -1002,7 +1147,12 @@
       ],
       "vertices": 126,
       "indices": 576,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        213,
+        72,
+        36
+      ]
     },
     "eyebrow007": {
       "asset": "eyebrow007",
@@ -1022,7 +1172,12 @@
       ],
       "vertices": 126,
       "indices": 576,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        213,
+        69,
+        36
+      ]
     },
     "eyebrow008": {
       "asset": "eyebrow008",
@@ -1042,7 +1197,12 @@
       ],
       "vertices": 126,
       "indices": 576,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        213,
+        72,
+        36
+      ]
     },
     "eyebrow009": {
       "asset": "eyebrow009",
@@ -1062,7 +1222,12 @@
       ],
       "vertices": 126,
       "indices": 576,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        210,
+        72,
+        36
+      ]
     },
     "eyebrow010": {
       "asset": "eyebrow010",
@@ -1082,7 +1247,12 @@
       ],
       "vertices": 126,
       "indices": 576,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        210,
+        72,
+        36
+      ]
     },
     "eyebrow011": {
       "asset": "eyebrow011",
@@ -1102,7 +1272,12 @@
       ],
       "vertices": 126,
       "indices": 576,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        210,
+        72,
+        33
+      ]
     },
     "eyebrow012": {
       "asset": "eyebrow012",
@@ -1122,7 +1297,12 @@
       ],
       "vertices": 126,
       "indices": 576,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        210,
+        72,
+        36
+      ]
     },
     "eyelashes01": {
       "asset": "eyelashes01",
@@ -1282,7 +1462,12 @@
       ],
       "vertices": 552,
       "indices": 3180,
-      "hidden": 0
+      "hidden": 0,
+      "indexDeltas": [
+        1236,
+        486,
+        234
+      ]
     }
   },
   "webp": {
@@ -1295,7 +1480,7 @@
     "oldMale": 98402
   },
   "packed": {
-    "size": 2880172,
-    "sha256": "1e3a42eee825d55461c1e5c41551bb4283666dc5a0333e5c9cba1fa73bc313d4"
+    "size": 3073605,
+    "sha256": "864d14a259549cfb2ff4c07215ab761f78546312b41dc348165abd6061b27ef6"
   }
 }

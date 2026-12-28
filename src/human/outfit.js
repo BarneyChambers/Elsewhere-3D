@@ -63,10 +63,9 @@ export async function decodeOutfit(bytes,decodeTexture=unpackTexture){
   }
 }
 
-const beardZones={stubble:15,sideburns:1,moustache:2,goatee:6,full:15}
 const sat=v=>Math.max(0,Math.min(1,v))
 
-function createBatch(name,pack,parts,body,beard,key){
+function createBatch(name,pack,parts,body,key){
   const geometry=new BufferGeometry()
   const size=parts.reduce((n,item)=>n+item.vertices,0)
   const attribute=(name,Type,dim,normalized=false)=>geometry.setAttribute(name,
@@ -101,7 +100,6 @@ function createBatch(name,pack,parts,body,beard,key){
     }
     for(let k=0;k<item.index.length;k+=3){
       const t=item.index
-      if(item.slot==='beard'&&!(beardZones[beard]&(1<<(item.zone[t[k]]-1))))continue
       index.push(t[k]+start,t[k+1]+start,t[k+2]+start)
     }
     const dynamic=item.slot==='lashes'||item.slot==='mouth'
@@ -202,13 +200,13 @@ function createFitting(pack){
       headScale=Math.max(.45,Math.min(2,(body.positions[881*3+1]-body.positions[791*3+1])/.233))
       for(const [name,parts] of Object.entries(cut.layers)){
         let batch=batches.get(name)
-        const key=parts.map(a=>a.id).join('/')+(name==='hair'?':'+cut.beard:'')
+        const key=cut.lod+'/'+parts.map(a=>a.id).join('/')+(name==='hair'?':'+cut.beard:'')
         if(batch&&(batch.key!==key||batch.indices!==body.indices||batch.weights!==body.weights)){
           release(batch);batches.delete(name);batch=null
         }
         if(!parts.length)continue
         if(!batch){
-          batch=createBatch(name,pack,parts,body,cut.beard,key)
+          batch=createBatch(name,pack,parts,body,key)
           batch.indices=body.indices;batch.weights=body.weights
           batches.set(name,batch)
           group.add(batch.mesh)

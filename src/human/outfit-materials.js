@@ -134,15 +134,15 @@ const groom=`
   float ring=length(radial);
   float angle=atan(radial.y,radial.x+.00001);
   float arc=atan(ring,h+.00001);
-  angle+=arc*(swept?.067:.46)+.034*sin(4.*arc+3.*angle);
+  angle+=arc*(swept?.067:.46)+.039*sin(5.*arc+3.*angle)+.014*sin(7.*arc-13.*angle);
   if(vFibre.x< -1.5)angle+=.038*sin(34.*arc+.55*sin(28.*angle));
   float clump=angle*53.+.7*sin(17.*angle-1.3*arc)+.54*sin(2.9*arc);
   float fine=angle*386.+1.6*sin(clump)+sin(angle*94.+1.6*arc);
   float soft=1.-smoothstep(.8,4.,fwidth(clump));
   float thin=1.-smoothstep(1.2,5.,fwidth(fine));
   float lock=smoothstep(.024,.25,ring)*(
-    soft*(.38*sin(clump)+.18*sin(angle*126.+arc*2.7))+
-    thin*(.42*sin(fine)+.29*sin(angle*239.+2.2*sin(clump))));
+    soft*(.23*sin(clump)+.12*sin(angle*126.+arc*2.7))+
+    thin*(.36*sin(fine)+.22*sin(angle*239.+2.2*sin(clump))));
 `
 
 export function outfitMaterial(name,map){

@@ -95,6 +95,11 @@ function wildlife(b){
 
 const humanLimits={core:[4096,20],'core-adult':[256,2],rig:[100,1],outfit:[3072,16]}
 export function inspectHuman(path,b){
+  if(path==='assets/human/thumbnails.webp'){
+    const image=webp(b)
+    check(image.width===1024&&image.height===1024&&b.length<=160*1024,'HM08 catalogue preview')
+    return image
+  }
   const name=path.slice('assets/human/'.length,-4)
   check(path.endsWith('.bin')&&Object.hasOwn(humanLimits,name),'unknown HM08 bank')
   const [packed,raw]=humanLimits[name]

@@ -43,7 +43,23 @@ export function parseOutfit(input){
     for(const i of ref)check(i<sourceCount,id+' binding')
     for(const i of index)check(i<n,id+' triangle')
     for(const i of mask)check(i<bodyCount,id+' mask')
-    items[id]={id,slot,map,scale,vertices:n,ref,blend,delta,uv,zone,index,mask}
+    const lods=[index]
+    if(row.indexDeltas){
+      check(Array.isArray(row.indexDeltas)&&row.indexDeltas.length===3,id+' LOD count')
+      for(const count of row.indexDeltas){
+        check(Number.isInteger(count)&&count>0&&count%3===0&&count<=lods.at(-1).length,id+' LOD size')
+        const encoded=take(Int16Array,count),reduced=new Uint16Array(count)
+        let sum=0
+        for(let j=0;j<count;j++){
+          sum=(sum+encoded[j])&65535
+          check(sum<n,id+' LOD triangle')
+          reduced[j]=sum
+        }
+        lods.push(reduced)
+      }
+    }
+    if(slot==='beard')check(index.length%6===0,id+' card index')
+    items[id]={id,slot,map,scale,vertices:n,ref,blend,delta,uv,zone,index,mask,lods}
   }
   for(const [name,size] of Object.entries(meta.textures)){
     check(valid(name)&&size>=30&&size<16*1024*1024,'texture size')

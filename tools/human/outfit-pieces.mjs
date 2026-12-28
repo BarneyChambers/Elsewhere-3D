@@ -90,7 +90,7 @@ export const garments=[
   {id:'shirt',source:'male_casualsuit06',slot:'top',select:v=>v<2822,hidden:above(.65),kind:'jersey'},
   {id:'longshirt',source:'male_casualsuit03',slot:'top',select:v=>v<1613,hidden:above(.65)},
   {id:'vest',source:'male_casualsuit04',slot:'top',select:v=>v<810,
-    hidden:([x,y])=>y>.81&&Math.abs(x)<1.84,kind:'jersey'},
+    hidden:([x,y])=>y>.81&&y<5.22&&Math.abs(x)<(y<3.81?1.62:1.35),kind:'jersey'},
   {id:'pants',source:'male_casualsuit04',slot:'bottom',select:v=>v>=810,hidden:below(1.06)},
   {id:'shorts',source:'female_casualsuit02',slot:'bottom',select:v=>v<1565,hidden:below(.89)},
   {id:'skirt',source:'female_elegantsuit01',slot:'bottom',select:v=>v<395,hidden:()=>false,
@@ -117,18 +117,22 @@ function cutSleeves(obj,positions){
     const a=f[i][0],b=f[(i+1)%f.length][0],key=Math.min(a,b)*65536+Math.max(a,b)
     if(!edges.delete(key))edges.set(key,[a,b])
   }
-  let rim=new Set()
-  for(const edge of edges.values())if(edge.every(i=>Math.abs(positions[i][0])>1.9&&positions[i][1]>3))
-    for(const i of edge)rim.add(i)
-  for(let row=0;row<3;row++){
-    const next=new Set()
-    obj.faces=obj.faces.filter(face=>{
-      if(!face.some(([i])=>rim.has(i)))return true
-      for(const [i] of face)if(!rim.has(i))next.add(i)
-      return false
-    })
-    rim=next
+  function trimRings(depth,match){
+    let rim=new Set()
+    for(const edge of edges.values())if(edge.every(i=>match(...positions[i])))
+      for(const i of edge)rim.add(i)
+    for(let row=0;row<depth;row++){
+      const next=new Set()
+      obj.faces=obj.faces.filter(face=>{
+        if(!face.some(([i])=>rim.has(i)))return true
+        for(const [i] of face)if(!rim.has(i))next.add(i)
+        return false
+      })
+      rim=next
+    }
   }
+  trimRings(5,(x,y)=>Math.abs(x)>1.9&&y>3)
+  trimRings(3,(x,y)=>Math.abs(x)<1&&y>5)
 }
 
 export function tailor(item,base){

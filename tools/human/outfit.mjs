@@ -7,6 +7,7 @@ import {parseOutfit,outfitFormat,sourceCount} from '../../src/human/outfit-pack.
 import {anchorTable,parseObj,parseBinding,directive,compileItem} from './outfit-geometry.mjs'
 import {garments,hairIds,range,facialHair,tailor,hairZones,trimLashes} from './outfit-pieces.mjs'
 import {atlas,portrait,iris} from './outfit-textures.mjs'
+import {levelBuilder} from './outfit-lod.mjs'
 
 const root=fileURLToPath(new URL('../..',import.meta.url))
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
@@ -85,9 +86,11 @@ function save(path,bytes){
 
 export async function buildOutfit(system,basePath){
   const {base,sourceItem,skin,eye,report}=ingest(system,basePath)
+  const levels=await levelBuilder(base.coords)
   const records=[],textures={},pieces={}
   const add=item=>{
     records.push(compileItem(item,base.coords))
+    levels(records.at(-1),item)
     pieces[item.id]={asset:item.source??'HM08',...records.at(-1).info}
   }
   const cloth=atlas(1536),hair=atlas(1536)

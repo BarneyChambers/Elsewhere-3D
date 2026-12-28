@@ -101,3 +101,28 @@
   .sculptPresets select{flex-basis:80px}
   .creation .sculptPresets button{padding-inline:6px}
 }
+
+.sculptTiles{
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;
+  padding:2px 0 13px
+}
+.creation .sculptStudio .sculptTile{
+  display:flex;flex-direction:column;background:#122e39;border-radius:5px;min-width:0;align-items:stretch;
+  height:auto;padding:0;overflow:hidden;border:1px solid #94b9c438;box-sizing:border-box;
+  color:#ccdcdd;text-align:center
+}
+.creation .sculptStudio .sculptTile[aria-pressed=true]{
+  background:var(--studio-accent);color:#0b202b;border-color:var(--studio-accent);box-shadow:0 0 0 1px var(--studio-accent)
+}
+.creation .sculptStudio .sculptTile:hover{border-color:var(--studio-accent)}
+.sculptTile span{display:block;width:100%;aspect-ratio:1;background-color:#23434a;background-size:800% 800%;background-repeat:no-repeat}
+.sculptTile b{font:600 14px/1 Barlow,sans-serif;padding:4px 1px 5px;text-overflow:ellipsis;overflow:hidden}
+.sculptScroll .sculptProfiles{padding-block:9px 3px}
+.sculptProfiles summary{margin-bottom:3px}
+@container sheet (max-width:1060px){
+  .sculptTiles{gap:5px}
+  .sculptTile b{font-size:13px}
+}
+@container sheet (max-width:450px){
+  .sculptTiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+}

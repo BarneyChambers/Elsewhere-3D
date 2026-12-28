@@ -27,9 +27,10 @@ export function trim(item,base){
       i=edge[1]
     }while(i!==start)
     center.multiplyScalar(1/ring.length)
-    const collar=center.y>5,arm=Math.abs(center.x)>1.6
+    const arm=Math.abs(center.x)>1.16,collar=!arm&&center.y>5
     if(!collar&&!arm)continue
     if(collar)axis.set(0,1,-.11).normalize()
+    else if(item.id==='vest')axis.set(Math.sign(center.x),-.22,.06).normalize()
     else axis.set(Math.sign(center.x)*.71,-.71,.23).normalize()
     // Distances in source decimetres. The last fold is a dark inner lining.
     const profile=collar?

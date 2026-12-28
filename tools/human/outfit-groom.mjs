@@ -57,8 +57,10 @@ export function comb(source,id,base,links,border,tile){
       }
     }
   }
+  obj.solidIndices=obj.faces.reduce((count,face)=>count+3*(face.length-2),0)
   addWisps(source,id,cap,zones,points,factor,tile)
-  return (i,p)=>(zones[i]??0)*64+Math.round(sat((7.4-p[1])/2)*63)
+  const sheer=['short02','short03','bob01','bob02'].includes(id)
+  return (i,p)=>(sheer&&zones[i]===3?0:zones[i]??0)*64+Math.round(sat((7.4-p[1])/2)*63)
 }
 
 // A short, folded strip carries a textured tuft. Its root and both bends
@@ -68,7 +70,10 @@ function addWisps({obj,shape},id,cap,zones,points,factor,tile){
   const cropped=['short02','short03'].includes(id)
   let seed=17741
   const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-  const roots=[...cap].filter(i=>points[i][1]>7.1&&zones[i]!==2)
+  const roots=[...cap].filter(i=>{
+    const [,y,z]=points[i]
+    return y>(z>.78?8.23:z>.4?7.62:7.1)&&zones[i]!==2
+  })
   const count=Math.min(roots.length,cropped?346:tight?185:128)
   const v=new Vector3(),normal=new Vector3(),flow=new Vector3(),side=new Vector3()
   const uv=obj.uv.length
@@ -81,7 +86,7 @@ function addWisps({obj,shape},id,cap,zones,points,factor,tile){
     flow.set((swept?0:-.38)+.33*x+.35*(random()-.5),swept?-.19:-1,swept?-1:1.17*(z-.46))
     flow.addScaledVector(normal,-normal.dot(flow)).normalize()
     side.crossVectors(normal,flow).normalize()
-    const length=(tight?.10:.20)*(.67+random()*.91),width=.016+.036*random()
+    const length=(tight?.084:.163)*(.67+random()*.83),width=.013+.023*random()
     const bend=width*(random()-.5)*1.16,peak=.014+.032*random()
     const start=shape.rows.length
     for(let row=0;row<3;row++)for(let k=0;k<2;k++){

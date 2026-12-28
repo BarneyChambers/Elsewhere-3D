@@ -31,7 +31,9 @@ const basic=new Set(('gender age height weight muscle proportions posture tone u
   'nose-scale-vert-decr-incr mouth-scale-horiz-decr-incr mouth-upperlip-volume-decr-incr '+
   'l-upperarm-muscle-decr-incr l-lowerarm-scale-horiz-decr-incr l-upperleg-muscle-decr-incr '+
   'l-lowerleg-scale-vert-decr-incr').split(' '))
-const catalogue=[...modifiers,...styleFields]
+// Keep all opt-in controls in the same body view, including the bilateral
+// chest modifier classified with general facial asymmetry upstream.
+const catalogue=[...modifiers.map(m=>m.id==='asymm-breast-1-l-r'?{...m,category:'breast'}:m),...styleFields]
 export function visibleControls({mode,region,adult=false,query=''}) {
   const search=query.trim().toLowerCase()
   return catalogue.filter(m=>{
