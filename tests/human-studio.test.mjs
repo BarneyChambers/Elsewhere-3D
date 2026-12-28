@@ -3,7 +3,32 @@ import assert from 'node:assert/strict'
 import {decodeAppearance,encodeAppearance,modifiers} from '../Elsewhere/characters/appearance.js'
 import {SurvivorDraft} from '../src/wardrobe/studio-draft.js'
 import {survivorCode,starterDNA} from '../src/wardrobe/identity.js'
-import {fittingStyle,fromStarter,sculpt,visibleControls,fieldValue,restoreArea} from '../src/human/editor-model.js'
+import {gearItems} from '../src/human/gear.js'
+import {humanStyle} from '../src/human/wardrobe.js'
+import {fittingGear,gearChoices,turnForGear,fittingStyle,fromStarter,sculpt,visibleControls,fieldValue,restoreArea} from '../src/human/editor-model.js'
+
+test('studio equipment uses real wardrobe pieces and stays independent of the share code',()=>{
+  const source=fromStarter('female-mechanic',starterDNA('female-mechanic'))
+  const saved=encodeAppearance(source)
+  assert.equal(gearChoices[0],'None')
+  for(const name of ['None','toString','Constructor','Unknown'])assert.equal(fittingGear(name,source.seed,-1),undefined)
+  assert.equal(turnForGear('Daypack'),true)
+  assert.equal(turnForGear('Heavy armour'),false)
+  for(const name of gearChoices.slice(1)){
+    const clean=fittingGear(name,source.seed,-1),infected=fittingGear(name,source.seed,5)
+    assert.ok(clean.items.length>0,name)
+    assert.deepEqual(clean,fittingGear(name,source.seed,-1))
+    assert.equal(clean.stage,-1)
+    assert.equal(infected.stage,5)
+    assert.equal(gearItems(clean).length,clean.items.length,name)
+    assert.deepEqual(infected.items.map(item=>item.id),clean.items.map(item=>item.id))
+    assert.deepEqual([humanStyle(source.style,clean).top,humanStyle(source.style,clean).bottom],
+      [source.style.top,source.style.bottom])
+    assert.equal(encodeAppearance(source),saved)
+  }
+  assert.deepEqual(fittingGear('Daypack',source.seed,-1).items.map(item=>item.id),['daypack'])
+  assert.ok(fittingGear('Heavy armour',source.seed,-1).items.some(item=>item.id==='heavyPlate'))
+})
 
 test('covered preview layers preserve saved clothing, colours and body settings',()=>{
   const source=Object.freeze(fromStarter('hiker',starterDNA('hiker')).style)

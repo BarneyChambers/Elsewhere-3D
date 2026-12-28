@@ -2,7 +2,7 @@ import {mountLights} from './human/studio-light.js'
 import {mountEditor} from './wardrobe/editor.js'
 import {studioIdentity} from './wardrobe/studio-draft.js'
 import {decodeAppearance,encodeAppearance} from '../Elsewhere/characters/appearance.js'
-import {fromStarter,fittingStyle} from './human/editor-model.js'
+import {fromStarter,fittingStyle,fittingGear} from './human/editor-model.js'
 import {availableHumans,humanLibrary,retainLibrary,releaseLibrary} from './human/library.js'
 import {HumanAvatar} from './human/avatar.js'
 import {starterDNA} from './wardrobe/identity.js'
@@ -47,6 +47,10 @@ export class Fitting{
     this.zoom=close?faceZoom*(area==='Eyes'?1.42:area==='Profile'?1.26:1):1
     this.pan=area==='Eyes'?.012:area==='Profile'?-.028:0
     this.yaw=area==='Profile'?-.53:area==='Hair'?-.69:close?-.12:-.32
+    if(area==='Pack'||area==='Kit'){
+      this.zoom=1.86
+      this.yaw=area==='Pack'?-2.34:-.48
+    }
     this.updateCamera()
   }
   // Preview can temporarily move from a carefully framed detail to a
@@ -249,7 +253,8 @@ export class Fitting{
     this.headgearChanged?.(this.inspectHead&&rig.hasHeadgear)
     if(this.inspectHead&&!this.revealHeadgear)person.style.hat='none'
     if(this.layerPreview)person.style=fittingStyle(person.style,this.layerChoice??'Fitted base')
-    rig.avatar.fit(person)
+    const wardrobe=fittingGear(this.previewGear,person.seed,person.state.infection)
+    rig.avatar.fit(person,{wardrobe})
     this.readHeight?.(rig.avatar.pose.height,rig.avatar.morph.torsoScale)
     rig.avatar.root.visible=true
     if(rig.skin)rig.skin.visible=false
@@ -434,7 +439,7 @@ export class Fitting{
     this.gl?.renderLists.dispose()
     if(this.library)releaseLibrary()
     this.library=this.awaitingHumans=this.humanError=this.compareCode=null
-    this.mood=this.viseme=''
+    this.mood=this.viseme=this.previewGear=''
     this.neutral=this.layerPreview=false
     this.rig=this.mixer=this.actions=this.active=this.pending=null
   }

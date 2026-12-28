@@ -1,4 +1,6 @@
 import {modifiers,styleDefaults,styleOptions,generateAppearance} from '../../Elsewhere/characters/appearance.js'
+import {equip} from '../wardrobe/wardrobe.js'
+import {garments} from '../wardrobe/catalogue.js'
 import {decodeDNA,pickIndex} from '../wardrobe/dna.js'
 import {skinTones,hairTones,irisTones} from '../wardrobe/portrait-palette.js'
 
@@ -75,6 +77,26 @@ export function restoreArea(person,initial,options){
     next[bank][m.id]=initial[bank][m.id]??m.default
   }
   return next
+}
+
+// Overlay inventory equipment only. The draft owns the person's clothes
+// and colours, and the game's inventory never receives a preview item.
+const gear=new Map([
+  ['Daypack',['daypack']],
+  ['Field pack',['fieldPack']],
+  ['Expedition pack',['expeditionPack']],
+  ['Light armour',['plateCarrier','leatherGloves','radio']],
+  ['Heavy armour',['heavyPlate','tacticalHelmet','tacticalGloves','assaultPack']],
+  ['Rescue kit',['rescueHelmet','safetyGlasses','workGloves','rescuePack']],
+  ['Medic kit',['surgicalMask','medicalGloves','medicPack']],
+  ['Respirator',['halfMask','safetyGlasses','rubberGloves']]
+])
+export const gearChoices=['None',...gear.keys()]
+export const turnForGear=name=>gear.get(name)?.every(id=>garments[id].slot==='backpack')??false
+export function fittingGear(name,seed,stage=-1){
+  const items=gear.get(name)
+  if(!items)return
+  return items.reduce((state,id)=>equip(state,id),{preset:1,seed,stage,items:[]})
 }
 
 export const coverageChoices=['Outfit','Fitted base','Sports set','Full length']

@@ -1,7 +1,7 @@
 import {decodeAppearance,generateAppearance,profileNames,relatedAppearance,varyAppearance} from '../../Elsewhere/characters/appearance.js'
 import {attachSculpt,dragHandle} from './direct.js'
 import {profileSeed,tileIndex,tileColumns} from './thumbnails.js'
-import {regions,coverageChoices,fromStarter,visibleControls,sculpt,words,fieldValue,restoreArea} from './editor-model.js'
+import {regions,coverageChoices,gearChoices,turnForGear,fromStarter,visibleControls,sculpt,words,fieldValue,restoreArea} from './editor-model.js'
 import {adultEnabled,disableAdult,enableAdult} from './library.js'
 import {starterDNA,parseSurvivor} from '../wardrobe/identity.js'
 import {studioLights} from './studio-light.js'
@@ -355,9 +355,25 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
   preview.innerHTML='<h4>Expression</h4>'+select('sculptMood','Facial expression',['Rest',...Object.keys(emotions)],'Rest')+
     '<h4>Speech shape</h4>'+select('sculptSpeech','Speech shape',['Off','Sequence',...Object.keys(visemes)],'Off')+
     '<h4>Fitting layers</h4>'+select('sculptCoverage','Fitting layers',coverageChoices,'Outfit')+
+    '<h4>Equipment</h4>'+select('sculptGear','Preview equipment',gearChoices,'None')+
     '<h4>Light</h4>'+select('sculptLamp','Lighting environment',studioLights,'Daylight')+
     '<label><input id="sculptNeutral" type="checkbox"> Neutral fitting pose</label>'
+  function clearGear(){
+    if(!fitting.previewGear)return
+    preview.querySelector('#sculptGear').selectedIndex=0
+    fitting.previewGear=''
+    fitting.force=fitting.dirty=true
+  }
   preview.onchange=e=>{
+    if(e.target.id==='sculptGear'){
+      const kit=e.target.value
+      if(kit==='None')clearGear()
+      else{
+        fitting.previewGear=kit
+        fitting.setView(false,turnForGear(kit)?'Pack':'Kit')
+        fitting.dirty=true
+      }
+    }
     if(e.target.id==='sculptCoverage'){
       fitting.layerPreview=e.target.value!=='Outfit'
       if(fitting.layerPreview)fitting.layerChoice=e.target.value
@@ -369,7 +385,8 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
     light(preview.querySelector('#sculptLamp').value)
     fitting.force=true
   }
-  return {render,active,close,reset(){
+  return {render,active,close,clearGear,reset(){
+    clearGear()
     state.sculpt=false
     active(!panel.hidden&&!!getDraft()?.profile.human)
     for(const el of preview.querySelectorAll('select'))el.selectedIndex=0

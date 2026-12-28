@@ -139,7 +139,10 @@ export function mountEditor(fitting,app,stand){
     else one('.toolBack').focus()
   }
   function showTool(name){
-    if(tool==='preview')restoreView()
+    if(tool==='preview'){
+      sculpt.clearGear()
+      restoreView()
+    }
     if(name==='preview')restoreView=fitting.rememberView()
     if(!tool)returnTo=document.activeElement
     const top=page.scrollTop
