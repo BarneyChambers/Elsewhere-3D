@@ -3,6 +3,7 @@ import {mountedStep,resupplyMount} from './mounted-weapons.js'
 import {restoreMount} from './mount-core.js'
 import {looseId,groundName} from './stock/loose.js'
 import {stockName} from './stock/specialties.js'
+import {equipHuman,advanceAppearance} from './human/persistence.js'
 import {privateParcel} from './stock/parcels.js'
 import {relayDefence,relayStages} from './mission-rules.js'
 import {keyName} from './key-bindings.js'
@@ -143,7 +144,7 @@ export class Game extends Survival{
     this.minutes=value
     if(this.space?.setWaterClock(value))this.navVersion++
   }
-  constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=defaultCombatKit(mode),siege=false,hordeProfile,rules=standardRules}={}){
+  constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',human,testKit=defaultCombatKit(mode),siege=false,hordeProfile,rules=standardRules}={}){
     super()
     this.space=new Space(this.clock,(id,open)=>doorPhase(this,id,open));this.enemies=[];this.metroClears=saved?.metroClears??[];this.horde=new Horde(this)
     this.injuredInfected={...saved?.injuredInfected}
@@ -251,6 +252,7 @@ export class Game extends Survival{
     restoreLoads(this,saved?.loaded,!!saved&&this.testKit&&!(saved.kitRevision>=2))
     resetBreath(this)
     cancelField(this)
+    if(!benchmark&&(saved?.human||human))equipHuman(this,saved?saved.human:human,saved?.humanState)
   }
   indexBarricades(){
     for(const b of this.structures){
@@ -1362,6 +1364,7 @@ export class Game extends Survival{
       if(this.nightfall)shelterBell(this,before)
     }else this.traffic.advanceReplica(dt)
     if(this.dead)return
+    if(this.human)advanceAppearance(this,dt)
     if(this.rideBoard)tickPassengerBoard(this,input,dt)
     // The seat follows its driver's chassis. Only needs and world time run
     // for this survivor until the car stops and a safe exit is available.

@@ -7,6 +7,8 @@ import {join} from 'node:path'
 import {setTimeout as pause} from 'node:timers/promises'
 import {WebSocket} from 'ws'
 import {createGameServer} from '../tools/serve.mjs'
+import {humanContract,readHumanWear} from '../src/dna-format.mjs'
+import {generateAppearance,encodeAppearance} from '../Elsewhere/characters/appearance.js'
 
 const identity={build:'a'.repeat(64),protocol:2}
 const hostKey='e'.repeat(64)
@@ -49,6 +51,8 @@ async function server(t){
       if(m.type==='frame'){
         Object.assign(client.state,m.data)
         client.peer=m.peer
+        if(m.peer?.human)client.peerCode=m.peer.human
+        else if(m.peer&&client.peerCode)client.sawDelta=true
         client.applied=m.seq
         client.net=m.net
         client.frames++
@@ -86,6 +90,13 @@ async function server(t){
 
 test('a dedicated room accepts inputs only, and requires a matching game and protocol',async t=>{
   const {open}=await server(t)
+  const model=generateAppearance(879),human=encodeAppearance(model)
+  model.morphs.firmness=.2
+  for(const code of [{human,humanContract:'unknown'},{human:human+'?',humanContract},
+    {human:encodeAppearance(model),humanContract}]){
+    const c=await open({...create,...code})
+    assert.match((await c.next('error')).message,/appearance/)
+  }
   for(const hello of [{...create,protocol:1},{...create,build:'b'.repeat(64)}]){
     const c=await open(hello)
     assert.match((await c.next('error')).message,/Reload/)
@@ -101,11 +112,15 @@ test('a dedicated room accepts inputs only, and requires a matching game and pro
 
 test('two independent clients gather, build and spawn a shared car, then restore from disk guest first',{timeout:120000},async t=>{
   const {open,restart}=await server(t)
-  const a=await open(create),{room}=await a.next('welcome')
-  const b=await open(invite(room))
+  const human=encodeAppearance(generateAppearance(879,'Office'))
+  const a=await open({...create,humanContract}),{room}=await a.next('welcome')
+  const b=await open({...invite(room),humanContract,human})
   await b.next('welcome')
   await Promise.all([a.play(),b.play()])
   await a.until(()=>a.peer&&b.peer)
+  await a.until(()=>a.peerCode&&a.sawDelta)
+  assert.equal(a.peerCode,human)
+  assert.ok(readHumanWear(b.state.humanWear))
   const camp=a.state.drops.find(f=>f.id==='drop/camp-kit')
   assert.ok(camp)
   // A loaded worker can receive the entire walk and stop in one tick.
@@ -172,7 +187,11 @@ test('two independent clients gather, build and spawn a shared car, then restore
   const clock=b.state.clock
   await b.until(()=>b.state.clock>clock)
   await restart()
-  const rejoined=await open(invite(room)),welcome=await rejoined.next('welcome')
+  const rejoined=await open({...invite(room),humanContract}),welcome=await rejoined.next('welcome')
+  assert.equal(welcome.profile.human,human)
+  assert.equal(welcome.personal.human,human)
+  assert.ok(welcome.personal.humanState.beardGrowth>0)
+  assert.ok(!('human' in welcome.shared))
   assert.ok(welcome.revision>Math.max(...saves.map(s=>s.revision)))
   assert.equal(welcome.shared.version,2)
   assert.ok(welcome.shared.vehicles[car(b).id])

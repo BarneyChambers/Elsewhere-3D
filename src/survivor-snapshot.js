@@ -45,6 +45,10 @@ export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   if(Object.keys(g.injuredInfected).length)state.injuredInfected={...g.injuredInfected}
   if(g.metroClears.length)state.metroClears=g.metroClears.slice()
   if(g.dna)state.dna=g.dna
+  if(g.human){
+    state.human=g.human
+    if(g.humanState)state.humanState={...g.humanState}
+  }
   if(g.wardrobe)state.wardrobe=g.wardrobe
   if(g.occupationBook)state.occupationBook=g.occupationBook
   if(g.occupationRewards)state.occupationRewards=g.occupationRewards

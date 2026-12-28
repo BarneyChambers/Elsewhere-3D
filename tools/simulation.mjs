@@ -7,6 +7,7 @@ import {encodeFrame,refreshAfterAction} from '../src/server-frame.js'
 import {driveState} from '../src/vehicle-replay.js'
 import {pose,trackPeer} from '../src/peer-motion.js'
 import {packPeer} from '../src/peer-wire.js'
+import {humanWear} from '../src/dna-format.mjs'
 import {dist2} from '../src/geo.js'
 import {Grid} from './population-grid.mjs'
 
@@ -98,8 +99,10 @@ function samples(){
     for(const z of g.enemies)if(z.hp>0)zombies.add(z.id)
     const data={seq:tick,...pose(g,inputs.get(c.role)?.paused??true,true),passenger:g.passenger||null,
       role:c.role,epoch:c.epoch,name:c.profile.name,outfit:c.profile.outfit}
+    if(g.human)data.humanWear=humanWear(g.humanState)
     if(clients.size>2){
-      data.meta={...g.dna&&{dna:g.dna},name:data.name,outfit:data.outfit,appearance:data.appearance,wear:data.wear}
+      data.meta={...g.dna&&{dna:g.dna},...g.human&&{human:g.human},
+        name:data.name,outfit:data.outfit,appearance:data.appearance,wear:data.wear}
       data.identity=JSON.stringify(data.meta)
     }
     sampleMount(g,grid)
@@ -129,11 +132,15 @@ function display(c,grid=samples()){
     // discard its first frame while waiting for a streamed sector. Omit
     // unchanged fitted clothes, but always send a reset to the base look.
     if(peer&&(data.seq%16===1||prior?.epoch!==peer.epoch)){
-      const dna=clients.get(peer.role)?.g.dna
-      if(dna)message.peer={...peer,dna}
-    }else if(peer?.appearance&&prior.appearance===peer.appearance)message.peer={...peer,appearance:undefined}
+      const {dna,human}=clients.get(peer.role).g
+      if(dna||human)message.peer={...peer,...dna&&{dna},...human&&{human}}
+    }else if(peer){
+      const same=peer.appearance&&prior.appearance===peer.appearance
+      const dry=peer.humanWear&&prior.humanWear===peer.humanWear
+      if(same||dry)message.peer={...peer,...same&&{appearance:undefined},...dry&&{humanWear:undefined}}
+    }
     known.clear()
-    if(peer)known.set(peer.role,{epoch:peer.epoch,appearance:peer.appearance})
+    if(peer)known.set(peer.role,{epoch:peer.epoch,appearance:peer.appearance,humanWear:peer.humanWear})
   }else{
     const peers=[]
     for(const {v} of near){
@@ -145,7 +152,7 @@ function display(c,grid=samples()){
       // subscriber baseline. Never reuse across different event cursors.
       const full=data.seq%16===1||v.identity!==cache.identity
       const cursor=cache.event||0
-      const key=full?'full':'delta'
+      const key=full?'full':cache.humanWear!==v.humanWear?'conditionDelta':'delta'
       const versions=v[key]??=new Map()
       let raw=versions.get(cursor)
       if(!raw){
@@ -153,6 +160,7 @@ function display(c,grid=samples()){
         versions.set(cursor,raw)
       }else{
         cache.identity=v.identity
+        cache.humanWear=v.humanWear
         if(v.events?.length)cache.event=v.events.at(-1)[0]
       }
       peers.push(raw)

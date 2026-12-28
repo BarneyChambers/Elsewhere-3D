@@ -33,7 +33,7 @@ export class LoadControl{
 // seed already rolled a world by the time the player saw it loading.
 export function launchDraft(app,seed){
   const {mode,point,link,rules,rulesOpen,siege,hordeProfile,testKit,outfit,dna,rememberLook,storedLook}=app
-  return {seed,mode,point,link,rules,rulesOpen,siege,hordeProfile,testKit,outfit,dna,rememberLook,storedLook}
+  return {seed,mode,point,link,rules,rulesOpen,siege,hordeProfile,testKit,outfit,dna,human:app.human,rememberLook,storedLook}
 }
 
 // Let the browser rasterise the HUD under the loading artwork. Keep

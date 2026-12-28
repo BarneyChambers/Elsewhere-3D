@@ -1,7 +1,7 @@
 import {randomBytes} from 'node:crypto'
 import {createRequire} from 'node:module'
 import {WebSocket,WebSocketServer} from 'ws'
-import {validDNA} from '../src/dna-format.mjs'
+import {validDNA,humanContract,validPublicHuman,readHumanWear} from '../src/dna-format.mjs'
 import {startRoom} from './dedicated-room.mjs'
 
 const id=bytes=>randomBytes(bytes).toString('hex')
@@ -65,8 +65,10 @@ function validPose(m){
   const car=m.car
   const custom=Object.hasOwn(m,'appearance')
   const equipped=Object.hasOwn(m,'kit')
+  const condition=Object.hasOwn(m,'humanWear')
   return (!custom||typeof m.appearance==='string'&&m.appearance.length<=8192)&&
-    Object.keys(m).length===12+Number(custom)+Number(equipped)&&
+    (!condition||!!readHumanWear(m.humanWear))&&
+    Object.keys(m).length===12+Number(custom)+Number(equipped)+Number(condition)&&
     (!equipped||car===null&&!m.dead&&!m.air&&validKit(m.kit))&&
     integer(m.seq)&&Array.isArray(m.p)&&m.p.length===2&&
     m.p.every(n=>near(n,1e8))&&near(m.y,1e5)&&near(m.yaw,Math.PI*2+0.01)&&near(m.speed,1000)&&
@@ -107,7 +109,8 @@ function reject(ws,message,code){
   ws.close(1008,'Room unavailable')
 }
 function seat(role,member){
-  const profile=member&&{name:member.name.trim(),outfit:member.outfit,...member.dna&&{dna:member.dna}}
+  const profile=member&&{name:member.name.trim(),outfit:member.outfit,...member.dna&&{dna:member.dna},
+    ...member.human&&{human:member.human}}
   return {role,profile,token:id(32),socket:null,timer:null}
 }
 
@@ -196,6 +199,8 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
     if(!['host','join','resume'].includes(m.type)||typeof m.build!=='string'||!/^[a-f0-9]{64}$/.test(m.build))
       return reject(ws,'Reload the game and try again.')
     if(m.dna!==undefined&&!validDNA(m.dna))return reject(ws,'Invalid survivor DNA.')
+    if(m.human!==undefined&&(m.humanContract!==humanContract||!validPublicHuman(m.human)))
+      return reject(ws,'Invalid or incompatible human appearance.')
     const returning=store&&m.type==='host'&&invite(m.room)
     if(!returning&&m.type!=='resume'&&(!text(m.name,24)||!outfits.includes(m.outfit)))
       return reject(ws,'Choose a name up to 24 characters and a valid outfit.')
@@ -245,6 +250,8 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
       room.sharedText=JSON.stringify(shared)
       room.revision=revision
       slot.profile=profile
+      if(profile.human!==undefined&&(m.humanContract!==humanContract||!validPublicHuman(profile.human)))
+        return reject(ws,'Incompatible saved appearance. Reload Elsewhere 3D.')
       durable={durable:true,leader:room.leader===slot.role,profile,personal,shared,revision}
       if(dedicated){
         ws.epoch=id(8)
@@ -272,6 +279,7 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
     slot.invitation=m.room??room.id
     const players=connected(room)
     send(ws,{type:'welcome',room:slot.invitation,token:slot.token,role:slot.role,game:room.game,
+      ...m.humanContract===humanContract&&{humanContract},
       ...(tunnel&&slot.role==='host'&&{inviteOrigin:tunnel.origin}),
       ...durable,...dedicated&&{online:players.length},peer:peerOf(players,slot)})
     if(dedicated)presence(players,slot)
@@ -393,7 +401,7 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
       }
       if(m.type==='ping'&&integer(m.t))return send(ws,{type:'pong',t:m.t})
       if(dedicated)return simulation(ws,m)
-      if(m.type==='pose'&&validPose(m)){
+      if(m.type==='pose'&&validPose(m)&&(m.humanWear===undefined||slot.profile.human)){
         if(m.seq<=sequence)return
         sequence=m.seq
       }else if(m.type!=='world'||Object.keys(m).length!==2||!isRecord(m.data)){

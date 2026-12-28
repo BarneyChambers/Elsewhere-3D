@@ -1,0 +1,55 @@
+# Survivor identity across saves and multiplayer
+
+The [shared appearance module](../Elsewhere/characters/appearance.js) is the only implementation of the H1 recipe. The game imports it through the same gitlink as the atlas. Its [wire contract](../Elsewhere/docs/Appearance.md) describes the stable indices and quantization. Browsers and servers load validation code without reading a mesh file.
+
+## Save and restore
+
+The studio and the multiplayer lobby accept a bare H1 code or one prefixed by an outfit. A complete survivor share can combine the stable outfit key, the original DNA and an H1 recipe, separated by periods. Old A and B codes keep their meanings. Keep the DNA when present so older render paths can reproduce the original look and equipment.
+
+The launch draft, remembered starter, direct visit and retry carry the original `human` string. A saved survivor takes precedence over a remembered look. New saves keep the current `humanState` in the personal record. Opening an old save with neither field preserves the legacy appearance. The loader rejects unrecognized recipes, out-of-range intensities and state without an identity.
+
+Call `equipHuman(game, code, savedState)` from [persistence](../src/human/persistence.js) to install a validated code. A game without a custom descriptor pays no ongoing state cost. A snapshot copies the current intensities, so later gameplay cannot alter the copy. The authoritative simulation updates this state while a dedicated replica waits for corrections from its server.
+
+- Hits add bruises, blood, lasting scars and clothing wear. Bruising fades over the game calendar.
+- Movement and exertion add grime, sweat and wear. Rain and swimming increase wetness. Swimming and running a shower wash off dirt and blood.
+- Sun exposure, facial hair growth and sustained hunger follow world time. Infection maps the existing illness value to the six visible stages. Appearance has no effect on combat rules, injury severity, inventory or movement.
+
+## Network boundaries
+
+A browser advertises `humanContract` as `H1.1`, the recipe and asset versions. A Team invitation from an older build continues to use its original position and clothing packets. Compatible peers exchange changes in separate human packets. Relay and dedicated servers require a matching contract before accepting an H1 identity. Existing build and atlas checks remain in force.
+
+The [lobby validator](../src/dna-format.mjs) removes private anatomical values and initial symptom metadata from the code before transmission. The host rejects unsolicited private channels. Local visibility preferences and morph assets never travel. The client receives the seat's public version while online. A locally shared studio code can include all of its author's slider choices, including private ones.
+
+| Path | Identity | Current visible condition |
+| --- | --- | --- |
+| Local save | Original H1 string | Full precision personal state |
+| Remembered starter or retry | Original H1 string | No accumulated gameplay changes |
+| Direct Team | Public H1 on change | Separate tag on change |
+| WebSocket relay | Public H1 in the seat profile | Pose tag on change and at one-second refresh |
+| Dedicated server | Public H1 on first view, profile change and periodic refresh | Separate channel and compact peer updates |
+| Shared world checkpoint | None | None |
+
+The eleven-character `humanWear` string encodes the fixed order of `stateDefaults`. Each character carries six bits. Ordinary intensity values use 64 levels, weight has 63 levels centered on zero, and infection has seven values including healthy. Invalid tags are rejected. Updates replace the current state, allowing a fresh sample to repair a skipped packet. Compact multi-seat frames carry the tag at array position 24 and keep the identity with the existing infrequent profile. Conditions can change without resending a mesh, DNA or appearance code. Reuse is scoped to one role and connection epoch. The server's distance grid and the client's peer visibility budget still decide who appears.
+
+## Checks
+
+Run the relevant focused checks in the game checkout.
+
+```sh
+pnpm test tests/human-persistence.test.mjs tests/network-contract.test.mjs
+pnpm test tests/expedition.test.mjs tests/dedicated-room.test.mjs
+```
+
+The dedicated fixture connects two clients to a real worker, tests invalid handshakes and verifies one client's identity and accumulated condition after a server restart. Team tests negotiate capabilities and exercise legacy fallback, private filtering and condition-only updates. The release packer bundles the same ESM validator into the standalone server.
+
+A local CPU sample on Node 24.24.0 with a Ryzen 9 5950X used 1,000 operations per row. Timings cover only the descriptor layer and exclude geometry, rendering and network latency. The seven-edit sample changed age, weight, chin width, hair colour, left iris, dirt and wetness. The dense example changed every channel.
+
+| Operation | Median µs | p95 µs | ASCII bytes per recipe |
+| --- | ---: | ---: | ---: |
+| Generate adult | 13.6 | 22.4 | — |
+| Encode default | 61.1 | 100.1 | 13 |
+| Decode default | 14.4 | 24.6 | 13 |
+| Encode seven edits | 58.4 | 92.3 | 45 mean |
+| Decode seven edits | 15.0 | 22.8 | 45 mean |
+| Decode dense example | 53.1 | 73.8 | 1,468 |
+| Revalidate cached code | 0.1 | 0.2 | — |

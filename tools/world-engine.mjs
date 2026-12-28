@@ -1,7 +1,7 @@
 import {Worker} from 'node:worker_threads'
 import {Game} from '../src/game.js'
 import {applyMountInput} from '../src/mount-wire.js'
-import {validDNA} from '../src/dna-format.mjs'
+import {validDNA,validPublicHuman} from '../src/dna-format.mjs'
 import {validSeat} from '../src/shared-state.js'
 import {partition} from './population-grid.mjs'
 import {SIZE,dist2,tile} from '../src/geo.js'
@@ -227,6 +227,8 @@ export class WorldEngine{
     return groups
   }
   async add(role,profile,saved){
+    if(profile.human!==undefined&&!validPublicHuman(profile.human)||
+      saved?.human!==undefined&&saved.human!==profile.human)throw Error('Invalid seat appearance.')
     if(!validSeat(role)||this.closed||this.games.has(role)||this.loading.has(role))
       throw Error('Seat unavailable.')
     const ticket={}
@@ -234,7 +236,7 @@ export class WorldEngine{
     try{
       const start=await this.terrain.ask('start',{point:saved?.p})
       const {mode,nonce}=this.settings
-      const g=new Game(start,{mode,nonce,saved,outfit:profile.outfit})
+      const g=new Game(start,{mode,nonce,saved,outfit:profile.outfit,human:profile.human})
       if(validDNA(profile.dna))g.dna=profile.dna
       // Resolve all async terrain work before binding the new player. A
       // cancelled load must never mutate live world references.

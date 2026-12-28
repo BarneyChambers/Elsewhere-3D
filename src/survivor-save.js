@@ -44,6 +44,7 @@ import {validSetup} from './tuning.js'
 import {validFleet} from './boats/records.js'
 import {airframes,liveries} from './airframes.js'
 import {validDNA} from './dna-format.mjs'
+import {validHumanSave} from './human/persistence.js'
 import {outfits} from './survivor.js'
 import {outfits as professions} from './professions.js'
 import {lastRound} from './round-stories.js'
@@ -496,6 +497,7 @@ function validate(state,seed,cache,local=false){
   if(state.slot!==undefined)check(typeof state.slot==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(state.slot),'save slot')
   if(state.savedAt!==undefined)check(integer(state.savedAt,1),'save date')
   if(state.dna!==undefined)check(validDNA(state.dna),'survivor DNA')
+  check(validHumanSave(state),'human appearance')
   if(state.outfit!==undefined)check(id(state.outfit)&&Object.hasOwn(outfits,state.outfit),'outfit')
   check(point(state.p)&&(state.centre===undefined||point(state.centre))&&finite(state,'yaw','camYaw','pitch'),'survivor position')
   // A bad shoulder multiplier can invalidate the camera before the

@@ -10,7 +10,7 @@ for(const dir of ['dist','tools','src','node_modules','docs','deploy'])await mkd
 // Include only the runtime, its licence and deployment instructions. In
 // particular never copy the pnpm store, .git, local settings or host links.
 for(const file of ['dist/Elsewhere 3D.html','dist/Motor Pool.html','dist/Boat Yard.html','dist/Wardrobe.html',
-  'src/dna-format.mjs','tools/serve.mjs','tools/rooms.mjs','tools/dedicated-room.mjs','tools/online.mjs','tools/check-release.mjs',
+  'tools/serve.mjs','tools/rooms.mjs','tools/dedicated-room.mjs','tools/online.mjs','tools/check-release.mjs',
   'deploy/release.sh','docs/Network-results.md','docs/Network-checklist.md',
   'Host-online.cmd','deploy/game.yaml','deploy/ingress.yaml','docs/Multiplayer.md','tools/backup-worlds.mjs']){
   await copyFile(join(root,file),join(out,file))
@@ -21,6 +21,8 @@ const html=await readFile(join(out,'dist/Elsewhere 3D.html'),'utf8')
 const release=html.match(/data-payload="build">"([a-f0-9]{64})"/)?.[1]
 if(!release)throw Error('Game build identifier missing.')
 await writeFile(join(out,'tools/release-id.txt'),release)
+await build({entryPoints:[join(root,'src/dna-format.mjs')],outfile:join(out,'src/dna-format.mjs'),
+  platform:'node',bundle:true,format:'esm',target:'node22',minify:true,logLevel:'error'})
 await build({entryPoints:['world-store','simulation','terrain-worker','checkpoint-worker','checkpoint-wal'].map(name=>join(root,'tools',name+'.mjs')),
   outdir:join(out,'tools'),outExtension:{'.js':'.mjs'},
   platform:'node',bundle:true,format:'esm',target:'node22',minify:true,logLevel:'error'})

@@ -180,6 +180,7 @@ export function openWorldStore(directory,capacity,dedicated=false){
     save(room,slot,{personal,shared,revision}){
       if(dedicated)return {message:'This world only accepts server checkpoints.'}
       if(personal&&personal.outfit!==slot.profile.outfit)return {message:'Survivor outfit differs from this seat.'}
+      if(personal&&personal.human!==slot.profile.human)return {message:'Human appearance differs from this seat.'}
       try{validateCheckpoint(room.game,personal,shared)}
       catch{return {message:'Invalid checkpoint. The previous save is intact.'}}
       const seat=seats[slot.role]

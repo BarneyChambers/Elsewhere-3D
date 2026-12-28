@@ -1,26 +1,38 @@
 import {decodeDNA,encodeDNA,generateDNA,fields,cuts,pickIndex} from './dna.js'
 import {underwearField} from './physique.js'
 import {validDNA} from '../dna-format.mjs'
+import {MAX_APPEARANCE_LENGTH,validAppearance} from '../../Elsewhere/characters/appearance.js'
 import {dress,equip} from './wardrobe.js'
 
-export function parseSurvivor(text,selected,rigs){
-  const parts=text.trim().split('.')
-  const dna=parts.pop(),outfit=parts[0]??selected
-  if(!validDNA(dna)||parts.length>1||!rigs.includes(outfit))return null
-  return {dna,outfit}
+export const MAX_SURVIVOR_CODE_LENGTH=MAX_APPEARANCE_LENGTH+72
+export function survivorCode({outfit,dna,human}){
+  if(outfit&&!dna&&!human)dna=starterDNA(outfit)
+  return [outfit,dna,human].filter(Boolean).join('.')
 }
 
-// Only these two fields may cross from local preferences into a new run.
+export function parseSurvivor(text,selected,rigs){
+  if(typeof text!=='string'||text.length>MAX_SURVIVOR_CODE_LENGTH)return null
+  const parts=text.trim().split('.')
+  const outfit=rigs.includes(parts[0])?parts.shift():selected
+  if(!rigs.includes(outfit)||parts.length<1||parts.length>2)return null
+  const dna=validDNA(parts[0])?parts.shift():undefined
+  const human=parts[0]
+  if(parts.length>1||(!dna&&!human)||human!==undefined&&!validAppearance(human))return null
+  return {dna,outfit,...human&&{human}}
+}
+
+// Keep health, inventory and progressive appearance out of a new run.
 export function starterLook(profile,rigs){
-  const {outfit,dna}=profile??{}
-  if(typeof outfit!=='string'||!Object.hasOwn(rigs,outfit)||dna!==undefined&&!validDNA(dna))return null
-  return {outfit,dna}
+  const {outfit,dna,human}=profile??{}
+  if(typeof outfit!=='string'||!Object.hasOwn(rigs,outfit)||dna!==undefined&&!validDNA(dna)||
+    human!==undefined&&!validAppearance(human))return null
+  return {outfit,dna,...human&&{human}}
 }
 
 // Try again reuses these options. An unchecked box only requests a clear
 // when this setup actually opened with a remembered look.
-export function starterSelection({outfit,dna,rememberLook,storedLook}){
-  const selection={outfit,dna}
+export function starterSelection({outfit,dna,human,rememberLook,storedLook}){
+  const selection={outfit,dna,...human&&{human}}
   if(rememberLook||storedLook)selection.rememberLook=!!rememberLook
   return selection
 }
@@ -36,9 +48,10 @@ export function saveStarterLook(app,game,options,rigs,save){
   // Clear the old default from the next setup, leaving an independently
   // edited look in this tab and the survivor already in play untouched.
   const old=app.storedLook
-  if(!look&&old&&app.outfit===old.outfit&&app.dna===old.dna){
+  if(!look&&old&&app.outfit===old.outfit&&app.dna===old.dna&&app.human===old.human){
     app.outfit='hiker'
     app.dna=undefined
+    app.human=undefined
   }
   app.storedLook=look
 }

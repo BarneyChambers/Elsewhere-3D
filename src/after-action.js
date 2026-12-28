@@ -1,6 +1,7 @@
 import {MINUTES_PER_SECOND} from './climate.js'
 import {dist,heading,sub,turn} from './geo.js'
 import {incomingHit} from './incoming-hit.js'
+import {markInjury} from './human/persistence.js'
 
 // The view and the attacker may both turn or move before the fall ends.
 // Keep a few scalar observations, never actors, map coordinates or input.
@@ -14,6 +15,7 @@ export function hurtSurvivor(g,damage,cause,p,source,contact=contacts[cause]){
   if(!(before>0&&damage>0))return
   g.health=Math.max(0,before-damage)
   if(g.benchmark||g.serverReplica)return
+  if(g.human)markInjury(g,before-g.health)
   if(!g.health)g.deathCause||=cause
   const hit={cause,source,before,after:g.health,at:g.time,clock:g.clock}
   incomingHit(g,contact,p,before-g.health)

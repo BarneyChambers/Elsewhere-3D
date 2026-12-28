@@ -7,7 +7,7 @@ import {poseSlots as visibleGear,accessorySlots} from './wardrobe/loadout.js'
 import {peerAppearance,readAppearance} from './wardrobe/gameplay.js'
 import {peerAction,sampleAction,visualBoard} from './peer-actions.js'
 import {validPeerHelm} from './peer-wire.js'
-import {validDNA} from './dna-format.mjs'
+import {validDNA,validPublicHuman,readHumanWear} from './dna-format.mjs'
 
 const round=n=>Math.round(n*1000)/1000
 const history=new WeakMap()
@@ -148,6 +148,17 @@ export class PeerMotion{
     if(last&&data.seq<=last.data.seq){this.skipped++;return}
     if(Object.hasOwn(data,'wardrobe')||!validPeerHelm(data))return
     if(data.dna!==undefined&&data.dna!==last?.data.dna&&!validDNA(data.dna))return
+    if(Object.hasOwn(data,'humanState'))return
+    if(data.human!==undefined){
+      const same=data.human===last?.data.human
+      if(!same&&!validPublicHuman(data.human))return
+      const tag=data.humanWear===undefined&&same?last.data.humanWear:data.humanWear
+      if(tag!==undefined){
+        const state=same&&tag===last.data.humanWear?last.data.humanState:readHumanWear(tag)
+        if(!state)return
+        data={...data,humanWear:tag,humanState:state}
+      }
+    }else if(data.humanWear!==undefined)return
     const timed=Number.isFinite(data.stamp)
     if(timed&&!Object.hasOwn(data,'appearance'))data={...data,appearance:last?.data.appearance}
     if(data.appearance){

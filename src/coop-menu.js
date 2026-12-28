@@ -1,6 +1,7 @@
 import {keyName} from './key-bindings.js'
 import {button,esc,icon,identifier} from './icons.js'
 import {outfits} from './survivor.js'
+import {MAX_SURVIVOR_CODE_LENGTH,survivorCode} from './wardrobe/identity.js'
 
 const label=(title,field)=>'<label><span>'+title+'</span>'+field+'</label>'
 const action=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
@@ -81,7 +82,7 @@ pnpm host</pre>
       ${label('Your name','<input id="crewName" translate="no" dir="auto" spellcheck="false" autocapitalize="off" type="text" autocomplete="off" maxlength="24" value="'+esc(d.name)+'">')}
       ${label('Outfit','<select id="crewOutfit">'+Object.entries(outfits).map(([id,text])=>'<option value="'+id+'" '+(id===d.outfit?'selected':'')+'>'+text+'</option>').join('')+'</select>')}
     </div>
-    <div>${label('Survivor code (optional)','<input type="text" id="crewDNA" aria-describedby="crewCodeError" translate="no" dir="ltr" spellcheck="false" autocapitalize="off" maxlength="72" placeholder="Paste from Survivor studio" value="'+esc(d.dna||'')+'">')}
+    <div>${label('Survivor code (optional)','<input type="text" id="crewDNA" aria-describedby="crewCodeError" translate="no" dir="ltr" spellcheck="false" autocapitalize="off" maxlength="'+MAX_SURVIVOR_CODE_LENGTH+'" placeholder="Paste from Survivor studio" value="'+esc(survivorCode({dna:d.dna,human:d.human}))+'">')}
       <p id="crewCodeError" role="alert"></p></div>
     ${tabs}
     ${join?'':label('World seed','<input id="crewSeed" translate="no" dir="auto" spellcheck="false" autocapitalize="off" type="text" maxlength="64" value="'+esc(d.seed)+'" autocomplete="off">')}

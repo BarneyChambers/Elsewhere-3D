@@ -11,6 +11,8 @@ import {Survivor} from '../src/survivor.js'
 import {world} from './fixture.mjs'
 import {changeBuild} from '../src/wardrobe/dna.js'
 import {starterDNA} from '../src/wardrobe/identity.js'
+import {generateAppearance,encodeAppearance} from '../Elsewhere/characters/appearance.js'
+import {equipHuman} from '../src/human/persistence.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {wearOutfit,visibleWardrobe} from '../src/wardrobe/gameplay.js'
 
@@ -194,11 +196,35 @@ test('Team sends the selected build with clothing, retains it on a snap and clea
   assert(!teammate(b)&&sockets[1].closed)
 })
 
+test('Team syncs a public human separately, sending only the new condition after an injury',async t=>{
+  const {a,b,connect,sockets,drain}=peers(t)
+  const person=generateAppearance(99,'Medic'),publicCode=encodeAppearance(person)
+  person.morphs.firmness=.7
+  equipHuman(a,encodeAppearance(person))
+  await connect()
+  assert.equal(teammate(b).human,publicCode)
+  assert.notEqual(teammate(b).human,a.human)
+  a.humanState.blood=1
+  stepExpedition(a,.11)
+  const updates=sockets[0].channel.data.map(value=>JSON.parse(value)).filter(row=>row[0]==='human')
+  assert.equal(updates.length,1)
+  assert.equal(updates[0].length,2)
+  drain()
+  assert.equal(teammate(b).humanState.blood,1)
+  equipHuman(a,undefined)
+  stepExpedition(a,.11);drain()
+  assert.equal(teammate(b).human,undefined)
+  sockets[1].channel.onmessage({data:JSON.stringify(['human',publicCode,'bad'])})
+  assert.ok(!teammate(b)&&sockets[1].closed)
+})
+
 test('a wardrobe-only peer still receives the old attire shape and sees the selected rig',async t=>{
   const {a,b,connect,sockets,drain}=peers(t)
   a.dna=changeBuild(starterDNA('hiker'),'Heavy')
+  equipHuman(a,encodeAppearance(generateAppearance(12)))
   await connect(true)
   assert.equal(teammate(b).dna,undefined)
+  assert.equal(teammate(b).human,undefined)
   assert.equal(teammate(b).outfit,'hiker')
   assert.deepEqual(teammate(b).wardrobe,visibleWardrobe(a))
   a.wardrobe=dress(11,34,-1)

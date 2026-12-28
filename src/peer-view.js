@@ -266,6 +266,8 @@ export class PeerView{
     }
     s.p=at.p;s.y=at.y;s.yaw=at.yaw;s.camYaw=a.camYaw??at.yaw;s.time=g.time
     s.dna=a.dna
+    s.human=a.human
+    s.humanState=a.humanState
     s.wardrobe=a.wardrobe
     for(let i=0;i<visibleGear.length;i++)s.equip[visibleGear[i]]=a.wear?.[i]
     s.speed=car||chair||a.paused?0:a.speed

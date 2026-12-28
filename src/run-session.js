@@ -175,6 +175,7 @@ export function importOptions(data){
 // when the character came from a different file or a postcard.
 export function retryRun(g,nonce){
   return {seed:g.seed,mode:g.mode,nonce,outfit:g.outfit,dna:g.dna,point:null,testKit:g.testKit,
+    ...g.human&&{human:g.human},
     ...(g.mode==='survival'&&{rules:{...g.rules}}),
     ...(g.mode==='horde'&&{siege:!!g.round.siege}),
     ...(g.mode==='horde'&&g.round.profile&&{hordeProfile:g.round.profile})}

@@ -13,6 +13,7 @@ import {receiveRoadPose} from './road-recovery.js'
 import {forecourtRows,readService} from './forecourt/channel.js'
 import {impactFrame,receiveImpacts} from './incoming-hit.js'
 import {appearanceCode,readAppearance} from './wardrobe/gameplay.js'
+import {humanWear,readHumanWear} from './dna-format.mjs'
 import {showerRunning} from './shower.js'
 import {sendLetter,readLetter} from './papers.js'
 import {nearbyDoors} from './pocket-doors.js'
@@ -362,6 +363,7 @@ function buildFrame(g,context,batch,channels){
   // Keep the complete preference map out of routine ammo updates.
   channel('gunOptics',g.gunOptics)
   channel('appearance',appearanceCode(g.wardrobe),65536)
+  if(g.human)channel('humanWear',humanWear(g.humanState))
   // These actions spend materials. Reconcile the journal and pack together,
   // including clearing a released shelter or a rejected predicted claim.
   for(const key of journalFields)channel(key,g[key]??null,36000)
@@ -505,6 +507,8 @@ export function applyFrame(g,f,context={}){
   const fleet=readBoatChannel(g,f)
   if(fleet===false)return false
   validateFrame(f,g)
+  const condition=f.humanWear!==undefined&&readHumanWear(f.humanWear)
+  if(f.humanWear!==undefined&&(!condition||!g.human))return false
   const crowd=f.hordeDelta!==undefined&&readHorde(f,context)
   const changed=Object.hasOwn(f,'appearance')&&f.appearance!==appearanceCode(g.wardrobe)
   const wardrobe=changed&&readAppearance(f.appearance,true)
@@ -521,6 +525,7 @@ export function applyFrame(g,f,context={}){
   const reset=first||wasDriving!==g.driving||wasPassenger!==g.passenger||wasHelm!==g.helm||wasSeat!==g.helmSeat
   const localCrouch=g.crouch
   applyFields(g,f.actor,actorFields)
+  if(condition)g.humanState=condition
   if(context.pendingCrouch&&!f.dead&&!g.driving&&!g.helm)g.crouch=localCrouch
   const prediction=context.prediction??=new MovementHistory()
   if(!g.driving&&!g.helm)prediction.reconcile(g,f,context.ack??0,context.held,reset)

@@ -1,4 +1,5 @@
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {humanContract} from './dna-format.mjs'
 
 // Manual, non-trickle signalling. Never accept an ICE server, an audio
 // track or a video track from an invitation. Only the local player can
@@ -16,7 +17,8 @@ export function readDescription(text,seed,room){
   if(a.generator!==GENERATOR_ID)throw Error('Different atlas version. Use matching builds.')
   if(a.type!==(room?'answer':'offer'))throw Error(room?'Paste the guest’s answer.':'Paste the host’s invitation.')
   if(room&&a.room!==room)throw Error('That answer belongs to another invitation.')
-  return {type:a.type,room:a.room,sdp:a.sdp,wardrobe:a.wardrobe===1,survivor:a.survivor===1}
+  return {type:a.type,room:a.room,sdp:a.sdp,wardrobe:a.wardrobe===1,survivor:a.survivor===1,
+    ...a.survivor===1&&a.humanContract===humanContract&&{human:true}}
 }
 function servers(address){
   if(!address)return []
@@ -61,7 +63,8 @@ export class ExpeditionLink {
       const now=Date.now()
       if(now-start>=1000){start=now;count=0}
       try{
-        const max=this.open&&typeof data==='string'&&data.startsWith('["wardrobe",')?16384:1024
+        const max=this.open&&typeof data==='string'?
+          data.startsWith('["wardrobe",')?16384:this.human&&data.startsWith('["human",')?2048:1024:1024
         if(typeof data!=='string'||data.length>max||++count>80)throw Error()
         const m=JSON.parse(data)
         if(!Array.isArray(m))throw Error()
@@ -89,6 +92,7 @@ export class ExpeditionLink {
     if(offer){
       this.wardrobe=offer.wardrobe
       this.survivor=offer.survivor
+      this.human=!!offer.human
       await peer.setRemoteDescription({type:'offer',sdp:offer.sdp})
     }
     await peer.setLocalDescription(offer?await peer.createAnswer():await peer.createOffer())
@@ -104,13 +108,15 @@ export class ExpeditionLink {
     if(this.closed)return
     const {type,sdp}=peer.localDescription
     if(!/^a=candidate:/m.test(sdp))throw Error('No network candidates')
-    const code=JSON.stringify({protocol,room:this.room,generator:GENERATOR_ID,seed:this.seed,type,sdp,wardrobe:1,survivor:1})
+    const code=JSON.stringify({protocol,room:this.room,generator:GENERATOR_ID,seed:this.seed,type,sdp,wardrobe:1,survivor:1,
+      ...(!offer||this.human)&&{humanContract}})
     if(code.length>codeLimit)throw Error('Oversized invitation')
     return code
   }
   async accept(answer){
     this.wardrobe=answer.wardrobe
     this.survivor=answer.survivor
+    this.human=!!answer.human
     await this.peer.setRemoteDescription({type:'answer',sdp:answer.sdp})
     if(!this.open)this.deadline=Date.now()+45000
   }

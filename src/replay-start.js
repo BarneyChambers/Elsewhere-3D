@@ -55,7 +55,8 @@ function postcard(g,trips){
   const key=g.postcard
   if(g.mode!=='survival'||typeof key!=='string'||!trips||!Object.hasOwn(trips,key))return
   const source=trips[key]?.start
-  if(!source||source.seed!==g.seed||source.outfit!==g.outfit||source.dna!==g.dna||!!source.testKit!==g.testKit)return
+  if(!source||source.seed!==g.seed||source.outfit!==g.outfit||source.dna!==g.dna||source.human!==g.human||
+    !!source.testKit!==g.testKit)return
   const rules=key==='broadcast'?standardRules:legacyRules
   if(key==='broadcast'&&source.nonce!==g.nonce||!Object.keys(rules).every(k=>g.rules?.[k]===rules[k]))return
   return {postcard:key,town:source.town}

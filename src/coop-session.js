@@ -9,7 +9,8 @@ import {receiptAck} from './forecourt/channel.js'
 import {attachShooting} from './shot-network.js'
 import {pose,PeerMotion} from './peer-motion.js'
 import {unpackPeer} from './peer-wire.js'
-import {validDNA} from './dna-format.mjs'
+import {validDNA,humanContract,publicHuman,validPublicHuman,humanWear} from './dna-format.mjs'
+import {equipHuman} from './human/persistence.js'
 import {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
 import {NetworkMonitor} from './network-monitor.js'
 import {MovementHistory} from './prediction.js'
@@ -29,7 +30,8 @@ export function inviteRoom(hash){
 
 export class CoopSession{
   constructor({hello,origin,change,socket=url=>new WebSocket(url)}){
-    this.hello=hello
+    this.hello=hello.human===undefined?hello:{...hello,human:publicHuman(hello.human)}
+    if(hello.human!==undefined&&!this.hello.human)throw Error('Invalid human appearance')
     this.origin=origin
     this.change=change
     this.socket=socket
@@ -93,7 +95,7 @@ export class CoopSession{
       if(this.ws!==socket)return
       const hello=this.reclaim?{...this.hello,room:this.room}:this.room?
         {type:'resume',room:this.room,token:this.token,build:this.hello.build}:this.hello
-      socket.send(JSON.stringify({...hello,protocol:2,worldContract}))
+      socket.send(JSON.stringify({...hello,protocol:2,worldContract,humanContract}))
     }
     socket.onclose=failed
     socket.onmessage=e=>{
@@ -114,7 +116,11 @@ export class CoopSession{
         clearTimeout(this.deadline)
         const returning=!!this.room
         this.room=m.room;this.token=m.token;this.host=m.role==='host';this.settings=m.game
-        this.profile=m.profile||{name:this.hello.name,outfit:this.hello.outfit,...this.hello.dna&&{dna:this.hello.dna}}
+        this.humans=m.humanContract===humanContract
+        this.profile=m.profile||{name:this.hello.name,outfit:this.hello.outfit,...this.hello.dna&&{dna:this.hello.dna},
+          ...this.humans&&this.hello.human&&{human:this.hello.human}}
+        if(this.profile.human!==undefined&&(!this.humans||!validPublicHuman(this.profile.human)))
+          return this.finish('Incompatible appearance. Reload Elsewhere 3D.')
         this.durable=!!m.durable
         this.dedicated=!!m.dedicated
         if(this.dedicated&&m.worldId!==worldIdentity(m.game))return this.finish('Incompatible atlas. Reload Elsewhere 3D.')
@@ -177,7 +183,7 @@ export class CoopSession{
         }else this.setPeer(m.peer)
         this.change()
       }else if(m.type==='pong')this.rtt=Math.max(0,Math.round(now-m.t))
-      else if(this.other&&m.type==='pose')this.motion.add(m,now)
+      else if(this.other&&m.type==='pose')this.motion.add({...m,human:this.other.human},now)
       else if(this.other&&m.type==='world')this.world?.receive(m.data)
     }
   }
@@ -203,8 +209,12 @@ export class CoopSession{
       motion.add(sample,now)
       if(motion.frames.length)next.set(role,motion)
     }
-    if(m.peer)accept(m.peer.role,m.peer.epoch,last=>
-      m.peer.dna===undefined&&last?.dna?{...m.peer,dna:last.dna}:m.peer)
+    if(m.peer)accept(m.peer.role,m.peer.epoch,last=>{
+      const peer=m.peer
+      if(!last)return peer
+      return {...peer,...peer.dna===undefined&&last.dna&&{dna:last.dna},
+        ...peer.human===undefined&&last.human&&{human:last.human}}
+    })
     if(m.peers)for(const row of m.peers)
       accept(row[0],row[1],last=>unpackPeer(row,m.tick,Math.round(m.data.time*1000),last))
     this.remotes=next
@@ -291,6 +301,7 @@ export class CoopSession{
   prepare(g){
     // A saved survivor may predate the seat's appearance code or vice versa.
     if(validDNA(this.profile?.dna))g.dna=this.profile.dna
+    if(this.profile?.human&&g.human!==this.profile.human)equipHuman(g,this.profile.human)
     if(this.dedicated){
       g.serverReplica=true
       g.roadSeat=this.role
@@ -375,8 +386,13 @@ export class CoopSession{
       this.remotes.clear()
       if(this.game)this.game.peers=[]
     }
+    if(profile?.human!==undefined&&(!this.humans||!validPublicHuman(profile.human))){
+      profile={...profile}
+      delete profile.human
+    }
     this.other=profile
     this.motion=new PeerMotion()
+    this.lastWear=undefined
     this.lastPose=null;this.nextPose=this.nextPing=0
     if(this.game)this.game.ridePeer=this.game.peer=null
     this.world?.reset()
@@ -455,8 +471,11 @@ export class CoopSession{
       if(this.ws.bufferedAmount<maxQueue){
         const data=pose(g,paused)
         const key=JSON.stringify(data)
-        if(key!==this.lastPose||now-this.sent>=1000){
-          this.ws.send(JSON.stringify({type:'pose',seq:++this.seq,...data}))
+        const wear=this.humans&&g.human?humanWear(g.humanState):undefined
+        const changed=wear&&(wear!==this.lastWear||now>=this.refreshWear)
+        if(key!==this.lastPose||changed||now-this.sent>=1000){
+          this.ws.send(JSON.stringify({type:'pose',seq:++this.seq,...data,...changed&&{humanWear:wear}}))
+          if(changed){this.lastWear=wear;this.refreshWear=now+1000}
           this.lastPose=key;this.sent=now
         }
       }

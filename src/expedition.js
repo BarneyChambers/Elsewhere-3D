@@ -2,7 +2,7 @@ import {button,esc} from './icons.js'
 import {decay,dist,dist2,facing,readableDistance,turn} from './geo.js'
 import {shareViewLink} from '../Elsewhere/app/view-link.js'
 import {codeLimit,ExpeditionLink,readDescription} from './expedition-link.js'
-import {validDNA} from './dna-format.mjs'
+import {validDNA,publicHuman,validPublicHuman,humanWear,readHumanWear} from './dna-format.mjs'
 import {peerAppearance,readAppearance} from './wardrobe/gameplay.js'
 
 // A connection belongs to one live game. Descriptions, network addresses
@@ -46,6 +46,15 @@ function broadcast(g,s,idle=false){
   checkRally(g,s)
   const [x,z]=g.p
   if(!point(x,z)||!Number.isFinite(g.y)||!Number.isFinite(g.yaw))return
+  if(s.link.human){
+    const tag=g.human?humanWear(g.humanState):''
+    if(g.human!==s.sentHuman){
+      if(s.link.send(['human',publicHuman(g.human)||'',tag])){
+        s.sentHuman=g.human
+        s.sentWear=tag
+      }
+    }else if(tag&&tag!==s.sentWear&&s.link.send(['human',tag]))s.sentWear=tag
+  }
   if(s.link.wardrobe){
     // Older Team builds accept exactly two entries. Negotiate the optional
     // Studio code separately, and send it only with appearance changes.
@@ -61,6 +70,23 @@ function broadcast(g,s,idle=false){
     suits.includes(g.outfit)?g.outfit:'hiker',s.goal?.id??0])
 }
 function receive(g,s,m){
+  if(m[0]==='human'){
+    if(!s.link.human||m.length!==2&&m.length!==3)return false
+    const code=m.length===3?m[1]:s.human,tag=m.at(-1)
+    if(code===''&&tag===''&&m.length===3){
+      s.human=s.humanState=undefined
+    }else{
+      const state=readHumanWear(tag)
+      if(!state||!validPublicHuman(code))return false
+      s.human=code
+      s.humanState=state
+    }
+    if(s.actor){
+      s.actor.human=s.human
+      s.actor.humanState=s.humanState
+    }
+    return true
+  }
   if(m[0]==='wardrobe'){
     if(!s.link.wardrobe||m.length!==(s.link.survivor?3:2))return false
     if(s.link.survivor&&m[2]!==''&&!validDNA(m[2]))return false
@@ -91,7 +117,8 @@ function receive(g,s,m){
     !styles.includes(mode)||!suits.includes(outfit)||!Number.isSafeInteger(id)||id<0||
     s.actor&&s.actor.outfit!==outfit)return false
   const first=!s.actor
-  s.target={p:[x,z],y,yaw,speed,mode,outfit,wardrobe:s.wardrobe,dna:s.dna}
+  s.target={p:[x,z],y,yaw,speed,mode,outfit,wardrobe:s.wardrobe,dna:s.dna,
+    ...s.human&&{human:s.human,humanState:s.humanState}}
   if(first||dist2(s.actor.p,s.target.p)>25**2){
     s.actor={...s.target,p:[x,z],velocity:[0,0],attack:0,stagger:0,health:100,vertical:0}
   }

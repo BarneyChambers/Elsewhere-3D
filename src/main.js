@@ -280,8 +280,10 @@ class App{
   }
   async lobby(room=null){
     if(this.online?.state==='closed')this.online=null
+    const look=this.dna||this.human?this:readStarterLook()
     const data={room,seed:randomSeed(),name:room?'Guest':'Host',
-      dna:this.dna,outfit:this.dna?this.outfit:room?'female-mechanic':'hiker',mode:room?null:'explore',checking:location.protocol!=='file:'}
+      dna:look?.dna,human:look?.human,outfit:look?.outfit??(room?'female-mechanic':'hiker'),
+      mode:room?null:'explore',checking:location.protocol!=='file:'}
     this.show('multiplayer',data)
     if(!data.checking)return
     try{
@@ -333,13 +335,15 @@ class App{
         return
       }
       d.dna=profile?.dna
+      d.human=profile?.human
       if(profile)d.outfit=profile.outfit
     }
     if(!d.room&&!selected){
       d.seed=viewSeed($('crewSeed').value)||randomSeed()
       d.mode=document.querySelector('input[name="crewMode"]:checked').value
     }
-    const hello={build:GAME_FILES.build,name:d.name,outfit:d.outfit,...d.dna&&{dna:d.dna},...(d.room?
+    const hello={build:GAME_FILES.build,name:d.name,outfit:d.outfit,...d.dna&&{dna:d.dna},
+      ...d.human&&!selected&&!d.returning&&{human:d.human},...(d.room?
       {type:'join',room:d.room}:selected?{type:'host',room:selected.room,hostKey:this.hostKey}:
       {type:'host',seed:d.seed,mode:d.mode,hostKey:this.hostKey,
         nonce:crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff})}
@@ -464,7 +468,9 @@ class App{
           start.p=point.slice();start.town='Claymoor'
         }
         const hordeProfile=visit||this.online?undefined:options.hordeProfile
-        const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,hordeProfile,rules})
+        const human=this.online?this.online.profile?.human:
+          Object.hasOwn(options,'human')||Object.hasOwn(options,'dna')?options.human:this.human
+        const g=new Game(start,{mode,nonce,saved,benchmark,outfit,human,testKit,siege,hordeProfile,rules})
         if(slot)g.slot=slot
         if(!saved&&!this.online)rememberStart(g,options,facing)
         if(!benchmark&&!saved)g.dna=this.online?this.online.profile?.dna:
@@ -824,7 +830,7 @@ class App{
         const look=readStarterLook()
         this.storedLook=look
         this.rememberLook=!!look
-        if(look)Object.assign(this,look)
+        if(look)Object.assign(this,{human:undefined},look)
       }
     }
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
