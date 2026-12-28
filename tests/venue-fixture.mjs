@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import {Batch,BatchLayout,STRIDE} from '../src/mesh.js'
-import {dot,rect,sub} from '../src/geo.js'
+import {Game} from '../src/game.js'
+import {choiceIntent,offeredChoice} from '../src/interaction-choice.js'
+import {enterBuildingVisit} from '../src/venues/visits.js'
+import {add,dot,facing,rect,sub} from '../src/geo.js'
 import {buildVenue,rectangle,venueSkyline} from '../src/venues/structure.js'
 
 export const centre=[13669911.1231,1506032.496],axis=[.8,.6]
@@ -53,4 +56,32 @@ export function furnitureSet(sizes,draw){
       assert.ok(data[i+1]>=-.068&&data[i+1]<=h+.067,type+' height')
     }
   }
+}
+
+// Keep the fresh game isolated from the interior checks on the same survey.
+export function checkApproach(id,{seed,point,space,door}){
+  const stop={w:false,a:false,s:false,d:false},walk={...stop,w:true}
+  const key='building-'+id
+  // Integrating the surveyed sectors in a fresh game adds parked vehicles
+  // and starts with the entrance shut, as it does on a new visit.
+  const g=new Game({seed,p:point,centre:point,town:door.name,yaw:0},{mode:'explore',nonce:47})
+  g.firstVisit=key
+  for(const sector of structuredClone([...space.sectors.values()]))g.integrate(sector)
+  g.readyAtSpawn()
+  enterBuildingVisit(g,key)
+  g.firstVisit=null
+  assert.ok(!g.space.open.has(door.id),id)
+  assert.equal(g.space.cast(g.p,g.y+1.56,add(door.p,door.out,.54),door.y+1.17,.08),1,id)
+  const [x,z]=facing(g.camYaw),c=Math.cos(g.pitch)
+  // A small yaw error can put the door out of reach on a long diagonal.
+  // Check the prompt as the player reaches the facade.
+  for(let i=0;i<600&&dot(sub(g.p,door.p),door.out)>1.83;i++)g.update(.05,walk)
+  g.aim={p:g.p,y:g.y+1.56,axis:[x*c,-Math.sin(g.pitch),z*c]}
+  g.updateContext()
+  assert.equal(offeredChoice(g)?.item.id,door.id,id)
+  g.interact(false,choiceIntent(g))
+  for(let i=0;i<80&&g.interaction;i++)g.update(.05,stop)
+  assert.ok(g.space.open.has(door.id),id)
+  for(let i=0;i<50&&!g.room;i++)g.update(.05,walk)
+  assert.equal(g.room?.venue,id,id)
 }

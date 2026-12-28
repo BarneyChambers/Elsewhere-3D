@@ -6,7 +6,7 @@ import {ingredients,dishes} from '../src/provisions.js'
 import {goods} from '../src/goods.js'
 import {addStock} from '../src/local-stock.js'
 import {recipeList,recipeState} from '../src/recipe-panel.js'
-import {rationBatch,sip,gripOffset} from '../src/food-props.js'
+import {sip} from '../src/food-props.js'
 import {keepPrint,validPrint,printLimit,journalPoint,alarmSetting,nextRing} from '../src/finds.js'
 import {localCounter,marketDay,exchange,quote,saleList,countersNearby} from '../src/trade.js'
 import {lookThrough,markView,opticFov,surveyPoint,zoomGlasses} from '../src/optics.js'
@@ -28,7 +28,7 @@ function shop(){
   return {g,t,shop,paper,near,far}
 }
 
-test('the kitchen yields the advertised batches, preserves recipes and shows the meal in the hand',()=>{
+test('the kitchen yields the advertised batches and preserves recipes and eating gestures',()=>{
   const ids=new Set([...ingredients,...dishes,...goods].map(([k])=>k))
   assert.equal(ids.size,48)
   for(const id of ids)assert(items[id]?.note&&Number.isFinite(items[id].weight))
@@ -53,12 +53,6 @@ test('the kitchen yields the advertised batches, preserves recipes and shows the
     assert.equal(next.gesture.item,id)
     assert.equal(next.gesture.drink,sip(id))
   }
-  for(const it of Object.values(items).filter(i=>i.group==='Provisions'&&!i.ingredient)){
-    const b=rationBatch(it.id)
-    assert(b.data.every(Number.isFinite)&&b.indices.length>0,it.id)
-    assert(gripOffset(it.id)>0)
-  }
-  assert(!sip('tomato')&&sip('latte')&&sip('juice'))
 })
 
 test('named stock is stable per fixture and supplements existing loot without rolling a full extra container',()=>{

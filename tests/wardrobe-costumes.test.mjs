@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world,flat} from './fixture.mjs'
 import {items} from '../src/items.js'
-import {stamp} from '../src/inventory-art.js'
 import {appraise} from '../src/appraisal.js'
 import {CoopWorld} from '../src/coop-world.js'
 import {packAction,action} from '../src/server-actions.js'
@@ -22,7 +21,7 @@ const start=()=>world({testKit:false})
 
 test('all twenty sets are attainable by infected, independently of everyday novelty and rare occupations',()=>{
   assert.equal(costumes.length,20)
-  assert.equal(new Set(costumes.map(c=>stamp(c.id))).size,20)
+  assert.equal(new Set(costumes.map(c=>c.id)).size,20)
   const g=start(),seen=new Set(),context={infected:true}
   let n=0
   for(let i=0;i<1000000;i++){

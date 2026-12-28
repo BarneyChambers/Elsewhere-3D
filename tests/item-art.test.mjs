@@ -35,8 +35,10 @@ test('every item has a distinct drawing with local colours, masks and no icon fa
   for(const id of Object.keys(items)){
     const art=stamp(id)
     assert.equal(stamp(id,'drop'),art,id)
-    if(weapons[id])assert.match(art,/var\(--armory\)/,id)
-    else local(art,id)
+    if(weapons[id]){
+      assert.ok(art.startsWith('<i aria-hidden="true" class="painted"'),id)
+      assert.match(art,/var\(--armory\)/,id)
+    }else local(art,id)
     assert.ok(!unique.has(art),id+' duplicates '+unique.get(art))
     unique.set(art,id)
   }

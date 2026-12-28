@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {inspectVisit} from '../tools/venue-survey.mjs'
+import {checkApproach,geometry} from './venue-fixture.mjs'
+import {companies} from '../src/companies.js'
+import {transport} from '../src/venues/transport.js'
 import {Batch,BatchLayout,STRIDE} from '../src/mesh.js'
 import {add} from '../src/geo.js'
 import {insideFloor,walkingGrid,needsApproach} from '../src/floor-space.js'
@@ -10,8 +13,23 @@ import {machinePiece} from '../src/venues/machines.js'
 import {loadingBays,rackSize} from '../src/venues/dispatch.js'
 
 test('large produce halls keep their original stock and approaches beside the outbound pallets',()=>{
-  for(const id of ['air-cargo','cold-store']){
-    const {room,door,sector}=inspectVisit(id)
+  for(const id of ['air-cargo','cold-store','cannery']){
+    const visit=inspectVisit(id),{room,door,sector}=visit
+    assert.ok(room.fittings.some(f=>f.machine===id))
+    assert.ok(room.fittings.some(f=>f.type==='market'&&f.produce))
+    const full=roomBatch(room),street=roomBatch(room,false,undefined,0,undefined,{coarse:true})
+    assert.ok(full.indices.length<3*65000,id+' inside')
+    assert.ok(street.indices.length<3*10500,id+' street')
+    if(id==='cannery')continue
+    checkApproach(id,visit)
+    if(id==='air-cargo'){
+      geometry(transport[0],81,75,0)
+      assert.equal(room.p.length,4)
+      assert.equal(door.venueLeaf,'air-cargo')
+      assert.equal(room.roof.bays.length,2)
+      assert.equal(companies[room.company].name,room.name)
+      assert.ok(sector.containers.some(c=>c.id===room.id+'/shelf'&&c.company===room.company))
+    }
     const grid=walkingGrid(room,add(door.p,door.out,-.87))
     const racks=room.fittings.filter(f=>f.type==='dispatchRack')
     assert.ok(racks.length>=10&&racks.length<=16,id)
@@ -28,14 +46,12 @@ test('large produce halls keep their original stock and approaches beside the ou
     assert.equal(bins.length,18)
     assert.ok(bins.every(f=>f.type==='market'&&room.stockKeys[f.stock]))
     const draw=stock=>roomBatch(room,false,undefined,0,stock)
-    const full=draw(),stock=room.stockKeys.map(()=>0)
+    const stock=room.stockKeys.map(()=>0)
     stock[bins[0].stock]=1
     const used=draw(stock)
     stock[bins[0].stock]=2
     const empty=draw(stock)
     assert.ok(full.indices.length>used.indices.length&&used.indices.length>empty.indices.length)
-    assert.ok(full.indices.length<3*65000)
-    assert.ok(roomBatch(room,false,undefined,0,undefined,{coarse:true}).indices.length<3*10500)
   }
 })
 

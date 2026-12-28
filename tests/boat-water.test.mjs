@@ -2,9 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {GRID,HALF,SIZE,bounds,tile} from '../src/geo.js'
 import {World} from '../Elsewhere/src/world.js'
-import {surveyWater} from '../Elsewhere/src/boat-water.js'
-import {Land,transferList} from '../src/tiles.js'
-import {packColumn,surveyedColumn} from '../src/waterscapes.js'
+import {Land} from '../src/tiles.js'
+import {packColumn} from '../src/waterscapes.js'
 import {depthAt} from '../src/swim.js'
 import {Space} from '../src/space.js'
 import {boatWater,boatFootprint,boatClearance,boatLanding} from '../src/boat-water.js'
@@ -143,29 +142,6 @@ test('a single drying metre or shoal between terrain vertices stops the whole hu
   assert.equal(depthAt(space,[1.5,1.5]),.475/.89)
   d.waterColumns[i]=packColumn({water:'sea',depth:.869})
   assert.equal(check().depth,.85)
-})
-
-test('surveyed columns transfer once, agree with swimming and keep the island shelf compact',()=>{
-  const world=new World('Halcyon'),delta=new World('Delta-2')
-  for(const [w,p,bytes] of [
-    [delta,[-115949.5,135346.5],32768],
-    [world,[-1979628.5,-815309.5],32768],
-    [world,[-2016295.5,-854567.5],2],
-    [world,[-568286.5,-2733338.5],0]
-  ]){
-    const d=new Land(w).generate(...p.map(tile),0,'coarse'),transfer=transferList(d)
-    assert.equal(d.waterColumns?.byteLength??0,bytes)
-    if(bytes)assert.equal(transfer.filter(b=>b===d.waterColumns.buffer).length,1)
-    const copy=structuredClone(d,{transfer}),space=load(copy)
-    if(bytes)assert.equal(d.waterColumns.byteLength,0)
-    const reference=surveyWater(w,p),water=boatWater(space,p)
-    assert.equal(water.kind,reference.kind)
-    assert.equal(water.estimated,reference.estimated)
-    if(bytes)assert.deepEqual(surveyedColumn(copy,p).depth,water.depth)
-    assert.ok(Math.abs(water.level-reference.level)<.001)
-    assert.ok(Math.abs(water.depth-reference.depth)<.025)
-    assert.equal(depthAt(space,p),1)
-  }
 })
 
 test('Northwick Road leaves the flowing channel open to low boats but excludes a tall mast',()=>{

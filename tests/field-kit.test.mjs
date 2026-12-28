@@ -6,7 +6,6 @@ import {guns,gunIds,starterIds,weapons,quickCode,switchGun} from '../src/field-k
 import {propMesh} from '../src/field-props.js'
 import {infected} from '../src/horde.js'
 import {items} from '../src/items.js'
-import {stamp} from '../src/inventory-art.js'
 import {bindable,bindAction,binding,useAction,validBar} from '../src/action-bar.js'
 import {packing,usedSlots} from '../src/packing.js'
 import {selectGun,reserve,reloadField,updateField} from '../src/field-state.js'
@@ -77,11 +76,10 @@ test('arcade hits stay bounded in a crowd and never activate from vehicles, flig
   }
 })
 
-test('all 190 numbered items have inventory artwork, can be selected and survive a save',()=>{
+test('all 190 numbered items can be selected and survive a save',()=>{
   const keys=Object.keys(weapons)
   assert.deepEqual(keys,Array.from({length:190},(_,i)=>'fw'+String(i+1).padStart(3,'0')))
   assert.equal(new Set(keys.map(id=>weapons[id].name)).size,190)
-  assert.equal(new Set(keys.map(id=>stamp(id))).size,190)
   assert.equal(gunIds.length,121)
   assert.equal(weapons.fw001.name,'Glock 17')
   assert.equal(weapons.fw100.name,'M134 Minigun')
@@ -100,7 +98,6 @@ test('all 190 numbered items have inventory artwork, can be selected and survive
     assert.equal(item.name,style.name)
     assert(item.note.includes(style.category))
     assert(item.weight===style.mass&&style.mass>0)
-    assert(stamp(id).includes('var(--armory)'))
     assert(bindable(id))
     assert(selectGun(g,id),id)
     assert(selectGun(g,id),'selecting the same entry should keep it equipped')
