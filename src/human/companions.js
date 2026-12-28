@@ -3,6 +3,7 @@ import {validPublicHuman} from '../dna-format.mjs'
 import {clamp,hash} from '../geo.js'
 import {decodeDNA,encodeDNA,fields,generateDNA} from '../wardrobe/dna.js'
 import {identity,starterDNA} from '../wardrobe/identity.js'
+import {matchPortrait} from './crowd.js'
 import {fromStarter} from './editor-model.js'
 import {dropHuman} from './live.js'
 
@@ -20,8 +21,10 @@ export function crewIdentity(seed,{id,outfit}){
     const i=fields.indexOf(key)
     person.values[i]=Math.round((person.values[i]+source.values[i])*.5)
   }
-  const dna=encodeDNA(person)
-  return {dna,human:encodeAppearance(fromStarter(outfit,dna)),wardrobe:identity(starter).state}
+  const dna=encodeDNA(person),wardrobe=identity(starter).state
+  const appearance=fromStarter(outfit,dna)
+  matchPortrait(appearance.style,wardrobe,outfit==='female-mechanic',person.values)
+  return {dna,human:encodeAppearance(appearance),wardrobe}
 }
 
 function dress(slot,game,pose){

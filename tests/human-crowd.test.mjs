@@ -19,6 +19,11 @@ import {attireCode} from '../src/wardrobe/encounters.js'
 import {dress,infect} from '../src/wardrobe/wardrobe.js'
 import {infectedSnapshot} from '../src/infected-save.js'
 import {infectedRig} from '../src/infected-identity.js'
+import {SIZE} from '../src/geo.js'
+import {encodeHorde,decodeHorde} from '../src/horde-wire.js'
+import {observeCondition} from '../src/population.js'
+import {validateSurvivor} from '../src/survivor-save.js'
+import {flat,world} from './fixture.mjs'
 
 const bytes=id=>readFileSync(new URL('../assets/human/'+id+'.bin',import.meta.url))
 const library=await createLibrary(id=>gunzipSync(bytes(id)),async()=>new Texture())
@@ -157,6 +162,54 @@ test('an intact street identity survives an infected snapshot and keeps the same
     }
   }
   assert.deepEqual([...stages].sort(),[0,1,2,3,4,5])
+})
+
+test('a wounded resident returns across chunks and keeps the same identity in a saved or rejoined corpse',()=>{
+  const street=()=>{
+    const tile=flat()
+    tile.spawns.push({id:'test/1/2',p:[32,20]})
+    return tile
+  }
+  const g=world({testKit:false},street())
+  g.readyAtSpawn()
+  function travel(i){
+    const p=[i*SIZE,0]
+    g.relocate({town:'Across',centre:p.slice(),p,yaw:0})
+    g.integrate(i?flat(i,0):street())
+    g.readyAtSpawn(false,true)
+  }
+  function resident(game){
+    const [z]=game.enemies,{id,model,gear,attire}=z
+    const {style,morphs}=crowdPerson(actorOutfit(game,z,true),infectedRig(model))
+    return {id,model,gear,attire,style,morphs}
+  }
+  const first=g.enemies[0],look=resident(g)
+  assert.equal(look.gear,'pack')
+  observeCondition(g,first,19,0)
+  travel(3)
+  assert.equal(g.enemies.length,0)
+  g.clock+=1440
+  travel(0)
+  const [z]=g.enemies
+  assert.notEqual(z,first)
+  assert.equal(z.hp,19)
+  assert.deepEqual(resident(g),look)
+  observeCondition(g,z,0,0)
+  z.deadTime=g.time;z.fall=1
+  const saved=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())),g.seed)
+  const restored=world({saved},street()),client=world({testKit:false})
+  restored.readyAtSpawn(true)
+  const frame={seq:1,p:g.p.slice(),y:g.y,time:g.time}
+  encodeHorde(g,frame,{})
+  client.clock=g.clock
+  decodeHorde(client,frame,{})
+  for(const game of [g,restored,client]){
+    assert.equal(game.enemies[0].hp,0)
+    assert.deepEqual(resident(game),look)
+  }
+  travel(3)
+  travel(0)
+  assert.equal(g.enemies.length,0)
 })
 
 test('a transferred body matches the incremental solver for the same shape and every expression',()=>{
@@ -420,7 +473,7 @@ test('LOD 3 eases an existing fit toward distance and reuses its shape without a
 test('street priority protects a visible named role without adding a draw or reordering encounters',async()=>{
   const {room,humans,actor,view,idle,show,begin}=fixture(false)
   const leader={...actor,id:'chief',role:'leader',hp:124,y:0,p:[0,-4]}
-  const named={...leader,id:'named',name:'Alex',p:[0,-4.2]}
+  let named={...leader,id:'named',name:'Alex',p:[0,-4.2]}
   const behind={...leader,id:'hidden',p:[0,1]}
   const list=[actor,behind,leader,named].map((a,j)=>({actor:a,d:[4,1,16,17.64][j]}))
   view.quality=0
@@ -439,8 +492,22 @@ test('street priority protects a visible named role without adding a draw or reo
     idle.shift()()
     assert.ok(draw())
     assert.equal(humans.used,1)
-    assert.equal(humans.cache.get(named.id).mount.visible,true)
+    const original=humans.cache.get(named.id)
+    assert.equal(original.mount.visible,true)
     assert.deepEqual(list.map(e=>e.actor.id),['worker','hidden','chief','named'])
+    // Leave the area long enough for both fit and library to be retired.
+    const face=structuredClone(original.avatar.person)
+    for(let i=0;i<100;i++)begin()
+    assert.equal(humans.cache.size,0)
+    list[3].actor=named=structuredClone(named)
+    assert.equal(draw(),false)
+    await humans.loaded
+    assert.equal(draw(),false)
+    idle.shift()()
+    assert.ok(draw())
+    const returned=humans.cache.get(named.id)
+    assert.notEqual(returned.avatar,original.avatar)
+    assert.deepEqual(returned.avatar.person,face)
   }finally{room.reset()}
 })
 

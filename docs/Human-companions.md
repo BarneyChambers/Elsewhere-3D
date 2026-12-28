@@ -6,6 +6,8 @@ The Three.js renderer uses the [public companion fitter](../src/human/companions
 
 The crew ID and world seed choose the contact's DNA. The trade determines the original work clothes and helps select age and hairstyle. The ordinary clothing rig and the detailed H1 face derive from that same DNA. A mechanic keeps the tool belt, a harbour hand keeps the beanie and raincoat, and a trail guide keeps the field jacket. These clothes remain visual equipment. The rendering code cannot add them to a bag or award protection.
 
+The detailed face uses the same haircut mapping as other residents. The contact's ordinary portrait supplies its iris and hair colours, including any grey already present in the hair. Switching to the close model preserves the guide's quiff, the harbour hand's side part and the mechanic's ponytail within the available hair meshes. The player's chosen hairstyle is independent.
+
 The existing [companion pose](../src/partner.js) drives conversations, work orders, travel, boarding and aid scenes. Current health, swimming, dampness, sheltered rain and exertion affect the visible skin and clothing. A downed companion can recover. The display adds no permanent wound, portrait or item record to a checkpoint.
 
 Visibility follows the occupied seat when the last walking point trails the vehicle. A hidden traveller releases their fit. Photo mode freezes the current pose and keeps its textures available. Returning to the menu releases the active body and cancels any detached result.
@@ -28,3 +30,5 @@ pnpm test tests/human-crowd.test.mjs tests/wardrobe-population.test.mjs tests/in
 ```
 
 Fixtures cover 72 distinct crew identities, an actual saved contact, a mechanic and Team visitor animated together, and 52 resident records across four rigs. The tests exercise passenger placement, recovery, weather, private-code rejection, photo mode, day changes, looting, cancellation and cleanup.
+
+One game fixture follows a wounded resident out of the active area and back a day later. It checks the dead resident in a validated checkpoint and in a new client's first horde update. After another exit the kill record prevents a new spawn. The game does not retain every corpse indefinitely. A separate rendering fixture evicts a named actor's fit and verifies the complete appearance after a fresh promotion.

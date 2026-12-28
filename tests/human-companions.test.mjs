@@ -13,6 +13,7 @@ import {PeerPlayers} from '../src/peer-view.js'
 import {Survivor,outfits} from '../src/survivor.js'
 import {companionPose} from '../src/partner.js'
 import {identity,starterDNA} from '../src/wardrobe/identity.js'
+import {features} from '../src/wardrobe/portrait.js'
 import {motionReference} from '../tools/human/benchmark.mjs'
 import {flat,world} from './fixture.mjs'
 
@@ -27,6 +28,13 @@ test('a named contact retains the same public face and trade gear across travel,
       assert.equal(validPublicHuman(look.human),true)
       assert.ok(look.dna.startsWith('A'))
       const appearance=decodeAppearance(look.human)
+      const face=features(expected,outfit==='female-mechanic',identity(look.dna).traits)
+      const cut={quiff:'short03',part:'short02',ponytail:'ponytail01'}[face.hairstyle]
+      assert.equal(appearance.style.hair,cut)
+      assert.equal(appearance.style.hairColor,face.hair)
+      assert.equal(appearance.style.grey,0)
+      assert.equal(appearance.style.irisLeft,face.eyes)
+      assert.equal(appearance.style.beard,face.beard?'full':'none')
       assert.ok(appearance.morphs.age>=18&&appearance.morphs.age<=90)
       assert.equal(appearance.morphs.gender<.5,outfit==='female-mechanic')
       assert.deepEqual(crewIdentity(381,{...structuredClone(person),p:[9,42],ride:'van',health:0}),look)

@@ -21,25 +21,32 @@ const hair={
 // same independent stature variation to the hit volume and visible body.
 const heights=[.54,.35,.583,.701]
 
+// Read the uninfected portrait once. Its hair swatch already includes age.
+// Crew contacts also pass the individual traits reconstructed from their ID.
+export function matchPortrait(style,{seed,preset},female,traits){
+  const face=features({seed,preset,stage:-1},female,traits)
+  style.irisLeft=style.irisRight=face.eyes
+  style.hairColor=style.browColor=style.beardColor=face.hair
+  style.hair=hair[face.hairstyle]
+  style.grey=0
+  return face
+}
+
 // The clothing key already identifies this resident in the world, saves,
 // the distant portrait and their belongings. Infection ages the same face.
 export function crowdPerson(look,model){
   const person=generateAppearance(look.seed>>>0)
   const {morphs:m,style:s,state}=person
-  const f=features({seed:look.seed,preset:look.preset,stage:-1},infectedFemale(model))
+  const f=matchPortrait(s,look,infectedFemale(model))
   const {mass,power}=f.physique
   m.gender=f.female?.18*m.gender:.82+.18*m.gender
   m.age=Math.round(19+65*f.age)
   m.weight=.5+.32*mass+.12*(m.weight-.5)
   m.muscle=.5+.35*power+.1*(m.muscle-.5)
   m.height=heights[model]+.1*(m.height-.5)
-  s.irisLeft=s.irisRight=f.eyes
-  s.hairColor=s.browColor=s.beardColor=f.hair
-  s.hair=hair[f.hairstyle]
   s.beard=f.beard?'full':f.stubble?'stubble':'none'
   s.stubble=f.stubble?.7:0
   s.hat=s.outer='none' // equipment and outer layers come from the actual uniform
-  s.grey=0 // the portrait swatch already includes age
   s.tone=.2+(239-(f.skin>>16))/177
   s.wrinkles=.45*f.age
   state.infection=look.stage
