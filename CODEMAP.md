@@ -468,6 +468,7 @@ Each file has one home below. A link to a folder includes its supporting files. 
 Game rules and checks for A-LIFE.K01.
 
 - **Source** [contract](src/world-depth/life/contract.js)
+- **Tests** [commute and return after a reload](tests/world-depth-life-contract.test.mjs)
 ### World depth A-INPUT.B01
 
 Game rules and checks for A-INPUT.B01.
