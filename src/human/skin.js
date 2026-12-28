@@ -1,4 +1,5 @@
 import {Color,DataTexture,LinearFilter,LinearMipmapLinearFilter,MeshStandardMaterial,RepeatWrapping,Vector4} from 'three'
+import {canGrowBeard} from './wardrobe.js'
 
 // A single tiny mipmapped tile feeds all close characters. Sampling several
 // scales is cheaper than evaluating independent 3D noise fields per pixel.
@@ -202,6 +203,7 @@ const layers=`
   skin*=1.+vec3(.33,-.23,-.095)*warm;
   skin*=1.+vec3(.21,.14,.086)*(patchiness-.5)*(.42+age);
   skin*=1.-.118*socket-.182*lid;
+  skin+=vec3(.011,.006,.004)*tone*hmFold(eyeY+.003-6.*eyeX*eyeX,.0021)*socket;
   skin*=1.-vec3(.086,.147,.085)*lowerLid*(.56+age);
   float nostril=hmSpot(hpAbs,vec3(.009,.684,.155),vec3(.008,.0045,.011));
   float hollow=hmSpot(hpAbs,vec3(.012,.648,.147),vec3(.028,.0066,.024));
@@ -210,7 +212,7 @@ const layers=`
   // A little capillary colour survives on lips and cheekbones, including
   // very dark complexions. The tint still responds to directional light.
   vec3 blush=mix(vec3(1.1,.71,.82),vec3(.89,.54,.68),vermilion);
-  skin=mix(skin,skin*blush+vec3(.029,.009,.012)*tone,lip*.84);
+  skin=mix(skin,skin*blush+vec3(.035,.011,.014)*tone,lip*.84);
   skin*=1.-.41*hmFold(lipY,.00134)*mouth;
   float blemish=hmSpot(hp,vec3(-.043,.698,.121),vec3(.034,.024,.052));
   skin*=1.-hmMarks.x*(.39*blemish*smoothstep(.21,.69,patchiness)+
@@ -231,14 +233,28 @@ const layers=`
   #endif
   ${roots}
   float decay=hmWeather.w;
+  float grit=.5;
+  #ifdef HM_CLOSE
+    // Reuse the skin samples at three different scales. Fine grains
+    // break up the edges of dried marks without an extra texture read.
+    grit=.5+.45*(detailNoise.y-.5)*broad+(.36*(dots.z-.5)+.19*(pits.z-.5))*micro;
+  #endif
   float grey=dot(skin,vec3(.299,.587,.114));
-  skin=mix(skin,vec3(.78,.84,.62)*grey,decay*.88);
-  skin*=1.-decay*(.1+.38*smoothstep(.44,.78,patchiness));
-  float grime=smoothstep(.38,.77,patchiness+.06*hmWeather.y)*hmWeather.y;
-  skin=mix(skin,skin*.4+vec3(.029,.019,.012),grime*.91);
+  // Preserve individual pigment under the waning flush. The sockets
+  // deepen first. Lips cool and lose colour later in the progression.
+  float drain=decay*(.63+.27*lip+.1*lowerLid);
+  skin=mix(skin,vec3(.78,.84,.67)*grey,drain);
+  skin*=1.-decay*(.08+.29*smoothstep(.44,.78,patchiness+.17*(grit-.5)));
+  skin*=1.-decay*(vec3(.18,.31,.22)*socket+vec3(.08,.14,.085)*lowerLid);
+  skin*=1.-lip*decay*vec3(.22,.17,.055);
+  float soil=.74*patchiness+.26*detailNoise.w+.37*(grit-.5);
+  float grime=smoothstep(.45,.77,soil+.06*hmWeather.y)*hmWeather.y;
+  skin=mix(skin,skin*.43+vec3(.029,.019,.012),grime*.86);
   float wound=hmSpot(hp,vec3(.034,.7,.108),vec3(.045,.071,.065));
-  float splatter=smoothstep(.675,.879,patchiness+.079*hmWeather.z+.24*wound+.122*detailNoise.b);
-  skin=mix(skin,vec3(.092,.006,.004)*(.55+stain),splatter*hmWeather.z*.95);
+  float mark=patchiness+.072*hmWeather.z+.23*wound+.16*detailNoise.b+.46*(grit-.5);
+  float splatter=smoothstep(.716,.887,mark);
+  vec3 oxidized=mix(vec3(.04,.007,.004),vec3(.135,.01,.008),grit);
+  skin=mix(skin,oxidized*(.57+stain),splatter*hmWeather.z*.94);
   diffuseColor.rgb=skin*(1.-.09*hmWeather.x);
 `
 
@@ -279,11 +295,12 @@ export function skinMaterial(map,close=true){
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         float tZone=saturate(.86*nose+.73*forehead+.45*cheek);
         float moisture=max(hmComplexion.w,hmComplexion.z*(.36+.64*tZone));
-        roughnessFactor=clamp(roughnessFactor-.265*moisture-.062*tZone-lip*(.125-.056*vermilion)
-          -.044*tone+.034*age+.16*hmPore+.11*fuzz,.27,.87);`)
+        float shine=moisture*(.183+.086*(grit-.5)+.052*(detailNoise.x-.5));
+        roughnessFactor=clamp(roughnessFactor-shine-.055*tZone-lip*(.119-.048*vermilion)
+          -.038*tone+.034*age+.16*hmPore+.11*fuzz,.324,.87);`)
       .replace('#include <normal_fragment_maps>',relief)
       .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
-        material.specularColor*=.67+.14*tone+.16*moisture;
+        material.specularColor*=.67+.14*tone+.09*moisture;
         material.specularF90*=.77+.13*moisture;`)
   }
   return mat
@@ -295,6 +312,7 @@ export function skinAppearance(mat,{style:s,morphs:m,seed,state},visibleBeard=tr
   mat.color.r*=.929+.142*s.undertone
   mat.color.b*=1.179-.358*s.undertone
   u.hmDetail.value.set(s.freckles,s.moles,s.stubble,s.bodyHair)
+  u.growsBeard=visibleBeard&&canGrowBeard(s)
   const cut=visibleBeard?s.beard:'none',whole=cut==='full'||cut==='stubble'
   const density=cut==='stubble'?.26:.6+.41*(s.beardLength??.5)
   u.hmBeard.value.set(whole||cut==='sideburns'?density:0,
@@ -311,7 +329,7 @@ export function exposeSkin(mat,state,blood){
   const u=mat.userData
   u.hmWeather.value.set(Math.max(state.wetness,state.sweat*.76),state.dirt,blood?state.blood:0,(state.infection+1)/6)
   u.hmDamage.value.set(state.bruising,state.scarring,state.wear,state.sun)
-  u.hmDetail.value.z=Math.max(u.hmAge.value.z,state.beardGrowth)
+  u.hmDetail.value.z=u.growsBeard?Math.max(u.hmAge.value.z,state.beardGrowth):0
   u.hmComplexion.value.z=state.sweat
   u.hmComplexion.value.w=state.wetness
 }

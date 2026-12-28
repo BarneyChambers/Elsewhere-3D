@@ -1091,6 +1091,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Tools** [Batch population](tools/human/population.mjs) · [Population and audit tests](tests/human-batch.test.mjs)
 - **Source** [Terrain contacts](src/human/terrain.js) · [Grounding checks](tests/human-terrain.test.mjs) · [Slope and step review](docs/Human-terrain.md)
 - **Source** [Optional torso overlap guard](src/human/folds.js)
+- **Tests** [Layered exposure, clouding and hair growth](tests/human-condition.test.mjs)
 - **Docs** [Survivor studio](docs/Survivor-studio.md) · [character provenance](docs/Character-provenance.json)
 - **Source** [studio draft](src/wardrobe/studio-draft.js) · [studio layout](src/wardrobe/studio-view.js) · [studio styles](src/wardrobe/studio.css)
 - **Tests** [survivor studio](tests/survivor-studio.test.mjs)

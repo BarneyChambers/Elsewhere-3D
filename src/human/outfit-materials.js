@@ -25,8 +25,8 @@ const eyes=`
   pigment*=1.-.24*dir.y;
   pigment=mix(vec3(.003,.004,.005),pigment,smoothstep(aperture-.003,aperture+.004,r));
   float edge=smoothstep(iris-.004,iris+.004,r);
-  vec3 white=sclera*vec3(.84,.87,.89);
-  white=mix(white,white*vec3(1.12,.56,.47),exposure.x);
+  vec3 white=sclera*vec3(.78,.81,.835);
+  white=mix(white,white*vec3(1.09,.62,.53),exposure.x);
   vec3 eye=mix(pigment,white,edge);
   vec2 socket=vMapUv-center;
   float lateral=socket.x*(center.x<.5?1.:-1.);
@@ -36,16 +36,22 @@ const eyes=`
   float upper=smoothstep(-.027,.111,lidCoord+arch+.131*closure);
   float lower=smoothstep(.041,.116,-lidCoord+arch*.78);
   float corner=smoothstep(.086,.238,abs(lateral));
-  float shade=(1.-.53*upper)*(1.-.23*lower)*(1.-.34*corner);
+  float shade=(1.-.56*upper)*(1.-.25*lower)*(1.-.36*corner);
   eye*=shade;
   eye*=mix(vec3(1.),vec3(1.07,.76,.69),corner*.7);
   float tear=1.-smoothstep(.137,.247,-lateral);
   eye=mix(eye,vec3(.32,.099,.078)*shade,(1.-tear)*.75);
-  eye=mix(eye,vec3(.51,.55,.47)*(.61+.39*shade),exposure.x*.82);
+  // Clouding starts at the outer iris. Retain the pupil, fibres and
+  // limbal ring beneath the film as the two eyes deteriorate unevenly.
+  float haze=smoothstep(.125,1.,exposure.x);
+  float veil=smoothstep(.015,.56,band)*(1.-.58*smoothstep(.68,.96,band));
+  float cloud=mix(.18+.61*veil,.23,edge)*haze*(center.x<.5?1.:.81);
+  vec3 film=vec3(.383,.435,.365)*shade*(.78+.61*fibre+.055*spokes*detail);
+  eye=mix(eye,film,cloud);
   vec2 glint=(pupil-vec2(-.037,.036))/vec2(.012,.016);
   vec2 spark=(pupil-vec2(.048,.023))/vec2(.005,.008);
   float catchlight=exp(-dot(glint,glint))+.36*exp(-dot(spark,spark));
-  eye+=vec3(.6,.67,.78)*catchlight*(1.-exposure.x*.75)*shade;
+  eye+=vec3(.55,.61,.72)*catchlight*(1.-exposure.x*.57)*shade;
   float meniscus=1.-smoothstep(.001,.007,abs(lidCoord+.091-arch*.73));
   eye+=vec3(.088,.082,.075)*meniscus*(1.-closure)*(1.-corner);
   diffuseColor.rgb*=eye;
@@ -247,7 +253,7 @@ export function outfitMaterial(name,map){
         if(vFibre.x<.5)filament=lock;
         float silver=pow(exposure.y,2.55)*(.9+.1*filament);
         if(vFibre.x<.5||vFibre.x>2.5){
-          float fibreTone=texture2D(map,vMapUv).g;
+          float fibreTone=sampledDiffuseColor.g;
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.68,.63)*fibreTone,silver);
           diffuseColor.rgb*=(1.+(.14+exposure.z*.21)*filament)*(1.-exposure.x*.29);
           diffuseColor.a*=1.-exposure.w*(.28+.17*filament);
@@ -255,11 +261,24 @@ export function outfitMaterial(name,map){
         if(vFibre.x<.5){
           float backing=smoothstep(1.03,1.8,vFibre.y);
           diffuseColor.a=max(diffuseColor.a,backing*(.96-.19*exposure.w));
-          diffuseColor.rgb=max(diffuseColor.rgb,.38*vColor.rgb*backing);
+          // The undercoat greys with the locks above it. Preserve the
+          // selected pigment under low-alpha texels of the swept styles.
+          vec3 base=mix(vColor.rgb,vec3(.70,.68,.63),silver);
+          vec3 undercoat=base*(.51+.078*lock)*(1.-exposure.x*.29);
+          diffuseColor.rgb=mix(diffuseColor.rgb,undercoat,(swept?.34:.09)+.31*silver);
+          diffuseColor.rgb=max(diffuseColor.rgb,.77*undercoat*backing);
           float streak=wave*(.061+.094*exposure.z)*soft;
           diffuseColor.rgb*=mix(vec3(1.05,.995,.967),vec3(.711,.696,.685),roots);
           diffuseColor.rgb*=(1.06+.42*lock+streak);
-          diffuseColor.a*=smoothstep(.035,.83,vFibre.y+.31*lock+.14*temples);
+          diffuseColor.a*=smoothstep(.038,.891,vFibre.y+.32*lock+.13*temples);
+          // The atlas tile for loose strands covers one folded card.
+          // Taper its silhouette even when mipmaps blur individual hairs.
+          if(vMapUv.x>.75&&vMapUv.y>.25&&vMapUv.y<.5){
+            vec2 tuft=fract(vMapUv*4.);
+            float along=1.-tuft.y;
+            diffuseColor.a*=(1.-smoothstep(.18,.94,along))*
+              (1.-smoothstep(.191,.49,abs(tuft.x-.5)+.18*along));
+          }
         }else if(vFibre.x<1.5){
           diffuseColor.a*=.79;
         }else if(vFibre.x<2.5){

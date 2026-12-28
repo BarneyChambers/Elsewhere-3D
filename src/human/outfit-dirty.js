@@ -9,6 +9,7 @@ function affected(item,morph){
   if(!ids){
     ids=new Uint8Array(sourceCount)
     for(const i of item.ref)ids[i]=1
+    if(item.id==='shorts')ids[4374]=1
     for(let j=0;j<9;j+=3)ids[item.scale[j]]=ids[item.scale[j+1]]=1
     if(['hair','lashes','mouth','hat','top','outer'].includes(item.slot)){
       for(const i of [881,791,5399,11998,962,5320,17916,17921])ids[i]=1

@@ -2,6 +2,7 @@ import {decodeAppearance,validAppearance,stateDefaults,updateAppearanceState} fr
 import {MINUTES_PER_SECOND} from '../climate.js'
 import {exerting,movingOnFoot} from '../condition-guide.js'
 import {showerRunning} from '../shower.js'
+import {canGrowBeard} from './wardrobe.js'
 
 // A saved code identifies the original adult. Symptoms, clothing wear and
 // time outdoors belong to this playthrough and cannot rewrite the code.
@@ -16,13 +17,17 @@ export function equipHuman(g,code,state){
   if(code===undefined){
     delete g.human
     delete g.humanState
+    delete g.growsBeard
     return
   }
   if(!validHumanSave({human:code,humanState:state}))throw Error('Invalid human appearance')
+  const person=decodeAppearance(code)
   g.human=code
+  g.growsBeard=canGrowBeard(person.style)
   // Keep fractional progress. Repeatedly rounding after a five-second
   // checkpoint would otherwise prevent a slow-growing beard or scar.
-  g.humanState=state?{...stateDefaults,...state}:decodeAppearance(code).state
+  g.humanState=state?{...stateDefaults,...state}:person.state
+  if(!g.growsBeard)g.humanState.beardGrowth=0
 }
 
 const clamp=x=>Math.max(0,Math.min(1,x))
@@ -42,7 +47,7 @@ export function advanceAppearanceTime(g,minutes){
   const s=g.humanState
   if(!s||g.dead||g.serverReplica)return
   s.bruising=clamp(s.bruising-minutes/2160)
-  s.beardGrowth=clamp(s.beardGrowth+minutes/10080)
+  if(g.growsBeard)s.beardGrowth=clamp(s.beardGrowth+minutes/10080)
   if(g.mode==='survival'&&g.food<25)s.weightDelta=Math.max(-1,s.weightDelta-minutes/28800)
   s.infection=g.infection>0?Math.min(5,Math.floor(g.infection*.06)):-1
 }

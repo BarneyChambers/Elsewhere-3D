@@ -22,7 +22,9 @@ import {advance,world} from './fixture.mjs'
 
 const rigs=['hiker','female-mechanic','fisherman']
 const outfits=Object.fromEntries(rigs.map(id=>[id,id]))
-const human=encodeAppearance(generateAppearance(199,'Athlete'))
+const athlete=generateAppearance(199,'Athlete')
+athlete.style.stubble=.12
+const human=encodeAppearance(athlete)
 const profile={outfit:'female-mechanic',human,dna:starterDNA('female-mechanic')}
 const wire=value=>JSON.parse(JSON.stringify(value))
 function editedCode(){
@@ -95,6 +97,29 @@ test('visible injuries, exposure and changing needs persist through game saves a
 })
 
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-10,actual+' vs '+expected)
+test('only an explicit beard or stubble grows, including after changing a look or restoring an older save',()=>{
+  const p=decodeAppearance(human)
+  Object.assign(p.style,{beard:'none',stubble:0,bodyHair:1})
+  p.morphs.gender=1
+  const clean=encodeAppearance(p),g=world({human:clean,mode:'explore'})
+  g.advance(1010)
+  assert.equal(g.humanState.beardGrowth,0)
+  const old=wire(g.snapshot())
+  old.humanState.beardGrowth=.9
+  const restored=world({saved:validateSurvivor(old,g.seed)})
+  assert.equal(restored.human,clean)
+  assert.equal(restored.humanState.beardGrowth,0)
+  assert.equal(old.humanState.beardGrowth,.9)
+  p.morphs.gender=0
+  Object.assign(p.style,{bodyHair:0,beard:'moustache'})
+  equipHuman(g,encodeAppearance(p))
+  g.advance(1010)
+  near(g.humanState.beardGrowth,1010/10080)
+  equipHuman(g,clean)
+  g.advance(1)
+  assert.equal(g.humanState.beardGrowth,0)
+})
+
 test('an immediate save after sleep or paid travel preserves all and only the elapsed calendar effects',()=>{
   const leg={kind:'Rail',name:'Harbour',minutes:120,metres:17000}
   for(const travel of [false,true]){

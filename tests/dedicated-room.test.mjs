@@ -112,7 +112,9 @@ test('a dedicated room accepts inputs only, and requires a matching game and pro
 
 test('two independent clients gather, build and spawn a shared car, then restore from disk guest first',{timeout:120000},async t=>{
   const {open,restart}=await server(t)
-  const human=encodeAppearance(generateAppearance(879,'Office'))
+  const person=generateAppearance(879,'Office')
+  person.style.stubble=.12
+  const human=encodeAppearance(person)
   const a=await open({...create,humanContract}),{room}=await a.next('welcome')
   const b=await open({...invite(room),humanContract,human})
   await b.next('welcome')

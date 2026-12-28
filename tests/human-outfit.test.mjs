@@ -220,6 +220,22 @@ test('four detail levels retain both eyes and brows, reuse refits and compact sk
   fit.dispose()
 })
 
+test('stale growth cannot add beard geometry to a clean shave at any detail level',()=>{
+  const p=person()
+  p.state.beardGrowth=1
+  for(let lod=0;lod<4;lod++){
+    const cut=()=>outfitLayers(pack,p.style,p.state,{lod})
+    Object.assign(p.style,{beard:'none',stubble:0})
+    assert.equal(cut().beard,'none')
+    assert.ok(!cut().layers.hair.some(item=>item.slot==='beard'))
+    p.style.stubble=.12
+    assert.equal(cut().beard,'stubble')
+    assert.ok(cut().layers.hair.some(item=>item.slot==='beard'))
+    Object.assign(p.style,{beard:'goatee',stubble:0})
+    assert.equal(cut().beard,'goatee')
+  }
+})
+
 test('beard shapes select complete cards and the skirt always carries a fitted opaque lining',()=>{
   const master=pack.items.beard
   const small=outfitDetail(master,0,'moustache')

@@ -214,6 +214,7 @@ function createFitting(pack){
           // edge in one broad triangle. These corners are under the skirt
           // even when the thighs abduct in a deep crouch.
           if(cut.lod===2&&item.id==='skirt')hidden[4402]=hidden[11020]=1
+          if(cut.lod===3&&item.id==='shorts')hidden[4262]=hidden[10893]=1
           if(tint)colorPiece(color,start,item,style,g.attributes.hmMotif)
           if(rewrite)writeFit(p,start,item,body.positions,style,state,cut)
           if(tint&&name==='mouth')fitMouth(span,g.attributes,body.positions,headScale,rewrite)

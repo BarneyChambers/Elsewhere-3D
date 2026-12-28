@@ -61,7 +61,8 @@ export function outfitLayers(pack,style,state,{lod=0,helmet=false,faceCover=fals
   const top=outer??pick('top',style.top)??items.undershirt
   const bottom=pick('bottom',style.bottom)??items.briefs
   const clothes=[top,bottom.id==='skirt'&&items.briefs,bottom,pick('feet',style.feet),hat].filter(Boolean)
-  const beard=style.beard&&style.beard!=='none'?style.beard:state.beardGrowth>.1?'stubble':'none'
+  const selected=style.beard??'none'
+  const beard=selected==='none'&&style.stubble>0&&state.beardGrowth>.1?'stubble':selected
   // Lay the shorter facial fibres down before the translucent fringe.
   // Otherwise even a faint temple card cuts a hole in both sideburns.
   const hair=[!faceCover&&beard!=='none'&&items.beard,!fullFace&&pick('brows',style.brows),
@@ -158,6 +159,10 @@ export function writeFit(target,start,item,p,style,state,cut){
         z+=Math.sign(z-.022)*ease
         x+=x*ease*4
       }
+    }else if(item.id==='shorts'&&cut.lod===3){
+      // Restore the small hem lost to long chords across the bent thigh.
+      // Keep the waist anchored and retain the visible leg below the edge.
+      y-=.016*clamp((p[4374*3+1]+.116-y)*10,0,1)
     }else if(item.id==='briefs'&&style.bottom==='skirt'){
       x*=.965
       z-=(z-.022)*.047

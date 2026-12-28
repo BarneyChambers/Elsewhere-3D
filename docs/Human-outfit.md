@@ -43,7 +43,11 @@ Each cloth vertex has a fabric index from the wardrobe catalogue. Set `topPatter
 
 [Skin](../src/human/skin.js) has close and distant variants. For a new skin effect, add its stable identity or state channel in the atlas, feed it through `skinAppearance` or `exposeSkin`, and evaluate its layer against `vHuman` in original metres. Keep identity and temporary damage independently reversible. Preserve Three's light and fog hooks and the game's final colour conversion. The close shader samples a shared, mipmapped 128 × 128 neutral detail texture. Its surface-height derivatives alter the shading normal in the actual view-space tangent directions. A narrow RGB diffusion profile adjusts direct diffuse light near the terminator while retaining the original shadow and specular terms. Distant skin omits the extra texture and direct-light adjustment. The last close material releases the shared tile.
 
-Run `pnpm test tests/human-material.test.mjs tests/human-avatar.test.mjs` for layer and shader composition checks. Review both bright and low-key light with the same head pose. Check tone endpoints, warm and cool undertones, neutral and aged faces, and a blink with off-centre gaze. Eye shadow follows the socket and lid closure, independently of iris rotation. These are real-time approximations of tissue and eye moisture.
+Progressive infection keeps the chosen material maps, facial controls, two iris colours and garment dyes. Clouding builds over each iris at a slightly different rate. Pupil and rim detail remain underneath. The skin loses some colour at the lips and develops deeper shadows around the eyes. Weather and stains reuse the skin detail samples. Individual flyaway tips and greying at the roots use the same atlas sample as the rest of the hair.
+
+At level 3 the shorts mask two rear hip vertices and extend the lower edge by up to 16 mm. This compensates for the coarse bent thigh without removing visible leg triangles. The mask applies only to shorts.
+
+Run `pnpm test tests/human-condition.test.mjs tests/human-material.test.mjs tests/human-avatar.test.mjs` for layer and shader composition checks. Review both bright and low-key light with the same head pose. Check tone endpoints, warm and cool undertones, neutral and aged faces, and a blink with off-centre gaze. Eye shadow follows the socket and lid closure, independently of iris rotation. These are real-time approximations of tissue and eye moisture.
 
 ## Extend the catalogue
 

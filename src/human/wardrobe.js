@@ -2,6 +2,9 @@ import {garments} from '../wardrobe/catalogue.js'
 import {inventoryGear} from '../wardrobe/ratings.js'
 import {wornSlots} from '../wardrobe/loadout.js'
 
+// A clean shave stays clean unless the player selected a beard or stubble.
+export const canGrowBeard=style=>(style.beard??'none')!=='none'||style.stubble>0
+
 // The fallback renderer needs the whole dressed body while the public
 // avatar loads. Keep the visible overlay separate from validated clothing
 // records, so a remote selection cannot become a saved or owned garment.

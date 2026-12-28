@@ -61,6 +61,7 @@ test('complexion range preserves ordered brightness, undertone, age and autonomo
   style.skinTint=0xffffff
   style.undertone=.5
   style.wrinkles=0
+  style.stubble=.12
   morphs.age=18
   let last=Infinity
   for(let step=0;step<=20;step++){
@@ -87,6 +88,25 @@ test('complexion range preserves ordered brightness, undertone, age and autonomo
   exposeSkin(material,{...person.state,beardGrowth:0},true)
   assert.equal(u.hmDetail.value.z,style.stubble)
   material.dispose()
+})
+
+test('stale beard growth cannot darken a clean shave or remain under a face covering',t=>{
+  const p=generateAppearance(287),mat=skinMaterial(new Texture())
+  t.after(()=>mat.dispose())
+  const shadow=()=>mat.userData.hmDetail.value.z
+  p.state.beardGrowth=.95
+  Object.assign(p.style,{beard:'full',stubble:0})
+  skinAppearance(mat,p)
+  assert.equal(shadow(),.95)
+  p.style.beard='none'
+  skinAppearance(mat,p)
+  exposeSkin(mat,{...p.state,beardGrowth:1},true)
+  assert.equal(shadow(),0)
+  p.style.stubble=.12
+  skinAppearance(mat,p)
+  assert.equal(shadow(),.95)
+  skinAppearance(mat,p,false)
+  assert.equal(shadow(),0)
 })
 
 test('follicle tint follows the chosen beard, greying and length and clears under a face covering',()=>{

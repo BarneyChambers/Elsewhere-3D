@@ -13,6 +13,7 @@ Call `equipHuman(game, code, savedState)` from [persistence](../src/human/persis
 - Hits add bruises, blood, lasting scars and clothing wear. Bruising fades over the game calendar.
 - Movement and exertion add grime, sweat and wear. Rain and swimming increase wetness. Swimming and running a shower wash off dirt and blood.
 - Facial hair growth, bruise recovery and visible weight loss from sustained hunger advance with each interval lived, including sleep, travel and the final fraction of a minute before death. An immediate save captures that progress. Setting a scenario's clock or synchronizing a multiplayer clock leaves the survivor unchanged.
+- Selecting a beard or a positive stubble amount enables growth. With both set to none or zero, a clean shave lasts across sessions. Loading an older save clears unwanted growth from the live condition while preserving the original identity code.
 - Sun exposure uses daylight during active play. Infection maps the existing illness value to the six visible stages. Appearance has no effect on combat rules, injury severity, inventory or movement.
 
 ## Network boundaries

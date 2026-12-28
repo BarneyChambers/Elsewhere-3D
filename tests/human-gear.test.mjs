@@ -157,6 +157,36 @@ test('a crouching stage-five wearer retains the rear skirt lining at the second 
   }finally{mixer.stopAllAction();pose.dispose();fit.dispose()}
 })
 
+test('the distant shorts hem clears the bent thigh without masking the lower leg',async()=>{
+  const {scene,skeleton,animations}=await motionReference()
+  const mixer=new AnimationMixer(scene),{clips}=motionClips(animations,skeleton,'hiker',true)
+  const p=generateAppearance(2230721493)
+  p.style=humanStyle(p.style,infect(dress(109,p.seed,-1),5))
+  p.state.infection=5
+  const positions=createMorph(core).set(shapeFor(p,p.state)),body={...rig,positions}
+  const pose=new AdaptiveSkeleton(rig,skeleton).fit(positions)
+  const fit=fitOutfit(pack,body,p,null,{lod:3})
+  try{
+    const clip=clips.Crouch_Idle_Loop
+    mixer.clipAction(clip).play()
+    mixer.setTime(.29*clip.duration)
+    pose.follow({ground:true,grip:true})
+    pose.root.updateMatrixWorld(true);pose.skeleton.update()
+    for(const angle of [0,2.6,-2.6]){
+      const row=inspectCoverage({...core,index:core.lods[3]},rig,pose,fit,{width:400,height:588,angle})
+      assert.equal(row.leaks,0)
+      assert.ok(row.gaps/row.area<.01)
+    }
+    assert.equal(fit.hidden[4262]+fit.hidden[10893],2)
+    assert.equal(fit.hidden[4431]+fit.hidden[11049],0)
+    fitOutfit(pack,body,p,fit,{lod:2})
+    assert.equal(fit.hidden[4262]+fit.hidden[10893],0)
+    p.style.bottom='none'
+    fitOutfit(pack,body,p,fit,{lod:3})
+    assert.equal(fit.hidden[4262]+fit.hidden[10893],0)
+  }finally{mixer.stopAllAction();pose.dispose();fit.dispose()}
+})
+
 test('a safety vest retains the shirt and projects both reflective bands onto the fitted fabric',()=>{
   wearing({gender:.2,weight:.65},(pose,wear)=>{
     const state=gear('tee','highVis','cargos')
