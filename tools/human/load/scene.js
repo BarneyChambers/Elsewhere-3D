@@ -1,7 +1,7 @@
 import {AnimationMixer,DirectionalLight,Group,HemisphereLight,InstancedBufferAttribute,InstancedMesh,
   Matrix4,OrthographicCamera,Scene,TextureLoader} from 'three'
 import {Crowd,library} from '../../../src/crowd.js'
-import {StreetActors} from '../../../src/street-actors.js'
+import {StreetActors,streetPalette} from '../../../src/street-actors.js'
 import {loadRig} from '../../../src/survivor.js'
 import {motionClips} from '../../../src/stride.js'
 import {uploadInstances} from '../../../src/instance-upload.js'
@@ -41,8 +41,8 @@ function dressInstance(actor,band,infected){
     attributes.crossPose.setXYZW(slot,0,0,.149,row)
     attributes.bodyFrame.setXYZW(slot,...keyBody(id,model))
   }else{
-    // StreetActors uses this subdued multiplier while a civilian waits.
-    band.instanceColor.setXYZ(slot,.76,.64,.58)
+    const look=actorOutfit({seedInt:seed},actor)
+    band.instanceColor.setXYZ(slot,...streetPalette(look,model))
     attributes.crossPose.setXY(slot,0,0)
   }
   band.visible=true

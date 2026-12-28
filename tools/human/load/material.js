@@ -1,5 +1,5 @@
 import {DoubleSide,Group,MeshBasicMaterial,ShaderMaterial,Vector2} from 'three'
-import {vertex} from '../../../src/shaders.js'
+import {streetColour,vertex} from '../../../src/shaders.js'
 import {uniformCloth} from '../../../src/infected-designs.js'
 import {clothFragment} from '../../../src/wardrobe/weave.js'
 import {noiseTexture} from '../../../src/textures.js'
@@ -12,6 +12,7 @@ varying vec3 vn, vc, rest, vp;
 varying vec2 st;
 varying float cutaway;
 uniform sampler2D cloud;
+${streetColour}
 float sat(float x){return clamp(x,0.,1.);}
 float noise2(vec2 p){
   vec2 f=fract(p);
@@ -42,6 +43,9 @@ void main(){
     n=fabricNormal(n,vp);
   #elif !defined(DISTANT)
     ink*=texture2D(coat,st).rgb;
+  #endif
+  #ifdef CITIZEN
+    ink=streetDye(ink,rest);
   #endif
   float sun=max(0.,dot(n,normalize(vec3(-.43,.74,.81))));
   float edge=max(0.,dot(n,normalize(vec3(.7,.61,-.53))));

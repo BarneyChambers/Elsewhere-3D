@@ -88,6 +88,7 @@ test('batched peers retain aim, gesture and custom clothing on the real citizen 
   assert.equal(restored.state.stage,-1)
   assert.equal(street.bands[1].visible,false)
   const band=street.bands[1],m=restored.mesh.instanceMatrix.array
+  assert.deepEqual([...band.instanceColor.array.slice(0,3)],[Math.fround(.86),1,1])
   delete sample.reach
   delete sample.kit
   sample.vault={progress:.25}

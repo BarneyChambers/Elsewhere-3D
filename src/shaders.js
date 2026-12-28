@@ -724,6 +724,9 @@ export const fingers=`
 `
 export const vertex=`
 #include <batching_pars_vertex>
+#ifdef CITIZEN
+ flat varying vec3 townInk;
+#endif
 #if defined(USE_BATCHING) && defined(VEHICLE_DEPTH)
  #define MOTOR
 #endif
@@ -1173,7 +1176,15 @@ void main(){
  #ifdef GEAR
    matID=46;
  #endif
- #if defined(USE_INSTANCING_COLOR) && !defined(INFECTED)
+ #ifdef CITIZEN
+   townInk=vec3(0.);
+   #ifdef USE_INSTANCING_COLOR
+     // A conventional RGB multiplier still identifies a teammate or ally.
+     townInk=instanceColor;
+     if(townInk.x>2.)rest=vec3(position.y,position.z,(int(rigJoints.w)&3)!=0?1.:abs(position.x));
+     else vc*=instanceColor;
+   #endif
+ #elif defined(USE_INSTANCING_COLOR) && !defined(INFECTED)
    vc*=instanceColor;
  #endif
  #ifdef INFECTED
@@ -1274,7 +1285,52 @@ void main(){
  gl_FragColor=vec4(1.);
 }
 `
+// All street levels carry the same compact palette. Classify in the bind
+// pose so a hand never picks up trouser dye while crossing the waist.
+export const streetColour=`
+#ifdef CITIZEN
+flat varying vec3 townInk;
+uniform vec4 townFrame,townShade;
+vec3 townSwatch(uint packedRGB){
+  return vec3(float((packedRGB>>8u)&15u),float((packedRGB>>4u)&15u),float(packedRGB&15u))/15.;
+}
+vec3 streetDye(vec3 source,vec3 bindPoint){
+  if(townInk.x<=2.)return source;
+  uvec3 ink=uvec3(townInk);
+  float y=bindPoint.x;
+  bool arm=bindPoint.z>.5;
+  bool head=!arm&&y>townFrame.y&&bindPoint.z<.137;
+  bool crown=head&&(y>townFrame.z-((ink.z&8u)!=0u?.016:0.)||
+    (y>townFrame.y+.053&&bindPoint.y<-.037));
+  bool leg=!arm&&y<townFrame.x;
+  bool shoe=leg&&y<.126;
+  float cuff=(ink.z&2u)!=0u?mix(townFrame.w,townFrame.y,.57):townFrame.w;
+  bool skin=head||(arm&&y<cuff)||(leg&&(ink.z&4u)!=0u&&y<townFrame.x*.61);
+  uint pigment=crown?ink.x:shoe?ink.z>>12u:skin?ink.x>>12u:leg?ink.y:ink.y>>12u;
+  vec3 dye=townSwatch(pigment);
+  float mid=crown?townShade.z:shoe?.39:skin?townShade.w:leg?townShade.y:townShade.x;
+  float light=dot(source,vec3(.28,.58,.14));
+  // A sleeve can end higher than the stock one. Limit its original texture
+  // contrast and keep white texels from bleaching the chosen colours.
+  float amount=arm||shoe?.21:head?.78:.38;
+  float shade=clamp(1.+(light/mid-1.)*amount,head?.28:.58,1.13);
+  if((ink.z&1u)!=0u&&!skin&&!leg){
+    if(arm){
+      dye=vec3(float((ink.z>>9u)&7u)/7.,float((ink.z>>6u)&7u)/7.,float((ink.z>>4u)&3u)/3.);
+    }else{
+      float belt=y-townFrame.x;
+      float band=min(abs(belt-.093),abs(belt-.2));
+      dye=mix(dye,vec3(.81,.84,.79),1.-smoothstep(.015,.026,band));
+    }
+  }
+  // Match the darker fabric and warm skin of the fitted materials.
+  vec3 finish=shoe?vec3(.76):skin?vec3(.81,.77,.74):leg?vec3(.96,.92,.84):vec3(.76,.76,.68);
+  return dye*shade*finish;
+}
+#endif
+`
 export const fragment=globals+ironwork+cutoutSheet+fieldProfile+`
+${streetColour}
 ${fasciaBeam}
 uniform float shopPower;
 #ifdef TAILORED
@@ -1352,7 +1408,7 @@ uniform sampler2D signs;
  varying vec2 outerwear;
  ${uniformCloth}
 #endif
-#ifdef STREET
+#if defined(STREET) || defined(CITIZEN)
  varying vec3 rest;
 #endif
 #ifdef GEAR
@@ -3181,6 +3237,9 @@ void main(){
  #if defined(WILDLIFE) || defined(CITIZEN)
    #ifndef DISTANT
     albedo*=texture(coat,st).rgb;
+   #endif
+   #ifdef CITIZEN
+    albedo=streetDye(albedo,rest);
    #endif
    spec=.021;
  #endif

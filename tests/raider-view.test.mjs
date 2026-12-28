@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Box3,Matrix4,Scene,ShaderMaterial,Sprite,Vector3,Vector4} from 'three'
+import {Box3,Matrix4,NoColorSpace,Scene,ShaderMaterial,Sprite,Vector3,Vector4} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {StreetActors} from '../src/street-actors.js'
@@ -12,6 +12,8 @@ import {coachPlan,driverMount} from '../src/coach/plan.js'
 import {dropAt} from '../src/coach/passenger.js'
 import {carRotation} from '../src/driver.js'
 import {detail} from '../src/wardrobe/catalogue.js'
+import {attireCode} from '../src/wardrobe/encounters.js'
+import {features} from '../src/wardrobe/portrait.js'
 import {facing} from '../src/geo.js'
 import {weaponMaterial} from '../src/weapon-finish.js'
 import {weaponFit} from '../src/weapon-design.js'
@@ -92,6 +94,50 @@ function strike(g,a,part,remove=false,yaw=a.yaw+Math.PI){
   Object.assign(a,{hitAt:g.time,hitYaw:yaw,hitForce:1,hitPart:part})
   if(remove)a.missing|=part
 }
+
+test('town fallbacks hold the resident dyes in existing instance colours while fittings are unavailable',()=>{
+  const {g,street,add,sync}=fixture()
+  floor(g)
+  street.fittings.pool={available:false}
+  const residents=[13,112,4,16].map((preset,i)=>add(i,{seed:i,role:'sentry',gun:null,
+    attire:attireCode(world,'row/'+i,{preset})}))
+  const leader=add(4,{seed:0,role:'leader',gun:null}),medic=add(5,{seed:1,role:'medic',gun:null})
+  const actors=[...residents,leader,medic]
+  const saved=structuredClone(actors)
+  function matches(word,rgb){
+    for(const bit of [0,4,8])assert.ok(Math.abs((word>>bit&15)*17-(rgb>>(bit*2)&255))<=8)
+  }
+  for(const [lod,distance] of [3,35,70].entries()){
+    for(const [i,a] of actors.entries())a.p=[distance+i,0]
+    sync()
+    assert.equal(street.fittings.used,0)
+    for(const [model,a] of residents.entries()){
+      const band=street.bands[model*3+lod],{clothes,palette}=street.actors.get(a.id)
+      assert.equal(band.instanceColor.itemSize,3)
+      assert.deepEqual([...band.instanceColor.array.subarray(0,3)],palette)
+      assert.deepEqual([...band.geometry.attributes.crossPose.array.subarray(0,2)],[0,0])
+      const face=features(clothes,model%2===1)
+      const item=id=>clothes.items.find(x=>x.id===id)
+      matches(palette[0]>>12,face.skin)
+      matches(palette[0],item('hardHat')?.color??face.hair)
+      if(model===3){
+        matches(palette[1]>>12,item('highVis').color)
+        matches(palette[1],item('workPants').color)
+        matches(palette[2]>>12,item('workBoots').color)
+        assert.equal(palette[2]&9,9)
+        const shirt=item('workShirt').color
+        for(const [shift,bit,mask] of [[9,16,7],[6,8,7],[4,0,3]])
+          assert.equal(palette[2]>>shift&mask,Math.round((shirt>>bit&255)*mask/255))
+      }
+      if(lod===0)assert.equal(band.material.uniforms.coat.value.colorSpace,NoColorSpace)
+    }
+    const tint=i=>[...street.bands[i*3+lod].instanceColor.array.slice(3,6)]
+    assert.deepEqual(tint(0),[1.08,.64,.42].map(Math.fround))
+    assert.deepEqual(tint(1),[.56,.86,.69].map(Math.fround))
+  }
+  for(const [i,a] of actors.entries())assert.equal(a.attire,saved[i].attire)
+  street.reset()
+})
 
 test('all four fitted bodies lower the sights, brace on one boot and land on the hands at real target heights',()=>{
   const {g,street,add,sync}=fixture()

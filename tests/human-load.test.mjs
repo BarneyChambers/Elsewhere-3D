@@ -189,6 +189,13 @@ test('real offline crowd and town meshes accept all submissions without lifting 
         if(m.userData.loadTier==='Horde 0')assert.equal(m.material.uniforms.dermis.value.name,'dermis')
         const {poses}=m.material.uniforms,data=poses.value.image.data
         assert.ok(m.count<=m.instanceMatrix.count)
+        if(m.userData.loadTier.startsWith('Street ')){
+          for(let i=0;i<m.count;i++){
+            assert.ok(m.instanceColor.getX(i)>2)
+            for(const value of [m.instanceColor.getX(i),m.instanceColor.getY(i),m.instanceColor.getZ(i)])
+              assert.ok(Number.isInteger(value)&&value>=0&&value<2**24)
+          }
+        }
         for(let i=0;i<m.count;i++){
           const a=m.instanceMatrix.array,j=16*i
           assert.ok(Number.isInteger(a[j+3])&&a[j+3]>=0&&(a[j+3]+2)*24*16<=data.length)

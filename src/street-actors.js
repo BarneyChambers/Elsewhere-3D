@@ -3,6 +3,9 @@ import {survivorIdentity,visibleWardrobe} from './wardrobe/gameplay.js'
 import {visibleGear} from './peer-motion.js'
 import {FittingRoom} from './wardrobe/live.js'
 import {actorOutfit} from './wardrobe/population.js'
+import {proxyPortrait} from './wardrobe/portrait.js'
+import {infectedFemale} from './infected-identity.js'
+import {clothingLayers} from './human/wardrobe.js'
 import {driverLean} from './driver-exit.js'
 import {garments} from './wardrobe/catalogue.js'
 import * as THREE from 'three'
@@ -107,7 +110,38 @@ function townPoses({root,mesh},clips){
   return poses
 }
 
-function citizens(view,source,poses,lod){
+// Bind-space waist, neck, crown and cuff heights on the four source rigs.
+// The second set is the reference brightness of the stock shirt, trousers,
+// hair or helmet and face. A shared shader keeps the original fabric folds.
+const framesByRig=[
+  [.964,1.455,1.686,.94], [.857,1.323,1.45,.826],
+  [.941,1.501,1.674,.954], [.981,1.503,1.681,.978]
+].map(row=>new THREE.Vector4(...row))
+const shadeByRig=[
+  [.358,.213,.19,.53], [.559,.346,.162,.52],
+  [.419,.39,.798,.49], [.215,.144,.223,.438]
+].map(row=>new THREE.Vector4(...row))
+const swatch=rgb=>Math.round((rgb>>16&255)/17)*256+Math.round((rgb>>8&255)/17)*16+Math.round((rgb&255)/17)
+
+// Two RGB444 swatches fit exactly in one float. The civilian fallback can
+// reuse the three tint channels without another instance stream or draw.
+export function streetPalette(look,model){
+  const {slots,outer,middle,base,bottom}=clothingLayers(look)
+  const top=slots.chestArmour??outer??middle??base??slots.costume
+  const hat=slots.helmet??(slots.headwear?.id==='headphones'?null:slots.headwear)
+  const portrait=proxyPortrait(look.seed,-1,look.preset,infectedFemale(model))
+  const sleeve=outer??(middle?.sleeve?middle:base)??top
+  const short=(sleeve?.sleeve??garments[sleeve?.id]?.sleeve??1)<.75
+  const flags=(top?.pattern==='reflective'?1:0)|(short?2:0)|(slots.shorts?4:0)|(hat?8:0)
+  // The eight remaining bits carry the sleeve under a reflective vest.
+  const rgb=sleeve?.color??top?.color??0x656765
+  const under=Math.round((rgb>>16&255)*7/255)*32+Math.round((rgb>>8&255)*7/255)*4+Math.round((rgb&255)*3/255)
+  return [swatch(portrait.skin)*4096+swatch(hat?.color??portrait.hair),
+    swatch(top?.color??0x656765)*4096+swatch(bottom?.color??slots.costume?.color??0x494745),
+    swatch(slots.footwear?.color??0x473d36)*4096+under*16+flags]
+}
+
+function citizens(view,source,poses,lod,model){
   const geometry=new THREE.BufferGeometry(),attrs=source.geometry.attributes
   // The clean meshes have no garment overlays. Re-normalise the two
   // strongest influences so elbows and knees do not shrink on a bend.
@@ -131,7 +165,12 @@ function citizens(view,source,poses,lod){
   geometry.setIndex(source.geometry.index)
   geometry.setAttribute('rigJoints',new THREE.BufferAttribute(pair,4))
   geometry.setAttribute('crossPose',new THREE.InstancedBufferAttribute(new Float32Array(capacity*2),2))
-  const material=view.material({poses:{value:poses},coat:{value:source.material.map}})
+  // The distance meshes were sampled directly from display RGB texels.
+  // The world shader uses those same units for the full-resolution coat.
+  const map=source.material.map
+  if(map)map.colorSpace=THREE.NoColorSpace
+  const material=view.material({poses:{value:poses},coat:{value:map},
+    townFrame:{value:framesByRig[model]},townShade:{value:shadeByRig[model]}})
   material.defines.CITIZEN=1
   if(lod&&geometry.attributes.dyed)material.defines.DISTANT=1
   const batch=new THREE.InstancedMesh(geometry,material,capacity)
@@ -151,7 +190,7 @@ export class StreetActors{
       const clips=townClips(view.player,rig.mesh.skeleton)
       return {rig,clips,poses:townPoses(rig,clips)}
     })
-    this.bands=this.models.flatMap(({rig,poses})=>rig.meshes.map((mesh,j)=>citizens(view,mesh,poses,j)))
+    this.bands=this.models.flatMap(({rig,poses},model)=>rig.meshes.map((mesh,j)=>citizens(view,mesh,poses,j,model)))
     this.actors=new Map()
     this.drivers=new WeakMap()
     this.slots=Array.from({length:liveRows},(_,i)=>rows+i)
@@ -193,10 +232,11 @@ export class StreetActors{
       const door=!car&&a.role==='driver'&&a.state==='dead'&&a.pitch>=.84&&!a.travel
       const seated=car||door?{...look,items:look.items.filter(({id})=>
         garments[id].slot!=='backpack'&&id!=='ropeCoil'&&id!=='bushHat')}:null
+      const model=a.role==='driver'?0:a.seed%this.models.length
       e={key,seed:a.seed,attire:a.attire,...posture(a.seed),
         body:seated?{...a,id:'seated/'+a.id}:a,clothes:seated||look,
         door,pack:!seated&&look.items.some(({id})=>garments[id].slot==='backpack')?1:0,
-        model:a.role==='driver'?0:a.seed%this.models.length,
+        model,palette:streetPalette(seated||look,model),
         mount:car?new THREE.Matrix4():null,position:new THREE.Vector3(0,1.32,.38),
         rotation:new THREE.Quaternion(),mechanics:{}}
       this.actors.set(key,e)
@@ -311,10 +351,10 @@ export class StreetActors{
       b.setMatrixAt(i,m)
       b.geometry.attributes.crossPose.setXY(i,0,0)
       const fitted=this.fittings.show(g,e.body,model,lod,b,i,m,null,null,e.clothes,seam||capture||car||e.door)
-      // Subdued fallback while the fitted, individually dyed pieces are
-      // in the assembly worker. Keep allies visually distinct.
-      b.setColorAt(i,a.role==='medic'?this.colour.setRGB(.56,.86,.69):
-        a.role==='leader'?this.colour.setRGB(1.08,.64,.42):this.colour.setRGB(.76,.64,.58))
+      // Preserve the ally cues while individually dyed pieces are queued.
+      if(a.role==='medic'||a.role==='leader')
+        b.setColorAt(i,a.role==='medic'?this.colour.setRGB(.56,.86,.69):this.colour.setRGB(1.08,.64,.42))
+      else b.instanceColor.setXYZ(i,e.palette[0],e.palette[1],e.palette[2])
       if(seam||capture){
         const source=fitted?this.fittings.cache.get(e.body.id).mesh:b
         const body=this.models[model]

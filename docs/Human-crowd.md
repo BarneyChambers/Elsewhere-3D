@@ -14,6 +14,10 @@ Each nearby model reads the current animation texture, including interpolation, 
 
 The existing bands handle distant people, missing limbs, wound captures, wall clips, occupied vehicles and camera fades. That preserves their dedicated shader controls. A replacement only suppresses one instance after a successful fit. Pass masks follow the original band. No actor state is changed by promotion.
 
+While an ordinary town resident waits for a fit, their stock mesh carries five RGB444 colours for skin, hair or headwear, shirt, trousers and shoes. The same three float channels also hold a small sleeve swatch and flags for headwear, reflective bands and short clothing. Region boundaries follow the bind pose and limb mask through animation. The source garment texture supplies shading. Team members, leaders and medics keep their separate tint signals. The four stock geometries have fixed hair, clothing and facial shapes, so this fallback approximates the character until a fitted cut is available. It uses the existing instance streams and draw budgets.
+
+The common construction uniform keeps its high-visibility top, helmet and tools in the shared infected atlas. The visual row still uses the original occupation ID and preserves the same loot selection. Its safety colour represents the yellow uniform and can differ from orange regional stock.
+
 ## Scheduling and cost
 
 Only the public library is accepted. One existing tailoring worker receives the compressed public bank once, retains one reusable solver and transfers baked coordinates without copying. The worker forgets the bank after 45 seconds without a new request. A blocked or unavailable worker leaves a bounded idle callback to do the same work. Every fitting room has one outstanding promotion and permits 1, 2 or 4 nearby models at the respective quality settings. Occupation, stage, seed, rig and blood settings are checked before reuse. Returning to the title cancels idle tasks, evicts fitted meshes and releases the library.
