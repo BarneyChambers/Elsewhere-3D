@@ -460,6 +460,12 @@ Twelve shards check the pinned atlas. The [report lookup](tools/atlas-results.mj
 Each file has one home below. A link to a folder includes its supporting files. Open the offline code map to search individual paths, definitions and test names.
 
 
+
+### World depth A-ID.B04
+
+Game rules and checks for A-ID.B04.
+
+- **Source** [intent](src/world-depth/id/client/intent.js)
 ### World depth A-ID.B03
 
 Game rules and checks for A-ID.B03.
