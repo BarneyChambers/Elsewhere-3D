@@ -710,7 +710,7 @@ Follow the English countryside walks from the atlas street plan through the sect
 - **Source** [public leases](src/venues/leases.js) · [community buildings](src/venues/community.js) · [community rooms](src/venues/community-rooms.js)
 - **Source** [sport and recreation](src/venues/sport.js) · [sports equipment](src/venues/sport-rooms.js) · [gymnasium court and spectator deck](src/venues/gymnasium.js) · [basketball fixtures](src/venues/basketball.js) · [gymnasium checks](tests/gymnasium.test.mjs)
 - **Source** [works and depots](src/venues/industry.js) · [factory entrances](src/venues/factory-front.js) · [industrial machinery](src/venues/machines.js) · [loading bays and cold storage](src/venues/dispatch.js)
-- **Tests** [large cargo sites, rack footprints and wholesale stock](tests/dispatch.test.mjs)
+- **Tests** [freight hall approaches, wholesale stock and drawing budgets](tests/dispatch.test.mjs)
 - **Source** [hospitality and the cycle showroom](src/venues/hospitality.js) · [hospitality and cycling fixtures](src/venues/guest-fixtures.js)
 - **Source** [specialist shops](src/venues/specialty.js) · [shop displays and equipment](src/venues/specialty-fixtures.js)
 - **Source** [high street frontages](src/venues/high-street.js) · [markets and produce shops](src/venues/markets.js) · [market counters and equipment](src/venues/market-fixtures.js)
@@ -735,7 +735,7 @@ Follow the English countryside walks from the atlas street plan through the sect
 - **Tests** [Chinese outbuilding doors, deck and loading bay clearance](tests/chinese-farm-sheds.test.mjs)
 - **Tests** [Chinese farm roofs, sign clearance and working entrances](tests/chinese-farms.test.mjs)
 - **Tests** [farm exterior dispatch, roof and shelter continuity](tests/farm-buildings.test.mjs)
-- **Tests** [landmark placements](tests/venues.test.mjs) · [venue geometry](tests/venue-fixture.mjs) · [civic buildings](tests/venue-civic.test.mjs) · [public services and industry](tests/venue-services.test.mjs) · [high street and malls](tests/venue-shops.test.mjs) · [worship sites and upper galleries](tests/naves.test.mjs)
+- **Tests** [landmark placements](tests/venues.test.mjs) · [venue geometry and playable door approaches](tests/venue-fixture.mjs) · [civic buildings](tests/venue-civic.test.mjs) · [public services and industry](tests/venue-services.test.mjs) · [high street, hotel floors and malls](tests/venue-shops.test.mjs) · [worship sites and upper galleries](tests/naves.test.mjs)
 - **Tools** [tour survey](tools/venue-survey.mjs)
 - **Docs** [Building atlas](docs/Building-atlas.md)
 

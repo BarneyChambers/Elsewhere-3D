@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {studyParcel} from '../Elsewhere/tools/fabric-lab.mjs'
 import {construct} from '../tools/architecture-study.mjs'
 import {inspectVisit} from '../tools/venue-survey.mjs'
+import {checkApproach} from './venue-fixture.mjs'
 import {add,normal} from '../src/geo.js'
 import {walkingGrid,needsApproach,insideFloor} from '../src/floor-space.js'
 import {overlap} from '../src/interior-space.js'
@@ -77,7 +78,8 @@ function checkSeat(space,seat,r,p){
 
 for(const id of ['observatory','ateliers','conservatoire','botanical','emergency','children']){
   test(id+' teaching and care equipment keeps the occupied plan, real seats and supplies usable',()=>{
-    const {room:r,sector,space,door}=inspectVisit(id)
+    const visit=inspectVisit(id),{room:r,sector,space,door}=visit
+    if(['observatory','ateliers','botanical','children'].includes(id))checkApproach(id,visit)
     const grid=access(r,door)
     budget(r)
     const fixtures=sector.fixtures.filter(f=>f.room===r.id)
@@ -88,7 +90,9 @@ for(const id of ['observatory','ateliers','conservatoire','botanical','emergency
     assert(r.fittings.some(f=>f.campusKit==='wall'&&f.mat))
     assert(r.fittings.some(f=>f.campusKit==='left'))
     const seats=fixtures.filter(f=>f.type==='seat')
+    assert.equal(r.business==='school',!['emergency','children'].includes(id))
     if(r.business==='school'){
+      if(id==='observatory')assert(r.fittings.some(f=>f.practical))
       assert.equal(r.fittings.filter(f=>f.type==='pupilDesk').length,32)
       assert(r.fittings.some(f=>f.campusKit==='right'))
       assert(seats.some(f=>f.id.includes('/benchSeat/')))
@@ -97,6 +101,8 @@ for(const id of ['observatory','ateliers','conservatoire','botanical','emergency
       assert.equal(fixtures.filter(f=>f.type==='bed').length,17)
       assert(fixtures.some(f=>f.type==='water'))
       assert(r.fittings.some(f=>f.careCart===id))
+      assert(r.fittings.some(f=>f.department===id&&f.type==='bed'))
+      assert.equal(r.workplace.suites,r.fittings.filter(f=>f.type==='bed').length)
     }
     for(const f of r.fittings){
       if(f.campusKit||f.practical)envelope(id,f)

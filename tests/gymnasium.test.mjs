@@ -62,7 +62,9 @@ function checkHall(space,room){
 }
 
 test('the gym entrance leads to an open court with a guarded spectator deck and apartments above',()=>{
-  const {room,door,space}=inspectVisit('gymnasium')
+  const {room,door,space,sector}=inspectVisit('gymnasium')
+  assert.ok(room.fittings.some(f=>f.type==='ballRack'))
+  assert.ok(sector.solids.some(f=>f.entity?.includes('hoopStand')))
   assert.equal(room.id,'p0/0/0/ward/3d~babbababa/lot3-1')
   assert.equal(room.stairs.levels,6)
   const q=basis(door.p,normal(door.out))
