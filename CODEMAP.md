@@ -1070,6 +1070,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Tests** [inspector and render plans](tests/human-inspect.test.mjs)
 - **Docs** [human inspector](docs/Human-inspector.md)
 - **Tools** [panelled cap and peak](tools/human/outfit-cap.mjs)
+- **Tests** [held props and first-person contacts](tests/human-grip.test.mjs)
 - **Docs** [Survivor studio](docs/Survivor-studio.md) · [character provenance](docs/Character-provenance.json)
 - **Source** [studio draft](src/wardrobe/studio-draft.js) · [studio layout](src/wardrobe/studio-view.js) · [studio styles](src/wardrobe/studio.css)
 - **Tests** [survivor studio](tests/survivor-studio.test.mjs)

@@ -161,6 +161,7 @@ export class PeerView{
     if(gun||this.pose.equip.blade){
       const fitted=gun?fieldPose:fight.weapon
       prop.position.copy(fitted.position);prop.quaternion.copy(fitted.rotation)
+      if(this.actor.humanPropOffset)prop.position.add(this.actor.humanPropOffset)
     }else{
       const arm=driver.arms[1]
       arm.hand.updateWorldMatrix(true,false)
@@ -413,6 +414,7 @@ export class PeerPlayers{
     if(v.actor?.root.visible&&v.prop?.visible&&v.pose.equip.gun===id){
       const fit=v.actor.fieldPose
       m.fromArray(weaponFit(id).muzzle).applyQuaternion(fit.rotation).add(fit.position)
+      if(v.actor.humanPropOffset)m.add(v.actor.humanPropOffset)
       m.x+=view.origin[0];m.z+=view.origin[1]
     }else{
       const yaw=a.camYaw??a.yaw

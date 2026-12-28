@@ -1,3 +1,4 @@
+import {Vector3} from 'three'
 import {decodeAppearance} from '../../Elsewhere/characters/appearance.js'
 import {availableHumans,humanLibrary,publicLibrary,retainLibrary,releaseLibrary} from './library.js'
 import {HumanAvatar} from './avatar.js'
@@ -5,7 +6,9 @@ import {wornHuman} from './wardrobe.js'
 import {garments} from '../wardrobe/catalogue.js'
 
 export function dropHuman(actor){
+  actor.view?.eyeView?.detach?.(actor)
   actor.humanAvatar?.dispose()
+  actor.humanPropOffset=null
   if(actor.clothes)actor.clothes.visible=true
   if(actor.humanTicket)releaseLibrary()
   actor.humanTicket=actor.humanAssets=actor.humanAvatar=actor.humanFit=null
@@ -68,14 +71,18 @@ export function syncHuman(actor,g){
     console.warn('Character fit failed, using original rig',error)
     return
   }
-  if(!avatar.root.visible)return
+  if(!avatar.root.visible){actor.humanPropOffset=null;return}
   const input=actor.humanPose??={}
   input.state=actor.face.state
   input.grip=!!(g.equip?.gun||actor.blade||g.interaction||g.board||g.driving||g.helm||g.vault||actor.grip.enabled)
   input.ground=!(g.air||g.vault||g.swimming||g.seat||g.board||g.driving||g.helm||g.dead)
+  input.carry=!!(actor.blade||g.equip?.gun&&actor.fieldPose.show)
   input.curl=actor.bend.x
+  input.rightCurl=actor.bend.y
   input.pain=Math.min(1,(g.stagger||0)*2+(g.damage||0)*.4)
   input.exertion=actor.sprint||0
   input.dead=!!g.dead
   avatar.update(actor.time,input)
+  const propOffset=actor.humanPropOffset??=new Vector3()
+  propOffset.copy(avatar.pose.propOffset).applyQuaternion(actor.root.quaternion)
 }

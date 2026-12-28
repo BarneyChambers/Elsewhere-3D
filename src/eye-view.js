@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {humanLights} from './human/lighting.js'
 import {clamp,decay,turn} from './geo.js'
 import {stance} from './field-motion.js'
 import {weaponFit} from './weapon-design.js'
@@ -11,7 +12,7 @@ import {visibleProp} from './field-pose.js'
 export function sleeveGeometry(mesh,eye=false){
   const src=mesh.geometry,geo=new T.BufferGeometry()
   for(const [k,attr] of Object.entries(src.attributes))geo.setAttribute(k,attr)
-  const bones=mesh.skeleton.bones.map(b=>/Arm|Hand|Finger|Thumb|Index|Pinky/.test(b.name))
+  const bones=mesh.skeleton.bones.map(b=>/Arm|Hand|Finger|Thumb|Index|Pinky|^hm_(upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)_/.test(b.name))
   const {skinIndex,skinWeight}=src.attributes
   const mask=new Uint8Array(skinIndex.count)
   for(let i=0;i<mask.length;i++){
@@ -20,7 +21,8 @@ export function sleeveGeometry(mesh,eye=false){
     mask[i]=Number(w>.58)
   }
   const rows=src.index.array,indices=[]
-  for(let i=0;i<rows.length;i+=3){
+  const end=Math.min(rows.length,src.drawRange.start+src.drawRange.count)
+  for(let i=src.drawRange.start;i<end;i+=3){
     const a=rows[i],b=rows[i+1],c=rows[i+2]
     if(mask[a]&&mask[b]&&mask[c])indices.push(a,b,c)
   }
@@ -61,7 +63,50 @@ export class EyeView {
     this.sway=this.dip=this.obstructed=0
     this.active=false
   }
+  detach(actor){
+    if(this.owner!==actor)return
+    if(this.human){
+      for(const obj of this.scene.children)if(obj.isSkinnedMesh)obj.geometry.dispose()
+    }else{
+      this.arms?.geometry.dispose()
+      this.material?.dispose()
+    }
+    this.scene.clear()
+    this.skin=this.arms=this.material=this.prop=this.human=this.owner=null
+  }
+  attachHuman(actor,source){
+    const avatar=actor.humanAvatar
+    if(this.human===avatar&&this.revision===avatar.fitRevision)return
+    this.detach(this.owner)
+    this.owner=actor
+    this.human=avatar
+    this.revision=avatar.fitRevision
+    const cloth=avatar.outfit.group.getObjectByName('HM08 cloth')
+    const equipment=avatar.gear?.group.children[0]
+    const shared=new T.Matrix4()
+    for(const mesh of [avatar.body,cloth,equipment]){
+      if(!mesh)continue
+      const slice=sleeveGeometry(mesh)
+      if(!slice.index.count){slice.dispose();continue}
+      const arms=new T.SkinnedMesh(slice,mesh.material)
+      arms.name=mesh.name
+      arms.bindMode=T.DetachedBindMode
+      arms.bind(mesh.skeleton,mesh.bindMatrix)
+      arms.frustumCulled=false
+      arms.matrixAutoUpdate=false
+      arms.matrix=shared
+      this.arms??=arms
+      this.scene.add(arms)
+    }
+    humanLights(this.scene)
+    const prop=this.prop=new T.Mesh(source?.geometry||avatar.body.geometry,source?.material||avatar.body.material)
+    prop.frustumCulled=false
+    this.scene.add(prop)
+  }
   attach(actor,source){
+    if(actor.humanAvatar?.root.visible)return this.attachHuman(actor,source)
+    if(this.human)this.detach(this.owner)
+    this.owner=actor
     const mesh=actor.clothes
     if(this.skin===mesh)return
     this.arms?.geometry.dispose()
@@ -187,7 +232,12 @@ export class EyeView {
     prop.updateMatrix()
     // Apply the same rigid transform to every sleeve vertex, preserving
     // both palm contacts from the world pose through the entire animation.
-    const inverse=this.matrix.makeRotationFromQuaternion(pose.rotation).setPosition(pose.position).invert()
+    const inverse=this.matrix.makeRotationFromQuaternion(pose.rotation).setPosition(pose.position)
+    if(this.human&&player.humanPropOffset){
+      const p=player.humanPropOffset,e=inverse.elements
+      e[12]+=p.x;e[13]+=p.y;e[14]+=p.z
+    }
+    inverse.invert()
     arms.matrix.multiplyMatrices(prop.matrix,inverse).multiply(arms.bindMatrix)
     arms.matrixWorldNeedsUpdate=true
   }

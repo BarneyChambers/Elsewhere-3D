@@ -102,6 +102,7 @@ export class HumanAvatar{
   fit(person,{state=person.state,helmet=false,blood=true,layers=1,wardrobe,world,sight}={}){
     const {library,morph,pose,body,lod}=this
     this.person=person
+    this.fitRevision=(this.fitRevision||0)+1
     this.face.phase=(person.seed%1301)/97
     const positions=morph.set(shapeFor(person,state))
     if(!this.outfit||morph.changedCount)pose.fit(positions)
@@ -158,6 +159,8 @@ export class HumanAvatar{
     motion.posture=Math.min(1,this.person.style.posture+(infection+1)*.061)
     motion.clearance=this.clearance
     motion.curl=input.curl
+    motion.rightCurl=input.rightCurl
+    motion.carry=input.carry
     motion.grip=input.grip
     motion.neutral=input.neutral
     motion.ground=input.ground

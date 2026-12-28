@@ -134,6 +134,7 @@ export class FieldProps{
       setMelee(prop.material,extra,g.melee?.active)
       if(actor.blade&&!toss){
         prop.position.copy(actor.fight.weapon.position)
+        if(actor.humanPropOffset)prop.position.add(actor.humanPropOffset)
         prop.quaternion.copy(actor.fight.weapon.rotation)
         return
       }
@@ -144,6 +145,7 @@ export class FieldProps{
       return
     }
     prop.position.copy(pose.position);prop.quaternion.copy(pose.rotation)
+    if(actor.humanPropOffset)prop.position.add(actor.humanPropOffset)
     const fx=g.shotFX,age=fx?g.time-fx.time:Infinity
     const active=fx?.id===id&&age>=0,quiet=id==='fw190'||id==='fw189'||id==='fw188'
     const suppressed=id==='fw060'||id==='fw078'

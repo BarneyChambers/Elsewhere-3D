@@ -72,6 +72,7 @@ export class AdaptiveSkeleton{
       arm:this.at['upperarm_'+s],fore:this.at['lowerarm_'+s],hand:this.at['hand_'+s],
       thigh:this.at['thigh_'+s],calf:this.at['calf_'+s],foot:this.at['foot_'+s],toe:this.at['ball_'+s]
     }))
+    this.propOffset=new Vector3()
     this.supports=[]
     this.fingers=this.nodes.filter(n=>!n.src&&n.parent)
     this.mapped=this.nodes.filter(n=>n.src)
@@ -136,7 +137,27 @@ export class AdaptiveSkeleton{
     }
     return low+this.root.position.y
   }
-  follow({ground=true,grip=false,curl=.1,posture=.5,clearance=0,neutral=false}={}){
+  // Translate the held object as one rigid unit. First match the shoulder
+  // line, then project the same shift into the reach spheres of both wrists.
+  // The sight line, trigger mechanism and simulation all stay on the source.
+  carry(){
+    const shift=this.propOffset
+    for(const {arm} of this.limbs)shift.add(arm.point).sub(arm.sourcePoint)
+    shift.multiplyScalar(.5).add(this.root.position)
+    for(let k=0;k<5;k++){
+      let moved=false
+      for(const {arm,fore,hand} of this.limbs){
+        a.copy(hand.sourcePoint).add(shift).sub(this.root.position).sub(arm.point)
+        const r=fore.offset.length()+hand.offset.length()-.006
+        const length=a.length()
+        if(length<=r)continue
+        shift.addScaledVector(a,r/length-1)
+        moved=true
+      }
+      if(!moved)break
+    }
+  }
+  follow({ground=true,grip=false,carry=false,curl=.1,rightCurl=curl,posture=.5,clearance=0,neutral=false}={}){
     const pelvis=this.at.pelvis
     this.root.position.y=-this.minY+clearance
     for(const j of this.mapped){
@@ -178,19 +199,21 @@ export class AdaptiveSkeleton{
         for(const j of this.mapped)if(j!==pelvis)forward(j)
       }
     }
+    this.propOffset.set(0,0,0)
+    if(!neutral&&carry)this.carry()
     if(!neutral&&grip)for(const {arm,fore,hand} of this.limbs){
-      d.copy(hand.sourcePoint)
+      d.copy(hand.sourcePoint).add(this.propOffset)
       d.y-=this.root.position.y
       reach(arm,fore,hand,d)
     }
     for(const j of this.fingers){
       j.rotation.copy(j.parent.rotation)
-      if(!neutral&&curl){
+      if(!neutral&&(curl||rightCurl)){
         // Bend around the local palm width, towards the inside of each hand.
         const left=j.name.endsWith('_l'),index=this.at[left?'index_01_l':'index_01_r']
         const little=this.at[left?'pinky_01_l':'pinky_01_r']
         a.subVectors(index.bind,little.bind).normalize()
-        j.rotation.multiply(q.setFromAxisAngle(a,(left?-1:1)*curl*(j.name.startsWith('thumb')?.18:1.1)))
+        j.rotation.multiply(q.setFromAxisAngle(a,(left?-curl:rightCurl)*(j.name.startsWith('thumb')?.18:1.1)))
       }
     }
     for(const j of this.nodes){
