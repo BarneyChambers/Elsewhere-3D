@@ -29,12 +29,12 @@ function openSource(root){
     return [name,head.split(' ')[2]]
   }))
   const sources={}
-  function read(name){
+  function read(name,record=true){
     let bytes=readFileSync(resolve(root,name))
     if(blob(bytes)!==hashes.get(name)&&!name.endsWith('.gz'))
       bytes=Buffer.from(bytes.toString().replace(/\r\n/g,'\n'))
     if(blob(bytes)!==hashes.get(name))throw Error('Source differs from reviewed revision: '+name)
-    sources[name]={sha256:digest(bytes),license}
+    if(record)sources[name]={sha256:digest(bytes),license}
     return bytes
   }
   const statement=read('LICENSE.md').toString()
@@ -147,6 +147,43 @@ function parseTarget(bytes,vertexCount,path){
   return rows
 }
 
+// One source in this revision includes an entire transformed body. Even a
+// single regional slider then displaces the face and feet. Estimate this
+// grid point from its own two extremes, preserving the nonlinear midpoint
+// deviation measured at the three immediately adjacent body profiles.
+const brokenCorner='female-old-minmuscle-minweight-maxcup-averagefirmness'
+function repairCorner(read,source,vertexCount,originalRows){
+  if(source.sha256!=='1f6608ced3b970e01fc13903687670e33c0109c82bd949b6f6b1da7da0a0a834'||originalRows!==19156)
+    throw Error('Reinspect the repaired torso target on source changes')
+  const sum=new Int32Array(vertexCount*3),inputs=[]
+  function include(name,weight){
+    const path=targets+'breast/'+name+'.target.gz'
+    inputs.push(path)
+    for(const [i,x,y,z] of parseTarget(read(path,false),vertexCount,path)){
+      sum[3*i]+=weight*x
+      sum[3*i+1]+=weight*y
+      sum[3*i+2]+=weight*z
+    }
+  }
+  function endpoints(name,w){
+    include(name.replace('averagefirmness','minfirmness'),w)
+    include(name.replace('averagefirmness','maxfirmness'),w)
+  }
+  endpoints(brokenCorner,5)
+  for(const [from,to,w] of [['old','young',1],['minmuscle','averagemuscle',2],['minweight','averageweight',2]]){
+    const key=brokenCorner.replace(from,to)
+    include(key,2*w)
+    endpoints(key,-w)
+  }
+  const rows=[]
+  for(let i=0;i<sum.length;i+=3){
+    const x=Math.round(sum[i]/10),y=Math.round(sum[i+1]/10),z=Math.round(sum[i+2]/10)
+    if(x||y||z)rows.push([i/3,x,y,z])
+  }
+  source.repair={method:'endpoint midpoint plus adjacent curvature (age 1, muscle 2, weight 2)',originalRows,inputs}
+  return rows
+}
+
 // A few anatomical modifiers move only a helper cage. Transfer a bounded
 // portion of its movement to the existing pelvic garment support. Do not
 // draw the helper cage. Preserve each original helper delta separately.
@@ -234,8 +271,11 @@ export async function buildCore(root){
   for(const path of files){
     const key=sourceName(path),control=table.targets.get(key),name=key.split('/').at(-1)
     const pack=control?.adult||key.startsWith('breast/')?optional:core
-    const rows=parseTarget(read(path),mesh.base.length/3,path)
-    const slot=pack.add(rows),source=sources[path]
+    let rows=parseTarget(read(path),mesh.base.length/3,path)
+    const source=sources[path]
+    if(name===brokenCorner)rows=repairCorner(read,source,mesh.base.length/3,rows.length)
+    if(key.startsWith('breast/')&&rows.length>4000)throw Error('Unexpected whole-body target '+path)
+    const slot=pack.add(rows)
     Object.assign(source,{pack:pack===core?'core':'core-adult',slot})
     if(control){
       seen.add(key)

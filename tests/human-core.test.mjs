@@ -122,3 +122,18 @@ test('decoding rejects corrupted, mixed and truncated banks and never mutates in
   assert.deepEqual(decodeCore(wrapped.subarray(3)).base,core.base)
   assert.equal(bytes.slice(0,1024).toString('hex'),original)
 })
+
+test('the optional regional macro grid leaves head, hands and feet fixed at every corner',()=>{
+  for(const {slot,parts} of core.macro){
+    if(!parts.some(p=>p.endsWith('cup')))continue
+    const {ids}=core.targets[slot]
+    assert.ok(ids.length<4000,parts.join('-')+' displaced '+ids.length+' vertices')
+    for(const i of ids)if(bodyVertices.has(i)){
+      assert.ok(core.base[i*3+1]<.64&&core.base[i*3+1]>.08&&Math.abs(core.base[i*3])<.33,parts.join('-')+' moved '+i)
+    }
+  }
+  const corrections=Object.values(manifest.sources).filter(s=>s.repair)
+  assert.equal(corrections.length,1)
+  assert.equal(corrections[0].repair.originalRows,19156)
+  assert.ok(corrections[0].repair.inputs.every(name=>manifest.sources[name].pack==='core-adult'))
+})

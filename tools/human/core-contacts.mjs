@@ -21,7 +21,7 @@ export function compileContacts(mesh){
   const cheek=jaw.filter(i=>base[3*i+2]>.105&&Math.abs(base[3*i])>.009)
   const nostril=jaw.filter(i=>base[3*i+1]>.681&&base[3*i+1]<.697&&
     base[3*i+2]>.148&&Math.abs(base[3*i])<.022)
-  const thigh=body.filter(i=>base[3*i+1]>-.30&&base[3*i+1]<.02&&Math.abs(base[3*i])<.10)
+  const thigh=body.filter(i=>base[3*i+1]>-.30&&base[3*i+1]<(base[3*i+2]<0?.17:.02)&&Math.abs(base[3*i])<.10)
 
   const planes={}
   function zone(key){

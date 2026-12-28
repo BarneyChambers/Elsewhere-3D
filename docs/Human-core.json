@@ -43,7 +43,7 @@
   "contacts": {
     "toes": 8034,
     "mouth": 5670,
-    "thighs": 121
+    "thighs": 157
   },
   "lods": [
     {
@@ -69,18 +69,18 @@
   ],
   "packs": {
     "core": {
-      "sha256": "d83ca01776a2c81411596a2d0b889d97e255db6f2966763d591f293be2009869",
-      "bytes": 3699487,
-      "rawBytes": 15836314,
+      "sha256": "a6ec550c81f04f9dc22bc65846621701c3cc20685498ce96d83559441501f494",
+      "bytes": 3699648,
+      "rawBytes": 15836746,
       "uniqueTargets": 713,
       "entries": 1874414
     },
     "core-adult": {
-      "sha256": "0f1c3d0349988444c411e36f1964ebff90d66a36914ef51f3102a55be7b05d14",
-      "bytes": 206775,
-      "rawBytes": 821988,
+      "sha256": "82bb4a069bf6a4b61f3749862f6ad336bcf24d5607f3d282a5bfa36e1d1a90bb",
+      "bytes": 170769,
+      "rawBytes": 676648,
       "uniqueTargets": 146,
-      "entries": 101196
+      "entries": 83029
     }
   },
   "excludedJuvenileTargets": 228,
@@ -1992,6 +1992,23 @@
     "src/mpfb/data/targets/breast/female-old-minmuscle-minweight-maxcup-averagefirmness.target.gz": {
       "sha256": "1f6608ced3b970e01fc13903687670e33c0109c82bd949b6f6b1da7da0a0a834",
       "license": "CC0-1.0",
+      "repair": {
+        "method": "endpoint midpoint plus adjacent curvature (age 1, muscle 2, weight 2)",
+        "originalRows": 19156,
+        "inputs": [
+          "src/mpfb/data/targets/breast/female-old-minmuscle-minweight-maxcup-minfirmness.target.gz",
+          "src/mpfb/data/targets/breast/female-old-minmuscle-minweight-maxcup-maxfirmness.target.gz",
+          "src/mpfb/data/targets/breast/female-young-minmuscle-minweight-maxcup-averagefirmness.target.gz",
+          "src/mpfb/data/targets/breast/female-young-minmuscle-minweight-maxcup-minfirmness.target.gz",
+          "src/mpfb/data/targets/breast/female-young-minmuscle-minweight-maxcup-maxfirmness.target.gz",
+          "src/mpfb/data/targets/breast/female-old-averagemuscle-minweight-maxcup-averagefirmness.target.gz",
+          "src/mpfb/data/targets/breast/female-old-averagemuscle-minweight-maxcup-minfirmness.target.gz",
+          "src/mpfb/data/targets/breast/female-old-averagemuscle-minweight-maxcup-maxfirmness.target.gz",
+          "src/mpfb/data/targets/breast/female-old-minmuscle-averageweight-maxcup-averagefirmness.target.gz",
+          "src/mpfb/data/targets/breast/female-old-minmuscle-averageweight-maxcup-minfirmness.target.gz",
+          "src/mpfb/data/targets/breast/female-old-minmuscle-averageweight-maxcup-maxfirmness.target.gz"
+        ]
+      },
       "pack": "core-adult",
       "slot": 56,
       "dependencies": [
