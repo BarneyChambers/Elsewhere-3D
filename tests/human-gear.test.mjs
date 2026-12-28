@@ -345,6 +345,71 @@ test('spare pouches move aside for sewn-on armour pockets and the title belt cle
   })
 })
 
+test('a loaded pack gathers long hair above the harness and removal restores the loose cut and weights',()=>{
+  for(const seed of [364,405]){
+    const person=generateAppearance(seed),morph=createMorph(core)
+    const body={...rig,morph,positions:morph.set(person.morphs)}
+    const top=body.positions[881*3+1],height=top-body.positions[791*3+1]
+    for(const hair of ['long01','ponytail01','braid01'])for(const lod of [0,3]){
+      Object.assign(person.style,{hair,hairLength:1,hairVolume:.95,hat:'none',brows:'none',lashes:'none',beard:'none',stubble:0})
+      const before=JSON.stringify(person)
+      let fit
+      const wear=state=>{
+        fit=fitOutfit(pack,body,person,fit,{lod,...gearCover(state)})
+        return fit.group.getObjectByName('HM08 hair').geometry.attributes
+      }
+      try{
+        const loose=wear(blank),original=loose.position.array.slice()
+        const packed=wear(gear('daypack'))
+        assert.equal(packed.position.count,loose.position.count)
+        assert.notDeepEqual(packed.position.array,original)
+        let behind=0
+        for(let i=0;i<packed.position.count;i++){
+          const h=(top-packed.position.getY(i))/height
+          assert.ok(h<1.13,[seed,hair,lod,h].join('/'))
+          if(h>.62&&packed.position.getZ(i)<body.positions[5320*3+2])behind++
+          assert.equal(packed.skinIndex.getX(i),rig.indices[881*4])
+          assert.equal(packed.skinWeight.getX(i),1)
+        }
+        assert.ok(behind>15)
+        const restored=wear(blank)
+        for(const a of ['position','skinIndex','skinWeight'])assert.deepEqual(restored[a].array,loose[a].array)
+        assert.deepEqual(restored.position.array,original)
+        assert.equal(JSON.stringify(person),before)
+      }finally{fit?.dispose()}
+    }
+  }
+})
+
+test('a pack rests against the upper back on unarmoured builds without leaning through the hip',()=>{
+  for(const seed of [364,405,112,2666])wearing(generateAppearance(seed).morphs,(pose,wear)=>{
+    const base=pose.at.pelvis.bind.y*1000,span=pose.at.neck_01.bind.y*1000-base
+    for(const name of ['daypack','fieldPack','rucksack','expeditionPack','medicPack']){
+      const {geometry,outfit}=wear(gear('graphicTee','jeans',name))
+      const surface=new ClothSurface(pose,outfit)
+      const {position,skinWeight,skinIndex}=geometry.attributes,ids=geometry.index.array,frame=[]
+      const lumbar=pose.nodes.indexOf(pose.at.spine_01)
+      for(let i=0;i<skinWeight.count;i++)if(skinIndex.getX(i)===lumbar)
+        assert.ok(Math.abs(skinWeight.getY(i)-.78)>1e-6,'unseated trim on '+name)
+      const rigid=i=>Math.abs(skinWeight.getY(i)-.1)<1e-5
+      for(let i=0;i<ids.length;i+=3){
+        if(rigid(ids[i])&&rigid(ids[i+1])&&rigid(ids[i+2]))frame.push(ids[i],ids[i+1],ids[i+2])
+      }
+      let nearest=Infinity
+      for(const t of [.12,.20,.32,.48,.56,.64,.72,.8])for(const x of [0,span*.115,-span*.115]){
+        const y=base+t*span
+        const cloth=surface.hit(x,y,-1)
+        const bag=surface.ray(frame,x,y,1,0,1,2,position.array)
+        if(!cloth||!bag)continue
+        const gap=cloth.depth-bag.depth
+        assert.ok(gap>=-3,[seed,name,t,x,gap].join('/'))
+        if(t>=.48)nearest=Math.min(nearest,gap)
+      }
+      assert.ok(nearest<=18,[seed,name,nearest].join('/'))
+    }
+  })
+})
+
 test('the rigid pack bears on each carrier with a small gap, independent of the equip order',()=>{
   for(const weight of [.08,.97])wearing({weight,gender:weight},(pose,wear)=>{
     const base=pose.at.pelvis.bind.y,span=pose.at.neck_01.bind.y-base
@@ -454,7 +519,7 @@ test('the wardrobe and borrowed helmet resolve headgear without mutating a save 
   const before=JSON.stringify(state)
   assert.deepEqual(gearItems(state,'open').map(g=>g.id),['spectacles','surgicalMask','daypack'])
   assert.deepEqual(gearItems(state,'closed').map(g=>g.id),['daypack'])
-  assert.deepEqual(gearCover(state),{headwear:true,helmet:false,faceCover:true,fullFace:false})
+  assert.deepEqual(gearCover(state),{headwear:true,helmet:false,backpack:true,faceCover:true,fullFace:false})
   const face=gearCover(state,'closed')
   assert.ok(face.fullFace&&face.helmet)
   const pose=poseFor({gender:.1,height:.3})

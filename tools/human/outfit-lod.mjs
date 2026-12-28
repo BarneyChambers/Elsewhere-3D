@@ -33,10 +33,13 @@ export async function levelBuilder(coords){
     const item={...info,ref,blend,delta,uv,zone,index}
     writeFit(pos,0,item,base,{},{},{})
     const hair=info.slot==='hair',eye=info.slot==='eyes',brow=info.slot==='brows'
-    const lock=eye?irisLock(attrs,zone):info.id==='afro01'?templeLock(pos,zone,base):null
     // Wisp strips are a portrait-only layer. The drawn cap and authored
     // outer locks still cover the complete hairstyle at a distance.
     const length=source.obj.solidIndices??index.length
+    const lock=eye?irisLock(attrs,zone):
+      hair&&['afro01','braid01','long01','ponytail01','short01','short02','short03','short04'].includes(info.id)?
+        crownLock(pos,zone,base,index,length):null
+    if(info.id==='afro01')templeLock(pos,zone,base,lock)
     let current=Uint32Array.from(index.subarray(0,length))
     const ratios=panelTargets[info.id]??(hair?[.44,.13,.042]:eye?[.39,.153,.074]:[.37,.128,.052])
     const levels=[]
@@ -56,11 +59,36 @@ export async function levelBuilder(coords){
   }
 }
 
+// Long locks and small braids can consume the entire distant triangle
+// budget. Keep regularly spaced samples of the underlying crown. Select
+// the inner sheet where the author supplied one, otherwise the surface
+// nearest the scalp in each angular sector.
+function crownLock(pos,zone,base,index,count){
+  const top=base[881*3+1],height=top-base[791*3+1]
+  const depth=(base[962*3+2]+base[5320*3+2])*.5
+  const lock=new Uint8Array(zone.length),bins=new Map()
+  for(let j=0;j<count;j++){
+    const i=index[j],h=(top-pos[3*i+1])/height
+    if(h<-.06||h>.66)continue
+    const x=pos[3*i]/height,z=(pos[3*i+2]-depth)/height
+    const angle=Math.atan2(x,z),radius=Math.hypot(x,z)
+    const row=Math.round(h*8)
+    const n=row<1?6:row===1?12:18
+    const sector=Math.round(angle*n/(2*Math.PI))
+    const key=row*32+(sector+n)%n
+    const bias=(zone[i]>>6)===3?0:1
+    const score=bias+Math.abs(h-row/8)+.14*Math.abs(angle-sector*2*Math.PI/n)+.15*Math.abs(radius-.39)
+    const prev=bins.get(key)
+    if(!prev||prev.score>score)bins.set(key,{score,i})
+  }
+  for(const {i} of bins.values())lock[i]=1
+  return lock
+}
+
 // The inner curl shell meets the head along a short arc on each temple.
 // Falling back to the nearest outer cards here opens a gap in silhouette.
 // Keep both ends of the arc, including duplicate UVs on the same seam.
-function templeLock(pos,zone,base){
-  const lock=new Uint8Array(zone.length)
+function templeLock(pos,zone,base,lock){
   const top=base[881*3+1],height=top-base[791*3+1]
   const depth=(base[962*3+2]+base[5320*3+2])*.5
   for(let i=0;i<zone.length;i++){
@@ -68,7 +96,6 @@ function templeLock(pos,zone,base){
     const h=(top-pos[3*i+1])/height
     if(h>.185&&h<.425&&Math.abs(pos[3*i])>.021&&pos[3*i+2]-depth>.235*height)lock[i]=1
   }
-  return lock
 }
 
 function irisLock(uv,zone){

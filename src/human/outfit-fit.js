@@ -52,7 +52,7 @@ export function transferWeights(anchors,item,{indices,weights}){
   return {indices:ids,weights:values}
 }
 
-export function outfitLayers(pack,style,state,{lod=0,helmet=false,faceCover=false,headwear=false,openCrown=false,fullFace=false}={}){
+export function outfitLayers(pack,style,state,{lod=0,helmet=false,faceCover=false,headwear=false,openCrown=false,fullFace=false,backpack=false}={}){
   const {items}=pack
   const pick=(slot,id)=>Object.hasOwn(items,id)&&items[id].slot===slot?items[id]:null
   const outer=pick('outer',style.outer),hat=helmet||headwear?null:pick('hat',style.hat)
@@ -77,7 +77,8 @@ export function outfitLayers(pack,style,state,{lod=0,helmet=false,faceCover=fals
     return outfitDetail(item,preserve?2:lod,beard)
   })
   const cover=openCrown==='visor'?'visor':!!hat||headwear&&!openCrown
-  return {layers,hat:cover,beard,lod}
+  const gather=backpack&&!helmet&&['long01','braid01','ponytail01'].includes(style.hair)?style.hair:''
+  return {layers,hat:cover,beard,lod,gather}
 }
 
 function partScale(shape,i,p){
@@ -125,6 +126,14 @@ export function writeFit(target,start,item,p,style,state,cut){
         const edge=clamp((h-.09)*6.6,0,1)*clamp((.62-h)*6.3,0,1)
         volumeScale-=front*edge*(.099+.076*Math.max(0,volume))
       }
+      // Low volume can thin the outer locks. Keep the root over the
+      // rounded occiput, especially along chords of the reduced scalp.
+      if(!cut.hat&&h>.12&&h<.70&&z<depth&&(tucked||item.id==='afro01')){
+        const back=clamp((depth-z)/head*5,0,1)
+        const slope=clamp((h-.12)*3.25,0,1)*clamp((.70-h)*9,0,1)
+        const margin=(item.id==='ponytail01'?.096:.052)-.123*Math.min(0,volume)
+        volumeScale+=margin*back*slope
+      }
       if(visor&&h>.09&&h<.59){
         // Tuck large styles just inside the open band, retaining the
         // strand volume above its rim and behind the neck.
@@ -138,7 +147,8 @@ export function writeFit(target,start,item,p,style,state,cut){
       // change length more than short layers. Keep the cap silhouette clear.
       y+=head*((.019+volume*.043)*clamp(1-h*2,0,1)-length*end*clamp((h-.38)*.41,.06,.66))
       if(cut.lod>=2&&!cut.hat){
-        const margin=root*(cut.lod===3?.043:.018)
+        const back=clamp((depth-z)/head*5,0,1)*clamp((.31-h)*8,0,1)
+        const margin=root*(cut.lod===3?.043:.018+.036*back)
         x+=(x-mid)*margin
         z+=(z-depth)*margin
         y+=head*margin*.43*clamp(1-h*2.5,0,1)
@@ -171,6 +181,29 @@ export function writeFit(target,start,item,p,style,state,cut){
             x=mid+(x-mid)*tuck
             z=depth+(z-depth)*tuck
           }
+        }
+      }
+      if(cut.gather===item.id){
+        // A loose tail would enter the case. Retain the fringe and its
+        // roots, then take up the length behind the nape. Use the head
+        // span so this stays above the harness across stature changes.
+        const drop=(top-y)/head
+        if(item.id==='ponytail01'){
+          if(drop>.6){
+            const tail=drop-.6
+            y=top-head*(.6+.48*tail/(tail+.36))
+            z+=head*.09*tail*tail
+          }
+        }else if(drop>.61){
+          const plait=item.id==='braid01',tie=plait?.96:1.23
+          const t=clamp((drop-.61)/(tie-.61),0,1),u=t*t*(3-2*t)
+          const turn=Math.max(0,drop-tie)*(plait?3.87:3.36)
+          const close=clamp(turn/6.6,0,1)
+          const radius=.143-.085*close+((x-mid)/head-.015)*(plait?.45:.185)
+          const rear=-.498-.083*close+.75*clamp((z-depth)/head+.6,-.14,.14)
+          x+=(mid+head*radius*Math.sin(turn+.16)-x)*u
+          y+=(top-head*(.733+radius*Math.cos(turn+.16))-y)*u
+          z+=(depth+head*rear-z)*u
         }
       }
     }else if(slot==='top'||slot==='outer'){

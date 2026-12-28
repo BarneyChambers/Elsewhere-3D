@@ -75,7 +75,7 @@ const faceFlow={brows:1,lashes:2,beard:3}
 const defaultRim=[1,.54,.08,1.85]
 const hairRim={afro01:[1,1.41,.127,1.85],ponytail01:[1,.811,.13,1.85]}
 
-function createBatch(name,pack,parts,body,key){
+function createBatch(name,pack,parts,body,key,gather){
   const geometry=new BufferGeometry()
   const size=parts.reduce((n,item)=>n+item.vertices,0)
   const attribute=(name,Type,dim,normalized=false)=>geometry.setAttribute(name,
@@ -94,7 +94,14 @@ function createBatch(name,pack,parts,body,key){
   const spans=[]
   let start=0
   for(const item of parts){
-    if(skinned){
+    if(skinned&&item.id===gather){
+      // Carried hair is pinned to the crown. The shared loose binding
+      // follows the spine and must survive removing the pack unchanged.
+      for(let i=start;i<start+item.vertices;i++){
+        attrs.skinIndex.setX(i,body.indices[881*4])
+        attrs.skinWeight.setX(i,1)
+      }
+    }else if(skinned){
       const skin=pack.binding(item,body)
       attrs.skinIndex.array.set(skin.indices,4*start)
       attrs.skinWeight.array.set(skin.weights,4*start)
@@ -193,7 +200,7 @@ function createFitting(pack){
       const headScale=Math.max(.45,Math.min(2,(body.positions[881*3+1]-body.positions[791*3+1])/.233))
       for(const [name,parts] of Object.entries(cut.layers)){
         let batch=batches.get(name)
-        const key=cut.lod+'/'+parts.map(a=>a.id).join('/')+(name==='hair'?':'+cut.beard:'')
+        const key=cut.lod+'/'+parts.map(a=>a.id).join('/')+(name==='hair'?':'+cut.beard+'/'+cut.gather:'')
         if(batch&&(batch.key!==key||batch.indices!==body.indices||batch.weights!==body.weights)){
           release(batch);batches.delete(name);batch=null
           this.maskChanged=true
@@ -202,7 +209,7 @@ function createFitting(pack){
         const fresh=!batch
         if(fresh){
           this.maskChanged=true
-          batch=createBatch(name,pack,parts,body,key)
+          batch=createBatch(name,pack,parts,body,key,cut.gather)
           batch.indices=body.indices;batch.weights=body.weights
           batches.set(name,batch)
           group.add(batch.mesh)

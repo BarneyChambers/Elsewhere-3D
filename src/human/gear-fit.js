@@ -178,6 +178,58 @@ export class GearPattern extends Tailor{
     if(Number.isFinite(rear))this.plateRear=rear
   }
 
+  seatPack(start,frame,front){
+    if(!this.surface.cloth?.attributes.skinIndex)return false
+    // The back of a fitted shirt can sit well forward of the hips. Seat
+    // the rigid frame on that actual surface and let tall packs tilt about
+    // the ribs. Exclude straps, which keep their own shoulder weights.
+    const {base,span}=this.sections,offset=start/4
+    const points=new Float32Array(3*(this.points.length-offset)),faces=[]
+    const rigid=new Uint8Array(this.points.length)
+    for(const i of frame){
+      rigid[i]=1
+      const j=3*(i-offset),p=this.points[i]
+      points[j]=p.x*.001
+      points[j+1]=(p.y-this.shift)*.001
+      points[j+2]=p.z*.001
+    }
+    for(let i=0;i<this.triangles.length;i+=3){
+      const a=this.triangles[i],b=this.triangles[i+1],c=this.triangles[i+2]
+      if(rigid[a]&&rigid[b]&&rigid[c])faces.push(a-offset,b-offset,c-offset)
+    }
+    const pivot=base+span*.65,pads=[]
+    for(let k=2;k<=21;k++)for(const x of [0,span*.12,-span*.12]){
+      const y=base+span*k*.04
+      const hit=this.surface.ray(faces,x,y,1,0,1,2,points)
+      if(!hit||hit.depth<front-64)continue
+      const cloth=this.surface.hit(x,y,-1)
+      if(cloth)pads.push({height:y-pivot,gap:cloth.depth-hit.depth})
+    }
+    if(pads.length<3)return false
+    // Translate until the first pad reaches the cloth. Pick the smallest
+    // pitch that gives the upper back good support, preserving case depth.
+    let best=-Infinity,dz=0,sine=0
+    for(let i=-6;i<=13;i++){
+      const pitch=i*.02
+      let advance=Infinity
+      for(const pad of pads)advance=Math.min(advance,pad.gap-pitch*pad.height)
+      const score=advance-32*Math.abs(pitch)
+      if(score>best){
+        best=score
+        sine=pitch
+        dz=clamp(advance-6,-128,115)
+      }
+    }
+    const cos=Math.sqrt(1-sine*sine)
+    for(const i of frame){
+      const p=this.points[i]
+      const y=p.y-pivot-this.shift,z=p.z-front
+      p.z=front+z*cos+y*sine+dz
+      p.y=pivot+this.shift+y*cos-z*sine
+    }
+    return true
+  }
+
   mountPack(start){
     // Luggage patterns flag the rigid frame with a shared lumbar blend.
     // Move those flagged vertices together onto the upper back. Keep both
@@ -186,18 +238,21 @@ export class GearPattern extends Tailor{
     const rear=this.plateRear??Math.min(...around.slice(5,11).map(s=>s.z-s.radius+8))
     const frame=[]
     let front=-Infinity
+    // Interpolating the frame weights onto a buckle can change the last
+    // floating-point bit. Keep its corners on the same rigid support.
     for(let j=start;j<this.rig.length;j+=4){
-      if(this.rig[j]===this.joints.Spine02&&this.rig[j+1]===this.joints.Spine01&&this.rig[j+2]===.78){
+      if(this.rig[j]===this.joints.Spine02&&this.rig[j+1]===this.joints.Spine01&&Math.abs(this.rig[j+2]-.78)<1e-6){
         this.rig[j]=this.joints.Spine
         this.rig[j+2]=.1
         const p=this.points[j/4],height=(p.y-this.shift-base)/span
-        frame.push(p)
+        frame.push(j/4)
         if(height>.24&&height<.84&&Math.abs(p.x)<130*this.scale)front=Math.max(front,p.z)
       }
     }
     if(Number.isFinite(front)){
+      if(this.plateRear===undefined&&this.seatPack(start,frame,front))return
       const dz=clamp(rear-front-4,-128,65)
-      for(const p of frame)p.z+=dz
+      for(const i of frame)this.points[i].z+=dz
     }
   }
 

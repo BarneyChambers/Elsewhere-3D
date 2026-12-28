@@ -49,6 +49,8 @@ Both skin variants soften reflections along the narrow crease where the lips mee
 
 Progressive infection keeps the chosen material maps, facial controls, two iris colours and garment dyes. Clouding builds over each iris at a slightly different rate. Pupil and rim detail remain underneath. The skin loses some colour at the lips and develops deeper shadows around the eyes. Weather and stains reuse the skin detail samples. Individual flyaway tips and greying at the roots use the same atlas sample as the rest of the hair.
 
+Long hair, a braid and a ponytail fit against the head when the equipment overlay contains a backpack. `gearCover` passes that flag to `fitOutfit`. The tail follows a curved path in head space, with the root and fringe retained. The tied batch uses the crown's joint. The cached loose hair still has its original shoulder and spine weights. Equipping and removing a pack changes neither the saved style nor its colour. The lowest hair volumes keep clearance along the back of the skull. The compiler gives the crown its own point samples to keep these parts intact under simplification.
+
 The [garment reducer](../tools/human/outfit-lod.mjs) can add a sorted list of HM08 vertex IDs to the common body mask at each level. The decoder checks its size, ordering and range. Shorts and the opaque foundation use a small rear seam at the first two levels and a broader fold under the moving hem at the last two. The lowest detail hem extends up to 19 mm down and 9 mm forward. A skirt has its own hem and uses only the common liner underneath. Switching garments rebuilds these masks. The lower legs stay visible.
 
 Vest clearance follows the displaced shoulder and the trouser mask extends along the shin to just above each cuff. Use the [coverage trace](Human-gear.md#diagnostics) to find exposed source triangles. Check the unmasked silhouette as well as the protected regions. Removing additional body faces indiscriminately can leave a hole below a cuff.
@@ -64,7 +66,7 @@ Run `pnpm test tests/human-condition.test.mjs tests/human-material.test.mjs test
 
 ## Cost and limits
 
-The 44 fitted pieces and seven WebP sheets use 3,130,768 compressed bytes and 4,306,974 unpacked bytes. For the default shirt, trousers, shoes, cropped hair, brows and eyes, the following counts exclude the body, optional equipment and shared textures. The closest level includes lashes, teeth and tongue.
+The 44 fitted pieces and seven WebP sheets use 3,133,182 compressed bytes and 4,313,664 unpacked bytes. For the default shirt, trousers, shoes, cropped hair, brows and eyes, the following counts exclude the body, optional equipment and shared textures. The closest level includes lashes, teeth and tongue.
 
 | Level | Draws | Triangles | Vertices | Index and attribute bytes |
 | --- | ---: | ---: | ---: | ---: |

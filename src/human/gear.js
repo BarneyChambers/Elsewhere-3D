@@ -26,6 +26,7 @@ export function gearCover(wardrobe,helmet){
   return {
     helmet:!!helmet||slots.includes('helmet')||items.some(g=>g.id==='balaclava'),
     headwear:slots.includes('headwear'),
+    ...(slots.includes('backpack')?{backpack:true}:{}),
     ...(crown==='visorCap'?{openCrown:'visor'}:openCrowns.has(crown)?{openCrown:true}:{}),
     faceCover:fullFace||slots.includes('respirator')||slots.includes('faceCovering'),
     fullFace

@@ -48,8 +48,12 @@ test('each public style and profile resolves to exactly one fully clothed, repro
     if(group==='profile')assert.deepEqual(person,generateAppearance(profileSeed(id),id))
     else if(!crossed)assert.equal(person.style[group],id)
     else assert.ok(['top','bottom','feet'].includes(group)&&id==='none')
-    if(views.has(group))assert.deepEqual(view,views.get(group))
-    else views.set(group,view)
+    const rear=group==='hair'&&['long01','braid01','ponytail01'].includes(id)
+    if(rear)assert.ok(view.framing==='Bust'&&view.angle>90&&view.angle<155)
+    else if(group==='hair')assert.ok(view.framing==='Face'&&Math.abs(view.angle)<60)
+    const framing=rear?'trailing hair':group
+    if(views.has(framing))assert.deepEqual(view,views.get(framing))
+    else views.set(framing,view)
   }
 })
 

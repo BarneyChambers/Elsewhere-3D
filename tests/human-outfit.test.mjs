@@ -6,6 +6,7 @@ import {gunzipSync} from 'node:zlib'
 import sharp from 'sharp'
 import {DataTexture,ShaderLib} from 'three'
 import {decodeCore,createMorph} from '../src/human/core.js'
+import {ClothSurface} from '../src/human/gear-surface.js'
 import {decodeRig} from '../src/human/rig.js'
 import {decodeOutfit,fitOutfit} from '../src/human/outfit.js'
 import {parseOutfit,bodyCount} from '../src/human/outfit-pack.js'
@@ -391,6 +392,30 @@ function outline(item,p,y){
   }
   return bounds
 }
+
+test('cropped and tied hair cover the back of the skull at minimum volume on each mesh',()=>{
+  const morph=createMorph(core),ray=new ClothSurface()
+  for(const lod of [0,1,2,3]){
+    const body=core.lods[lod].map(i=>core.vertex[i])
+    for(const seed of [364,405,712,7704,6205,125]){
+      const p=morph.set(generateAppearance(seed).morphs),top=p[881*3+1],height=top-p[791*3+1]
+      const mid=(p[5399*3]+p[11998*3])*.5
+      for(const hair of styleOptions.hair)if(hair!=='none'){
+        const style={...styleDefaults,hair,hat:'none',hairLength:0,hairVolume:0}
+        const cut=outfitLayers(pack,style,stateDefaults,{lod,backpack:true})
+        const part=cut.layers.hair.at(-1),locks=new Float32Array(part.vertices*3)
+        writeFit(locks,0,part,p,style,stateDefaults,cut)
+        for(const h of [.14,.26,.375,.48])for(const side of [-.24,-.18,-.115,0,.115,.18,.24]){
+          const x=(mid+side*height)*1000,y=(top-h*height)*1000
+          const scalp=ray.ray(body,x,y,-1,0,1,2,p)
+          if(!scalp)continue
+          const outer=ray.ray(part.index,x,y,-1,0,1,2,locks)
+          assert.ok(outer&&outer.depth<scalp.depth,[lod,seed,hair,h,side,outer?.depth,scalp.depth].join('/'))
+        }
+      }
+    }
+  }
+})
 
 test('hair clears the actual hat crown from eight angles and leaves the hanging ends free',()=>{
   const morph=createMorph(core)
