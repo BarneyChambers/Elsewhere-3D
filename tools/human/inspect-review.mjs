@@ -109,6 +109,11 @@ export async function reviewInspector(browser,folder,{facePages=totalPages}={}){
         await writeFile(join(folder,file),Buffer.from(png,'base64'))
         report.sheets.push({file,...sample})
         if(id==='faces')faces.push(...sample.records)
+        if(id==='eyes'){
+          assert.equal(sample.transitions.length,5)
+          for(const {axis,endpoints} of sample.transitions)
+            assert.ok(endpoints>1,axis+' has no visible effect on the reference eye')
+        }
         if(id==='ageing'){
           assert.equal(sample.transitions.length,2)
           for(const {axis,oneStep,endpoints} of sample.transitions){

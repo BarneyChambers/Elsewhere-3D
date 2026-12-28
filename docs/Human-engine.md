@@ -62,7 +62,7 @@ Use `node --expose-gc tools/human/hero-benchmark.mjs` to compare with the origin
 
 Pigment edits originally took about 8 ms. The fitting code now records primitive dye and dimension values and checks changed body IDs against each piece's cage. Neutral sampling also restores any active breathing field. Regression tests compare the incrementally updated garment positions, normal vectors, colours, masks and prints with a clean build. A second memory run with two explicit collections separated by event-loop turns counted 31,161,987 bytes of ArrayBuffers after warmup and the same total after the next 35 builds and disposals. Heap changed by +36,096 bytes. Renderer caches and GPU memory are separate.
 
-Release review still needs the packed-game checks and complete paired CI. Keep both working branches aligned with the pinned atlas throughout.
+The initial pair shipped in [game #434](https://github.com/BarneyChambers/Elsewhere-3D/pull/434) and [atlas #189](https://github.com/BarneyChambers/Elsewhere/pull/189). [Game #435](https://github.com/BarneyChambers/Elsewhere-3D/pull/435) followed with the clothing, hair and equipment changes. Both game releases passed the full candidate and main checks and the published pair check at atlas f6d7b7c1.
 
 ## Animation and geometry review
 
@@ -133,6 +133,12 @@ After checking front, side and rear views, a second pass replaced the abrupt tur
 The renderer switched skin textures at 59 years and at the midpoint of the frame control. In two locked browser close-ups, a single code step at each threshold changed 48,038 and 56,996 pixels respectively by more than five levels of mean absolute RGB difference in an 8-bit face sample. Repeating the same steps with [continuous blending](../src/human/skin.js) changed six pixels in each case. These figures describe this camera and the two sampled identities. The Inspector now checks both small and large changes on its own source face.
 
 All four source maps were already in the pack. Blend their linear colours smoothly from ages 34 to 84 and from frame settings 18% to 82%. At the endpoints only the relevant sources are sampled. Active actors share textures. No per-person texture upload, new asset file, saved field or draw call is required. In the one-, ten- and fifty-person tests, the new variant referenced one extra 4 MiB base map in each scene. A single subject in both transition bands can reference up to three additional maps compared with a hard switch. Mip levels and driver costs are additional. All 66 focused tests passed.
+
+## Portrait details
+
+The eye shader follows the pixel footprint at the outer iris, keeping the separate pupil control. The lids cast a softer shadow towards the edges of each eye. The broad reflection follows closure while a small glint remains below the moving lid. The short crop now follows the lock pattern at both temples and tapers at the neck. This removed a square patch above the ear and a point hanging behind the neck in the inspected profiles. The hair uses overlapping cards. At grazing angles their cut edges can still show.
+
+The [Inspector](Human-inspector.md) has an eye camera and a sheet for comparing the same eye across 12 views. Under the reference light the average change per colour channel was 4.92 levels for colour, 4.25 for iris size, 3.75 for pupil size, 5.48 for horizontal tracking and 9.23 for the second half of a blink. These measure visible changes on one seed. They cannot judge aesthetics or certify eyelid fit across the population. The 63 refreshed wardrobe tiles use 115,016 bytes. All 98 focused tests passed, along with the browser review.
 
 ## Release and future work
 

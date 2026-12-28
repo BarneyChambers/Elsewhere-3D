@@ -6,6 +6,22 @@ import {skinMaterial,skinAppearance,exposeSkin} from '../src/human/skin.js'
 import {equipmentMaterial,outfitMaterial} from '../src/human/outfit-materials.js'
 import {inWorld} from '../src/human/lighting.js'
 
+test('the eye filters its outer ring and shades the reflection below each animated lid',()=>{
+  const material=outfitMaterial('eyes',new Texture())
+  try{
+    const shader={...ShaderLib.standard,uniforms:{}}
+    material.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.exposure.value,material.userData.exposure)
+    assert.equal(shader.uniforms.focus.value,material.userData.focus)
+    const fs=shader.fragmentShader
+    assert.match(fs,/rim=clamp\([^;]*fwidth\(r\)/)
+    assert.match(fs,/smoothstep\(iris-rim,iris\+rim,r\)/)
+    assert.match(fs,/closure=[^;]*exposure\.y:exposure\.z/)
+    assert.match(fs,/catchlight\*[^;]*sqrt\(shade\)/)
+    assert.match(fs,/material\.specularColor\*=shade/)
+  }finally{material.dispose()}
+})
+
 test('cloth and equipment weather use the bind surface and preserve game lighting and fog',()=>{
   const world={inPack:{value:0},shadowDepth:{value:null},lightMatrix:{value:null},
     directSun:{value:1},quality:{value:2},roomLamp:{value:null}}

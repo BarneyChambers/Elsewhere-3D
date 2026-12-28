@@ -58,7 +58,7 @@ export const facePages=8
 export const facesPerPage=30
 export const sheetLabels={
   faces:'Population',structure:'Face structure',builds:'Body profiles',extremes:'Slider limits',clothing:'Wardrobe',equipment:'Issued equipment',moods:'Expressions',
-  speech:'Speech shapes',motion:'Animation',infection:'Deterioration',skin:'Skin tones',ageing:'Age and frame',hair:'Haircuts',headwear:'Hat fit',
+  speech:'Speech shapes',motion:'Animation',infection:'Deterioration',skin:'Skin tones',ageing:'Age and frame',eyes:'Iris and eyelids',hair:'Haircuts',headwear:'Hat fit',
   details:'Detail levels',lights:'Lighting',family:'Relatives',materials:'Surface layers'
 }
 
@@ -168,6 +168,21 @@ export function sheetPlan(id,{person,page=0,weights=defaultWeights,options={}}){
         add(modified(plain,{morphs:{age}}),'Age '+age,'Same frame',view)
       for(const gender of [0,.25,1499/3000,.5,.75,1])
         add(modified(plain,{morphs:{gender}}),'Frame '+Number((100*gender).toFixed(2))+'%','Age '+baseAge(plain),view)
+      break
+    }
+    case 'eyes': {
+      Object.assign(plan,{width:306,height:216})
+      const eye=(title,subtitle,changes={},pose={})=>{
+        const {iris=0x6d91ae,...values}=changes
+        const style={irisLeft:iris,irisRight:iris,irisSize:.5,pupilSize:.5,...values}
+        add(modified(plain,{style}),title,subtitle,{framing:'Eye',zoom:1.08,...pose})
+      }
+      for(const [title,iris] of [['Umber',0x56352b],['Amber',0xb87534],['Green',0x657e56],['Blue',0x6d91ae]])
+        eye(title,'#'+iris.toString(16).padStart(6,'0'),{iris})
+      for(const [id,label] of [['irisSize','Iris'],['pupilSize','Pupil']])
+        for(const v of [0,1])eye(label,v?'Maximum':'Minimum',{[id]:v})
+      for(const gazeX of [-1,1])eye('Gaze',gazeX<0?'Across −1':'Across +1',{},{gazeX})
+      for(const blink of [.5,1])eye('Blink',Math.round(100*blink)+'%',{},{blink})
       break
     }
     case 'hair':

@@ -143,6 +143,24 @@ test('issued equipment previews match the visible items and stage while leaving 
   assert.throws(()=>previewKit(person,'Unknown coat'))
 })
 
+test('eye study isolates iris colour and scale, pupil size, tracking and closure',()=>{
+  const {columns,tiles}=sheetPlan('eyes',{person})
+  assert.equal(columns,4)
+  assert.equal(tiles.length,3*columns)
+  for(const {person:p,view} of tiles){
+    assert.equal(p.seed,person.seed)
+    assert.deepEqual(p.morphs,person.morphs)
+    assert.equal(view.framing,'Eye')
+    assert.equal(view.angle,0)
+    assert.equal(p.style.irisLeft,p.style.irisRight)
+  }
+  assert.equal(new Set(tiles.slice(0,4).map(t=>t.person.style.irisLeft)).size,4)
+  assert.deepEqual(tiles.slice(4,8).map(t=>t.person.style.irisSize),[0,1,.5,.5])
+  assert.deepEqual(tiles.slice(4,8).map(t=>t.person.style.pupilSize),[.5,.5,0,1])
+  assert.deepEqual(tiles.slice(8).map(({view:v})=>[v.gazeX,v.blink]),[[-1,0],[1,0],[0,.5],[0,1]])
+  assert.equal(new Set(tiles.slice(8).map(t=>encodeAppearance(t.person))).size,1)
+})
+
 test('age and frame comparisons retain the same identity and cross one code step at each seam',()=>{
   const {columns,tiles}=sheetPlan('ageing',{person})
   assert.equal(columns,6)

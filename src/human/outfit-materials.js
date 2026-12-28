@@ -21,11 +21,14 @@ const eyes=`
   vec3 pigment=vColor.rgb*(.31+fibre*2.25)*(1.+.22*radial+.12*spokes*detail);
   float collarette=smoothstep(.21,.39,band+.075*spokes*detail);
   pigment*=mix(vec3(1.19,.99,.71),vec3(.94,1.045,1.09),collarette);
-  pigment*=1.-.71*smoothstep(.73,.995,band);
-  pigment*=1.-.24*dir.y;
+  pigment*=1.-.78*smoothstep(.7,.98,band);
+  pigment*=1.-.139*dir.y;
   pigment=mix(vec3(.003,.004,.005),pigment,smoothstep(aperture-.003,aperture+.004,r));
-  float edge=smoothstep(iris-.004,iris+.004,r);
-  vec3 white=sclera*vec3(.78,.81,.835);
+  // Keep the limbal ring soft as the projected iris shrinks below a
+  // few pixels. The pupil keeps its own aperture.
+  float rim=clamp(.67*fwidth(r),.006,.019);
+  float edge=smoothstep(iris-rim,iris+rim,r);
+  vec3 white=sclera*vec3(.69,.72,.755);
   white=mix(white,white*vec3(1.09,.62,.53),exposure.x);
   vec3 eye=mix(pigment,white,edge);
   vec2 socket=vMapUv-center;
@@ -33,10 +36,10 @@ const eyes=`
   float closure=center.x<.5?exposure.y:exposure.z;
   float arch=1.39*socket.x*socket.x;
   float lidCoord=socket.y-.074*lateral;
-  float upper=smoothstep(-.027,.111,lidCoord+arch+.131*closure);
-  float lower=smoothstep(.041,.116,-lidCoord+arch*.78);
+  float upper=smoothstep(-.051,.092,lidCoord+arch+.131*closure);
+  float lower=smoothstep(.022,.116,-lidCoord+arch*.78);
   float corner=smoothstep(.086,.238,abs(lateral));
-  float shade=(1.-.56*upper)*(1.-.25*lower)*(1.-.36*corner);
+  float shade=(1.-.64*upper)*(1.-.34*lower)*(1.-.42*corner);
   eye*=shade;
   eye*=mix(vec3(1.),vec3(1.07,.76,.69),corner*.7);
   float tear=1.-smoothstep(.137,.247,-lateral);
@@ -48,10 +51,11 @@ const eyes=`
   float cloud=mix(.18+.61*veil,.23,edge)*haze*(center.x<.5?1.:.81);
   vec3 film=vec3(.383,.435,.365)*shade*(.78+.61*fibre+.055*spokes*detail);
   eye=mix(eye,film,cloud);
-  vec2 glint=(pupil-vec2(-.037,.036))/vec2(.012,.016);
+  vec2 glint=(pupil-vec2(-.036,.031))/vec2(.011,.014);
   vec2 spark=(pupil-vec2(.048,.023))/vec2(.005,.008);
   float catchlight=exp(-dot(glint,glint))+.36*exp(-dot(spark,spark));
-  eye+=vec3(.55,.61,.72)*catchlight*(1.-exposure.x*.57)*shade;
+  // A small corneal reflection survives the soft upper-lid shadow.
+  eye+=vec3(.85,.9,1.)*catchlight*(1.-exposure.x*.57)*sqrt(shade);
   float meniscus=1.-smoothstep(.001,.007,abs(lidCoord+.091-arch*.73));
   eye+=vec3(.088,.082,.075)*meniscus*(1.-closure)*(1.-corner);
   diffuseColor.rgb*=eye;
@@ -201,7 +205,7 @@ export function outfitMaterial(name,map){
     material.userData.hmFabric=new Float32Array(panels.length*4)
     setPanels(material.userData,null)
   }
-  material.customProgramCacheKey=()=>'outfit-v1-'+name
+  material.customProgramCacheKey=()=>'outfit-v2-'+name
   material.onBeforeCompile=shader=>{
     shader.uniforms.focus={value:focus}
     shader.uniforms.exposure={value:exposure}
@@ -292,6 +296,14 @@ export function outfitMaterial(name,map){
             diffuseColor.rgb*=1.+.14*soft*sin(72.*arc+1.9*sin(37.*angle));
           }
           if(crop){
+            // Follow the short locks at the temples and neck. The
+            // lower tips share their atlas patch with several strands.
+            float nape=smoothstep(.138,.441,-flow.z);
+            float neck=flow.y-.089*lock+.036*abs(vCrown.x);
+            diffuseColor.a*=1.-nape*(1.-smoothstep(-.509,-.355,neck));
+            float edgeRegion=smoothstep(.54,.71,abs(vCrown.x))*(1.-smoothstep(.108,.34,flow.y));
+            float temple=flow.z-.76*flow.y-.332-.114*lock;
+            diffuseColor.a*=1.-edgeRegion*smoothstep(-.099,.11,temple);
             float side=smoothstep(.71,.99,abs(flow.x))*smoothstep(-.42,-.055,flow.z);
             diffuseColor.a*=1.-.42*side*(1.-smoothstep(-.164,.043,flow.y+.068*lock));
           }
@@ -305,9 +317,10 @@ export function outfitMaterial(name,map){
             diffuseColor.a*=.78*taper*smoothstep(.025,.297,along)*(1.-smoothstep(.334,.94,along));
           }
         }else if(vFibre.x<1.5){
-          diffuseColor.a*=.79;
+          diffuseColor.a*=.92;
+          diffuseColor.rgb*=.82;
         }else if(vFibre.x<2.5){
-          diffuseColor.a*=.61;
+          diffuseColor.a*=.76;
         }else{
           // One quarter-atlas whisker tile, with a curved centre line.
           // Smooth the roots and narrow the long tips before alpha testing.

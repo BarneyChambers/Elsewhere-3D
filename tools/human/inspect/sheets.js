@@ -67,18 +67,23 @@ function paint(ctx,image,plan,i,tile,stats){
   ctx.restore()
 }
 
-// Read the central face, clear of captions, labels and most silhouette
+// Read the central face or the area around the visible eye, clear of captions, labels and most silhouette
 // changes. Take the mean absolute difference in 8-bit sRGB per channel.
 function transitionProbe(ctx,plan){
   const {columns,width,height}=plan
   function face(index){
     const x=margin+index%columns*(width+gap),y=header+Math.floor(index/columns)*(height+footer+gap)
+    if(plan.id==='eyes')return ctx.getImageData(x+width*.325,y+height*.485,width*.355,height*.4).data
     return ctx.getImageData(x+width*.35,y+height*.3,width*.3,height*.4).data
   }
   function distance(a,b){
     let value=0
     for(let i=0;i<a.length;i+=4)for(let k=i;k<i+3;k++)value+=Math.abs(a[k]-b[k])
     return value/(a.length*.75)
+  }
+  if(plan.id==='eyes'){
+    const pairs=[['colour',0,3],['irisSize',4,5],['pupilSize',6,7],['gazeX',8,9],['blink',10,11]]
+    return pairs.map(([axis,a,b])=>({axis,endpoints:distance(face(a),face(b))}))
   }
   return ['age','gender'].map((axis,r)=>{
     const i=r*columns
@@ -120,5 +125,5 @@ export async function contactSheet(stage,source,target,id,settings,progress){
     }
   }
   return {plan,report:{id,page:plan.page,seed:plan.seed,generateMs,elapsedMs:performance.now()-start,
-    ...layout(plan),pipeline:summary(samples),records,...(id==='ageing'?{transitions:transitionProbe(ctx,plan)}:{})}}
+    ...layout(plan),pipeline:summary(samples),records,...(id==='ageing'||id==='eyes'?{transitions:transitionProbe(ctx,plan)}:{})}}
 }
