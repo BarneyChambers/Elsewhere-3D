@@ -66,7 +66,7 @@ export function mountEditor(fitting,app,stand){
     action('more'+i).setAttribute('aria-expanded','true')
     options.scrollIntoView({block:'nearest',inline:'nearest'})
   }
-  const sculpt=mountSculpt({box,fitting,getDraft:()=>draft,history,refresh:()=>refresh(),refreshPreview,report})
+  const sculpt=mountSculpt({box,stand,fitting,getDraft:()=>draft,history,refresh:()=>refresh(),refreshPreview,report})
   const detailed=one('.sculptStudio')
   function render(){
     const values=draft.values
@@ -79,6 +79,7 @@ export function mountEditor(fitting,app,stand){
     const modern=!!draft.profile.human
     tabs.hidden=page.hidden=one('.dnaFooter').hidden=!!tool||modern
     detailed.hidden=!!tool||!modern
+    sculpt.active(!detailed.hidden)
     by('humanPerformance').hidden=!modern
     history()
     if(tool)return
@@ -197,7 +198,7 @@ export function mountEditor(fitting,app,stand){
     editing(true)
     refresh()
     page.scrollTop=0
-    fitting.setView(closeView(group))
+    fitting.setView(draft.profile.human?sculpt.close():closeView(group))
     if(draft.profile.human)detailed.querySelector('button').focus({preventScroll:true})
     else action(group).focus({preventScroll:true})
   }
@@ -206,6 +207,7 @@ export function mountEditor(fitting,app,stand){
       Object.assign(app,draft.profile,{human:draft.profile.human,classicLook:!draft.profile.human})
       locks=draft.locks
     }
+    sculpt.active(false)
     fitting.draft=draft=null
     tool=''
     report('')

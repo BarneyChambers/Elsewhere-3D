@@ -73,6 +73,7 @@ function stage(app,rigs){
         <button type="button" id="faceView">${symbol('Face')} Face</button>
       </div>
       ${button('headgear','Show headgear','Eyes','headgearPreview','hidden')}
+      <button type="button" id="directSculpt" aria-pressed="false" title="Drag landmarks on the model" hidden>${symbol('tune')} Sculpt</button>
       <span class="turnHint"><span>Drag ↔ to turn</span><span>Drag ↕ to pan</span></span>
       <div class="zoomSteps" role="group" aria-label="Zoom">
         ${button('zoomOut','Zoom out','minus','iconOnly')}${button('zoomIn','Zoom in','plus','iconOnly')}

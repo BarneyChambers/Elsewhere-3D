@@ -1,4 +1,5 @@
 import {decodeAppearance,generateAppearance,profileNames,relatedAppearance,varyAppearance} from '../../Elsewhere/characters/appearance.js'
+import {attachSculpt,dragHandle} from './direct.js'
 import {regions,fromStarter,visibleControls,sculpt,words} from './editor-model.js'
 import {adultEnabled,disableAdult,enableAdult} from './library.js'
 import {starterDNA} from '../wardrobe/identity.js'
@@ -14,7 +15,8 @@ const select=(id,label,list,value)=>'<select aria-label="'+label+'" id="'+id+'">
   '<option value="'+v+'" '+(value===v?'selected':'')+'>'+title(v)+'</option>').join('')+'</select>'
 const field=(m,current,linked)=>{
   const value=current[m.id]??m.default
-  const label=linked&&m.mirror?m.label.replace(/^Left /,''):m.label
+  const label=(linked&&m.mirror?m.label.replace(/^(Left|Right) /,''):m.label)
+    .replace(/([a-z])(\d+)/gi,'$1 $2').replace(/^./,v=>v.toUpperCase())
   const attr=' data-channel="'+m.id+'" aria-label="'+label+'"'
   let input
   if(m.choices)input='<select'+attr+'>'+m.choices.map(v=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+
@@ -43,21 +45,51 @@ function savedLooks(){
   }catch{return []}
 }
 
-export function mountSculpt({box,fitting,getDraft,history,refresh,refreshPreview,report}){
+export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshPreview,report}){
   const panel=box.querySelector('.sculptStudio')
   const find=id=>panel.querySelector('#'+id)
   const state={mode:'Basic',region:'Body',linked:true,query:'',preset:'Civilian',sculpt:false}
   let controls=[],saved=savedLooks(),person
   const read=()=>decodeAppearance(getDraft().profile.human)
   const write=(next,gesture)=>{
+    if(fitting.compareCode)compare(false)
     getDraft().sculpt(next,gesture)
     person=read()
     history()
     refreshPreview()
   }
+  const close=()=>['Face','Eyes','Profile','Hair','Skin'].includes(state.region)
+  const direct=stand.parentElement.querySelector('#directSculpt')
+  const activate=attachSculpt(stand,fitting,{
+    read,edit(start,handle,dx,dy){
+      const next=dragHandle(start,handle,dx,dy,state.linked)
+      write(next,'point:'+handle.name)
+      for(const id of [handle.x,handle.y]){
+        const m=controls.find(e=>e.id===id||state.linked&&e.mirror===id)
+        if(!m)continue
+        const input=panel.querySelector('[data-channel="'+m.id+'"]')
+        if(input){
+          input.value=person.morphs[m.id]??m.default
+          input.nextElementSibling.value=display(m,Number(input.value))
+          input.style.setProperty('--progress',100*(input.value-m.min)/(m.max-m.min)+'%')
+        }
+      }
+    },finish(){getDraft()?.end()}
+  })
+  function active(on){
+    direct.hidden=!on
+    direct.setAttribute('aria-pressed',String(state.sculpt))
+    activate(on&&state.sculpt)
+  }
+  direct.onclick=()=>{
+    state.sculpt=!state.sculpt
+    active(true)
+  }
   function fields(){
     const el=find('sculptFields')
-    controls=visibleControls({...state,adult:adultEnabled()}).filter(m=>!state.linked||m.side!=='right')
+    const results=visibleControls({...state,adult:adultEnabled()})
+    const set=new Set(results.map(m=>m.id))
+    controls=results.filter(m=>!state.linked||m.side!=='right'||!set.has(m.mirror))
     const groups=new Map()
     for(const m of controls){
       if(!groups.has(m.category))groups.set(m.category,[])
@@ -65,7 +97,7 @@ export function mountSculpt({box,fitting,getDraft,history,refresh,refreshPreview
     }
     const rows=[]
     if(!state.query&&state.region==='Body')rows.push('<div class="sculptPresets">'+select('sculptPreset','Character profile',profileNames,state.preset)+
-      btn('roll','Randomise')+btn('family','Relative')+'</div>')
+      btn('roll','Randomise')+btn('vary','Vary')+btn('family','Relative')+'</div>')
     if(!controls.length)rows.push('<p>No matching controls. Try a shorter search.</p>')
     for(const [name,items] of groups){
       rows.push('<details open><summary>'+title(name)+' <small>'+items.length+'</small></summary>'+
@@ -154,7 +186,7 @@ export function mountSculpt({box,fitting,getDraft,history,refresh,refreshPreview
     if(Object.hasOwn(regions,key)){
       state.region=key
       state.query=''
-      fitting.setView(['Face','Eyes','Profile','Hair','Skin'].includes(key))
+      fitting.setView(close(),key)
     }else if(['Basic','Advanced','Expert'].includes(key)){
       state.mode=key
       state.query=''
@@ -169,11 +201,13 @@ export function mountSculpt({box,fitting,getDraft,history,refresh,refreshPreview
     }else if(key==='restore'){
       draft.sculpt(firstPerson(draft),undefined,draft.initial.outfit)
     }else if(key==='roll')write(generateAppearance(seed(),state.preset))
+    else if(key==='vary')write(varyAppearance(person,seed()))
     else if(key==='family')write(relatedAppearance(person,seed()))
     else if(key==='save'){
       if(!fitting.rig?.avatar?.root.visible)return report('Wait for the model to load.')
       const active=draft.profile.human
       fitting.takePortrait=image=>{
+        if(active!==getDraft()?.profile.human)return
         saved=[{code:active,image},...saved.filter(s=>s.code!==active)].slice(0,12)
         save()
       }
@@ -209,7 +243,9 @@ export function mountSculpt({box,fitting,getDraft,history,refresh,refreshPreview
     fitting.key.color.setHex([0xfff0df,0xf8af79,0xc8dbff,0xffc87d][preview.querySelector('#sculptLamp').selectedIndex])
     fitting.force=true
   }
-  return {render,reset(){
+  return {render,active,close,reset(){
+    state.sculpt=false
+    active(!panel.hidden&&!!getDraft()?.profile.human)
     for(const el of preview.querySelectorAll('select'))el.selectedIndex=0
     preview.querySelector('input').checked=false
     fitting.key.color.setHex(0xfff0df)

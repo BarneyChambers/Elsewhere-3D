@@ -39,10 +39,13 @@ export class Fitting{
     this.setView(false)
     this.pose=0;this.ticket=0
   }
-  setView(close){
-    this.zoom=close?faceZoom:1
-    this.pan=0
-    this.yaw=close?-.12:-.32
+  setView(close,area){
+    if(this.draft?.profile?.human&&this.cam&&this.target){
+      this.fly={from:this.cam.position.clone(),look:this.target.clone(),angle:this.rig?.root.rotation.y??0}
+    }else this.fly=null
+    this.zoom=close?faceZoom*(area==='Eyes'?1.42:area==='Profile'?1.26:1):1
+    this.pan=area==='Eyes'?.012:area==='Profile'?-.028:0
+    this.yaw=area==='Profile'?-.53:area==='Hair'?-.69:close?-.12:-.32
     this.updateCamera()
   }
   // Preview can temporarily move from a carefully framed detail to a
@@ -111,6 +114,7 @@ export class Fitting{
   }
   get framing(){return this.zoom<=1?'body':this.zoom>=faceZoom?'face':''}
   zoomBy(factor){
+    this.fly=null
     // Detailed inspection beyond the portrait belongs in the editor.
     const zoom=THREE.MathUtils.clamp(this.zoom*factor,minZoom,this.draft?faceZoom*3:faceZoom)
     // Re-centre a panned portrait as the frame widens.
@@ -119,6 +123,7 @@ export class Fitting{
     this.updateCamera()
   }
   turn(angle){
+    this.fly=null
     this.yaw+=angle
     this.force=true
   }
@@ -360,7 +365,10 @@ export class Fitting{
       this.floorDirty=true
     }
     if(this.dirty)this.sculpt()
-    this.rig.root.rotation.y=this.yaw
+    const fly=motion?this.fly:null
+    const progress=fly?THREE.MathUtils.smoothstep(t-(fly.start??=t),0,290):1
+    if(progress===1)this.fly=null
+    this.rig.root.rotation.y=fly?THREE.MathUtils.lerp(fly.angle,this.yaw,progress):this.yaw
     // Sample one complete pose and settle crossfades in the still preview.
     // Dragging or resizing must not advance a paused animation.
     const dt=motion?Math.min(.08,(t-(this.last||t-16))*.001):this.poseChanged?.31:0
@@ -402,8 +410,14 @@ export class Fitting{
     this.cam.position.copy(target)
     this.cam.position.y+=THREE.MathUtils.lerp(.216,-.012,follow)
     this.cam.position.z+=distance
+    if(fly){
+      this.cam.position.lerp(fly.from,1-progress)
+      target.lerp(fly.look,1-progress)
+      this.floorDirty=true
+    }
     this.cam.lookAt(target)
     this.gl.render(this.scene,this.cam)
+    this.projectPoints?.(avatar,this.cam,this.inspectHead,w,h)
     if(avatar&&this.takePortrait){
       const source=this.gl.domElement,thumbnail=document.createElement('canvas')
       const aspect=source.width/source.height
@@ -418,7 +432,7 @@ export class Fitting{
       if(this.framing==='body'&&el.style)this.placeFloor(el)
       this.floorDirty=false
     }
-    this.last=t;this.force=false
+    this.last=t;this.force=!!this.fly
   }
   clear(){
     this.ticket++
