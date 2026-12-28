@@ -7,6 +7,14 @@ import {centerBox,dist,sub,normal,dot} from '../Elsewhere/src/math.js'
 import {resolveRole} from '../Elsewhere/src/world-depth/id/contract.js'
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
 import {chooseRoutine} from '../src/world-depth/life/contract.js'
+import {createHash} from 'node:crypto'
+import {gunzipSync} from 'node:zlib'
+import {AnimationMixer,Group,Scene,Texture,Vector3} from 'three'
+import {generateAppearance} from '../Elsewhere/characters/appearance.js'
+import {motionReference} from '../tools/human/benchmark.mjs'
+import {motionClips} from '../src/stride.js'
+import {createLibrary,HumanAvatar} from '../src/human/avatar.js'
+import {StreetActors} from '../src/street-actors.js'
 
 const read=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'))
 const {records}=read('../Elsewhere/src/world-depth/id/examples.json')
@@ -22,7 +30,7 @@ const controls=[
   ['00','36~bba/lot4-12','36~baa/lot0-8',
     ['32000,24763','24962,19200','23081,17714','19200,14646','8767,6400']]
 ]
-function survey(world,[seed,house,shop,nodes],reverse=false){
+function survey(world,[seed,house,shop,nodes],reverse=false,live=null){
   assert.equal(world.seed,seed)
   assert.equal(world.generatorId,GENERATOR_ID)
   const network=new StreetNetwork()
@@ -63,6 +71,7 @@ function survey(world,[seed,house,shop,nodes],reverse=false){
   assert.equal(job.kind,'retail')
   const edges=path.map(e=>({id:e.id,from:e.from.id,to:e.to.id,legal:true,side:side(e),
     ms:Math.ceil(e.len/e.limit*60)*100}))
+  if(live)Object.assign(live,{world,network,features})
   return {home,job,edges}
 }
 
@@ -192,3 +201,211 @@ for(const control of controls){
     reject(corrupt,arrival,'invalid_history','state.history')
   })
 }
+
+// Use the same CPU rig and motion bank as the game's human motion audit.
+// Only the reference skeleton is animated. The fitted mesh follows that pose.
+async function fitResident(library,state){
+  const {scene,skeleton,animations}=await motionReference('hiker')
+  const mixer=new AnimationMixer(scene),stage=new Scene(),mount=new Group()
+  const {resident,role,wardrobe}=state.residents[0]
+  const seed=createHash('sha256').update(JSON.stringify([state.planKey,resident])).digest().readUInt32BE(0)
+  const person=generateAppearance(seed,'Builder')
+  person.style.outer=wardrobe
+  const avatar=new HumanAvatar(library,skeleton,1)
+  function dispose(){
+    avatar.dispose()
+    mount.removeFromParent()
+    mixer.stopAllAction()
+    mixer.uncacheRoot(scene)
+    scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
+    skeleton.dispose()
+  }
+  try{
+    avatar.fit(person)
+    mount.visible=mount.matrixAutoUpdate=false
+    mount.add(avatar.root)
+    stage.add(mount)
+    mount.updateMatrix()
+    stage.updateMatrixWorld(true)
+    avatar.pose.skeleton.update()
+    const {clips}=motionClips(animations,skeleton,'hiker',true)
+    const entry={id:resident,role,wardrobe,generation:11,planKey:state.planKey,avatar,mixer,clips,mount}
+    function frame(){
+      assert.equal(stage.children.length,1)
+      assert.equal(mount.children.length,1)
+      assert.equal(mount.children[0],avatar.root)
+      assert.equal(avatar.person,person)
+      assert.equal(avatar.person.style.outer,wardrobe)
+      const {pose,body}=avatar
+      assert.equal(body.skeleton,pose.skeleton)
+      assert.equal(pose.skeleton.bones.length,53)
+      assert(pose.skeleton.boneMatrices.every(Number.isFinite))
+      const joints=['head','pelvis','hand_l','hand_r','foot_l','foot_r'].map(name=>
+        pose.at[name].bone.getWorldPosition(new Vector3()).sub(mount.position))
+      return {visible:mount.visible,at:mount.position.toArray(),blink:avatar.face.blink,joints,
+        skin:body.getVertexPosition(80,new Vector3()).applyMatrix4(body.matrixWorld).toArray(),
+        bones:pose.skeleton.boneMatrices.slice()}
+    }
+    return {entry,frame,dispose}
+  }catch(error){
+    dispose()
+    throw error
+  }
+}
+
+async function followResident(library,control){
+  const world=new World(control[0],{cacheScale:.2}),live={}
+  const {state,input,start,duration,shift,request}=commute(world.seed,survey(world,control,false,live))
+  state.generation=11
+  let actor=await fitResident(library,state)
+  const local=(ctx,generation=11)=>({...ctx,generation})
+  const view={quality:2,origin:[0,0],scene:actor.entry.mount.parent}
+  const street=new StreetActors(view,[])
+  const render=(...args)=>street.presentRoutine({...live,entry:actor.entry},...args)
+  function frame(prior,ctx,clip,events=1){
+    const payload=ctx.command.payload
+    const answer=chooseRoutine(prior,payload,ctx)
+    assert(answer.ok,answer.reason)
+    assert.equal(answer.events.length,events)
+    const shown=render(prior,copy(answer),local(ctx))
+    assert(shown.ok,shown.reason)
+    assert.deepEqual(shown.receipt,answer.receipt)
+    assert.deepEqual(shown.events,[])
+    assert.equal(shown.pose.clip,clip)
+    const sampled=actor.frame()
+    assert.equal(sampled.visible,ctx.tier==='near')
+    if(sampled.visible){
+      assert.deepEqual(sampled.at,shown.pose.at)
+      const [x,y,z]=sampled.at
+      assert.equal(y,live.world.groundAt(x,z))
+      assert(actor.entry.mixer.clipAction(actor.entry.clips[clip]).isRunning())
+      if(shown.pose.edge===null){
+        const p=shown.pose.redirected?live.network.nodes.get(shown.pose.to).p:live.features.get(shown.pose.door).p[0]
+        assert.deepEqual([x,z],p)
+      }
+    }
+    assert.deepEqual(answer.next.routines,[answer.receipt])
+    const retry=chooseRoutine(answer.next,payload,ctx)
+    assert.deepEqual(retry.events,[])
+    assert.deepEqual(render(answer.next,retry,local(ctx)),shown)
+    assert.deepEqual(actor.frame(),sampled)
+    return {next:answer.next,pose:shown.pose,sampled}
+  }
+  function animate(a,b,direction=0){
+    assert(a.sampled.joints.some((joint,i)=>joint.distanceTo(b.sampled.joints[i])>.005))
+    const [x,,z]=a.sampled.at,[u,,v]=b.sampled.at
+    if(!direction)return assert.deepEqual(a.sampled.at,b.sampled.at)
+    const edge=live.network.edges.get(a.pose.edge)
+    assert.equal(a.pose.edge,b.pose.edge)
+    const delta=[u-x,v-z],speed=Math.hypot(...delta)/.25
+    assert(speed>edge.limit-.01&&speed<=edge.limit+1e-6)
+    assert.equal(Math.sign(dot(delta,edge.u)),direction)
+    assert.equal(a.pose.side,side(edge))
+  }
+  function refuse(prior,answer,ctx,reason,field){
+    const current=actor.frame(),saved=copy(actor.entry.routine)
+    const denied=render(prior,answer,ctx)
+    assert.deepEqual(denied,{ok:false,next:prior,events:[],reason,receipt:{field}})
+    assert.equal(denied.next,prior)
+    assert.deepEqual(actor.frame(),current)
+    assert.deepEqual(actor.entry.routine,saved)
+  }
+  try{
+    const mid=start+Math.floor(duration/200)*100
+    const far=frame(state,request(state,'far',mid,'far'),'walk')
+    const promote=request(far.next,'near',mid)
+    const pending=chooseRoutine(far.next,input,promote)
+    const file=await saveWorld(world,{progress:{state:far.next,context:promote}})
+    const restored=await restoreWorld(file,{cacheScale:.2})
+    survey(restored.world,control,true,live)
+    const near=frame(restored.progress.state,restored.progress.context,'walk')
+    assert.deepEqual(near.next,pending.next)
+    assert.deepEqual(near.pose.at,far.pose.at)
+    assert.equal(street.routines.size,1)
+    const duplicate=await fitResident(library,state)
+    try{
+      const stale=street.presentRoutine({...live,entry:duplicate.entry},far.next,pending,local(promote))
+      assert.equal(stale.reason,'duplicate_resident')
+      assert.equal(duplicate.frame().visible,false)
+      assert.deepEqual(actor.frame(),near.sampled)
+      assert.equal(street.releaseRoutine(duplicate.entry),false)
+    }finally{duplicate.dispose()}
+    const [east,y,north]=near.pose.at
+    view.origin=[128,-256]
+    street.sync(view,{},0)
+    const shifted=actor.frame()
+    assert.deepEqual(shifted.at,[east-128,y,north+256])
+    assert.equal(shifted.visible,true)
+    assert.deepEqual(render(far.next,pending,local(promote)).pose.at,near.pose.at)
+    assert.deepEqual(actor.frame(),shifted)
+    view.origin=[0,0]
+    street.sync(view,{},0)
+    assert.deepEqual(actor.frame(),near.sampled)
+    const stride=frame(near.next,request(near.next,'stride',mid+1500),'walk')
+    animate(near,stride,1)
+    const arrive=request(stride.next,'work',shift.start)
+    const work=chooseRoutine(stride.next,input,arrive)
+    const unsupported=copy(work)
+    unsupported.events[0].version=2
+    refuse(stride.next,unsupported,local(arrive),'unknown_version','events[0].version')
+    refuse(stride.next,work,local(arrive,10),'stale_generation','context.generation')
+    const wrong=copy(stride.next)
+    wrong.places[1].side=wrong.places[1].side==='left'?'right':'left'
+    refuse(wrong,chooseRoutine(wrong,input,arrive),local(arrive),'invalid_edge','receipt.route')
+    const begin=frame(stride.next,arrive,'PickUp_Table')
+    const stock=frame(begin.next,request(begin.next,'stock',shift.start+1500),'PickUp_Table')
+    animate(begin,stock)
+    refuse(far.next,pending,local(promote),'stale_routine','receipt.revision')
+    const closed=copy(stock.next)
+    closed.places[1].open=false
+    const fallback=frame(closed,request(closed,'closed',shift.start+3000),'Standing')
+    assert.equal(fallback.pose.place,input.fallback)
+    const back=frame(fallback.next,request(fallback.next,'return',shift.end),'walk')
+    const turn=frame(back.next,request(back.next,'turn',shift.end+1500),'walk')
+    animate(back,turn,-1)
+    const bed=request(turn.next,'home',shift.end+duration)
+    const sleep=frame(turn.next,bed,'LayToIdle')
+    const [head,,,,foot]=sleep.sampled.joints
+    assert.equal(sleep.sampled.blink,1)
+    assert(Math.abs(head.y-foot.y)<.3&&Math.hypot(head.x-foot.x,head.z-foot.z)>1)
+    const saved=await saveWorld(restored.world,{progress:{state:sleep.next,context:bed}})
+    assert.equal(street.releaseRoutine(actor.entry),true)
+    assert.equal(street.releaseRoutine(actor.entry),false)
+    assert.equal(street.routines.size,0)
+    assert.equal(actor.entry.mount.visible,false)
+    assert.equal(actor.entry.mount.parent,null)
+    const replay=chooseRoutine(sleep.next,bed.command.payload,bed)
+    assert.equal(render(sleep.next,replay,local(bed)).reason,'stale_rig')
+    assert.equal(street.routines.size,0)
+    actor.dispose()
+    actor=null
+    const wake=await restoreWorld(saved,{cacheScale:.2})
+    survey(wake.world,control,false,live)
+    actor=await fitResident(library,wake.progress.state)
+    view.scene=actor.entry.mount.parent
+    const resumed=frame(wake.progress.state,wake.progress.context,'LayToIdle',0)
+    assert.deepEqual(resumed.sampled,sleep.sampled)
+    // Reopen the same retail frontage for a social visit on the next day.
+    const social=copy(resumed.next)
+    Object.assign(social.places[1],{open:true,kind:'social'})
+    const visit=(prior,id,ms)=>{
+      const ctx=request(prior,id,86400000+shift.start+ms)
+      ctx.command.payload.purpose='visit'
+      return frame(prior,ctx,'Idle_Talking_Loop')
+    }
+    const greeting=visit(social,'visit',0)
+    animate(greeting,visit(greeting.next,'talk',1500))
+    street.reset()
+    assert.equal(street.routines.size,0)
+    assert.equal(actor.entry.mount.visible,false)
+    assert.equal(actor.entry.mount.parent,null)
+  }finally{street.reset();actor?.dispose()}
+}
+
+test('fitted HM08 residents retain one body through a commute, closure, sleep and visit',async()=>{
+  const bytes=id=>gunzipSync(readFileSync(new URL('../assets/human/'+id+'.bin',import.meta.url)))
+  const library=await createLibrary(bytes,async()=>new Texture())
+  try{
+    for(const control of controls)await followResident(library,control)
+  }finally{library.dispose()}
+})

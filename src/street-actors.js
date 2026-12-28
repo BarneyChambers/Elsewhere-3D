@@ -1,3 +1,4 @@
+import {animateRoutine} from './human/routine.js'
 import {selectedQuality} from './display-options.js'
 import {survivorIdentity,visibleWardrobe} from './wardrobe/gameplay.js'
 import {visibleGear} from './peer-motion.js'
@@ -192,6 +193,9 @@ export class StreetActors{
     })
     this.bands=this.models.flatMap(({rig,poses},model)=>rig.meshes.map((mesh,j)=>citizens(view,mesh,poses,j,model)))
     this.actors=new Map()
+    this.routines=new Map()
+    this.retiredRigs=new WeakSet()
+    this.routineView=view
     this.drivers=new WeakMap()
     this.slots=Array.from({length:liveRows},(_,i)=>rows+i)
     this.order=[]
@@ -205,7 +209,51 @@ export class StreetActors{
     this.props.release(e)
     this.actors.delete(e.key)
   }
+  // A fitted resident belongs to one world and loader generation. Apply a
+  // receipt once. Camera rebasing below must never advance the animation.
+  presentRoutine(human,state,result,context){
+    const entry=human?.entry
+    const refuse=reason=>({ok:false,next:state,events:[],reason,receipt:{field:'context.human.entry'}})
+    if(this.retiredRigs.has(entry)||this.retiredRigs.has(entry?.mount)||this.retiredRigs.has(entry?.avatar))
+      return refuse('stale_rig')
+    const slot=this.routines.get(entry?.id)
+    if(slot&&slot.entry!==entry)return refuse('duplicate_resident')
+    if(entry&&this.routines.size&&(entry.planKey!==this.routineWorld||entry.generation!==this.routineGeneration))
+      return refuse('stale_rig')
+    if(entry?.mount?.parent!==this.routineView.scene)return refuse('stale_rig')
+    const decision=animateRoutine(human,state,result,context)
+    if(!decision.ok)return decision
+    const record={entry,at:decision.pose.at.slice()}
+    this.routineWorld=entry.planKey
+    this.routineGeneration=entry.generation
+    this.routines.set(entry.id,record)
+    this.placeRoutine(record,this.routineView.origin)
+    return decision
+  }
+  placeRoutine({entry,at},origin){
+    const {mount}=entry
+    if(!mount.visible)return
+    const x=at[0]-origin[0],z=at[2]-origin[1]
+    if(mount.position.x===x&&mount.position.z===z)return
+    mount.position.set(x,at[1],z)
+    mount.updateMatrix()
+    mount.updateMatrixWorld(true)
+    entry.avatar.pose.skeleton.update()
+  }
+  releaseRoutine(entry){
+    if(!entry||this.routines.get(entry.id)?.entry!==entry)return false
+    this.routines.delete(entry.id)
+    // A caller can reconstruct an entry around the same fitted body.
+    // Retire its actual scene resources as well as the original record.
+    this.retiredRigs.add(entry)
+    this.retiredRigs.add(entry.mount)
+    this.retiredRigs.add(entry.avatar)
+    entry.mount.visible=false
+    entry.mount.removeFromParent()
+    return true
+  }
   reset(){
+    for(const {entry} of this.routines.values())this.releaseRoutine(entry)
     this.order.length=0
     for(const e of this.actors.values())this.retire(e)
     this.props.begin();this.props.end()
@@ -370,6 +418,7 @@ export class StreetActors{
     return n
   }
   sync(view,g,n,peers){
+    for(const record of this.routines.values())this.placeRoutine(record,view.origin)
     this.omitted=this.peersOmitted=0
     this.fittings?.begin()
     for(const b of this.bands)b.count=b.fittedCount=0

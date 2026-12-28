@@ -476,6 +476,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.B01.playback
+
+Game rules and checks for A-LIFE.B01.playback.
+
+- **Source** [routine](src/human/routine.js)
+- **Tests** [resident routines.test](tests/resident-routines.test.mjs)
 ### World depth A-LIFE.B01
 
 Game rules and checks for A-LIFE.B01.
