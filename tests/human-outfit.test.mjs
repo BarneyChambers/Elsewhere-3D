@@ -12,6 +12,7 @@ import {parseOutfit,bodyCount} from '../src/human/outfit-pack.js'
 import {transferWeights,outfitLayers} from '../src/human/outfit-fit.js'
 import {generateAppearance,styleOptions,styleDefaults,stateDefaults} from '../Elsewhere/characters/appearance.js'
 import {parseBinding} from '../tools/human/outfit-geometry.mjs'
+import {patterns} from '../src/wardrobe/catalogue.js'
 
 const file=id=>readFileSync(new URL('../assets/human/'+id+'.bin',import.meta.url))
 const read=id=>new Uint8Array(gunzipSync(file(id)))
@@ -106,6 +107,26 @@ test('outfit refits share textures and reuse geometry, with mandatory opaque lay
   assert.deepEqual(odd.layers.cloth.map(p=>p.id),['undershirt','briefs'])
   fit.dispose()
   assert.equal(fit.group.children.length,0)
+})
+
+test('all fabric prints follow their own panels and preserve the shared material',()=>{
+  const p=person(),body={positions:core.base}
+  Object.assign(p.style,{outer:'jacket',bottom:'shorts',feet:'boots',hat:'cap',
+    topPattern:'check',bottomPattern:'digital',feetPattern:'desert',hatPattern:'tartan'})
+  const fit=fitOutfit(pack,body,p)
+  const mesh=fit.group.getObjectByName('HM08 cloth')
+  const {hmMotif}=mesh.geometry.attributes
+  const {jacket,shorts,boots}=pack.items
+  for(const [index,pattern] of patterns.entries()){
+    p.style.outerPattern=pattern
+    fitOutfit(pack,body,p,fit)
+    assert.equal(mesh.geometry.attributes.hmMotif,hmMotif)
+    for(let i=0;i<jacket.vertices;i++)assert.equal(hmMotif.getX(i),jacket.zone[i]?patterns.indexOf('check'):index)
+    assert.equal(hmMotif.getX(jacket.vertices),patterns.indexOf('digital'))
+    assert.equal(hmMotif.getX(jacket.vertices+shorts.vertices),patterns.indexOf('desert'))
+    assert.equal(hmMotif.getX(jacket.vertices+shorts.vertices+boots.vertices),patterns.indexOf('tartan'))
+  }
+  fit.dispose()
 })
 
 test('gaze, blinking, speech, damage and hair controls layer over permanent identity',()=>{

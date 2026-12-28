@@ -40,6 +40,16 @@ async function tile(source,w,h,kind){
       // pieces which use different authored patterns on one source sheet.
       const grain=noise(x,y)*14+4*Math.cos(.31*x+3*y)
       data[i]=data[i+1]=data[i+2]=clamp(225+grain+6*Math.cos(33*x/w+.7*Math.sin(42*y/h)))
+    }else if(kind==='wisps'){
+      const u=x/w,t=y/h
+      const c=(u-.5)/(1-t*.46)+.064*Math.sin(3.9*t+u*.9)
+      const bundle=(c+.5)*26+.23*Math.sin(5*t+8*c)
+      const strand=Math.floor(bundle),length=.56+.44*noise(strand,7)
+      const spread=.39+.054*noise(strand,5)-.17*t
+      const density=Math.max(.04,Math.min(1,(spread-Math.abs(bundle-strand-.5))*5))
+      const fade=Math.max(0,Math.min(1,t*9,(length-t)*9,(.5-Math.abs(c))*12))
+      data[i]=data[i+1]=data[i+2]=clamp(154+105*noise(strand,9))
+      data[i+3]=clamp(242*density*fade)
     }else if(kind==='whiskers'){
       const f=x/w,t=y/h,c=f-.5-.086*Math.sin(2.4*t)
       const strand=Math.floor((c+.5)*18),length=.64+.36*noise(strand,12)

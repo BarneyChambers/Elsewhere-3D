@@ -420,8 +420,8 @@
         5320,
         0.20001000000000002
       ],
-      "vertices": 3064,
-      "indices": 16368,
+      "vertices": 3726,
+      "indices": 19488,
       "hidden": 1466
     },
     "longshirt": {
@@ -460,8 +460,8 @@
         5320,
         0.20001000000000002
       ],
-      "vertices": 782,
-      "indices": 3864,
+      "vertices": 1124,
+      "indices": 5424,
       "hidden": 1350
     },
     "pants": {
@@ -522,7 +522,7 @@
       ],
       "vertices": 420,
       "indices": 2184,
-      "hidden": 542
+      "hidden": 0
     },
     "jacket": {
       "asset": "male_casualsuit05",
@@ -660,8 +660,8 @@
         5320,
         0.18461000000000002
       ],
-      "vertices": 1015,
-      "indices": 5172,
+      "vertices": 1367,
+      "indices": 6780,
       "hidden": 784
     },
     "briefs": {
@@ -700,8 +700,8 @@
         5320,
         0.23542000000000002
       ],
-      "vertices": 3177,
-      "indices": 11034,
+      "vertices": 3945,
+      "indices": 12570,
       "hidden": 0
     },
     "short02": {
@@ -720,8 +720,8 @@
         5320,
         0.20001000000000002
       ],
-      "vertices": 2061,
-      "indices": 10032,
+      "vertices": 4137,
+      "indices": 14184,
       "hidden": 0
     },
     "short03": {
@@ -740,8 +740,8 @@
         5320,
         0.18461000000000002
       ],
-      "vertices": 1071,
-      "indices": 5766,
+      "vertices": 3147,
+      "indices": 9918,
       "hidden": 0
     },
     "short04": {
@@ -760,8 +760,8 @@
         5320,
         0.19221
       ],
-      "vertices": 991,
-      "indices": 3150,
+      "vertices": 1759,
+      "indices": 4686,
       "hidden": 0
     },
     "bob01": {
@@ -780,8 +780,8 @@
         5320,
         0.18461000000000002
       ],
-      "vertices": 5961,
-      "indices": 25422,
+      "vertices": 6729,
+      "indices": 26958,
       "hidden": 0
     },
     "bob02": {
@@ -800,8 +800,8 @@
         5320,
         0.18461000000000002
       ],
-      "vertices": 1759,
-      "indices": 6744,
+      "vertices": 2527,
+      "indices": 8280,
       "hidden": 0
     },
     "braid01": {
@@ -820,8 +820,8 @@
         5320,
         0.18461000000000002
       ],
-      "vertices": 4771,
-      "indices": 16554,
+      "vertices": 5539,
+      "indices": 18090,
       "hidden": 0
     },
     "long01": {
@@ -840,8 +840,8 @@
         5320,
         0.18461000000000002
       ],
-      "vertices": 3314,
-      "indices": 12324,
+      "vertices": 4082,
+      "indices": 13860,
       "hidden": 0
     },
     "ponytail01": {
@@ -860,8 +860,8 @@
         5320,
         0.18461000000000002
       ],
-      "vertices": 4049,
-      "indices": 16056,
+      "vertices": 4817,
+      "indices": 17592,
       "hidden": 0
     },
     "afro01": {
@@ -880,8 +880,8 @@
         5320,
         0.22613
       ],
-      "vertices": 2276,
-      "indices": 6576,
+      "vertices": 3386,
+      "indices": 8796,
       "hidden": 0
     },
     "eyebrow001": {
@@ -1287,7 +1287,7 @@
   },
   "webp": {
     "cloth": 321520,
-    "hair": 612202,
+    "hair": 673728,
     "eyes": 16962,
     "youngFemale": 56190,
     "youngMale": 50902,
@@ -1295,7 +1295,7 @@
     "oldMale": 98402
   },
   "packed": {
-    "size": 2685985,
-    "sha256": "b9bf5ae62335f52fbcea1c01f43aaf6c2985c294a41694acd50fa07cd507794c"
+    "size": 2880172,
+    "sha256": "1e3a42eee825d55461c1e5c41551bb4283666dc5a0333e5c9cba1fa73bc313d4"
   }
 }

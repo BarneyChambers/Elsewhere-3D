@@ -86,7 +86,6 @@ export function anchorTable(base){
 export function compileItem({id,slot,map,shape,obj,tile=[0,0,1,1],select=()=>true,zone=()=>0,hidden=()=>true},base){
   const ref=[],blend=[],delta=[],uv=[],zones=[],index=[],vertices=new Map()
   const positions=fitted(base,shape)
-  const [left,top,width,height]=tile
   for(const face of obj.faces){
     if(!select(face[0][0],face,positions))continue
     const corners=face.map(([v,t])=>{
@@ -99,6 +98,7 @@ export function compileItem({id,slot,map,shape,obj,tile=[0,0,1,1],select=()=>tru
       blend.push(q(u,weightUnit),q(v2,weightUnit))
       delta.push(q(x*.1,offsetUnit),q(y*.1,offsetUnit),q(z*.1,offsetUnit))
       const [s,r]=obj.uv[t]
+      const [left,top,width,height]=Array.isArray(obj.uv[t][2])?obj.uv[t][2]:tile
       // short04 has a few UVs at 1.0031, just beyond the edge texel.
       check(s>=-.004&&s<=1.004&&r>=-.004&&r<=1.004,'UV outside texture '+id)
       uv.push(Math.round((left+clamp(s,0,1)*width)*65535),Math.round((1-top-(1-clamp(r,0,1))*height)*65535))

@@ -1,4 +1,5 @@
 import {Color,DoubleSide,MeshStandardMaterial,Vector4} from 'three'
+import {patterns} from '../wardrobe/catalogue.js'
 
 // Three's physical lighting remains responsible for shading. These passes
 // only replace local albedo, keeping fog, skinning and scene lighting intact.
@@ -12,39 +13,99 @@ const eyes=`
   float band=clamp((r-aperture)/(iris-aperture),0.,1.);
   vec3 sclera=texture2D(map,center+dir*clamp(.121+r-iris,.121,.242)).rgb;
   float fibre=texture2D(map,center+dir*mix(.035,.108,band)).g;
-  vec3 pigment=vColor.rgb*(.33+fibre*3.1);
+  vec3 pigment=vColor.rgb*(.27+fibre*2.36);
   pigment*=1.-.58*smoothstep(.78,.995,band);
   pigment=mix(vec3(.004,.005,.006),pigment,smoothstep(aperture-.003,aperture+.003,r));
   float edge=smoothstep(iris-.004,iris+.004,r);
-  vec3 white=sclera*vec3(1.02,1.08,1.11);
+  vec3 white=sclera*vec3(.84,.87,.89);
   white=mix(white,white*vec3(1.12,.56,.47),exposure.x);
   vec3 eye=mix(pigment,white,edge);
   vec2 socket=vMapUv-center;
-  eye*=1.-.42*smoothstep(.005,.105,socket.y)-.17*smoothstep(.105,.215,abs(socket.x));
+  eye*=1.-.48*smoothstep(-.025,.089,socket.y)-.22*smoothstep(.081,.214,abs(socket.x));
   eye=mix(eye,vec3(.45,.51,.45),exposure.x*.82);
   vec2 glint=(pupil-vec2(-.037,.04))/vec2(.012,.016);
-  eye+=vec3(.51,.55,.62)*exp(-dot(glint,glint))*(1.-exposure.x*.75);
+  eye+=vec3(.39,.42,.48)*exp(-dot(glint,glint))*(1.-exposure.x*.75);
   diffuseColor.rgb*=eye;
 `
 
-// Stains follow the rest surface through a stride and can be updated
-// without rebuilding the mesh. Three octaves only run on dirty clothes.
+// Marks follow the rest surface through a stride. A tear reveals a dark
+// lining, preserving the opaque foundation even under maximum damage.
 const cloth=`
+  vec3 weave=vTailorBind;
+  vec2 plane=weave.xy+vec2(.53,-.16)*weave.z;
+  vec2 spacing=plane*17.;
+  float fade=1.-smoothstep(.22,.93,length(fwidth(spacing)));
+  float fibre=smoothstep(.0,.85,sin(4050.*plane.x+2.8*sin(2760.*plane.y)));
+  diffuseColor.rgb*=1.+.09*(fibre-.5)*(1.-smoothstep(.014,.047,length(fwidth(spacing))));
+  int motif=int(vMotif+.5);
+  if(motif>0&&fade>0.){
+    vec3 base=diffuseColor.rgb,ink=base;
+    if(motif==1||motif==10){
+      vec2 grid=fract(spacing);
+      vec2 check=step(.54,grid);
+      ink*=.46+.42*(check.x+check.y);
+      if(motif==10){
+        vec2 stripe=abs(fract(spacing*.5-.12)-.5);
+        ink=mix(ink,vec3(.49,.31,.14),.74*(1.-smoothstep(.015,.028,min(stripe.x,stripe.y))));
+      }
+    }else if(motif==2){
+      ink*=mix(.48,1.22,smoothstep(.21,.27,fract(spacing.y)));
+    }else if(motif==3){
+      vec2 q=fract(spacing*.68)-.5;
+      float petals=.236+.101*cos(5.*atan(q.y,q.x+.00001));
+      ink=mix(base,vec3(.93,.67,.38),1.-smoothstep(petals,petals+.032,length(q)));
+      if(length(q)<.082)ink=vec3(.56,.21,.04);
+    }else if(motif<=9){
+      vec3 patchPos=motif==9?floor(weave*96.)/6.:weave*16.;
+      float fleck=clothNoise(patchPos*.76)*.73+clothNoise(patchPos*2.49)*.27;
+      vec3 accent=motif==5?vec3(.46,.29,.16):motif==6?vec3(.52,.63,.72):
+        motif==7?vec3(.069,.16,.048):motif==8?vec3(.14,.16,.18):vec3(.105,.074,.036);
+      ink=fleck<.35?base*.34:fleck<.52?accent:fleck<.67?base:mix(base,vec3(.41,.32,.19),.61);
+    }else if(motif==11){
+      float angle=fract(spacing.y*.58+.56*abs(spacing.x));
+      ink*=mix(.56,1.16,smoothstep(.27,.31,angle));
+    }else if(motif==12){
+      float band=abs(fract(weave.y*4.1+.88)-.5);
+      ink=mix(base,vec3(.76,.82,.79),1.-smoothstep(.067,.084,band));
+    }else if(motif==13&&weave.z>.048){
+      vec2 badge=abs((weave.xy-vec2(.084,.395))*vec2(1.,1.42));
+      float gold=1.-smoothstep(.025,.028,max(badge.x,badge.y));
+      ink=mix(base,vec3(.83,.47,.081),gold);
+    }
+    diffuseColor.rgb=mix(base,ink,fade);
+  }
   if(dot(exposure,vec4(1.))>0.){
-    vec3 patchPos=vTailorBind*vec3(13.,10.,16.);
-    float stain=clothNoise(patchPos)*.61+clothNoise(patchPos*3.2)*.28+clothNoise(patchPos*12.)*.11;
+    vec3 patchPos=weave*vec3(12.,9.,15.);
+    float soil=clothNoise(patchPos),grain=clothNoise(patchPos*11.);
+    float stain=soil*.58+clothNoise(patchPos*3.5)*.29+grain*.13;
+    float dust=smoothstep(.46,.82,stain+.13*exposure.y-.14*weave.y)*exposure.y;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.066,.038,.019),dust*.69);
+    vec2 chest=(weave.xy-vec2(.117,.414))*vec2(6.7,4.5);
+    float bleed=1.-smoothstep(.13,1.29,length(chest)+.81*(soil-.38));
+    float trail=clothNoise(weave*vec3(127.,11.,46.));
+    float blood=smoothstep(.53,.79,stain+.34*bleed+.10*trail+.081*exposure.z)*exposure.z;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.006,.003)*(.45+grain),blood*.92);
     float wear=exposure.w;
-    float dust=smoothstep(.53,.82,stain+.37*exposure.y-.08*vTailorBind.y)*exposure.y;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.094,.064,.042),dust);
-    float blood=smoothstep(.57,.78,stain+.33*exposure.z)*exposure.z;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.14,.008,.004),blood*.94);
-    float fray=smoothstep(.63,.78,clothNoise(vTailorBind*vec3(61.,243.,61.))+.09*wear);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.36,.27),fray*wear*.58);
+    float split=min(
+      min(clothSplit(weave.xy-vec2(-.116,.489),.061,.38,wear),clothSplit(weave.xy-vec2(-.122,.47),.036,.47,wear)),
+      min(clothSplit(weave.xy-vec2(.076,.171),.079,-.61,wear),clothSplit(weave.xy-vec2(-.108,-.397),.056,-.09,wear)));
+    split+=.76*(grain-.5);
+    float rub=smoothstep(.62,.84,stain+.043*wear)*wear;
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.87+vec3(.056,.044,.038),rub);
+    float fray=(1.-smoothstep(.86,2.8,split))*wear;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.35,.284,.194)*(.44+.88*grain),fray*.75);
+    diffuseColor.rgb*=1.-.91*wear*(1.-smoothstep(.44,1.06,split));
     diffuseColor.rgb*=1.-exposure.x*.37;
   }
 `
 const textureNoise=`
   varying vec3 vTailorBind;
+  varying float vMotif;
+  float clothSplit(vec2 p,float size,float slope,float wear){
+    float width=size*(.16+.84*wear);
+    float across=p.y+p.x*slope+.0018*sin(177.*p.x)+.0009*sin(471.*p.x);
+    return length(vec2(p.x/width,across/(.001+.0035*wear)));
+  }
   float clothGrain(vec3 p){
     vec3 t=fract(p*vec3(.1031,.11369,.13787));
     t+=dot(t,t.yzx+19.19);
@@ -100,8 +161,8 @@ export function outfitMaterial(name,map){
     if(eye){
       fs=fs.replace('#include <map_fragment>',eyes).replace('#include <color_fragment>','')
     }else if(name==='cloth'){
-      shader.vertexShader='varying vec3 vTailorBind;\n'+
-        shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vTailorBind=position;')
+      shader.vertexShader='attribute float hmMotif; varying float vMotif; varying vec3 vTailorBind;\n'+
+        shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vTailorBind=position; vMotif=hmMotif;')
       fs=textureNoise+fs.replace('#include <color_fragment>','#include <color_fragment>\n'+cloth)
     }else if(name==='mouth'){
       // Enamel inside the closed mouth only receives indirect spill.
@@ -136,6 +197,9 @@ export function outfitMaterial(name,map){
           diffuseColor.a*=1.-exposure.w*(.28+.17*filament);
         }
         if(vFibre.x<.5){
+          float backing=smoothstep(1.03,1.8,vFibre.y);
+          diffuseColor.a=max(diffuseColor.a,backing*(.96-.19*exposure.w));
+          diffuseColor.rgb=max(diffuseColor.rgb,.38*vColor.rgb*backing);
           diffuseColor.rgb*=1.06+.44*lock;
           diffuseColor.a*=smoothstep(.035,.83,vFibre.y+.31*lock);
         }else if(vFibre.x<1.5){
@@ -175,7 +239,7 @@ export function finishMaterial(batch,style,state){
   }
 }
 
-export function colorPiece(attribute,start,item,style){
+export function colorPiece(attribute,start,item,style,motif){
   const {slot,id,zone}=item
   let dye=style[slot+'Color']
   if(id==='undershirt'||id==='briefs')dye=style.underwearColor
@@ -184,8 +248,13 @@ export function colorPiece(attribute,start,item,style){
   const primary=new Color(dye??0xffffff)
   const patch=new Color(slot==='eyes'?style.irisRight??dye??0xffffff:style.topColor??0xffffff)
   const twoTone=slot==='eyes'||slot==='outer'
+  const pattern=slot=>Math.max(0,patterns.indexOf(style[slot+'Pattern']??
+    (slot==='top'||slot==='outer'?style.pattern:null)))
+  const print=motif?pattern(slot):0,lining=motif&&twoTone?pattern('top'):0
   for(let i=0;i<item.vertices;i++){
     const c=twoTone&&zone[i]?patch:primary
-    attribute.setXYZ(start+i,c.r,c.g,c.b)
+    const tint=slot==='top'&&zone[i]?zone[i]/255:1
+    attribute.setXYZ(start+i,c.r*tint,c.g*tint,c.b*tint)
+    if(motif)motif.setX(start+i,twoTone&&zone[i]?lining:print)
   }
 }

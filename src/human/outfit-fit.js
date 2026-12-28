@@ -9,6 +9,16 @@ export function transferWeights(anchors,item,{indices,weights}){
   const ids=new Uint16Array(item.vertices*4),values=new Float32Array(item.vertices*4)
   const bones=new Uint16Array(12),sums=new Float32Array(12)
   for(let i=0;i<item.vertices;i++){
+    if(item.id==='skirt'&&item.zone[i]>=128){
+      // Hem panels follow both thighs near the centre seam. The original
+      // helpers under the pleat are attached to the pelvis and stay behind
+      // when both thighs swing forward in a deep crouch.
+      ids[i*4]=indices[4510*4]
+      ids[i*4+1]=indices[11128*4]
+      values[i*4+1]=(item.zone[i]-128)/127
+      values[i*4]=1-values[i*4+1]
+      continue
+    }
     const u=item.blend[2*i]/weightUnit,v=item.blend[2*i+1]/weightUnit
     let count=0
     for(let k=0;k<3;k++){
@@ -49,7 +59,7 @@ export function outfitLayers(pack,style,state,{lod=0,helmet=false,faceCover=fals
   // A jacket's inset shirt is sewn into that piece and inherits the top dye.
   const top=outer??pick('top',style.top)??items.undershirt
   const bottom=pick('bottom',style.bottom)??items.briefs
-  const clothes=[top,bottom,pick('feet',style.feet),hat].filter(Boolean)
+  const clothes=[top,bottom.id==='skirt'&&items.briefs,bottom,pick('feet',style.feet),hat].filter(Boolean)
   const beard=style.beard&&style.beard!=='none'?style.beard:state.beardGrowth>.1?'stubble':'none'
   const hair=[!helmet&&pick('hair',style.hair),!fullFace&&lod<2&&pick('brows',style.brows),
     !fullFace&&lod<1&&pick('lashes',style.lashes),!faceCover&&lod<2&&beard!=='none'&&items.beard].filter(Boolean)
@@ -81,12 +91,14 @@ export function writeFit(target,start,item,p,style,state,cut){
     let z=u*p[a+2]+v*p[b+2]+w*p[c+2]+delta[j+2]*dz
     if(slot==='hair'){
       const h=(top-y)/head
-      const end=(zone[i]&63)/63,volumeScale=1+.14*volume-(cut.hat?.27:0)*clamp((.30-h)*12,0,1)
+      const end=(zone[i]&63)/63,root=clamp((.69-h)*4,0,1)
+      const room=1+.14*volume+root*(.021-.096*Math.min(0,volume))
+      const volumeScale=cut.hat?Math.min(room,1.03-.27*clamp((.45-h)*8,0,1)):room
       x=mid+(x-mid)*volumeScale
       z=depth+(z-depth)*volumeScale
       // The first part of a lock keeps its root on the scalp. Long tips
       // change length more than short layers. Keep the cap silhouette clear.
-      y+=head*(volume*.07*clamp(1-h*2,0,1)-length*end*clamp((h-.38)*.41,.06,.66))
+      y+=head*((.019+volume*.043)*clamp(1-h*2,0,1)-length*end*clamp((h-.38)*.41,.06,.66))
       if(cut.hat)y=Math.min(y,top-head*.07)
     }else if(slot==='hat'){
       // Headgear anchors lie on the scalp itself. Add a lining allowance

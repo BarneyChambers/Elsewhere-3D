@@ -1,4 +1,6 @@
 import {fitted} from './outfit-geometry.mjs'
+import {comb} from './outfit-groom.mjs'
+import {trim} from './outfit-trim.mjs'
 
 export const hairIds=['short01','short02','short03','short04','bob01','bob02','braid01','long01','ponytail01','afro01']
 export const range=(n,prefix)=>Array.from({length:n},(_,i)=>prefix+String(i+1).padStart(2,'0'))
@@ -25,28 +27,9 @@ function topology(obj){
   return {links,border}
 }
 
-export function hairZones(source,base){
-  const {links,border}=topology(source.obj),points=fitted(base,source.shape)
-  const zones=new Uint8Array(links.length)
-  // Only feather the edge of the continuous scalp. Floating wisps and
-  // small cards already have a soft alpha authored into the diffuse map.
-  const island=new Set(),seen=new Set()
-  for(let i=0;i<links.length;i++)if(!seen.has(i)){
-    const connected=new Set([i])
-    for(const j of connected){
-      seen.add(j)
-      for(const sibling of links[j])connected.add(sibling)
-    }
-    if(connected.size>270)for(const j of connected)island.add(j)
-  }
-  for(const edge of border.values())for(const i of edge){
-    const [,y,z]=points[i]
-    if(island.has(i)&&y>6.78&&z>.37){
-      zones[i]=2
-      for(const j of links[i])if(!zones[j])zones[j]=1
-    }
-  }
-  return (v,p)=>zones[v]*64+Math.round(Math.max(0,Math.min(1,(7.4-p[1])/2))*63)
+export function hairZones(source,id,base,tile){
+  const {links,border}=topology(source.obj)
+  return comb(source,id,base,links,border,tile)
 }
 
 export function trimLashes(source,base){
@@ -110,7 +93,8 @@ export const garments=[
     hidden:([x,y])=>y>.81&&Math.abs(x)<1.84,kind:'jersey'},
   {id:'pants',source:'male_casualsuit04',slot:'bottom',select:v=>v>=810,hidden:below(1.06)},
   {id:'shorts',source:'female_casualsuit02',slot:'bottom',select:v=>v<1565,hidden:below(.89)},
-  {id:'skirt',source:'female_elegantsuit01',slot:'bottom',select:v=>v<395,hidden:below(1.47)},
+  {id:'skirt',source:'female_elegantsuit01',slot:'bottom',select:v=>v<395,hidden:()=>false,
+    zone:(_,[x,y])=>y< -1.02?128+Math.round(127*Math.max(0,Math.min(1,.5+x/.97))):0},
   {id:'jacket',source:'male_casualsuit05',slot:'outer',select:v=>v<1918||v>2803,
     hidden:above(.51),zone:v=>v>=1545&&v<1918?1:0},
   {id:'coat',source:'male_elegantsuit01',slot:'outer',select:v=>v>=1357,hidden:above(.31)},
@@ -149,6 +133,16 @@ function cutSleeves(obj,positions){
 
 export function tailor(item,base){
   if(item.id==='vest')cutSleeves(item.obj,fitted(base,item.shape))
+  if(item.slot==='top'&&item.kind==='jersey')trim(item,base)
+  if(item.id==='skirt'){
+    const points=fitted(base,item.shape)
+    for(let i=0;i<points.length;i++){
+      const [x,y,z]=points[i],row=item.shape.rows[i]
+      const clearance=.041+.087*Math.max(0,Math.min(1,(.45-y)*.67))
+      row[6]+=x*clearance
+      row[8]+=(z-.14)*clearance
+    }
+  }
   if(item.id==='cap'){
     const points=fitted(base,item.shape)
     for(let i=0;i<points.length;i++){

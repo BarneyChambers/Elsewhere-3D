@@ -97,10 +97,11 @@ export async function buildOutfit(system,basePath){
     const tile=await cloth.add(recipe.kind==='jersey'?null:source.material(),cell(i),recipe.kind??'cloth')
     add(tailor({...recipe,...source,map:'cloth',tile},base.coords))
   }
+  const wisps=await hair.add(null,cell(11),'wisps')
   for(const [i,id] of hairIds.entries()){
     const source=sourceItem(id)
     const tile=await hair.add(source.material(),cell(i),'hair')
-    add({id,source:id,...source,slot:'hair',map:'hair',tile,zone:hairZones(source,base.coords)})
+    add({id,source:id,...source,slot:'hair',map:'hair',tile,zone:hairZones(source,id,base.coords,wisps)})
   }
   for(const [i,id] of [...range(12,'eyebrow0'),...range(4,'eyelashes')].entries()){
     const source=sourceItem(id),slot=i<12?'brows':'lashes'

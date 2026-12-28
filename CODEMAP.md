@@ -1055,6 +1055,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Source** [character library](src/human/library.js) · [skinned avatar](src/human/avatar.js) · [live pose](src/human/live.js) · [game lighting](src/human/lighting.js) · [inventory mapping](src/human/wardrobe.js)
 - **Source** [anatomy catalogue](src/human/editor-model.js) · [sculpt controls](src/human/studio.js) · [studio styles](src/human/studio.css)
 - **Tests** [avatar lifecycle](tests/human-avatar.test.mjs) · [live character](tests/human-live.test.mjs) · [studio edits](tests/human-studio.test.mjs)
+- **Tools** [hair cards and scalp fitting](tools/human/outfit-groom.mjs) · [cuffs and collars](tools/human/outfit-trim.mjs)
 - **Docs** [Survivor studio](docs/Survivor-studio.md) · [character provenance](docs/Character-provenance.json)
 - **Source** [studio draft](src/wardrobe/studio-draft.js) · [studio layout](src/wardrobe/studio-view.js) · [studio styles](src/wardrobe/studio.css)
 - **Tests** [survivor studio](tests/survivor-studio.test.mjs)

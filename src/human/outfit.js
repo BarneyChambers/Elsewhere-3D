@@ -75,6 +75,7 @@ function createBatch(name,pack,parts,body,beard,key){
   attribute('uv',Uint16Array,2,true)
   attribute('color',Uint8Array,3,true)
   if(name==='hair')attribute('hmFibre',Float32Array,2)
+  if(name==='cloth')attribute('hmMotif',Uint8Array,1)
   const skinned=!!body.indices
   if(skinned){
     attribute('skinIndex',Uint16Array,4)
@@ -93,7 +94,10 @@ function createBatch(name,pack,parts,body,beard,key){
     if(attrs.hmFibre){
       const swept=['short04','ponytail01','long01','braid01'].includes(item.id)
       const category={hair:item.id==='afro01'?-2:swept?-1:0,brows:1,lashes:2,beard:3}[item.slot]
-      for(let i=0;i<item.vertices;i++)attrs.hmFibre.setXY(start+i,category,1-(item.zone[i]>>6)*.46)
+      for(let i=0;i<item.vertices;i++){
+        const layer=item.zone[i]>>6
+        attrs.hmFibre.setXY(start+i,category,layer===3?1.85:1-layer*.46)
+      }
     }
     for(let k=0;k<item.index.length;k+=3){
       const t=item.index
@@ -213,7 +217,7 @@ function createFitting(pack){
         for(const {start,item,rest} of batch.spans){
           writeFit(p,start,item,body.positions,style,state,cut)
           for(const v of item.mask)hidden[v]=1
-          colorPiece(color,start,item,style)
+          colorPiece(color,start,item,style,g.attributes.hmMotif)
           if(rest)rest.set(p.subarray(3*start,3*(start+item.vertices)))
           if(item.slot==='feet'){
             for(let k=3*start+1;k<3*(start+item.vertices);k+=3)this.soleY=Math.min(this.soleY,p[k])
@@ -224,6 +228,7 @@ function createFitting(pack){
         position.addUpdateRange(0,p.length)
         position.needsUpdate=true
         color.needsUpdate=true
+        if(g.attributes.hmMotif)g.attributes.hmMotif.needsUpdate=true
         g.computeVertexNormals()
         if(name==='hair')shapeHair(batch,body.positions)
         g.boundingBox=g.boundingSphere=null
