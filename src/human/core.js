@@ -81,40 +81,48 @@ function decodePart(input,adult,baseSize){
 }
 
 export function decodeCore(bytes,adultBytes=null){
-  const {base,vertex,uv,index,lods,meta,targets,contacts,masks}=decodePart(bytes,false)
-  const active=modifiers.filter(m=>!m.adult||adultBytes!=null)
+  const core=linkPart(decodePart(bytes,false))
+  return adultBytes==null?core:extendCore(core,adultBytes)
+}
+
+// The supplement owns only its displacement columns. A separate descriptor
+// and slot list keeps previously issued public banks unchanged and lets the
+// application release the supplement without decoding the base a second time.
+export function extendCore(core,bytes){
+  check(core?.adult===false)
+  return linkPart(decodePart(bytes,true,core.base.length/3),core)
+}
+
+function linkPart(part,core){
+  const {base,vertex,uv,index,lods,contacts,masks}=core??part
+  const {meta,targets:bank}=part
+  check(!core||meta.revision===core.revision)
+  const active=modifiers.filter(m=>!m.adult||meta.adult)
   const descriptors=new Map(active.map(m=>[m.id,m]))
-  const detail=[],macro=[],expressive=[],expressions=new Set(),profiles=new Set()
-  function link(header,bank,start){
-    check(header.revision===meta.revision)
-    const resolve=n=>{
-      check(Number.isInteger(n)&&n>=0&&n<bank.length)
-      return n+start
-    }
-    for(const [slot,id,sign] of [...header.detail,...header.fit]){
-      check(descriptors.has(id)&&!!descriptors.get(id).adult===header.adult&&(sign===-1||sign===1))
-      detail.push({slot:resolve(slot),id,sign})
-    }
-    for(const [slot,...parts] of header.macro){
-      check(parts.length>=3&&parts.length<=6)
-      macro.push({slot:resolve(slot),parts})
-    }
-    for(const [slot,id,profile] of header.expression){
-      check(descriptors.has(profile)&&typeof id==='string')
-      expressions.add(id)
-      profiles.add(profile)
-      expressive.push({target:bank[resolve(slot)-start],id,profile})
-    }
+  const detail=core?.detail.slice()??[],macro=core?.macro.slice()??[],expressive=core?.expressive.slice()??[]
+  const expressions=new Set(core?.expressions),profiles=new Set(core?.profiles)
+  const start=core?.targets.length??0,targets=core?core.targets.concat(bank):bank
+  const resolve=n=>{
+    check(Number.isInteger(n)&&n>=0&&n<bank.length)
+    return n+start
   }
-  link(meta,targets,0)
-  if(adultBytes!=null){
-    const extra=decodePart(adultBytes,true,base.length/3)
-    link(extra.meta,extra.targets,targets.length)
-    targets.push(...extra.targets)
+  for(const [slot,id,sign] of [...meta.detail,...meta.fit]){
+    check(descriptors.has(id)&&!!descriptors.get(id).adult===meta.adult&&(sign===-1||sign===1))
+    detail.push({slot:resolve(slot),id,sign})
+  }
+  for(const [slot,...parts] of meta.macro){
+    check(parts.length>=3&&parts.length<=6)
+    macro.push({slot:resolve(slot),parts})
+  }
+  for(const [slot,id,profile] of meta.expression){
+    check(descriptors.has(profile)&&typeof id==='string')
+    expressions.add(id)
+    profiles.add(profile)
+    expressive.push({target:targets[resolve(slot)],id,profile})
   }
   const covered=new Set(detail.map(d=>d.id))
   check(active.every(m=>m.category==='macro'||covered.has(m.id)))
-  return {base,vertex,uv,index,lods,revision:meta.revision,adult:adultBytes!=null,modifiers:active,
+  return {base,vertex,uv,index,lods,revision:meta.revision,adult:meta.adult,modifiers:active,
     expressions:[...expressions],profiles:[...profiles],expressive,targets,detail,macro,contacts,masks}
 }
 

@@ -238,7 +238,7 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
       const file=el.files?.[0]
       if(!file)return
       try{
-        await enableAdult(file)
+        if(!await enableAdult(file))return
         if(getDraft()?.profile.human){
           fitting.layerPreview=true
           refresh()

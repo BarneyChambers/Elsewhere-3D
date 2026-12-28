@@ -6,7 +6,9 @@
 const cache=new WeakMap()
 function topology(core,lod){
   if(!core.lods[lod])throw Error('Unknown human surface level')
-  if(cache.has(core))return cache.get(core)
+  // The local overlay shares this immutable index set. Never key the
+  // retained graph by an optional expression or displacement bank.
+  if(cache.has(core.lods))return cache.get(core.lods)
   const n=core.base.length/3,vertices=core.vertex,index=core.lods[0]
   const first=new Uint16Array(n),next=new Uint16Array(vertices.length)
   for(let i=0;i<vertices.length;i++){
@@ -24,7 +26,7 @@ function topology(core,lod){
   const ids=[]
   for(let i=0;i<n;i++)if(first[i])ids.push(i)
   const graph={first,next,triangles,starts,faces,ids:new Uint16Array(ids)}
-  cache.set(core,graph)
+  cache.set(core.lods,graph)
   return graph
 }
 
