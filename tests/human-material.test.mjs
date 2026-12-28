@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {ShaderLib,Texture} from 'three'
+import {ShaderChunk,ShaderLib,Texture} from 'three'
 import {generateAppearance} from '../Elsewhere/characters/appearance.js'
 import {skinMaterial,skinAppearance,exposeSkin} from '../src/human/skin.js'
+import {inWorld} from '../src/human/lighting.js'
 
 test('blood preferences, ambient weather and complexion layer independently without shader rebuild',()=>{
   const person=generateAppearance(84)
@@ -26,4 +27,81 @@ test('blood preferences, ambient weather and complexion layer independently with
   assert.ok(shader.vertexShader.includes('hmRest'))
   assert.ok(shader.fragmentShader.includes('hmWeather'))
   material.dispose()
+})
+
+test('complexion range preserves ordered brightness, undertone, age and autonomous weather controls',()=>{
+  const person=generateAppearance(287),{style,morphs}=person
+  const material=skinMaterial(new Texture()),u=material.userData
+  style.skinTint=0xffffff
+  style.undertone=.5
+  style.wrinkles=0
+  morphs.age=18
+  let last=Infinity
+  for(let step=0;step<=20;step++){
+    style.tone=step/20
+    skinAppearance(material,person)
+    const {r,g,b}=material.color,light=.2126*r+.7152*g+.0722*b
+    assert.ok(light>0&&light<last)
+    assert.equal(u.hmComplexion.value.x,step/20)
+    assert.equal(u.hmAge.value.y,0)
+    last=light
+  }
+  assert.ok(last>.038)
+  const neutral=material.color.clone()
+  style.undertone=1
+  morphs.age=90
+  skinAppearance(material,person)
+  assert.ok(material.color.r>neutral.r&&material.color.b<neutral.b)
+  assert.equal(u.hmComplexion.value.y,1)
+  assert.ok(u.hmAge.value.y>.74)
+  exposeSkin(material,{...person.state,beardGrowth:1,wetness:.24,sweat:.86},true)
+  assert.equal(u.hmComplexion.value.z,.86)
+  assert.equal(u.hmComplexion.value.w,.24)
+  assert.equal(u.hmDetail.value.z,1)
+  exposeSkin(material,{...person.state,beardGrowth:0},true)
+  assert.equal(u.hmDetail.value.z,style.stubble)
+  material.dispose()
+})
+
+test('close skin shares and releases one mipmapped tile while distant materials omit it',()=>{
+  const a=skinMaterial(new Texture()),b=skinMaterial(new Texture()),c=skinMaterial(new Texture(),false)
+  const tile=a.userData.hmGrain.value
+  assert.equal(tile,b.userData.hmGrain.value)
+  assert.equal(tile.image.data.byteLength,65536)
+  assert.ok(tile.generateMipmaps)
+  assert.ok(!c.userData.hmGrain&&!c.defines.HM_CLOSE)
+  assert.notEqual(a.customProgramCacheKey(),c.customProgramCacheKey())
+  let drops=0
+  tile.addEventListener('dispose',()=>drops++)
+  a.dispose();a.dispose();c.dispose()
+  assert.equal(drops,0)
+  b.dispose()
+  assert.equal(drops,1)
+})
+
+test('wrapped direct light composes with the existing game depth, fog and colour transform',()=>{
+  assert.match(ShaderChunk.lights_physical_pars_fragment,/void RE_Direct_Physical\s*\(/)
+  for(const close of [false,true]){
+    const material=skinMaterial(new Texture(),close)
+    const shader={...ShaderLib.standard,uniforms:{}}
+    const world={inPack:{value:0},shadowDepth:{value:null},lightMatrix:{value:null},
+      directSun:{value:1},quality:{value:2},roomLamp:{value:null}}
+    const sight={value:.9}
+    inWorld({material},world,sight)
+    const key=material.customProgramCacheKey()
+    inWorld({material},world,sight)
+    assert.equal(material.customProgramCacheKey(),key)
+    material.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.hmSight,sight)
+    assert.equal(shader.uniforms.hmLight,world.lightMatrix)
+    assert.equal(shader.uniforms.hmComplexion,material.userData.hmComplexion)
+    assert.equal(shader.uniforms.hmWorld,undefined)
+    const fs=shader.fragmentShader
+    for(const hook of ['void hmDirect(','#define RE_Direct hmDirect','#include <lights_physical_fragment>',
+      'uniform highp sampler2DShadow hmShadow','sRGBTransferOETF(','#include <opaque_fragment>','#include <fog_fragment>'])
+      assert.equal(fs.split(hook).length,2,hook)
+    assert.ok(fs.indexOf('vec3 outgoingLight')<fs.indexOf('sRGBTransferOETF('))
+    assert.ok(fs.indexOf('sRGBTransferOETF(')<fs.indexOf('#include <fog_fragment>'))
+    material.dispose()
+  }
 })

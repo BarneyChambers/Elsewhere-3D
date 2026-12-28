@@ -19,8 +19,11 @@ Run `pnpm test tests/human-gear.test.mjs tests/human-outfit.test.mjs` for the ca
 
 ```sh
 node tools/human/outfit-audit.mjs 8 ../coverage.png --gear
+node tools/human/outfit-audit.mjs 5 ../skirts.png --bottom=skirt --lod=3
 ```
 
 Without `--gear` the same poses show the base looks. [The coverage inspector](../src/human/outfit-coverage.js) projects actual skinned triangles with a CPU depth buffer. It uses flat region colours, including opaque hair cards, for legibility. Pink samples indicate visible skin in the specified protected regions. Yellow samples identify places where the dressed silhouette no longer fills the original silhouette. A bent ankle inside a shoe can produce yellow without a visible hole. Treat this as an inspection aid and review actual textured renders as well.
 
-A 12-person sweep across four projections found zero protected torso and thigh samples exposed and 1,104 silhouette differences across 827,731 body samples. The largest single-view difference was 0.74%. These checks cover the chosen poses and body types. Full-body contact during extreme animations, long hair against packs and individual prop clearance still need visual inspection.
+Use `--lod=0` through `--lod=3` to inspect the corresponding body and garment indices. The default trouser check covers torso and legs. For shorts, skirts and opaque foundation layers, the common torso and hip check leaves the lower legs visible. Both checks evaluate the interpolated neutral position at every visible sample. They do not assume a large, reduced triangle belongs entirely to one region.
+
+A five-person sweep across four projections per level found zero exposed protected samples with trousers at levels 0 and 1. The magnified test found one at level 2 and 49 of 333,999 at level 3. The skirt sweep found zero in the narrower common check at all levels. The largest single-view silhouette difference in those two sweeps was below 0.6%. These checks cover the chosen poses and body types. Extreme crouches, long hair against packs and individual props still need visual inspection.

@@ -25,7 +25,19 @@ Supply `fitOutfit(pack, {positions, indices, weights}, person, previous, {lod, h
 
 The `hidden` mask addresses original numbered vertices. Omit triangles when all three are hidden. On a new fit, use the minimum of the exposed foot height and `soleY` when placing the actor. Calling `gaze(x,y,blink,jaw)` moves the irises and secondary facial surfaces over the saved pose. Eye direction ranges from −1 to 1 and closure and jaw opening from 0 to 1. `weather(state)` refreshes the current material state without changing geometry. `dispose()` releases the actor's geometry and materials.
 
-A jacket contains a sewn-in shirt panel to eliminate duplicate surfaces. Upper and lower foundation layers are opaque and apply whenever a corresponding garment is missing, including unknown identifiers. A local helmet hides hair and the outfit's hat. Removing it restores both. Fitted materials use the existing Three physical lighting model. Coverage, wrinkles and wear approximate contact and weathering. Loose fabrics have no separate cloth simulation.
+A jacket contains a sewn-in shirt panel to eliminate duplicate surfaces. Upper and lower foundation layers are opaque and apply whenever a corresponding garment is missing, including unknown identifiers. The skirt has a fitted lining that remains in place during a deep crouch. The hem weights blend between thighs along the middle pleat. A local helmet hides hair and the outfit's hat. Removing it restores both. The [equipment bridge](Human-gear.md) resolves masks, eyewear and armour over these garments.
+
+The four clothing levels share the same barycentric records. [The compiler](../tools/human/outfit-lod.mjs) stores small signed triangle-index differences for reduced meshes. It retains more geometry at flexing knee and elbow panels, the skirt hem and the pupils. [The runtime](../src/human/outfit-lod.js) compacts only referenced vertices for a requested cut, shares that result and its rig transfer across actors, and samples beard cards in whole pairs of triangles. Fine flyaway strands, eyelash strips and mouth interiors belong to the portrait level. A narrow inner scalp that would disappear at the final reduction uses its next denser mesh.
+
+## Surface details
+
+Hair cards use an inner cap and outer wisps drawn in that order. [The groom](../tools/human/outfit-groom.mjs) ties each folded tuft to one deforming scalp anchor. The atlas supplies root and tip opacity. The material computes strand colour in skull space and suppresses detail smaller than the screen footprint. A continuous-knit edge binds the newly cut vest and shirt openings. The [baseball cap](../tools/human/outfit-cap.mjs) takes three local skull anchors for each point and carries its curved peak on the same anchors as its forehead band.
+
+Each cloth vertex has a fabric index from the wardrobe catalogue. Set `topPattern`, `bottomPattern`, `outerPattern`, `hatPattern` or `feetPattern` on the local style. The torso accepts `pattern` as a fallback. The jacket's inset inherits the shirt's dye and print. Abrasion, slashes, moisture and stains stay in bind coordinates. Dark lining remains visible beneath torn patches. Loose cloth and hair use skeletal deformation without separate physics simulations.
+
+[Skin](../src/human/skin.js) has close and distant variants. For a new skin effect, add its stable identity or state channel in the atlas, feed it through `skinAppearance` or `exposeSkin`, and evaluate its layer against `vHuman` in original metres. Keep identity and temporary damage independently reversible. Preserve Three's light and fog hooks and the game's final colour conversion. The close shader samples a shared, mipmapped 128 × 128 neutral detail texture. Its surface-height derivatives alter the shading normal in the actual view-space tangent directions. A narrow RGB diffusion profile adjusts direct diffuse light near the terminator while retaining the original shadow and specular terms. Distant skin omits the extra texture and direct-light adjustment. The last close material releases the shared tile.
+
+Run `pnpm test tests/human-material.test.mjs tests/human-avatar.test.mjs` for layer and shader composition checks. Review both bright and low-key light with the same head pose. Check tone endpoints, warm and cool undertones, neutral and aged faces, and a blink with off-centre gaze. Eye shadow follows the socket and lid closure, independently of iris rotation. These are real-time approximations of tissue and eye moisture.
 
 ## Extend the catalogue
 
@@ -36,4 +48,13 @@ A jacket contains a sewn-in shirt panel to eliminate duplicate surfaces. Upper a
 
 ## Cost and limits
 
-For the default shirt, trousers, shoes, cropped hair, brows, lashes, eyes, teeth and tongue the four full-detail draws total 22,764 triangles and 892,504 bytes of indices and attributes, excluding the body and shared textures. A 32-edit local sample on Node 24.24 after four warm-ups measured 2.85 ms median and 3.57 ms p95 for refitting that look. It excludes the body morph, skeleton, material compilation and GPU upload. Detailed oral geometry is reserved for the closest character. At distance, remove small secondary pieces and use the game's crowd controller. Numeric stress tests detect invalid bounds, broken weights and resource reuse failures. They cannot establish that every extreme pose is free of clipping.
+The 44 fitted pieces and seven WebP sheets use 3,113,732 compressed bytes and 4,259,138 unpacked bytes. For the default shirt, trousers, shoes, cropped hair, brows and eyes, the following counts exclude the body, optional equipment and shared textures. The closest level includes lashes, teeth and tongue.
+
+| Level | Draws | Triangles | Vertices | Index and attribute bytes |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 4 | 25,188 | 16,482 | 1,100,183 |
+| 1 | 3 | 6,737 | 4,169 | 281,001 |
+| 2 | 3 | 2,934 | 1,958 | 129,595 |
+| 3 | 3 | 1,373 | 1,002 | 65,456 |
+
+A 32-edit local sample on Node 24.24 after four warm-ups measured 2.98 ms median and 3.14 ms p95 for refitting that look at level 0. It excludes the body morph, skeleton, material compilation and GPU upload. Numeric stress tests detect invalid bounds, broken weights and resource reuse failures. They cannot establish that every extreme pose is free of clipping.

@@ -5,6 +5,7 @@ import {humanStyle} from './wardrobe.js'
 import {fitGear,gearCover} from './gear.js'
 import {decodeRig} from './rig.js'
 import {AdaptiveSkeleton} from './pose.js'
+import {fitTissue} from './tissue.js'
 import {FacialPose} from './face.js'
 import {decodeOutfit,fitOutfit} from './outfit.js'
 import {skinMaterial,skinAppearance,exposeSkin} from './skin.js'
@@ -137,6 +138,7 @@ export class HumanAvatar{
     this.head.fromArray(positions,3*6785)
     this.head.x=0
     this.head.sub(pose.at.head.bind)
+    this.tissue=fitTissue(this)
     return this
   }
   weather(state,blood=true){
@@ -165,6 +167,7 @@ export class HumanAvatar{
     motion.neutral=input.neutral
     motion.ground=input.ground
     pose.follow(motion)
+    this.tissue?.update(time,input)
   }
   focus(target){
     return this.pose.at.head.bone.localToWorld(target.copy(this.head))

@@ -141,7 +141,9 @@ test('gaze, blinking, speech, damage and hair controls layer over permanent iden
   assert.notDeepEqual(hair,data('hair'))
   assert.notDeepEqual(mouth,data('mouth'))
   assert.ok(mesh('eyes').material.userData.focus.x>0)
+  assert.equal(mesh('eyes').material.userData.exposure.y,.98)
   fit.gaze()
+  assert.equal(mesh('eyes').material.userData.exposure.y,0)
   assert.equal(mesh('mouth').material.color.r,indirect)
   assert.deepEqual(hair,data('hair'));assert.deepEqual(mouth,data('mouth'))
   fit.weather({...stateDefaults,infection:5,blood:.5,wetness:1})
@@ -231,4 +233,29 @@ test('beard shapes select complete cards and the skirt always carries a fitted o
     const under=layers.cloth.findIndex(p=>p.id==='briefs')
     assert.ok(under>0&&layers.cloth[under+1].id==='skirt')
   }
+})
+
+test('baseball peak projects beyond the fedora, the shirt reaches the elbows and distant hair keeps its crown',()=>{
+  const style={...styleDefaults,hair:'ponytail01',outer:'none',feet:'none',bottom:'pants'}
+  const extent=(changes,slot,axis)=>{
+    const p={style:{...style,...changes},state:stateDefaults}
+    const part=outfitLayers(pack,p.style,p.state).layers.cloth.find(item=>item.slot===slot)
+    const fit=fitOutfit(pack,{positions:core.base},p)
+    const a=fit.group.children[0].geometry.attributes.position
+    const start=slot==='top'?0:a.count-part.vertices
+    let max=0
+    for(let i=start;i<start+part.vertices;i++)max=Math.max(max,Math.abs(a.array[i*3+axis]))
+    fit.dispose()
+    return max
+  }
+  assert.ok(extent({hat:'cap'},'hat',2)>extent({hat:'fedora'},'hat',2)+.018)
+  assert.ok(extent({top:'shirt'},'top',0)>extent({top:'vest'},'top',0)+.06)
+  const p={style,state:stateDefaults}
+  const fit=fitOutfit(pack,{positions:core.base},p,null,{lod:3})
+  const hair=fit.group.getObjectByName('HM08 hair').geometry.attributes
+  let front=0
+  for(let i=0;i<hair.position.count;i++)if(hair.hmFibre.getX(i)<=0&&
+    hair.position.getY(i)>.76&&hair.position.getZ(i)>.102)front++
+  assert.ok(front>20)
+  fit.dispose()
 })

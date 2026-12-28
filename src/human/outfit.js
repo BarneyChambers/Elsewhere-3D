@@ -178,11 +178,13 @@ function createFitting(pack){
   return {
     group,hidden,pack,soleY:Infinity,
     gaze(x=0,y=0,blinkAmount=0,jawAmount=0){
-      const focus=batches.get('eyes')?.mesh.material.userData.focus
+      const eye=batches.get('eyes')?.mesh.material.userData
+      const focus=eye?.focus
       if(focus){
         // Left eye's UV island increases toward the character's right.
         focus.x=Math.max(-1,Math.min(1,x))*.066
         focus.y=Math.max(-1,Math.min(1,y))*.047
+        eye.exposure.y=sat(blinkAmount)
       }
       if(blink!==blinkAmount){blink=sat(blinkAmount);animate(batches.get('hair'),blink)}
       if(jaw!==jawAmount){jaw=sat(jawAmount);animate(batches.get('mouth'),jaw)}

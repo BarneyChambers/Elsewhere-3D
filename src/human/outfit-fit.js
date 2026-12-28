@@ -66,7 +66,13 @@ export function outfitLayers(pack,style,state,{lod=0,helmet=false,faceCover=fals
     !fullFace&&lod<1&&pick('lashes',style.lashes),!faceCover&&beard!=='none'&&items.beard].filter(Boolean)
   const layers={cloth:clothes,hair,eyes:!fullFace?[items.eyes]:[],
     mouth:lod<1&&!faceCover?[items.teeth,items.tongue]:[]}
-  for(const batch in layers)layers[batch]=layers[batch].map(item=>outfitDetail(item,lod,beard))
+  for(const batch in layers)layers[batch]=layers[batch].map(item=>{
+    // On sparse, layered cuts the final simplification can trade nearly
+    // the entire scalp for the larger rear locks. Keep that cap intact.
+    const preserve=lod===3&&item.slot==='hair'&&
+      ['ponytail01','short03','short04','afro01','braid01'].includes(item.id)
+    return outfitDetail(item,preserve?2:lod,beard)
+  })
   return {layers,hat:!!hat||headwear,beard,lod}
 }
 
@@ -83,6 +89,7 @@ export function writeFit(target,start,item,p,style,state,cut){
   const dx=partScale(scale,0,p),dy=partScale(scale,1,p),dz=partScale(scale,2,p)
   const top=p[881*3+1],chin=p[791*3+1],head=top-chin
   const mid=(p[5399*3]+p[11998*3])*.5,depth=(p[962*3+2]+p[5320*3+2])*.5
+  const neckY=p[17916*3+1],neckZ=p[17921*3+2]-head*.26
   const beard=(cut.beard==='stubble'?.12:.45+(style.beardLength??.5)*1.27)+(state.beardGrowth||0)*.85
   const length=(style.hairLength??.5)-.5,volume=(style.hairVolume??.5)-.5
   for(let i=0,j=0,out=start*3;i<n;i++,j+=3,out+=3){
@@ -101,8 +108,23 @@ export function writeFit(target,start,item,p,style,state,cut){
       // The first part of a lock keeps its root on the scalp. Long tips
       // change length more than short layers. Keep the cap silhouette clear.
       y+=head*((.019+volume*.043)*clamp(1-h*2,0,1)-length*end*clamp((h-.38)*.41,.06,.66))
+      if(cut.lod>=2&&!cut.hat){
+        const margin=root*(cut.lod===3?.043:.018)
+        x+=(x-mid)*margin
+        z+=(z-depth)*margin
+        y+=head*margin*.43*clamp(1-h*2.5,0,1)
+      }
       if(cut.hat)y=Math.min(y,top-head*.07)
     }else if(slot==='top'||slot==='outer'){
+      if(slot==='top'&&item.id!=='longshirt'){
+        // Raise both sides of the neckline together, including the
+        // original tee and its duplicate stitch rings at the UV seam.
+        const size=item.id==='shirt'?1:.57
+        const rim=size*clamp((y-neckY+.032)*26,0,1)*clamp((.54*head-Math.abs(x-mid))*19,0,1)
+        x+=(x-mid)*.088*rim
+        z+=(z-neckZ)*.118*rim
+        y+=.0035*rim
+      }
       if(style.bottom==='skirt'){
         const flare=.107*clamp((.211-y)*8,0,1)*clamp((.31-Math.abs(x))*12,0,1)
         x*=1+flare

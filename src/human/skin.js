@@ -1,117 +1,242 @@
-import {Color,MeshStandardMaterial,Vector4} from 'three'
+import {Color,DataTexture,LinearFilter,LinearMipmapLinearFilter,MeshStandardMaterial,RepeatWrapping,Vector4} from 'three'
 
-// Pigmentation follows the unposed neutral surface. A mark must stay put
-// while the jaw, shape or posture changes. Units are metres in HM08 space.
+// A single tiny mipmapped tile feeds all close characters. Sampling several
+// scales is cheaper than evaluating independent 3D noise fields per pixel.
+// It stores independent neutral values. All colour stays in the material.
+let tile,users=0
+function detailTile(material){
+  if(!tile){
+    const pixels=new Uint8Array(128*128*4)
+    let seed=33491
+    for(let i=0;i<pixels.length;i++){
+      seed=Math.imul(seed,1664525)+1013904223>>>0
+      pixels[i]=seed>>>24
+    }
+    tile=new DataTexture(pixels,128,128)
+    tile.name='HM08 surface detail'
+    tile.wrapS=tile.wrapT=RepeatWrapping
+    tile.magFilter=LinearFilter
+    tile.minFilter=LinearMipmapLinearFilter
+    tile.generateMipmaps=tile.needsUpdate=true
+  }
+  users++
+  function release(){
+    material.removeEventListener('dispose',release)
+    if(!--users){tile.dispose();tile=null}
+  }
+  material.addEventListener('dispose',release)
+  return {value:tile}
+}
+
+// Authored marks follow the neutral skin through every facial expression,
+// including across UV seams. Coordinates are metres in the HM08 bind pose.
 const common=`
 varying vec3 vHuman;
-uniform vec4 hmDetail,hmMarks,hmAge,hmWeather,hmDamage;
-float grain(vec3 p){
-  vec3 h=fract(p*vec3(.1031,.103,.0973));
-  h+=dot(h,h.yzx+33.33);
-  return fract((h.x+h.y)*h.z);
-}
-float softNoise(vec3 p){
-  vec3 u=fract(p);u=u*u*(3.-2.*u);
-  vec3 a=floor(p),x=vec3(1.,0.,0.),y=x.yxz,z=x.yzx;
-  return mix(mix(mix(grain(a),grain(a+x),u.x),mix(grain(a+y),grain(a+x+y),u.x),u.y),
-    mix(mix(grain(a+z),grain(a+z+x),u.x),mix(grain(a+z+y),grain(a+z+x+y),u.x),u.y),u.z);
-}
-float spot(vec3 p,vec3 center,vec3 extent){
+uniform vec4 hmDetail,hmMarks,hmAge,hmWeather,hmDamage,hmComplexion;
+#ifdef HM_CLOSE
+  uniform sampler2D hmGrain;
+#endif
+float hmSpot(vec3 p,vec3 center,vec3 extent){
   vec3 d=(p-center)/extent;
-  return 1.-smoothstep(.05,1.,dot(d,d));
+  return 1.-smoothstep(.025,1.,dot(d,d));
+}
+float hmFold(float x,float width){
+  return 1.-smoothstep(.08,1.,abs(x)/width);
 }
 `
+
+// Integrate a compact triangular response at the light terminator. Red
+// travels furthest in skin. The correction keeps the original incident
+// colour, shadow attenuation and Three's separate GGX specular term.
+const wrap=`
+#include <lights_physical_pars_fragment>
+#ifdef HM_CLOSE
+  void hmDirect(const in IncidentLight light, const in vec3 pos,
+      const in vec3 n, const in vec3 viewDir, const in vec3 coatN,
+      const in PhysicalMaterial tissue, inout ReflectedLight reflected){
+    RE_Direct_Physical(light,pos,n,viewDir,coatN,tissue,reflected);
+    float cosine=dot(n,light.direction);
+    vec3 width=vec3(.59,.34,.22);
+    vec3 shoulder=max(width-abs(cosine),vec3(0.));
+    // The integrated kernel adds width squared / 6 to the diffuse lobe.
+    vec3 extra=shoulder*shoulder/(4.*width)-max(cosine,0.)*width*width/6.;
+    float through=hmSpot(abs(vHuman),vec3(.076,.706,.06),vec3(.025,.046,.047));
+    extra+=vec3(.18,.039,.012)*through*max(-cosine,0.);
+    float life=1.-.7*hmWeather.w;
+    reflected.directDiffuse+=BRDF_Lambert(tissue.diffuseColor)*light.color*extra*life;
+  }
+  #undef RE_Direct
+  #define RE_Direct hmDirect
+#endif
+`
+
+const detail=`
+  // A second frequency breaks the lattice of the tile. Very fine features
+  // fade with the screen-space footprint rather than flickering at distance.
+  float footprint=length(fwidth(hp));
+  float micro=1.-smoothstep(.00066,.0024,footprint);
+  float broad=1.-smoothstep(.0012,.005,footprint);
+  vec4 pits=texture2D(hmGrain,plane*7.63);
+  vec4 dots=texture2D(hmGrain,plane*2.83+patchiness*.068);
+  float pore=(pits.x-.5)+.42*(dots.y-.5);
+  float freckles=smoothstep(.792-hmDetail.x*.17,.97-hmDetail.x*.128,
+                             dots.r*.85+dots.b*.15);
+  float exposureMask=clamp(.14+.77*cheek+.63*nose+.26*forehead,0.,1.);
+  skin*=1.-freckles*hmDetail.x*exposureMask*.63*broad;
+  float mole=hmSpot(hp,vec3(-.041,.68,.13),vec3(.0021,.0023,.021));
+  skin*=1.-hmDetail.y*.78*mole;
+  float whiskers=chin*(1.-lip)*hmDetail.z;
+  float bodyHair=smoothstep(.19,.27,abs(hp.x))*hmDetail.w;
+  skin*=1.-max(whiskers,bodyHair*.67)*(.27+.67*(pits.g-.33)*micro);
+  // Interrupted arcs on the forehead, radiating folds beside the eyes,
+  // the lower eyelid and the groove running down from the nose.
+  float browArc=hp.y+1.95*hp.x*hp.x+.0011*sin(222.*hp.x+.8*stain);
+  float creases=hmFold(browArc-.757,.00165)*.67+hmFold(browArc-.766,.0013)+
+                hmFold(browArc-.774,.00152)*.88+hmFold(browArc-.781,.00138)*.33;
+  creases*=forehead*(.56+.68*detailNoise.y);
+  vec2 edge=hpAbs.xy-vec2(.045,.728);
+  float fan=hmFold(edge.y+.145*edge.x,.0011)+hmFold(edge.y-.28*edge.x,.00086)+
+            hmFold(edge.y+.53*edge.x,.00114);
+  fan*=hmSpot(hpAbs,vec3(.056,.727,.119),vec3(.0135,.013,.047));
+  float under=hmFold(eyeY+.0119-14.*eyeX*eyeX,.00145)*socket;
+  float mouthFold=hpAbs.x-.016+.51*(hp.y-.686)+28.*max(.668-hp.y,0.)*max(.668-hp.y,0.);
+  float smile=hmFold(mouthFold,.0023)*hmSpot(hpAbs,vec3(.024,.674,.15),vec3(.02,.028,.041));
+  float folds=(.82*creases+.78*fan+.74*under+.92*smile)*hmAge.y*broad;
+  float stretch=hmSpot(hpAbs,vec3(.118,.135,.075),vec3(.075,.11,.095))*
+    pow(.5+.5*sin(hp.x*525.+hp.y*100.+stain*7.),11.)*hmMarks.w;
+  skin*=1.+.17*stretch*micro-.294*folds;
+  float ageSpots=smoothstep(.55,.92,hmComplexion.y)*smoothstep(.72,.94,detailNoise.w);
+  skin*=1.-.24*ageSpots;
+  float textureStrength=(.67+.45*cheek+.68*nose)*hmAge.x;
+  hmPore=pore*textureStrength*micro;
+  skin*=1.+hmPore*.117;
+  hmRelief=.000074*hmPore-.000236*folds+.00014*cut+.000063*stretch;
+`
+
 const layers=`
   vec3 hp=vHuman;
   vec3 hpAbs=vec3(abs(hp.x),hp.yz);
-  float cheek=spot(hpAbs,vec3(.046,.702,.126),vec3(.046,.04,.054));
-  float chin=spot(hpAbs,vec3(.023,.636,.129),vec3(.06,.044,.056));
-  float nose=spot(hpAbs,vec3(.0,.698,.154),vec3(.026,.057,.043));
-  float lip=spot(hpAbs,vec3(.002,.667,.15),vec3(.032,.012,.022));
-  float warm=cheek*.18+nose*.09+lip*.34;
-  vec3 p=hp+hmAge.w;
-  float stain=softNoise(p*17.);
-  float patchiness=stain*.56+softNoise(p*51.)*.44;
-  vec3 skin=diffuseColor.rgb*(1.+vec3(.23,-.17,-.08)*warm*2.);
-  skin*=mix(vec3(1.),vec3(.83,.67,.57),hmDamage.w*smoothstep(-.2,.6,hp.y));
-  skin*=1.-hmMarks.x*.32*smoothstep(.7,.82,patchiness);
-  float scar=abs(hp.x-.022+.24*(hp.y-.72)+.001*stain);
-  float cut=(1.-smoothstep(.0007,.002,scar))*spot(hp,vec3(.022,.72,.127),vec3(.028,.056,.058));
-  skin=mix(skin,skin*vec3(1.46,1.12,1.07)+.022,cut*max(hmMarks.y,hmDamage.y));
-  float bruised=hmDamage.x*spot(hp,vec3(-.045,.71,.114),vec3(.053,.046,.071))*(.55+.45*stain);
+  float cheek=hmSpot(hpAbs,vec3(.044,.706,.13),vec3(.039,.03,.046));
+  float chin=hmSpot(hpAbs,vec3(.023,.64,.129),vec3(.059,.045,.055));
+  float nose=hmSpot(hpAbs,vec3(.0,.697,.158),vec3(.022,.053,.042));
+  float forehead=hmSpot(hpAbs,vec3(.013,.767,.141),vec3(.053,.031,.046));
+  float eyeX=hpAbs.x-.031;
+  float eyeY=hp.y-.728-.079*eyeX;
+  float socket=hmSpot(hpAbs,vec3(.032,.727,.137),vec3(.027,.019,.036));
+  float lowerLid=hmFold(eyeY+.0078-11.*eyeX*eyeX,.0059)*socket;
+  float lid=hmFold(eyeY-.005+12.*eyeX*eyeX,.0031)*socket;
+  float lip=hmSpot(hpAbs,vec3(.003,.665,.155),vec3(.026,.011,.019));
+  float warm=cheek*.18+nose*.085+lip*.36;
+  float tone=hmComplexion.x,age=hmComplexion.y;
+  float stain=.5,patchiness=.5;
+  vec4 detailNoise=vec4(.5);
+  #ifdef HM_CLOSE
+    vec2 plane=hp.xy+vec2(.42,-.29)*hp.z+vec2(hmAge.w,.84*hmAge.w);
+    vec4 pigment=texture2D(hmGrain,plane*.135);
+    detailNoise=texture2D(hmGrain,plane*.51);
+    stain=pigment.x;
+    patchiness=.54*stain+.31*detailNoise.x+.15*detailNoise.z;
+  #else
+    // The distant skin uses the authored UV map without any detail tiles.
+    float uneven=dot(diffuseColor.rgb/max(diffuse,vec3(.003)),vec3(.21,.61,.18));
+    stain=clamp(uneven*.68,.12,.91);
+    patchiness=stain;
+  #endif
+  vec3 skin=diffuseColor.rgb;
+  skin*=1.+vec3(.33,-.23,-.095)*warm;
+  skin*=1.+vec3(.21,.14,.086)*(patchiness-.5)*(.42+age);
+  skin*=1.-.094*socket-.15*lid;
+  skin*=1.-vec3(.086,.147,.085)*lowerLid*(.56+age);
+  skin*=mix(vec3(1.),vec3(.82,.66,.54),hmDamage.w*smoothstep(-.2,.6,hp.y));
+  // A little capillary colour survives on lips and cheekbones, including
+  // very dark complexions. The tint still responds to directional light.
+  skin=mix(skin,skin*vec3(1.14,.74,.79)+vec3(.045,.012,.014)*tone,lip*.7);
+  float blemish=hmSpot(hp,vec3(-.043,.698,.121),vec3(.034,.024,.052));
+  skin*=1.-hmMarks.x*(.39*blemish*smoothstep(.21,.69,patchiness)+
+    .17*smoothstep(.68,.84,patchiness));
+  float scar=hp.x-.022+.24*(hp.y-.72)+.0016*(stain-.5);
+  float cut=hmFold(scar,.0019)*hmSpot(hp,vec3(.022,.72,.127),vec3(.028,.056,.058));
+  cut*=max(hmMarks.y,hmDamage.y);
+  skin=mix(skin,skin*vec3(1.32,1.065,1.035)+.018,cut);
+  float bruised=hmDamage.x*hmSpot(hp,vec3(-.045,.71,.114),vec3(.053,.046,.071))*(.48+.58*stain);
   skin=mix(skin,skin*vec3(.56,.28,.52),bruised);
-  // The arm design follows the same position attribute on both sides of a UV seam.
   float band=abs(length((hp.xy-vec2(.266,.415))*vec2(1.,.88))-.038);
   float tattoo=(1.-smoothstep(.002,.004,band))*smoothstep(-.02,.025,hp.z);
-  tattoo=max(tattoo,spot(hp,vec3(.266,.416,.055),vec3(.013,.025,.05)));
+  tattoo=max(tattoo,hmSpot(hp,vec3(.266,.416,.055),vec3(.013,.025,.05)));
   skin=mix(skin,vec3(.024,.041,.048),hmMarks.z*tattoo*.84);
-  float hmPore=0.;
+  float hmPore=0.,hmRelief=0.;
   #ifdef HM_CLOSE
-    float footprint=length(fwidth(hp));
-    float micro=1.-smoothstep(.00075,.003,footprint);
-    vec3 cell=p*221.;
-    float freckles=smoothstep(.9-hmDetail.x*.25,.98-hmDetail.x*.24,grain(floor(cell)));
-    freckles*=1.-smoothstep(.13,.38,length(fract(cell)-.5));
-    skin*=1.-freckles*hmDetail.x*(.16+.44*max(cheek,nose))*micro;
-    float mole=spot(hp,vec3(-.041,.68,.13),vec3(.0026,.0025,.023));
-    skin*=1.-hmDetail.y*.74*mole;
-    float grainValue=softNoise(p*1180.);
-    float beard=chin*(1.-lip)*hmDetail.z;
-    float hair=smoothstep(.2,.28,abs(hp.x))*hmDetail.w;
-    skin*=1.-max(beard,hair*.72)*(.16+.51*grainValue);
-    float creases=spot(hpAbs,vec3(.029,.767,.108),vec3(.057,.036,.051))+
-      spot(hpAbs,vec3(.057,.73,.12),vec3(.022,.018,.038));
-    float wrinkle=pow(.5+.5*cos(hp.y*890.+8.*stain+hp.x*20.),7.)*creases*hmAge.y;
-    float stretch=spot(hpAbs,vec3(.118,.135,.075),vec3(.075,.11,.095))*
-      pow(.5+.5*sin(hp.x*525.+hp.y*100.+stain*7.),11.)*hmMarks.w;
-    skin*=1.+(.21*stretch-.23*wrinkle)*micro;
-    hmPore=(grainValue-.5)*hmAge.x*micro;
-    skin*=1.+hmPore*.12;
+    ${detail}
   #endif
   float decay=hmWeather.w;
   float grey=dot(skin,vec3(.299,.587,.114));
   skin=mix(skin,vec3(.78,.84,.62)*grey,decay*.88);
   skin*=1.-decay*(.1+.38*smoothstep(.44,.78,patchiness));
-  skin=mix(skin,vec3(.075,.044,.021),hmWeather.y*smoothstep(.27,.77,patchiness));
-  float stainMask=smoothstep(.54,.76,patchiness+.21*hmWeather.z);
-  skin=mix(skin,vec3(.139,.008,.006),stainMask*hmWeather.z);
+  float grime=smoothstep(.38,.77,patchiness+.06*hmWeather.y)*hmWeather.y;
+  skin=mix(skin,skin*.4+vec3(.029,.019,.012),grime*.91);
+  float wound=hmSpot(hp,vec3(.034,.7,.108),vec3(.045,.071,.065));
+  float splatter=smoothstep(.58,.84,patchiness+.105*hmWeather.z+.265*wound+.13*detailNoise.b);
+  skin=mix(skin,vec3(.092,.006,.004)*(.55+stain),splatter*hmWeather.z*.95);
   diffuseColor.rgb=skin*(1.-.09*hmWeather.x);
 `
-const stops=[0xffdcc5,0xefb391,0xce8864,0x985839,0x623724,0x3d2118].map(c=>new Color(c))
+
+const relief=`
+  #include <normal_fragment_maps>
+  #ifdef HM_CLOSE
+    // Convert a height differential in metres to the two actual surface
+    // directions. The bump follows head rotation, zoom and eyelid motion.
+    vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+    vec3 across=cross(dy,normal),down=cross(normal,dx);
+    float hmDet=dot(dx,across);
+    vec3 slope=across*dFdx(hmRelief)+down*dFdy(hmRelief);
+    normal=normalize(normal-slope*sign(hmDet)/max(abs(hmDet),.000000008));
+  #endif
+`
+
+const stops=[0xf1cdbb,0xdfaa90,0xc38769,0x9f654a,0x724334,0x503129].map(c=>new Color(c))
 const tint=new Color()
 export function skinMaterial(map,close=true){
-  const mat=new MeshStandardMaterial({map,roughness:.61,name:'HM08 skin'})
-  if(close)mat.defines.HM_CLOSE=1
-  const params=mat.userData
-  for(const name of ['hmDetail','hmMarks','hmAge','hmWeather','hmDamage'])params[name]={value:new Vector4()}
-  mat.customProgramCacheKey=()=>close?'hm-skin-1':'hm-skin-1-mid'
+  const mat=new MeshStandardMaterial({map,roughness:.59,name:'HM08 skin'})
+  const params={}
+  if(close){
+    mat.defines.HM_CLOSE=1
+    params.hmGrain=detailTile(mat)
+  }
+  for(const key of ['hmDetail','hmMarks','hmAge','hmWeather','hmDamage','hmComplexion'])
+    params[key]={value:new Vector4()}
+  Object.assign(mat.userData,params)
+  mat.customProgramCacheKey=()=>close?'hm-skin-2':'hm-skin-2-mid'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,params)
     shader.vertexShader='attribute vec3 hmRest; varying vec3 vHuman;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\n vHuman=hmRest;')
     shader.fragmentShader=common+shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>',wrap)
       .replace('#include <color_fragment>','#include <color_fragment>\n'+layers)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-        roughnessFactor=clamp(roughnessFactor-.32*hmWeather.x-.077*(nose+lip)+.14*hmPore,.19,.9);`)
-      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-        #ifdef HM_CLOSE
-          normal=normalize(normal+vec3(dFdx(hmPore),dFdy(hmPore),0.)*.19);
-        #endif`)
-      .replace('#include <opaque_fragment>',`
-        float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);
-        outgoingLight+=outgoingLight*vec3(.31,.073,.032)*rim*(1.-hmWeather.w);
-        #include <opaque_fragment>`)
+        float tZone=saturate(.86*nose+.73*forehead+.45*cheek);
+        float moisture=max(hmComplexion.w,hmComplexion.z*(.36+.64*tZone));
+        roughnessFactor=clamp(roughnessFactor-.265*moisture-.062*tZone-.084*lip
+          -.044*tone+.034*age+.16*hmPore,.27,.87);`)
+      .replace('#include <normal_fragment_maps>',relief)
+      .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
+        material.specularColor*=.67+.14*tone+.16*moisture;
+        material.specularF90*=.77+.13*moisture;`)
   }
   return mat
 }
+
 export function skinAppearance(mat,{style:s,morphs:m,seed,state}){
   const u=mat.userData,f=s.tone*(stops.length-1),i=Math.min(stops.length-2,Math.floor(f))
   mat.color.copy(stops[i]).lerp(stops[i+1],f-i).multiply(tint.setHex(s.skinTint))
-  mat.color.r*=.93+.14*s.undertone
-  mat.color.b*=1.16-.32*s.undertone
+  mat.color.r*=.929+.142*s.undertone
+  mat.color.b*=1.179-.358*s.undertone
   u.hmDetail.value.set(s.freckles,s.moles,s.stubble,s.bodyHair)
   u.hmMarks.value.set(s.birthmarks,s.scars,s.tattoos,s.stretchMarks)
-  u.hmAge.value.set(s.pores,Math.min(1,s.wrinkles+Math.max(0,(m.age-35)/80)),s.stubble,(seed%4093)/8191)
+  const age=Math.min(1,Math.max(0,((m.age??35)-18)/72))
+  const crease=Math.max(0,(age-.2)*.94)
+  u.hmAge.value.set(s.pores,Math.min(1,s.wrinkles+crease),s.stubble,((seed??0)%4093)/8191)
+  u.hmComplexion.value.set(s.tone,age,0,0)
   exposeSkin(mat,state,true)
 }
 export function exposeSkin(mat,state,blood){
@@ -119,4 +244,6 @@ export function exposeSkin(mat,state,blood){
   u.hmWeather.value.set(Math.max(state.wetness,state.sweat*.76),state.dirt,blood?state.blood:0,(state.infection+1)/6)
   u.hmDamage.value.set(state.bruising,state.scarring,state.wear,state.sun)
   u.hmDetail.value.z=Math.max(u.hmAge.value.z,state.beardGrowth)
+  u.hmComplexion.value.z=state.sweat
+  u.hmComplexion.value.w=state.wetness
 }

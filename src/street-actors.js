@@ -31,6 +31,33 @@ const clipsToBake=[['walk',0,stride],['Idle_Loop',0,stride],...samples,
 // The host can send 48 raiders plus a live driver. Each gets one stable
 // row after the immutable teammate samples, even if draw order changes.
 const capacity=256,liveRows=49,height=rows+liveRows+fragmentLimit
+
+// Two town rigs have a rolled Head bind axis. Retain the authored turn in
+// parent space, then apply that rig's rest rotation. A mixer may already
+// have posed either skeleton, so derive both rests from the inverse binds.
+function localHead(sk){
+  const i=sk.bones.findIndex(b=>b.name==='Head')
+  const p=sk.bones.indexOf(sk.bones[i].parent)
+  const bind=sk.boneInverses[i].clone().invert().premultiply(sk.boneInverses[p])
+  return new THREE.Quaternion().setFromRotationMatrix(bind).normalize()
+}
+
+function townClips({mesh,clips},destination){
+  if(!mesh?.skeleton)return clips
+  const adjust=localHead(mesh.skeleton).invert().multiply(localHead(destination))
+  const turn=new THREE.Quaternion()
+  const retarget=track=>{
+    if(track.name!=='Head.quaternion')return track
+    const result=track.clone(),q=result.values
+    for(let i=0;i<q.length;i+=4)turn.fromArray(q,i).multiply(adjust).normalize().toArray(q,i)
+    return result
+  }
+  const output={}
+  for(const [key,clip] of Object.entries(clips))
+    output[key]=new THREE.AnimationClip(clip.name,clip.duration,clip.tracks.map(retarget),clip.blendMode)
+  return output
+}
+
 function townPoses({root,mesh},clips){
   const sk=mesh.skeleton,mixer=new THREE.AnimationMixer(root)
   const hips=root.getObjectByName('Hips'),anchor=new THREE.Vector3()
@@ -120,7 +147,10 @@ function citizens(view,source,poses,lod){
 export class StreetActors{
   constructor(view,rigs){
     this.fittings=new FittingRoom(view,rigs,false)
-    this.models=rigs.map(rig=>({rig,poses:townPoses(rig,view.player.clips)}))
+    this.models=rigs.map(rig=>{
+      const clips=townClips(view.player,rig.mesh.skeleton)
+      return {rig,clips,poses:townPoses(rig,clips)}
+    })
     this.bands=this.models.flatMap(({rig,poses})=>rig.meshes.map((mesh,j)=>citizens(view,mesh,poses,j)))
     this.actors=new Map()
     this.drivers=new WeakMap()
@@ -209,7 +239,7 @@ export class StreetActors{
     e.lastLean=e.lean;e.lost=e.missing;e.hitPart=a.hitPart
     e.crouched=a.crouched
     const model=this.models[e.model],tex=model.poses
-    const solver=model.solver??=new RaiderPose(model.rig,view.player.clips,e.model)
+    const solver=model.solver??=new RaiderPose(model.rig,model.clips,e.model)
     const bones=solver.solve(e,time,e.car,space)
     // Stagger distant updates when a whole district streams in together.
     e.next=time+(lod===2?.1:1/24)*(elapsed>=0?1:.5+e.phase*.5)

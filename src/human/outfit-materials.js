@@ -13,7 +13,11 @@ const eyes=`
   float band=clamp((r-aperture)/(iris-aperture),0.,1.);
   vec3 sclera=texture2D(map,center+dir*clamp(.121+r-iris,.121,.242)).rgb;
   float fibre=texture2D(map,center+dir*mix(.035,.108,band)).g;
-  vec3 pigment=vColor.rgb*(.27+fibre*2.36);
+  float angle=atan(dir.y,dir.x+.00001);
+  float radial=sin(angle*87.+1.8*sin(21.*angle+band*6.));
+  radial*=1.-smoothstep(.012,.068,fwidth(angle));
+  vec3 pigment=vColor.rgb*(.27+fibre*2.36)*(1.+.19*radial);
+  pigment*=mix(vec3(1.11,.93,.72),vec3(.94,1.03,1.07),band);
   pigment*=1.-.58*smoothstep(.78,.995,band);
   pigment=mix(vec3(.004,.005,.006),pigment,smoothstep(aperture-.003,aperture+.003,r));
   float edge=smoothstep(iris-.004,iris+.004,r);
@@ -21,10 +25,18 @@ const eyes=`
   white=mix(white,white*vec3(1.12,.56,.47),exposure.x);
   vec3 eye=mix(pigment,white,edge);
   vec2 socket=vMapUv-center;
-  eye*=1.-.48*smoothstep(-.025,.089,socket.y)-.22*smoothstep(.081,.214,abs(socket.x));
+  float lateral=socket.x*(center.x<.5?1.:-1.);
+  float arch=1.39*socket.x*socket.x;
+  float lidCoord=socket.y-.074*lateral;
+  float upper=smoothstep(-.027,.111,lidCoord+arch+.131*exposure.y);
+  float lower=smoothstep(.041,.116,-lidCoord+arch*.78);
+  float corner=smoothstep(.086,.238,abs(lateral));
+  float shade=(1.-.53*upper)*(1.-.23*lower)*(1.-.34*corner);
+  eye*=shade;
+  eye*=mix(vec3(1.),vec3(1.07,.76,.69),corner*.58);
   eye=mix(eye,vec3(.45,.51,.45),exposure.x*.82);
   vec2 glint=(pupil-vec2(-.037,.04))/vec2(.012,.016);
-  eye+=vec3(.39,.42,.48)*exp(-dot(glint,glint))*(1.-exposure.x*.75);
+  eye+=vec3(.43,.46,.51)*exp(-dot(glint,glint))*(1.-exposure.x*.75)*shade;
   diffuseColor.rgb*=eye;
 `
 
@@ -160,6 +172,11 @@ export function outfitMaterial(name,map){
     let fs='uniform vec4 focus, exposure;\n'+shader.fragmentShader
     if(eye){
       fs=fs.replace('#include <map_fragment>',eyes).replace('#include <color_fragment>','')
+      fs=fs.replace('#include <lights_physical_fragment>',`
+        #include <lights_physical_fragment>
+        material.specularColor*=shade;
+        material.specularF90*=shade;
+      `)
     }else if(name==='cloth'){
       shader.vertexShader='attribute float hmMotif; varying float vMotif; varying vec3 vTailorBind;\n'+
         shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vTailorBind=position; vMotif=hmMotif;')
