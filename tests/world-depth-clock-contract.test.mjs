@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {receiveAdvanceCalendar} from '../src/world-depth/clock/client/receive.js'
 import {schemaAdvanceCalendar} from '../src/world-depth/clock/owner/schema.js'
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
 import {createHash} from 'node:crypto'
@@ -439,5 +440,48 @@ test('calendar input refuses absent or computed fields before dispatching a dead
     assert.deepEqual(ack.events,[])
     assert.deepEqual(ack.next,retry.next)
     assert.deepEqual(ack.receipt,retry.receipt)
+  }
+})
+
+test('a calendar reader admits only the local proposal and never delivers delayed deadlines twice',async()=>{
+  const worlds=records().map(row=>new World(row.seed))
+  const requests=worlds.map((world,i)=>clockRequest(records()[i],world))
+  const replies=requests.map(row=>({version:1,result:reload(invoke(row))}))
+  for(const [i,request] of requests.entries()){
+    const {state,input,context}=request
+    const saved=await saveWorld(worlds[i],{progress:request})
+    const read=packet=>receiveAdvanceCalendar(state,input,context,packet)
+    const valid=read(replies[i])
+    assert.deepEqual(valid,invoke(request))
+    assert.notEqual(valid.next,replies[i].result.next)
+    const changed=reload(replies[i])
+    changed.result.events.pop()
+    const computed=reload(replies[i])
+    Object.defineProperty(computed.result.receipt,'local',{get(){assert.fail('read a computed wire value')}})
+    for(const [packet,reason,field] of [
+      [{...replies[i],version:2},'unknown_version','packet.version'],
+      [{...replies[i],extra:false},'invalid_packet','packet'],
+      [replies[1-i],'result_mismatch','packet.result'],
+      [changed,'result_mismatch','packet.result'],
+      [computed,'result_mismatch','packet.result']
+    ]){
+      const denied=read(packet)
+      assert.equal(denied.next,state)
+      assert.deepEqual(denied,{ok:false,next:state,events:[],reason,receipt:{field,previous:null},recovery:true})
+    }
+    assert.equal(await saveWorld(worlds[i],{progress:request}),saved)
+    const {progress}=await restoreWorld(saved)
+    const first=receiveAdvanceCalendar(progress.state,progress.input,progress.context,reload(replies[i]))
+    assert.deepEqual(first,valid)
+    const after=reload(first.next)
+    const stale=receiveAdvanceCalendar(after,input,context,replies[i])
+    assert.equal(stale.reason,'result_mismatch')
+    assert.deepEqual(stale.events,[])
+    const proposal=advanceCalendar(after,input,context)
+    const confirmed=receiveAdvanceCalendar(after,input,context,{version:1,result:reload(proposal)})
+    assert.equal(confirmed.ok,true)
+    assert.deepEqual(confirmed.next,after)
+    assert.deepEqual(confirmed.events,[])
+    assert.deepEqual(confirmed.receipt,first.receipt)
   }
 })
