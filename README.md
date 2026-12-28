@@ -127,6 +127,8 @@ Open **M** and select the plane icon to find an airfield. Fly four aircraft, fro
 
 ## Armoury and wardrobe
 
+Choose **New game** and **Customise survivor** to open [Survivor Studio](docs/Survivor-studio.md). Edit a fitted adult character, compare changes or share a survivor code. The same look follows your save, equipment and visible injuries. Old survivor codes still open in the classic editor.
+
 [![Six wearable outfits, including a firefighter, a medieval knight, a hazmat responder and an inflatable T-Rex](docs/screens/wardrobe-lineup.jpg)](docs/Outfits.md)
 
 In the backpack or an open container, use **Qty** next to a stack to take or stow a chosen amount. Inspect the weight, capacity and remainder before confirming with **Enter**. **Max** picks the largest amount that fits. **Esc** cancels. When Take all leaves anything behind, free up room and try again.
@@ -209,6 +211,8 @@ These are the default US keys. Open **Settings → Keyboard controls** to [chang
 [All controls](docs/Play.md#controls) · [Bike controls](docs/Driving.md#riding-motorbikes-and-bicycles) · [Multiplayer setup](docs/Multiplayer.md) · [Troubleshooting saves](docs/Play.md#worlds-and-saves)
 
 ## Development
+
+For character work, start with the [human engine guide](docs/Human-development.md), [asset compiler](docs/Human-compiler.md) and [offline inspector](docs/Human-inspector.md). The [implementation ledger](docs/Human-engine.md) records the source revisions, performance samples and current limits.
 
 Use `pnpm test --list tools/atlas-survey.mjs` to preview direct references and code map routes. Run the same selection with `pnpm test --focus tools/atlas-survey.mjs`. Omit paths after either flag to inspect changes against HEAD and untracked files. Stage new files and update the map first. An empty or unmatched selection fails with guidance. Add explicit tests for indirect dependencies and generated content. Full runs retain every file and run in isolated processes.
 
