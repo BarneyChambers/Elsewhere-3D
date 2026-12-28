@@ -422,7 +422,7 @@ test('calendar input refuses absent or computed fields before dispatching a dead
       delete partial[key]
       for(const computed of [false,true]){
         if(computed)Object.defineProperty(partial,key,{
-          enumerable:true,get(){assert.fail('unexpected read of '+key)}
+          enumerable:true,get(){return assert.fail('unexpected read of '+key)}
         })
         const refusal=schemaAdvanceCalendar(state,partial,context)
         assert.equal(refusal.next,state)
@@ -457,7 +457,7 @@ test('a calendar reader admits only the local proposal and never delivers delaye
     const changed=reload(replies[i])
     changed.result.events.pop()
     const computed=reload(replies[i])
-    Object.defineProperty(computed.result.receipt,'local',{get(){assert.fail('read a computed wire value')}})
+    Object.defineProperty(computed.result.receipt,'local',{get(){return assert.fail('read a computed wire value')}})
     for(const [packet,reason,field] of [
       [{...replies[i],version:2},'unknown_version','packet.version'],
       [{...replies[i],extra:false},'invalid_packet','packet'],
