@@ -527,7 +527,7 @@ Open the pinned viewer inside the game. Inspect a named feature, set a waypoint 
 
 Request sectors in travel order. Generate the visible streets, pack collision shapes for transfer and integrate them into the loaded world. Use east and south metres until converting to scene coordinates.
 
-- **Source** [geo](src/geo.js) · [worker](src/worker.js) · [worker-contract](src/worker-contract.js) · [world role reader](src/world-depth/id/client/receive.js) · [tiles](src/tiles.js) · [sector-stream](src/sector-stream.js) · [sector-packet](src/sector-packet.js) · [space](src/space.js) · [street-lots](src/street-lots.js)
+- **Source** [geo](src/geo.js) · [worker](src/worker.js) · [worker-contract](src/worker-contract.js) · [world role reader](src/world-depth/id/client/receive.js) · [station role binding](src/world-depth/id/client/bind.js) · [tiles](src/tiles.js) · [sector-stream](src/sector-stream.js) · [sector-packet](src/sector-packet.js) · [space](src/space.js) · [street-lots](src/street-lots.js)
 - **Tests** [detail-stream](tests/detail-stream.test.mjs) · [sector-stream](tests/sector-stream.test.mjs) · [terrain-wait](tests/terrain-wait.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [sector-transforms](tests/sector-transforms.test.mjs) · [space-grid](tests/space-grid.test.mjs) · [street-lots](tests/street-lots.test.mjs) · [fixture](tests/fixture.mjs) · [worker-deadline](tests/worker-deadline.test.mjs) · [worker-contract](tests/worker-contract.test.mjs) · [stream journeys](tests/stream-journey.test.mjs)
 
 ### Rendering and performance

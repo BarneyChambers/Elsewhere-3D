@@ -1,3 +1,4 @@
+import {bindResolveRole} from './world-depth/id/client/bind.js'
 import {departureProblem} from './reunion.js'
 import {setDownCompanion,together} from './company.js'
 import {paidLeg} from './crew/passbook.js'
@@ -79,8 +80,9 @@ function stationBoard(w,fixture){
   const fs=w.query(centerBox(fixture.p,192),19)
   const entry=fs.find(f=>f.id===fixture.id)
   if(!entry)return {trips:[]}
-  const id=entry.railStop?.id||entry.stationId||entry.id.replace(/\/platform$/,'')
-  const st=fs.find(f=>f.id===id)||entry
+  const {id,legacy}=bindResolveRole(w,entry)
+  const st=fs.find(f=>f.id===id)||(legacy?entry:null)
+  if(!st)throw Error('missing_required_role')
   const t=st.tags,trips=[]
   if(st.isle?.role==='station'){
     const route=fs.find(f=>f.id===st.isle.route)
