@@ -481,7 +481,7 @@ Create a two-player room, join with a URL, reconcile the nearby simulation and d
 - **Source** [online checkpoints](src/coop-save.js) · [campaign time](src/coop-clock.js) · [vacated seats](src/vehicle-release.js)
 - **Source** [mounted weapon input and confirmed shots](src/mount-wire.js)
 - **Tests** [mounted weapon replication](tests/mount-wire.test.mjs)
-- **Source** [dedicated commands](src/server-actions.js) · [replication](src/server-frame.js) · [actor updates](src/frame-contract.js) · [shared simulation](src/shared-state.js)
+- **Source** [dedicated commands](src/server-actions.js) · [authoritative command contract](src/world-depth/host/contract.js) · [replication](src/server-frame.js) · [actor updates](src/frame-contract.js) · [shared simulation](src/shared-state.js)
 - **Tools** [worker gateway](tools/dedicated-room.mjs) · [simulation loop](tools/simulation.mjs) · [world engine](tools/world-engine.mjs) · [terrain generator](tools/terrain-worker.mjs) · [room terrain cache](tools/terrain-cache.mjs)
 - **Tests** [server commands](tests/server-actions.test.mjs) · [shared entities](tests/shared-state.test.mjs) · [world simulation](tests/world-engine.test.mjs) · [dedicated server](tests/dedicated-room.test.mjs)
 - **Tests** [rooms](tests/rooms.test.mjs) · [session](tests/coop-session.test.mjs) · [world](tests/coop-world.test.mjs) · [other player](tests/peer-view.test.mjs)
