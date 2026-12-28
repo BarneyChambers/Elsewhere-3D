@@ -27,7 +27,7 @@ The `hidden` mask addresses original numbered vertices. Omit triangles when all 
 
 A jacket contains a sewn-in shirt panel to eliminate duplicate surfaces. Upper and lower foundation layers are opaque and apply whenever a corresponding garment is missing, including unknown identifiers. The skirt has a fitted lining that remains in place during a deep crouch. The hem weights blend between thighs along the middle pleat. Level 2 also masks two rear hip vertices under that skirt. The reduced body otherwise cuts through the pleat in a deep crouch with advanced infection. A local helmet hides hair and the outfit's hat. Removing it restores both. The [equipment bridge](Human-gear.md) resolves masks, eyewear and armour over these garments.
 
-The four clothing levels share the same barycentric records. [The compiler](../tools/human/outfit-lod.mjs) stores small signed triangle-index differences for reduced meshes. It retains more geometry at flexing knee and elbow panels, the skirt hem and the pupils. [The runtime](../src/human/outfit-lod.js) compacts only referenced vertices for a requested cut, shares that result and its rig transfer across actors, and samples beard cards in whole pairs of triangles. Fine flyaway strands, eyelash strips and mouth interiors belong to the portrait level. A narrow inner scalp that would disappear at the final reduction uses its next denser mesh.
+The four clothing levels share the same barycentric records. [The compiler](../tools/human/outfit-lod.mjs) stores small signed triangle-index differences for reduced meshes. It retains more geometry at flexing knee and elbow panels, the skirt hem and the pupils. [The runtime](../src/human/outfit-lod.js) compacts only referenced vertices for a requested cut, shares that result and its rig transfer across actors, and samples beard cards in whole pairs of triangles. Fine flyaway strands, eyelash strips and mouth interiors belong to the portrait level. A narrow inner scalp that would disappear at the final reduction uses its next denser mesh. The curl cut locks both temple arcs on its inner shell during reduction. A regression checks both sides at the two extremes of the volume control.
 
 ## Surface details
 
@@ -62,13 +62,13 @@ Run `pnpm test tests/human-condition.test.mjs tests/human-material.test.mjs test
 
 ## Cost and limits
 
-The 44 fitted pieces and seven WebP sheets use 3,130,113 compressed bytes and 4,305,374 unpacked bytes. For the default shirt, trousers, shoes, cropped hair, brows and eyes, the following counts exclude the body, optional equipment and shared textures. The closest level includes lashes, teeth and tongue.
+The 44 fitted pieces and seven WebP sheets use 3,130,358 compressed bytes and 4,305,440 unpacked bytes. For the default shirt, trousers, shoes, cropped hair, brows and eyes, the following counts exclude the body, optional equipment and shared textures. The closest level includes lashes, teeth and tongue.
 
 | Level | Draws | Triangles | Vertices | Index and attribute bytes |
 | --- | ---: | ---: | ---: | ---: |
 | 0 | 4 | 25,188 | 16,482 | 1,100,183 |
-| 1 | 3 | 6,736 | 4,167 | 280,862 |
-| 2 | 3 | 2,936 | 1,965 | 130,013 |
-| 3 | 3 | 1,383 | 1,014 | 66,237 |
+| 1 | 3 | 6,736 | 4,171 | 281,114 |
+| 2 | 3 | 2,935 | 1,969 | 130,259 |
+| 3 | 3 | 1,384 | 1,018 | 66,495 |
 
 A 32-edit local sample on Node 24.24 after four warm-ups measured 2.98 ms median and 3.14 ms p95 for refitting that look at level 0. It excludes the body morph, skeleton, material compilation and GPU upload. Numeric stress tests detect invalid bounds, broken weights and resource reuse failures. They cannot establish that every extreme pose is free of clipping.

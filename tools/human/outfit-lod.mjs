@@ -20,7 +20,7 @@ export async function levelBuilder(coords){
     const item={...info,ref,blend,delta,uv,zone,index}
     writeFit(pos,0,item,base,{},{},{})
     const hair=info.slot==='hair',eye=info.slot==='eyes',brow=info.slot==='brows'
-    const lock=eye?irisLock(attrs,zone):null
+    const lock=eye?irisLock(attrs,zone):info.id==='afro01'?templeLock(pos,zone,base):null
     // Wisp strips are a portrait-only layer. The drawn cap and authored
     // outer locks still cover the complete hairstyle at a distance.
     const length=source.obj.solidIndices??index.length
@@ -41,6 +41,21 @@ export async function levelBuilder(coords){
     }
     info.indexDeltas=levels
   }
+}
+
+// The inner curl shell meets the head along a short arc on each temple.
+// Falling back to the nearest outer cards here opens a gap in silhouette.
+// Keep both ends of the arc, including duplicate UVs on the same seam.
+function templeLock(pos,zone,base){
+  const lock=new Uint8Array(zone.length)
+  const top=base[881*3+1],height=top-base[791*3+1]
+  const depth=(base[962*3+2]+base[5320*3+2])*.5
+  for(let i=0;i<zone.length;i++){
+    if(zone[i]>>6!==1)continue
+    const h=(top-pos[3*i+1])/height
+    if(h>.185&&h<.425&&Math.abs(pos[3*i])>.021&&pos[3*i+2]-depth>.235*height)lock[i]=1
+  }
+  return lock
 }
 
 function irisLock(uv,zone){

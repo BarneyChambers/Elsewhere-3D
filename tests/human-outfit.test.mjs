@@ -314,13 +314,14 @@ test('curl foundations reach the temples at every detail level while outer wisps
         assert.ok(hmFibre.getX(i)<-1.5)
         if(layer===1){
           assert.ok(hmFibre.getY(i)>1.3)
-          roots++
+          roots|=position.getX(i)>0?1:2
         }else{
           assert.ok(hmFibre.getY(i)<.2)
-          wisps++
+          wisps|=position.getX(i)>0?1:2
         }
       }
-      assert.ok(roots&&wisps)
+      assert.equal(roots,3,'inner cap on both temples at level '+lod+' volume '+hairVolume)
+      assert.equal(wisps,3,'outer locks on both temples at level '+lod+' volume '+hairVolume)
     }finally{fit.dispose()}
   }
 })
