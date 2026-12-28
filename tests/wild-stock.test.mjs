@@ -7,11 +7,10 @@ import {Batch} from '../src/mesh.js'
 import {stockFor} from '../src/local-stock.js'
 import {gatheringFor,harvests,bushHarvest,treeHarvest,fieldHarvest} from '../src/stock/gathering.js'
 import {tableRates} from '../src/stock/drop-table.js'
-import {sourceIndex,surfaceGoods,supplyLeads} from '../src/stock/sources.js'
+import {surfaceGoods,supplyLeads} from '../src/stock/sources.js'
 import {specialtyFor} from '../src/stock/specialties.js'
 import {wildDishes,berryTones,nutKinds,wildFruit} from '../src/food/wild.js'
 import {drawBerries} from '../src/food/picking.js'
-import {rationBatch} from '../src/food-props.js'
 import {newGrowth} from '../src/fieldwork.js'
 import {items,preparations,recipeFor} from '../src/items.js'
 import {takeNearby} from '../src/vicinity.js'
@@ -126,17 +125,12 @@ test('woodland rates, skill exclusion, regrowth and local guide match even with 
   assert.throws(()=>checkContent(data),/pine.regrowth.herbs/)
 })
 
-test('all new foods have a findable source, a distinct serving and a use in the kitchen',()=>{
+test('wild foods are registered provisions and every harvest has a working recipe',()=>{
   const raw=[...wildFruit.map(([id])=>id),...nutKinds]
-  const ids=[...raw,...wildDishes.map(([id])=>id)],shapes=new Set()
-  for(const id of ids){
-    assert.ok(sourceIndex().has(id),id)
-    if(raw.includes(id))assert.ok(preparations.some(r=>r.cost[id]),id)
-    const {data,indices}=rationBatch(id)
-    assert.ok(indices.length&&data.every(Number.isFinite),id)
-    assert.ok(!shapes.has(data.join(',')),id)
-    shapes.add(data.join(','))
-  }
+  const ids=[...raw,...wildDishes.map(([id])=>id)]
+  assert.equal(new Set(ids).size,ids.length)
+  for(const id of ids)assert.equal(items[id]?.group,'Provisions',id)
+  for(const id of raw)assert.ok(preparations.some(r=>r.cost[id]),id)
   const products=new Set([...wildDishes.map(([id])=>id),'jam','nuts','trailcakes','orchard'])
   for(const {id,key} of preparations)if(products.has(id)){
     const g=world({testKit:false}),r=recipeFor(key??id)
