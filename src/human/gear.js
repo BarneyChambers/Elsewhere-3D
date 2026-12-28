@@ -7,6 +7,7 @@ import {costumeProps} from '../wardrobe/costume-props.js'
 import {onSide} from '../wardrobe/patterns.js'
 import {surfaceNormals} from './core-surface.js'
 import {GearPattern} from './gear-fit.js'
+import {carrier,webbing} from './gear-carrier.js'
 import {chestMount} from './gear-surface.js'
 import {beltPouches,footballPads,garmentTrim,trimClothes} from './gear-trim.js'
 import {clothingLayers} from './wardrobe.js'
@@ -93,6 +94,9 @@ function build(pose,wardrobe,items,options,hidden,layers,trim){
   const {slots,base,middle,outer}=layers
   b.sleeveTop=(outer??middle??base)?.id
   b.armour=plates[slots.chestArmour?.id]
+  const fitted=b.surface.cloth?.attributes.skinIndex
+  const panel=slots.chestArmour?.id==='plateCarrier'||slots.chestArmour?.id==='heavyPlate'
+  if(fitted&&(!b.armour||panel))b.fittedStraps=webbing
   b.softVest=b.close&&slots.chestArmour?.id==='vest'
   b.hasPack=!!slots.backpack
   b.toolRig=slots.specialist?.id==='toolRig'
@@ -107,8 +111,9 @@ function build(pose,wardrobe,items,options,hidden,layers,trim){
     b.device=chestMount(b,g.id)
     b.start(g)
     const start=b.rig.length
-    if(g.id==='footballPads'&&b.surface.cloth?.attributes.skinIndex)footballPads(b,g)
-    else if(g.id==='pouches'&&['plateCarrier','heavyPlate'].includes(slots.chestArmour?.id))beltPouches(b,g)
+    if(fitted&&panel&&g===slots.chestArmour)carrier(b,g)
+    else if(fitted&&g.id==='footballPads')footballPads(b,g)
+    else if(g.id==='pouches'&&panel)beltPouches(b,g)
     else patterns[g.id](b,g)
     if(slot(g)==='chestArmour')b.mountPlate(start)
     if(slot(g)==='backpack')b.mountPack(start)

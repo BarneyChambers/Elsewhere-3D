@@ -34,7 +34,7 @@ function strap(b,c,w,path){
   }
 }
 function harness(b,c,depth=154,w=44){
-  if(b.hero){
+  if(b.hero||b.fittedStraps&&!b.far){
     const weight=b.bone('Spine02','Spine01',.78)
     fittedHarness(b,c,w,(x,y,z,col,light)=>{
       const i=b.pin(b.fit(chest,x,y,z),weight,0,1,b.flex,b.offset)

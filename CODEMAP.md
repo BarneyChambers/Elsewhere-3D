@@ -1083,7 +1083,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Tests** [eye and jaw motion](tests/human-face-fit.test.mjs) · [speech timing](tests/human-face-speech.test.mjs) · [facial interface](docs/Human-face.md)
 - **Source** [skinned sole contact](src/human/soles.js) · [motion compatibility audit](tools/human/motion-audit.mjs) · [motion regression](tests/human-motion.test.mjs)
 - **Source** [crew identity and Team avatars](src/human/companions.js) · [integration](tests/human-companions.test.mjs) · [crew and town continuity](docs/Human-companions.md)
-- **Source** [clothing attachment surfaces](src/human/gear-surface.js) · [fitted garment trim](src/human/gear-trim.js)
+- **Source** [clothing attachment surfaces](src/human/gear-surface.js) · [fitted garment trim](src/human/gear-trim.js) · [fitted plate carriers and harnesses](src/human/gear-carrier.js)
 - **Tests** [public bank sharing and extension lifetime](tests/human-library.test.mjs)
 - **Source** [seat, foot rail and palm contact](src/human/seat-fit.js) · [fitted seated poses](tests/human-seat.test.mjs)
 - **Tools** [offline compiler](tools/human/compile.mjs) · [input verification](tools/human/compile-inputs.mjs) · [content cache](tools/human/compile-cache.mjs) · [tests](tests/human-compile.test.mjs) · [setup](docs/Human-compiler.md)

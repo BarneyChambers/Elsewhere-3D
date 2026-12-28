@@ -410,6 +410,45 @@ test('a pack rests against the upper back on unarmoured builds without leaning t
   })
 })
 
+test('both plate carriers sit on the worn garment and leave each arm socket free at every mesh level',()=>{
+  for(const seed of [364,405,112])wearing(generateAppearance(seed).morphs,(pose,wear)=>{
+    const base=pose.at.pelvis.bind.y*1000,span=pose.at.neck_01.bind.y*1000-base
+    const arm=pose.at.upperarm_l.bind.x*1000
+    for(let lod=0;lod<4;lod++)for(const shirt of ['tee','fieldJacket'])for(const id of ['plateCarrier','heavyPlate']){
+      const {outfit,geometry:g}=wear(gear(shirt,id),lod)
+      const cloth=new ClothSurface(pose,outfit),p=g.attributes.position
+      for(const s of [-1,1])for(const t of [.58,.69,.765]){
+        const y=base+t*span
+        // A coat can open down the centre. Measure the two lapels as well.
+        const support=Math.max(...[-.26,-.18,0,.18,.26].map(u=>s*cloth.hit(u*arm,y,s)?.depth))
+        const gap=s*cloth.ray(g.index.array,0,y,s,0,1,2,p.array)?.depth-support
+        assert.ok(gap>7&&gap<54,[id,seed,shirt,lod,s,t,gap].join('/'))
+      }
+      for(let i=0;i<p.count;i++)if(p.getY(i)*1000>base+.62*span)assert.ok(Math.abs(p.getX(i)*1000)<arm)
+      assert.ok(g.index.count/3<(lod>1?365:1230))
+    }
+  })
+})
+
+test('the shoulder webbing of a pack bridges both sides of a shirt, coat or loaded plate',()=>{
+  for(const seed of [364,405,112])wearing(generateAppearance(seed).morphs,(pose,wear)=>{
+    const base=pose.at.pelvis.bind.y*1000,span=pose.at.neck_01.bind.y*1000-base
+    for(const upper of [['tee'],['fieldJacket'],['tee','heavyPlate']])for(const lod of [0,1]){
+      const {outfit,geometry:g}=wear(gear(...upper,'daypack'),lod)
+      const cloth=new ClothSurface(pose,outfit)
+      for(const s of [-1,1]){
+        const x=s*pose.at.upperarm_l.bind.x*600,y=base+.88*span
+        const z=(cloth.hit(x,y).depth+cloth.hit(x,y,-1).depth)/2
+        for(const depth of [z-21,z,z+21]){
+          const strap=cloth.ray(g.index.array,x,depth,1,0,2,1,g.attributes.position.array)
+          const gap=strap?.depth-cloth.crest(x,depth)?.depth
+          assert.ok(gap>(upper.length===2?14:3)&&gap<44,[seed,upper,lod,s,depth,gap].join('/'))
+        }
+      }
+    }
+  })
+})
+
 test('the rigid pack bears on each carrier with a small gap, independent of the equip order',()=>{
   for(const weight of [.08,.97])wearing({weight,gender:weight},(pose,wear)=>{
     const base=pose.at.pelvis.bind.y,span=pose.at.neck_01.bind.y-base

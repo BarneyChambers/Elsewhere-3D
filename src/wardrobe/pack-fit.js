@@ -39,6 +39,7 @@ function overPlate(b,s,back,y,t,angle,turn,lift,c){
 // attachments follow the jacket triangles, even along the inside edge
 // of the strap. Rotate the webbing upright as it passes under the arm.
 export function fittedHarness(b,c,w,at,top=1387){
+  if(b.fittedStraps)return b.fittedStraps(b,c,w,at,top)
   const field=b.sleeveTop==='fieldJacket',coat=b.sleeveTop==='parka'
   const width=w/44,along=v(),across=v()
   for(const s of sides){

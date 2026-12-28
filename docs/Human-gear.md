@@ -23,7 +23,7 @@ The catalogue contains 369 cuts, including 217 separately fitted equipment patte
 
 Closed helmets use a centre fan on each end of the native ring surfaces. The lid and walls have consistent winding so recomputed vertex normals keep the crown evenly lit. A visor tucks hair into its band and preserves the crown. Earphones and open headpieces leave crown height alone.
 
-Football pads use separate upper-arm shells, fitted front and back panels, lacing and raised shoulder bridges. The plate carrier and heavy armour include sewn-on centre pockets. Optional pouches move to the flanks with either carrier. Worn alone, the same pouches keep their original arrangement. The boxing title belt rests above the hip crease. Its reduced meshes allow extra clearance at the waist.
+Football pads use separate upper-arm shells, fitted front and back panels, lacing and raised shoulder bridges. The [plate carrier and heavy armour](../src/human/gear-carrier.js) measure both lapels and leave room for the shoulder joints. Top seams and straps use vertical intersections through the fitted clothing. The two closest levels include sewn-on centre pockets and a harness that bends around the sides. Each end of that harness follows the rigid load, while intermediate points inherit garment weights. Optional pouches move to the flanks with either carrier. Worn alone, the same pouches keep their original arrangement. The boxing title belt rests above the hip crease. Its reduced meshes allow extra clearance at the waist.
 
 ## Material and condition
 

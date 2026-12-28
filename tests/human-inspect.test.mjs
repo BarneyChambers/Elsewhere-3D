@@ -137,6 +137,9 @@ test('issued equipment previews match the visible items and stage while leaving 
   }
   assert.equal(encodeAppearance(person),base)
   assert.equal(previewKit(person,'Own outfit'),undefined)
+  assert.deepEqual(previewKit(person,'Heavy armour').items.map(g=>g.id),
+    ['heavyPlate','tacticalHelmet','tacticalGloves','assaultPack'])
+  assert.equal(previewKit(person,'Daypack').items[0].id,'daypack')
   assert.throws(()=>previewKit(person,'Unknown coat'))
 })
 

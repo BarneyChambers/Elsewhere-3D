@@ -3,7 +3,7 @@ import {
   relatedAppearance,stateDefaults,styleOptions
 } from '../../../Elsewhere/characters/appearance.js'
 import {emotions,visemes} from '../../../src/human/face.js'
-import {fromStarter,visibleControls} from '../../../src/human/editor-model.js'
+import {fittingGear,fromStarter,gearChoices,visibleControls} from '../../../src/human/editor-model.js'
 import {garments,presets} from '../../../src/wardrobe/catalogue.js'
 import {dress} from '../../../src/wardrobe/wardrobe.js'
 import {starterDNA} from '../../../src/wardrobe/identity.js'
@@ -13,8 +13,11 @@ export const defaultWeights=Object.fromEntries(profileNames.map(name=>[name,name
 export const lights=['Studio','Overcast','Sunset','Moonlight','Side light','Backlight']
 export const kits=new Map(presets.filter(p=>p.items.every(id=>garments[id].slot!=='costume'))
   .map(p=>[p.id+' · '+p.name,p.id]))
+export const equipment=[...gearChoices.slice(1),...kits.keys()]
 export function previewKit(person,kit){
   if(!kit||kit==='Own outfit')return
+  const overlay=fittingGear(kit,person.seed,person.state.infection)
+  if(overlay)return overlay
   if(!kits.has(kit))throw Error('Unknown equipment preset')
   return dress(kits.get(kit),person.seed,person.state.infection)
 }

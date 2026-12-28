@@ -54,7 +54,7 @@ function row(b,sign,y,left,right,n,color,rise,light=1,thigh=false,binding=.8){
   return points
 }
 
-function join(b,a,d){
+export function join(b,a,d){
   if(!a||a.length!==d.length)return
   for(let i=1;i<a.length;i++){
     const u=a[i-1],v=a[i],w=d[i-1],x=d[i]

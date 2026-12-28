@@ -2,7 +2,7 @@ import {encodeAppearance,profileNames,populationAt,MAX_APPEARANCE_LENGTH} from '
 import {compressed} from '../../../src/files.js'
 import {createLibrary} from '../../../src/human/avatar.js'
 import {emotions,visemes} from '../../../src/human/face.js'
-import {clipInputs,initialView,kits,lights,multipage,newPerson,sheetLabels,starter,starters,facePages} from './catalogue.js'
+import {clipInputs,equipment,initialView,lights,multipage,newPerson,sheetLabels,starter,starters,facePages} from './catalogue.js'
 import {createStage} from './stage.js'
 import {renderTiles} from './tiles.js'
 import {contactSheet,tileAt,nextFrame,percentile,summary} from './sheets.js'
@@ -90,7 +90,7 @@ async function start(){
   options($('profile'),profileNames)
   options($('starter'),['Choose…',...starters])
   options($('light'),lights)
-  options($('kit'),[initialView.kit,...kits.keys()])
+  options($('kit'),[initialView.kit,...equipment])
   options($('lod'),[0,1,2,3,'Auto'])
   options($('clip'),['Neutral',...stage.clips.keys()])
   options($('mood'),['Rest',...Object.keys(emotions)])
