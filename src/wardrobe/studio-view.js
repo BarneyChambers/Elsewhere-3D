@@ -109,6 +109,7 @@ function tools(){
     <section id="studioCode" data-tool="code" hidden>
       <h3>Survivor code</h3>
       <p>Copy this look to use again, or paste another survivor code to load it.</p>
+      <label class="codeLocal" hidden><input id="codeLocal" type="checkbox"> Include private tailoring and current condition in this copy</label>
       <textarea id="dnaCode" rows="4" maxlength="${MAX_SURVIVOR_CODE_LENGTH}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="Survivor code" placeholder="Paste a survivor code"></textarea>
       <div class="toolButtons">${button('export','Copy code','copy','secondary')}${button('import','Import','import','studioPrimary')}</div>
       <div id="codeStatus" role="status"></div>

@@ -318,6 +318,8 @@
   padding:14px;display:block;margin-bottom:16px
 }
 .toolButtons{gap:12px;flex-wrap:wrap}
+.studioTools .codeLocal:not([hidden]){display:flex;align-items:center;gap:10px;font-size:16px;line-height:1.25;margin-bottom:12px}
+.studioTools .codeLocal input{width:19px;height:19px;flex:none;accent-color:var(--studio-accent)}
 #codeStatus{margin-top:18px;color:var(--studio-accent)}
 /* The setup sheet remains one scroll area so a wheel over the survivor
    still reaches every option. Reserve space for keyboard focus above

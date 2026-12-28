@@ -1,7 +1,8 @@
 import {encodeAppearance} from '../../Elsewhere/characters/appearance.js'
 import {encodeDNA,decodeDNA,varyDNA,changeBuild} from './dna.js'
 import {underwearField} from './physique.js'
-import {identity,parseSurvivor,starterDNA} from './identity.js'
+import {identity,parseSurvivor,starterDNA,survivorCode} from './identity.js'
+import {publicHuman} from '../dna-format.mjs'
 import {garments} from './catalogue.js'
 
 const headgear=new Set(['headwear','helmet','eyewear','faceCovering','respirator'])
@@ -58,6 +59,23 @@ export class SurvivorDraft{
   }
   sculpt(person,gesture,outfit=this.profile.outfit){
     this.replace(this.profile.dna,outfit,gesture,person&&encodeAppearance(person))
+  }
+  restoreDetailed(starter){
+    const {outfit,dna,human}=this.initial
+    this.replace(dna,outfit,undefined,human??starter)
+  }
+  shareCode(includeLocal=false){
+    const {human}=this.profile
+    if(!human)return survivorCode({...this.profile,dna:this.code})
+    return survivorCode({...this.profile,human:includeLocal?human:publicHuman(human)})
+  }
+  loadFavourite(code,rigs){
+    const value=parseSurvivor(code,this.profile.outfit,rigs)
+    if(!value?.human)return false
+    // First-generation portraits held only the H1 string. Keep the
+    // current animation reference and classic fallback for those entries.
+    this.replace(code===value.human?this.profile.dna:value.dna,value.outfit,undefined,value.human)
+    return true
   }
   choose(outfit){this.replace(this.profile.dna,outfit,undefined,this.profile.human)}
   resetLook(){this.replace(undefined)}

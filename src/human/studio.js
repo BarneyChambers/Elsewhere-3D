@@ -3,7 +3,7 @@ import {attachSculpt,dragHandle} from './direct.js'
 import {profileSeed,tileIndex,tileColumns} from './thumbnails.js'
 import {regions,fromStarter,visibleControls,sculpt,words,fieldValue,restoreArea} from './editor-model.js'
 import {adultEnabled,disableAdult,enableAdult} from './library.js'
-import {starterDNA} from '../wardrobe/identity.js'
+import {starterDNA,parseSurvivor} from '../wardrobe/identity.js'
 import {studioLights} from './studio-light.js'
 import {emotions,visemes} from './face.js'
 
@@ -58,22 +58,24 @@ function readout(input,m,v){
 const firstPerson=draft=>draft.initial.human?decodeAppearance(draft.initial.human):
   fromStarter(draft.initial.outfit,draft.initial.dna??starterDNA(draft.initial.outfit))
 const saveKey='elsewhere.human.gallery.1'
-function savedLooks(){
+function savedLooks(rigs){
   try{
-    const data=JSON.parse(localStorage.getItem(saveKey)||'[]')
+    const raw=localStorage.getItem(saveKey)||'[]'
+    if(raw.length>1200000)return []
+    const data=JSON.parse(raw)
     if(!Array.isArray(data))return []
     return data.slice(0,12).filter(item=>{
-      try{decodeAppearance(item.code);return typeof item.image==='string'&&item.image.length<90000&&
+      try{return !!parseSurvivor(item.code,rigs[0],rigs)?.human&&typeof item.image==='string'&&item.image.length<90000&&
         /^data:image\/webp;base64,[\w+/=]+$/.test(item.image)}catch{return false}
     })
   }catch{return []}
 }
 
-export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshPreview,report}){
+export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,refreshPreview,report}){
   const panel=box.querySelector('.sculptStudio')
   const find=id=>panel.querySelector('#'+id)
   const state={mode:'Basic',region:'Body',linked:true,query:'',preset:'Civilian',sculpt:false}
-  let controls=[],saved=savedLooks(),person
+  let controls=[],saved=savedLooks(rigs),person
   let height,torsoScale=1
   fitting.readHeight=(metres,scale=1)=>{
     height=metres
@@ -310,21 +312,23 @@ export function mountSculpt({box,stand,fitting,getDraft,history,refresh,refreshP
       report('Adult tailoring unloaded.')
       fitting.layerPreview=false
     }else if(key==='restore'){
-      draft.sculpt(firstPerson(draft),undefined,draft.initial.outfit)
+      draft.restoreDetailed(fitting.starterCode)
     }else if(key==='roll')write(generateAppearance(seed(),state.preset))
     else if(key==='vary')write(varyAppearance(person,seed()))
     else if(key==='family')write(relatedAppearance(person,seed()))
     else if(key==='save'){
       if(!fitting.rig?.avatar?.root.visible)return report('Wait for the model to load.')
-      const active=draft.profile.human
+      const active=draft.shareCode(true)
       fitting.takePortrait=image=>{
-        if(active!==getDraft()?.profile.human)return
+        if(active!==getDraft()?.shareCode(true))return
         saved=[{code:active,image},...saved.filter(s=>s.code!==active)].slice(0,12)
         save()
       }
       fitting.force=true
       return
-    }else if(b.dataset.saved!==undefined)write(decodeAppearance(saved[Number(b.dataset.saved)].code))
+    }else if(b.dataset.saved!==undefined){
+      if(!draft.loadFavourite(saved[Number(b.dataset.saved)]?.code,rigs))return report('This saved look is unavailable.')
+    }
     else if(b.dataset.remove!==undefined){
       saved.splice(Number(b.dataset.remove),1)
       save()

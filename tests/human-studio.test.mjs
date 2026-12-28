@@ -57,3 +57,53 @@ test('resetting a region restores both sides and hidden detail while preserving 
   assert.equal(after.morphs.height,.12)
   assert.equal(edits.morphs[left],.7)
 })
+
+test('a saved look and complete reset keep starter, classic fallback and H1 together in history',()=>{
+  const outfit='hiker',rigs=[outfit,'fisherman']
+  const base={outfit,human:encodeAppearance(fromStarter(outfit,starterDNA(outfit)))}
+  const next={outfit:rigs[1],dna:starterDNA(rigs[1]),human:encodeAppearance(fromStarter(rigs[1],starterDNA(rigs[1])))}
+  const draft=new SurvivorDraft(base)
+  assert.ok(draft.import(survivorCode(next),rigs))
+  assert.equal(draft.shareCode(true),survivorCode(next))
+  draft.restoreDetailed(base.human)
+  assert.equal(draft.edited,false)
+  assert.deepEqual(draft.profile,draft.initial)
+  draft.undo()
+  assert.deepEqual(draft.profile,next)
+  draft.redo()
+  assert.equal(draft.edited,false)
+  assert.ok(draft.loadFavourite(survivorCode(next),rigs))
+  assert.deepEqual(draft.profile,next)
+  assert.ok(draft.loadFavourite(base.human,rigs))
+  assert.equal(draft.profile.dna,next.dna)
+  assert.equal(draft.profile.outfit,rigs[1])
+  assert.equal(draft.profile.human,base.human)
+  const old=draft.profile
+  for(const code of ['bad',next.dna,'unknown.'+base.human,'__proto__.'+base.human]){
+    assert.equal(draft.loadFavourite(code,rigs),false)
+    assert.equal(draft.profile,old)
+  }
+})
+
+test('the default share code excludes local anatomy and symptoms without changing the saved profile',()=>{
+  const outfit='hiker',dna=starterDNA(outfit)
+  const person=fromStarter(outfit,dna)
+  person.morphs.cupsize=.96
+  person.morphs.firmness=.22
+  person.morphs.height=.27
+  person.state.blood=.5
+  const human=encodeAppearance(person),draft=new SurvivorDraft({human,dna,outfit})
+  const full=survivorCode({human,dna,outfit})
+  assert.equal(draft.shareCode(true),full)
+  const code=draft.shareCode()
+  assert.notEqual(code,full)
+  const clean=decodeAppearance(code.split('.').at(-1))
+  assert.equal(clean.morphs.height,.27)
+  assert.equal(clean.morphs.cupsize,undefined)
+  assert.equal(clean.morphs.firmness,undefined)
+  assert.equal(clean.state.blood,0)
+  assert.equal(draft.edited,false)
+  assert.equal(draft.profile.human,human)
+  assert.equal(draft.shareCode(true),full)
+  assert.equal(new SurvivorDraft({outfit}).shareCode(),outfit+'.'+dna)
+})

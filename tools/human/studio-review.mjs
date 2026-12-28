@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
+import {starterDNA} from '../../src/wardrobe/identity.js'
 import {reviewSession} from '../review-session.mjs'
 import {decodeAppearance,modifiers} from '../../Elsewhere/characters/appearance.js'
 
@@ -133,7 +134,20 @@ await reviewSession('sculpt',async({page,click,snap,dir,record})=>{
   await locate('.sculptGallery summary').click()
   await locate('[data-saved="0"]').click()
   assert.equal(await source(),original)
-  record('Search, unlinked eyes, imports, relative and saved portrait')
+  // Import a complete survivor with a different motion rig and a legacy
+  // appearance. The gallery and reset must restore all three components.
+  await edit('code')
+  await locate('#dnaCode').fill('fisherman.'+starterDNA('fisherman')+'.'+original.split('.').at(-1))
+  await edit('import')
+  assert.equal(await locate('#outfit').inputValue(),'fisherman')
+  await press('restore')
+  assert.equal(await source(),original)
+  await edit('undo')
+  assert.equal(await locate('#outfit').inputValue(),'fisherman')
+  await locate('.sculptGallery summary').click()
+  await locate('[data-saved="0"]').click()
+  assert.equal(await source(),original)
+  record('Search, unlinked eyes, imports, relative, complete reset and saved portrait')
   const privateIds=modifiers.filter(m=>m.adult).map(m=>m.id)
   const controls=()=>page.evaluate(()=>Array.from(document.querySelectorAll('[data-channel]'),e=>e.dataset.channel))
   assert.equal((await controls()).filter(id=>privateIds.includes(id)).length,0)
@@ -149,6 +163,17 @@ await reviewSession('sculpt',async({page,click,snap,dir,record})=>{
   await channel('firmness').press('Home')
   await channel('breast-trans-down-up').press('Home')
   await locate('#fitNotice.limited').waitFor()
+  await edit('code')
+  const exported=async()=>decodeAppearance((await locate('#dnaCode').inputValue()).split('.').at(-1))
+  const safe=await exported()
+  assert.ok(privateIds.every(id=>safe.morphs[id]===undefined))
+  await locate('#codeLocal').check()
+  const backup=await exported()
+  assert.equal(backup.morphs.cupsize,1)
+  assert.equal(backup.morphs.firmness,0)
+  await locate('#codeLocal').uncheck()
+  assert.deepEqual(await exported(),safe)
+  await edit('code')
   await press('restore')
   await locate('#fitNotice:not(.limited)').waitFor()
   assert.equal(await source(),original)

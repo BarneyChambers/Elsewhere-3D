@@ -1,7 +1,7 @@
 import {mountSculpt} from '../human/studio.js'
 import {encodeAppearance} from '../../Elsewhere/characters/appearance.js'
 import {fromStarter} from '../human/editor-model.js'
-import {survivorCode,starterDNA} from './identity.js'
+import {starterDNA} from './identity.js'
 import {watchOverflow} from '../panel-focus.js'
 import {bodyTypes,buildFields,underwearField} from './physique.js'
 import {fields,groups,limitByte} from './dna.js'
@@ -66,7 +66,7 @@ export function mountEditor(fitting,app,stand){
     action('more'+i).setAttribute('aria-expanded','true')
     options.scrollIntoView({block:'nearest',inline:'nearest'})
   }
-  const sculpt=mountSculpt({box,stand,fitting,getDraft:()=>draft,history,refresh:()=>refresh(),refreshPreview,report})
+  const sculpt=mountSculpt({box,stand,fitting,rigs:[...rig.options].map(o=>o.value),getDraft:()=>draft,history,refresh:()=>refresh(),refreshPreview,report})
   const detailed=one('.sculptStudio')
   function render(){
     const values=draft.values
@@ -148,8 +148,24 @@ export function mountEditor(fitting,app,stand){
     tools.scrollTop=0
     report('')
     if(tool==='code'){
-      code.value=survivorCode(draft.profile.human?draft.profile:{...draft.profile,dna:draft.code})
-      by('codeStatus').textContent=''
+      const shared=draft.shareCode(),local=draft.shareCode(true)
+      const include=by('codeLocal')
+      include.parentElement.hidden=shared===local
+      include.checked=false
+      code.value=shared
+      include.onchange=()=>{
+        code.value=include.checked?local:shared
+        by('codeStatus').textContent=include.checked?'This copy includes private edits.':'Public appearance only.'
+        code.focus()
+        code.select()
+      }
+      code.oninput=()=>{
+        // A pasted code is now owned by the user. Do not replace it when
+        // an inclusion setting for the previous code is changed.
+        include.parentElement.hidden=true
+        by('codeStatus').textContent=''
+      }
+      by('codeStatus').textContent=shared===local?'':'Public appearance only.'
     }
     if(tool){
       tools.dataset.position=top
