@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {receiveAdvanceCalendar} from '../src/world-depth/clock/client/receive.js'
 import {schemaAdvanceCalendar} from '../src/world-depth/clock/owner/schema.js'
+import {readAdvanceCalendar} from '../src/world-depth/clock/owner/read.js'
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
 import {createHash} from 'node:crypto'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
@@ -415,6 +416,15 @@ test('calendar input refuses absent or computed fields before dispatching a dead
     const {state,input,context}=request
     const saved=await saveWorld(world,{progress:request})
     const first=schemaAdvanceCalendar(state,input,context)
+    const preview=readAdvanceCalendar(state,input,context)
+    assert.deepEqual(preview,{ok:true,input,events:[],reason:null,receipt:first.receipt})
+    assert.notEqual(preview.input,input)
+    assert.notEqual(preview.input.events,input.events)
+    assert.notEqual(preview.input.events,preview.receipt.eventIds)
+    assert.ok(Object.isFrozen(preview.input))
+    assert.ok(Object.isFrozen(preview.input.events))
+    assert.throws(()=>{preview.input.events.push('unadmitted')},TypeError)
+    assert.equal(Object.isFrozen(input.events),false)
     assert.equal(first.ok,true)
     assert.deepEqual(first,invoke(request))
     for(const key of ['tick','gameMs','phase','mode','events','paused']){
@@ -425,6 +435,9 @@ test('calendar input refuses absent or computed fields before dispatching a dead
           enumerable:true,get(){return assert.fail('unexpected read of '+key)}
         })
         const refusal=schemaAdvanceCalendar(state,partial,context)
+        const denied=readAdvanceCalendar(state,partial,context)
+        assert.deepEqual(denied,refusal)
+        assert.equal(denied.next,state)
         assert.equal(refusal.next,state)
         assert.equal(refusal.reason,'missing_field')
         assert.equal(refusal.receipt.field,'input.'+key)
@@ -434,6 +447,9 @@ test('calendar input refuses absent or computed fields before dispatching a dead
     assert.equal(await saveWorld(world,{progress:request}),saved)
     const {progress}=await restoreWorld(saved)
     const retry=schemaAdvanceCalendar(progress.state,progress.input,progress.context)
+    const reopened=readAdvanceCalendar(progress.state,progress.input,progress.context)
+    assert.deepEqual(reopened,preview)
+    assert.deepEqual(readAdvanceCalendar(reload(retry.next),progress.input,progress.context),preview)
     assert.deepEqual(retry,first)
     const ack=schemaAdvanceCalendar(reload(retry.next),progress.input,progress.context)
     assert.equal(ack.ok,true)
