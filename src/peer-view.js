@@ -348,12 +348,12 @@ export class PeerPlayers{
       break
     }
   }
-  sync(view,g,dt,soles){
+  sync(view,g,dt,soles,moreActors=false){
     const {entries,order,rides,distant}=this
     order.length=rides.length=distant.length=this.shadows=0
     this.frame++
     const samples=g.peers?.length?g.peers:g.peer?[g.peer]:empty
-    this.humans.begin(view,dt,samples.length)
+    this.humans.begin(view,dt,samples.length||moreActors)
     const sin=Math.sin(g.camYaw),cos=Math.cos(g.camYaw)
     for(const a of samples){
       const role=a.role||'peer'
@@ -425,7 +425,7 @@ export class PeerPlayers{
         }
       }
     }
-    this.humans.finish()
+    if(!moreActors)this.humans.finish()
     this.advanceBursts(dt)
     return rides
   }

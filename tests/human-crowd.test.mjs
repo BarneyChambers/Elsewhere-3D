@@ -17,6 +17,8 @@ import {actorOutfit} from '../src/wardrobe/population.js'
 import {features} from '../src/wardrobe/portrait.js'
 import {attireCode} from '../src/wardrobe/encounters.js'
 import {dress,infect} from '../src/wardrobe/wardrobe.js'
+import {infectedSnapshot} from '../src/infected-save.js'
+import {infectedRig} from '../src/infected-identity.js'
 
 const bytes=id=>readFileSync(new URL('../assets/human/'+id+'.bin',import.meta.url))
 const library=await createLibrary(id=>gunzipSync(bytes(id)),async()=>new Texture())
@@ -128,6 +130,35 @@ test('infection modifies a stable, adult, public recipe shared with the distant 
   }
 })
 
+test('an intact street identity survives an infected snapshot and keeps the same garment dyes as days advance',()=>{
+  const game={seedInt:3401,day:1}
+  const stages=new Set()
+  for(const preset of [1,2,4,6,7,13,37,64,65,66,67,68,69])for(let rig=0;rig<4;rig++){
+    const id='resident/'+preset+'/'+rig
+    const resident={id,attire:attireCode(game.seedInt,id,{preset}),p:[1,0],home:[1,0],model:rig+1}
+    const clothes=actorOutfit(game,resident)
+    const original=crowdPerson(clothes,rig)
+    for(const day of [1,2,4,9,16,99]){
+      game.day=day
+      const restored=infectedSnapshot({...resident,p:[312,-55],hp:day===99?0:20})
+      const outfit=actorOutfit(game,restored,true)
+      const infected=crowdPerson(outfit,infectedRig(restored.model))
+      stages.add(outfit.stage)
+      assert.deepEqual(infected.morphs,original.morphs)
+      assert.deepEqual(infected.style,original.style)
+      assert.equal(infected.state.infection,day===99?5:outfit.stage)
+      if(outfit.stage<3)assert.equal(outfit.items.length,clothes.items.length)
+      for(const item of outfit.items){
+        const base=clothes.items.find(i=>i.id===item.id)
+        assert.ok(base,item.id+' changed for '+id)
+        assert.equal(item.color,base.color)
+        assert.equal(item.pattern,base.pattern)
+      }
+    }
+  }
+  assert.deepEqual([...stages].sort(),[0,1,2,3,4,5])
+})
+
 test('a transferred body matches the incremental solver for the same shape and every expression',()=>{
   const core=library.core,morph=createMorph(core)
   const descriptor=crowdPerson(dress(1,811),0).morphs
@@ -227,6 +258,59 @@ test('nearby actors replace exactly one instance and retain their palette as int
       assert.equal(view.scene.children.length,0)
     }
   }
+})
+
+test('looting a fallen resident keeps their face, rest points and ragdoll while the visible gear changes',async()=>{
+  const {room,humans,game,actor,m,band,idle,begin}=fixture()
+  const draw=()=>{
+    begin()
+    return room.show(game,actor,0,0,band,0,m)
+  }
+  try{
+    actor.gear='vest'
+    game.cache={}
+    draw()
+    await humans.loaded
+    draw()
+    idle.shift()()
+    assert.ok(draw())
+    const first=humans.cache.get(actor.id)
+    assert.ok(first.mount.visible)
+    const body=first.avatar.morph.positions,person=first.avatar.person
+    humans.pool={available:true,submitHuman(){assert.fail('Equipment cannot reroll the shape')}}
+    actor.hp=0
+    actor.ragdoll={}
+    actor.dropped=true
+    const id='drop/'+actor.id
+    game.cache[id]={vest:1}
+    draw()
+    assert.equal(first.input.dead,true)
+    assert.equal(first.gear,'vest')
+    delete game.cache[id].vest
+    draw()
+    assert.equal(first.mount.visible,true)
+    assert.equal(idle.length,1)
+    // A correction restores the vest before the detached fit is finished.
+    game.cache[id].vest=1
+    draw()
+    idle.shift()()
+    assert.equal(humans.cache.get(actor.id),first)
+    delete game.cache[id].vest
+    m.elements[12]=1.37
+    draw()
+    assert.equal(first.mount.matrix.elements[12],1.37)
+    idle.shift()()
+    assert.ok(draw())
+    const next=humans.cache.get(actor.id)
+    assert.equal(next.gear,undefined)
+    assert.equal(next.avatar.morph.positions,body)
+    assert.equal(next.avatar.person,person)
+    assert.equal(next.input.dead,true)
+    assert.equal(next.input.ground,false)
+    assert.equal(next.avatar.face.blink,1)
+    assert.equal(next.mount.visible,true)
+    assert.equal(first.mount.parent,null)
+  }finally{room.reset()}
 })
 
 test('fade, wall, damage, frame pressure and identity recycling preserve the instanced path',async()=>{

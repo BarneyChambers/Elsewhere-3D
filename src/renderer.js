@@ -56,6 +56,7 @@ import {companionPose} from './partner.js'
 import {teammate} from './expedition.js'
 import {Survivor,outfits,loadRig} from './survivor.js'
 import {PeerPlayers} from './peer-view.js'
+import {CompanionHumans} from './human/companions.js'
 import {WildlifeView} from './wildlife-view.js'
 import {StreetActors} from './street-actors.js'
 import {Crowd,library} from './crowd.js'
@@ -660,6 +661,7 @@ export class View {
     this.crowd=new Crowd()
     this.wildlife=new WildlifeView()
     this.peerView=new PeerPlayers()
+    this.companions=new CompanionHumans(this.peerView.humans)
     this.aircraft=new AircraftView()
     this.boatView=new BoatView()
     this.gear=new Gear()
@@ -1066,6 +1068,7 @@ export class View {
     this.boatView.clear()
     this.player?.reset()
     this.friend?.reset()
+    this.companions?.reset()
     this.peerView.reset()
     this.citizens?.reset?.()
     this.crowd?.fittings?.reset()
@@ -1425,17 +1428,19 @@ export class View {
     syncShower(this,g)
     let n=0
     for(const v of u.soles.value)v.w=0
+    const crew=this.friend||this.teamRig?this.companions:null
     const body=(actor,state,h,show=true)=>{
       const root=actor.root
       root.visible=show
       if(!g.photo){
         this.pos(state.p,h,root.position)
-        actor.pose(state,g.time,dt)
+        if(crew&&actor!==this.player)crew.pose(this,g,actor,state,dt)
+        else actor.pose(state,g.time,dt)
       }
       surfaceWater(actor,g,state,showers)
       if(n<10&&show&&!state.helm)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
-    const rides=this.peerView.sync(this,g,dt,u.soles.value)
+    const rides=this.peerView.sync(this,g,dt,u.soles.value,!!crew)
     n+=this.peerView.shadows
     this.fleet.sync(this,g,rides)
     this.aircraft.sync(this,g,dt)
@@ -1463,6 +1468,7 @@ export class View {
       }
     }
     this.drawTeammate(g,body)
+    crew?.finish(this,g)
     for(let i=0;i<2;i++){
       const shadow=this.player.feet.legs[i].shadow
       if(shadow&&!g.helm&&this.player.root.visible)u.soles.value[10+i].set(shadow.x,shadow.y,shadow.z,shadow.opacity)

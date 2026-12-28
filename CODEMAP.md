@@ -1082,6 +1082,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Source** [fitted surface normals](src/human/outfit-normals.js) · [animated facial attachments](src/human/face-fit.js) · [time-aligned speech](src/human/face-speech.js) · [lip and lid audit](tools/human/face-audit.mjs)
 - **Tests** [eye and jaw motion](tests/human-face-fit.test.mjs) · [speech timing](tests/human-face-speech.test.mjs) · [facial interface](docs/Human-face.md)
 - **Source** [skinned sole contact](src/human/soles.js) · [motion compatibility audit](tools/human/motion-audit.mjs) · [motion regression](tests/human-motion.test.mjs)
+- **Source** [crew identity and Team avatars](src/human/companions.js) · [integration](tests/human-companions.test.mjs) · [crew and town continuity](docs/Human-companions.md)
 - **Docs** [Survivor studio](docs/Survivor-studio.md) · [character provenance](docs/Character-provenance.json)
 - **Source** [studio draft](src/wardrobe/studio-draft.js) · [studio layout](src/wardrobe/studio-view.js) · [studio styles](src/wardrobe/studio.css)
 - **Tests** [survivor studio](tests/survivor-studio.test.mjs)

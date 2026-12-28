@@ -82,10 +82,10 @@ export function basicLook(key,code){
 
 // Fit the healthy clothes first. Infection always reaches the last layer,
 // even when the climate added sleeves or changed the regional headgear.
-function assemble(code,key,stage){
+function assemble(code,key,stage,residentPalette){
   const {preset,region,band,budget,wet,rural}=unpackAttire(code)
   const pack=regions[region]
-  const plain=stage>=0&&everyday(preset)
+  const plain=residentPalette&&everyday(preset)
   const palette=plain&&basics[basicPalette(key)]
   const boots=plain&&pack.boots==='combatBoots'?'workBoots':pack.boots
   let state=dress(preset,key)
@@ -183,7 +183,7 @@ function assemble(code,key,stage){
     if(dyes[item.id]!==undefined)item.color=scale(dyes[item.id],.92+.13*roll(key,51))
     // Nomads and preppers can wear surplus equipment. Keep their prints
     // separate from the camouflage used to identify an infected soldier.
-    if(stage>=0&&(preset===64||preset===66)&&item.pattern==='woodland')item.pattern='plain'
+    if(residentPalette&&(preset===64||preset===66)&&item.pattern==='woodland')item.pattern='plain'
     if(plain){
       const channel=basicDye[slot]
       if(channel!==undefined)item.color=scale(palette[channel],.88+.24*roll(key,122+channel))
@@ -209,7 +209,7 @@ function assemble(code,key,stage){
 export function generateOutfit(seed,characterId,context={}){
   const key=clothingKey(seed,characterId)
   const stage=context.stage??(context.infected?infectionStage(key,context.days??0):-1)
-  return assemble(attireCode(seed,characterId,context),key,stage)
+  return assemble(attireCode(seed,characterId,context),key,stage,stage>=0)
 }
 
 // Never attach large item graphs to the save, the simulation or a packet.
@@ -223,7 +223,10 @@ export function actorOutfit(game,actor,infected=false){
   const code=validAttire(actor.attire)?actor.attire:
     spawnAttire(game,game.space?.get(p),actor.id,p,actor.outfit)
   const key=clothingKey(game.seedInt,actor.id)
-  const state=assemble(code,key,infected?infectionStage(key,day-1):-1)
+  // Pick the same cuts, dyes and prints for a resident on either side of
+  // infection. The crowd palette also drives distant outfits and loot.
+  // Standalone healthy fashion generation keeps the wider catalogue.
+  const state=assemble(code,key,infected?infectionStage(key,day-1):-1,true)
   dressed.set(actor,{id:actor.id,seed:game.seedInt,day,code:actor.attire,state})
   return state
 }

@@ -63,9 +63,11 @@ function schedule(fn){
   return ()=>clearTimeout(id)
 }
 
-function sameUniform(entry,actor,model,look,gear,blood){
-  return entry.model===model&&entry.seed===look.seed&&
-    entry.code===actor.attire&&entry.gear===gear&&entry.blood===blood
+function samePerson(entry,actor,model,look){
+  return entry.model===model&&entry.seed===look.seed&&entry.code===actor.attire
+}
+function sameUniform(entry,look,gear,blood){
+  return entry.stage===look.stage&&entry.gear===gear&&entry.blood===blood
 }
 
 const important=actor=>!!actor.name||actor.role==='leader'||actor.role==='medic'
@@ -214,8 +216,8 @@ export class CrowdHumans{
       count:view.crowd?.inFrustum||1,previous})
   }
   queue(task){
-    // A distance-only transition does not need a worker ticket or a new
-    // shape. Share the immutable rest points until the old cut is released.
+    // A new detail level or equipment change can share the same immutable
+    // rest points. Infection stages still require their own shape.
     if(task.previous){
       task.person=task.previous.avatar.person
       task.shape=shapeFor(task.person,task.person.state)
@@ -279,16 +281,12 @@ export class CrowdHumans{
     const task=this.pending
     if(task){
       if(task.id!==id)return
-      if(!sameUniform(task,actor,model,look,gear,blood)||task.stage!==look.stage){
-        this.cancel()
-      }else{
-        task.last=this.tick
-        if(!task.cancel&&(task.ticket.result||this.pool.failed)){
-          if(!task.ticket.result?.positions)this.workerFailed=true
-          this.schedule(task)
-        }
-        return
+      task.last=this.tick
+      if(!task.cancel&&(task.ticket.result||this.pool.failed)){
+        if(!task.ticket.result?.positions)this.workerFailed=true
+        this.schedule(task)
       }
+      return
     }
     this.queue({id,model,lod,look,gear,blood,code:actor.attire,seed:look.seed,stage:look.stage,last:this.tick,previous})
   }
@@ -306,12 +304,15 @@ export class CrowdHumans{
     this.last=this.tick
     if(!this.loaded)this.acquire()
     if(!this.library)return false
-    const same=entry&&sameUniform(entry,actor,model,look,gear,blood)
-    // Carry the last fit through day changes while the next infection
-    // stage is built. A recycled ID or changed equipment cannot borrow it.
-    if(!same||entry.stage!==look.stage)this.request(actor,model,lod,look,gear,blood)
-    if(!same)return false
-    if(entry.lod!==lod&&entry.stage===look.stage){
+    const task=this.pending
+    if(task?.id===actor.id&&(!samePerson(task,actor,model,look)||!sameUniform(task,look,gear,blood)))this.cancel()
+    const same=entry&&samePerson(entry,actor,model,look)
+    const current=same&&sameUniform(entry,look,gear,blood)
+    // Hold the same face through day changes and looting. A new resident
+    // or a change in blood visibility must take effect immediately.
+    if(!current)this.request(actor,model,lod,look,gear,blood,same&&entry.stage===look.stage?entry:null)
+    if(!same||entry.blood!==blood)return false
+    if(current&&entry.lod!==lod){
       entry.streak=entry.wanted===lod&&entry.last===this.tick-1?entry.streak+1:1
       entry.wanted=lod
       if(entry.streak>=(lod<entry.lod?3:12))this.request(actor,model,lod,look,gear,blood,entry)
