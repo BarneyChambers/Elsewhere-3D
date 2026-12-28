@@ -1,6 +1,7 @@
 import {Vector3} from 'three'
 import {decodeAppearance} from '../../Elsewhere/characters/appearance.js'
 import {availableHumans,humanLibrary,publicLibrary,retainLibrary,releaseLibrary} from './library.js'
+import {graspFrame} from './grasp.js'
 import {seatTarget} from './seat-fit.js'
 import {anchorHelmet} from './anchors.js'
 import {HumanAvatar} from './avatar.js'
@@ -87,6 +88,7 @@ export function followHuman(actor,g,avatar){
   input.grip=!!(g.equip?.gun||actor.blade||g.interaction||g.board||g.driving||g.helm||g.vault||actor.grip.enabled)
   input.ground=!(g.air||g.vault||g.swimming||g.seat||g.board||g.driving||g.helm||g.dead)
   input.carry=!!(actor.blade||g.equip?.gun&&actor.fieldPose.show)
+  input.grasp=graspFrame(actor,g)
   input.curl=actor.bend.x
   input.rightCurl=actor.bend.y
   input.pain=Math.min(1,(g.stagger||0)*2+(g.damage||0)*.4)

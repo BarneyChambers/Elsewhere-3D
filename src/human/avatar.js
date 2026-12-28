@@ -165,6 +165,7 @@ export class HumanAvatar{
     motion.clearance=this.clearance
     motion.soles=this.soles
     motion.seat=input.seat
+    motion.grasp=input.grasp
     motion.curl=input.curl
     motion.rightCurl=input.rightCurl
     motion.carry=input.carry

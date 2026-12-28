@@ -1,3 +1,4 @@
+import {gripPoint,closeThumb} from './grasp.js'
 import {settle,seatPalms} from './seat-fit.js'
 import {Bone,Group,Quaternion,Skeleton,Vector3} from 'three'
 
@@ -170,7 +171,7 @@ export class AdaptiveSkeleton{
       if(!moved)break
     }
   }
-  follow({ground=true,soles,seat,grip=false,carry=false,curl=.1,rightCurl=curl,posture=.5,clearance=0,neutral=false}={}){
+  follow({ground=true,soles,seat,grasp,grip=false,carry=false,curl=.1,rightCurl=curl,posture=.5,clearance=0,neutral=false}={}){
     const pelvis=this.at.pelvis
     this.root.position.y=-this.minY+clearance
     for(const j of this.mapped){
@@ -219,6 +220,7 @@ export class AdaptiveSkeleton{
     if(!neutral&&carry)this.carry()
     if(!neutral&&grip)for(const {arm,fore,hand} of this.limbs){
       d.copy(hand.sourcePoint).add(this.propOffset)
+      gripPoint(d,this,hand,grasp)
       d.y-=this.root.position.y
       reach(arm,fore,hand,d)
     }
@@ -231,6 +233,7 @@ export class AdaptiveSkeleton{
         a.subVectors(index.bind,little.bind).normalize()
         j.rotation.multiply(q.setFromAxisAngle(a,(left?-curl:rightCurl)*(j.name.startsWith('thumb')?.18:1.1)))
       }
+      if(!neutral&&grasp)closeThumb(j,grasp)
     }
     if(!neutral&&seat?.hands&&!grip){
       for(const j of this.fingers)forward(j)

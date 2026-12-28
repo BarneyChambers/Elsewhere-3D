@@ -59,6 +59,17 @@ function checkHands(actor,id,h){
     if(Math.abs(p.x)<.034&&Math.abs(p.z)<.033&&p.y>-.084&&p.y<.025)close++
   }
   assert.ok(close>4,message+' has '+close+' fingers near the prop')
+  if(id==='courier'||id==='warden'){
+    const local=name=>pos(pose.at[name].bone).sub(base.position).sub(shift).applyQuaternion(q)
+    const thumb=local('thumb_03_r')
+    const support=local('middle_01_l')
+    assert.ok(thumb.y<.022,message+' thumb hides the rear of the receiver '+thumb.y)
+    if(id==='courier'){
+      assert.ok(support.x<.065&&support.x>.012,message+' pistol support '+support.x)
+    }else{
+      assert.ok(Math.abs(support.z-.231)<.026,message+' forearm support '+support.z)
+    }
+  }
   const head=pos(pose.at.head.bone),height=head.y-base.position.y-shift.y
   assert.ok(height>-.14&&height<.48,message+' head to held item height '+height)
 }
