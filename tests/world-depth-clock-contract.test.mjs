@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {receiveAdvanceCalendar} from '../src/world-depth/clock/client/receive.js'
 import {schemaAdvanceCalendar} from '../src/world-depth/clock/owner/schema.js'
+import {evaluateAdvanceCalendar} from '../src/world-depth/clock/owner/evaluate.js'
 import {eligibleAdvanceCalendar} from '../src/world-depth/clock/owner/eligible.js'
 import {readAdvanceCalendar} from '../src/world-depth/clock/owner/read.js'
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
@@ -532,5 +533,39 @@ test('host calendar selection filters remote, duplicate, saved and non-inspectio
     const retry=eligibleAdvanceCalendar(retained,input,context)
     assert.deepEqual(retry,{...first,next:retained,events:[]})
     assert.deepEqual(retained,first.next)
+  }
+})
+
+test('evaluation isolates proposals without detaching refusal, inspection or replay from the saved checkpoint',async()=>{
+  for(const sample of records()){
+    const world=new World(sample.seed)
+    const request=clockRequest(sample,world)
+    const {state,input,context}=request
+    const expected=invoke(request)
+    const bytes=await saveWorld(world,{progress:request})
+    const probe=evaluateAdvanceCalendar(state,input,{...context,phase:'inspect'})
+    assert.equal(probe.next,state)
+    assert.deepEqual(probe.events,[])
+    assert.deepEqual(probe.receipt,expected.receipt)
+    const proposed=evaluateAdvanceCalendar(state,input,context)
+    assert.deepEqual(proposed,expected)
+    assert.notEqual(proposed.next.start,state.start)
+    assert.ok(!Object.isFrozen(state.start))
+    const invalid=reload(state)
+    Object.defineProperty(invalid,'gameMs',{get:()=>assert.fail('read a computed clock'),enumerable:true})
+    const denied=evaluateAdvanceCalendar(invalid,input,context)
+    assert.equal(denied.ok,false)
+    assert.equal(denied.next,invalid)
+    assert.deepEqual(denied.events,[])
+    assert.equal(await saveWorld(world,{progress:request}),bytes)
+    const restored=await restoreWorld(bytes)
+    const again=evaluateAdvanceCalendar(restored.progress.state,restored.progress.input,restored.progress.context)
+    assert.deepEqual(again,proposed)
+    const settled=reload(again.next)
+    const replay=evaluateAdvanceCalendar(settled,input,context)
+    assert.equal(replay.next,settled)
+    assert.deepEqual(replay.events,[])
+    assert.deepEqual(replay.receipt,again.receipt)
+    assert.deepEqual(settled,again.next)
   }
 })
