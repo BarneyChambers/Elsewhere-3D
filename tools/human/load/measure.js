@@ -1,3 +1,5 @@
+import {DoubleSide} from 'three'
+
 export const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 const heap=()=>performance.memory?.usedJSHeapSize??null
 const samples=8
@@ -54,42 +56,100 @@ export function gpuTimer(gl,wait=nextFrame){
   }
 }
 
-// Count the actual active draw ranges, including all per-instance buffers.
-// GPU driver padding and mip levels are excluded from the byte estimates.
-export function visibleStorage(scene){
-  const arrays=new Set(),textures=new Set()
-  let triangles=0,draws=0
-  const buffer=a=>{if(a)arrays.add(a.array??a.data.array)}
-  const texture=t=>{if(t?.isTexture)textures.add(t)}
-  scene.traverseVisible(mesh=>{
-    if(!mesh.isMesh)return
-    const {geometry:g,material:m}=mesh
-    const count=mesh.isInstancedMesh?mesh.count:1
-    if(!count)return
-    draws++
-    const length=(g.index??g.attributes.position).count
-    triangles+=Math.floor(Math.min(length-g.drawRange.start,g.drawRange.count)/3)*count
-    buffer(g.index)
-    for(const a of Object.values(g.attributes))buffer(a)
-    buffer(mesh.instanceMatrix);buffer(mesh.instanceColor)
-    texture(mesh.skeleton?.boneTexture)
-    for(const t of Object.values(m))texture(t)
-    for(const u of Object.values(m.uniforms??{}))texture(u.value)
-  })
-  const bytes=t=>{
-    const image=t.image
-    return image?.data?.byteLength??(image?.width||0)*(image?.height||0)*4
+// Visible triangle meshes in one colour pass. The scene and each tier have
+// independent sets because the same bind attributes and maps span tiers.
+function counters(){
+  const arrays=new Set(),textures=new Set(),meshes=new Set()
+  let draws=0,triangles=0,bodySourceTriangles=0,bodyTriangles=0
+  function buffer(attribute){
+    const view=attribute?.array??attribute?.data?.array
+    if(view)arrays.add(view)
   }
-  const sum=(items,fn)=>[...items].reduce((n,item)=>n+fn(item),0)
-  return {draws,triangles,geometryBytes:sum(arrays,a=>a.byteLength),textures:textures.size,
-    baseTextureBytes:sum(textures,bytes)}
+  function texture(value){
+    if(value?.isTexture)textures.add(value)
+  }
+  function add(mesh,material,passes,active,source){
+    const {geometry:g}=mesh
+    draws+=passes
+    triangles+=active
+    if(mesh.name==='HM08 body'){
+      bodyTriangles+=active
+      bodySourceTriangles+=source
+    }
+    if(!meshes.has(mesh)){
+      meshes.add(mesh)
+      buffer(g.index)
+      for(const a of Object.values(g.attributes))buffer(a)
+      buffer(mesh.instanceMatrix);buffer(mesh.instanceColor)
+      texture(mesh.skeleton?.boneTexture)
+    }
+    for(const value of Object.values(material))texture(value)
+    // onBeforeCompile binds the skin relief tile through userData.
+    for(const set of [material.uniforms,material.userData])if(set)
+      for(const u of Object.values(set))texture(u?.value??u)
+  }
+  function result(){
+    let geometryBytes=0,baseTextureBytes=0,unknownTextures=0
+    for(const view of arrays)geometryBytes+=view.byteLength
+    for(const {image} of textures){
+      const size=image?.data?.byteLength??image?.width*image?.height*4
+      if(size>0)baseTextureBytes+=size
+      else unknownTextures++
+    }
+    const maskedBodyTriangles=bodySourceTriangles-bodyTriangles
+    return {meshes:meshes.size,draws,triangles,bodyTriangles,bodySourceTriangles,maskedBodyTriangles,
+      unmaskedTriangles:triangles+maskedBodyTriangles,geometryBytes,textures:textures.size,unknownTextures,baseTextureBytes}
+  }
+  return {add,result}
+}
+
+// Masked bodies still allocate their whole index array. Count only the
+// intersection of the active range and each visible material group for GPU
+// submission. The caller handles frustum culling and shadow passes.
+export function visibleStorage(scene,{camera,tier=mesh=>mesh.userData.loadTier}={}){
+  const all=counters(),groups=new Map()
+  scene.traverseVisible(mesh=>{
+    if(!mesh.isMesh||camera&&!mesh.layers.test(camera.layers))return
+    const {geometry:g,material}=mesh
+    const instances=mesh.isInstancedMesh?mesh.count:1
+    if(!instances)return
+    const length=(g.index??g.attributes.position).count,range=g.drawRange
+    function submit(m,start=0,count=length){
+      if(!m?.visible)return
+      const end=Math.min(start+count,length)
+      const active=Math.min(end,range.start+range.count)-Math.max(start,range.start)
+      if(active<3)return
+      const passes=m.transparent&&m.side===DoubleSide&&!m.forceSinglePass?2:1
+      const multiplier=passes*instances
+      const submitted=Math.floor(active/3)*multiplier,source=Math.floor((end-start)/3)*multiplier
+      all.add(mesh,m,passes,submitted,source)
+      const key=tier(mesh)
+      if(key!=null){
+        if(!groups.has(key))groups.set(key,counters())
+        groups.get(key).add(mesh,m,passes,submitted,source)
+      }
+    }
+    if(Array.isArray(material)){
+      for(const group of g.groups)submit(material[group.materialIndex],group.start,group.count)
+    }else submit(material)
+  })
+  return {...all.result(),tiers:Object.fromEntries([...groups].map(([key,c])=>[key,c.result()]))}
+}
+
+// Compare with the renderer after the last frame, outside the timing window.
+export function drawStats(renderer,workload,count){
+  const {calls,triangles}=renderer.info.render
+  const storage=visibleStorage(workload.scene,{camera:workload.camera})
+  if(workload.submitted!==count)throw Error('Submitted '+workload.submitted+' of '+count+' characters')
+  if(calls!==storage.draws||triangles!==storage.triangles)throw Error('Draw accounting mismatch for '+count+' characters')
+  return {submitted:workload.submitted,calls,triangles,storage,resident:{...renderer.info.memory}}
 }
 
 export async function sampleWorkload(renderer,workload,count){
   const startHeap=heap()
   const meta=workload.setup(count)
   const {scene,camera}=workload
-  const pose=[],submit=[],total=[],frames=[]
+  const pose=[],submit=[],total=[],frames=[],submissions=[]
   const draw=()=>renderer.render(scene,camera)
   let previous
   for(let i=0;i<2;i++){
@@ -109,15 +169,14 @@ export async function sampleWorkload(renderer,workload,count){
       timer.draw(draw)
       const t2=performance.now()
       if(workload.submitted!==count)throw Error('Submitted '+workload.submitted+' of '+count+' characters')
+      const {calls,triangles}=renderer.info.render
+      submissions.push({calls,triangles})
       pose.push(t1-t0);submit.push(t2-t1);total.push(t2-t0)
     }
-    const {calls,triangles}=renderer.info.render
-    const storage=visibleStorage(scene)
-    if(calls!==storage.draws||triangles!==storage.triangles)throw Error('Draw accounting mismatch for '+count+' characters')
     const endHeap=heap()
+    const stats=drawStats(renderer,workload,count)
     const timings=await timer.results()
-    return {...meta,...timings,submitted:workload.submitted,calls,triangles,storage,startHeap,endHeap,
-      resident:{...renderer.info.memory},poseMs:describe(pose),submitMs:describe(submit),
+    return {...meta,...timings,...stats,submissions,startHeap,endHeap,poseMs:describe(pose),submitMs:describe(submit),
       cpuMs:describe(total),frameMs:describe(frames)}
   }finally{timer.release()}
 }

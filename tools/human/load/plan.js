@@ -1,13 +1,32 @@
 import {FRAMES,rows,slotStart} from '../../../src/crowd.js'
 
 export const counts=Object.freeze([1,10,50,100,250,500,1000])
+export const comparisons=Object.freeze(['residents','infected'])
 export const seed=20261228
 export const viewport=Object.freeze({width:1600,height:900})
 const labels=['Hero','Nearby','Residents','Residents','Infected','Infected','Distant infected']
 
+// Hold the resident, motion key, camera and scale fixed across each row.
+// These nine columns compare the available representations out of context.
+// The live scheduler never draws nine versions of the same person.
+function comparison(key){
+  const infected=key==='infected',proxy=infected?'Horde':'Street'
+  const titles=['HM08 0','HM08 1','HM08 2','HM08 3','Wardrobe 0','Wardrobe 1',proxy+' 0',proxy+' 1',proxy+' 2']
+  const residents=[5,18,3,16]
+  const height=10,width=height*viewport.width/viewport.height,columns=titles.length
+  const actors=residents.flatMap((id,model)=>titles.map((tier,i)=>({
+    id,model,tier,lod:Number(tier.at(-1)),human:i<4,tailored:i===4||i===5,
+    x:width*((i+.5)/columns-.5),y:2.15-2.32*model,phase:.19+.17*model,speed:.55
+  })))
+  return {actors,comparison:key,infected,hero:false,near:4*residents.length,columns,lines:residents.length,
+    width,height,bands:Object.fromEntries(titles.map(t=>[t,residents.length])),
+    label:infected?'Infected comparison':'Resident comparison'}
+}
+
 // Front-facing tiers make every submission visible. No occlusion, distance
 // rejection, simulation spawning or alterations to live gameplay limits.
 export function plan(count){
+  if(comparisons.includes(count))return comparison(count)
   if(!counts.includes(count))throw Error('Unsupported character load')
   const infected=count>=250,hero=count===1
   const near=count<=10?count:count===1000?0:4

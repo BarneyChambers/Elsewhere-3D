@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry} from 'three'
 import {outfits} from '../src/professions.js'
-import {designs} from '../src/infected-designs.js'
+import {designs,uniformPatterns} from '../src/infected-designs.js'
 import {heads} from '../src/infected-head.js'
 import {attireCode} from '../src/wardrobe/encounters.js'
 import {garments} from '../src/wardrobe/catalogue.js'
@@ -112,6 +112,28 @@ test('a close work cap has a bevel and a shaped peak without adding accessory ve
     assert(Math.min(...height)>1.43&&Math.max(...height)<1.96)
     for(let j=0;j<8;j++)assert(brim[j+8]>brim[j])
   }
+})
+
+test('the common construction fallback keeps the issued hard hat and reflective safety uniform on every rig',()=>{
+  const game={seedInt:20261228,day:5}
+  const actor={id:16,attire:attireCode(game.seedInt,16,{preset:16,region:'british'})}
+  const outfit=actorOutfit(game,actor,true)
+  assert.ok(outfit.items.some(g=>g.id==='highVis'))
+  assert.ok(outfit.items.some(g=>g.id==='hardHat'))
+  const texture=costumeTexture(),{data,width}=texture.image
+  try{
+    for(const lod of [0,1,2]){
+      const joints=new Map(),cols=columns(lod,joints).filter(i=>joints.get(i)==='Head')
+      for(let model=0;model<4;model++){
+        const row=crowdRow(actor,model,game.seedInt),base=row*width*4
+        assert.equal(row,costumeRow('BLD-04',model))
+        assert.equal(data[base],0xe7d73a)
+        for(const feature of ['reflect','covered','boots'])assert.ok(data[base+3]&(1<<uniformPatterns.indexOf(feature)))
+        const crown=cols.filter(i=>data[base+4*i+3]).map(i=>data[base+4*i])
+        assert.ok(Math.max(...crown)-Math.min(...crown)>.12)
+      }
+    }
+  }finally{texture.dispose()}
 })
 
 test('heavy kits keep distinct helmets, rigid plates and back cases at every crowd distance',()=>{

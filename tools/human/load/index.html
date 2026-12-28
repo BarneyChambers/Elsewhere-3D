@@ -15,7 +15,8 @@ select,button{padding:8px 13px;background:#25373e;border:1px solid #42646b;borde
 button{cursor:pointer}
 button:disabled{opacity:.53;cursor:default}
 #all{color:#132127;background:#f7bf71}
-canvas{display:block;width:100%;max-height:68dvh;object-fit:contain;background:#18282e;margin:auto}
+canvas,#sheet{display:block;width:100%;max-height:68dvh;object-fit:contain;background:#18282e;margin:auto}
+[hidden]{display:none!important}
 #message{color:#c4e8d9}
 div{overflow:auto}
 table{width:100%;border-collapse:collapse;font:13px/1.48 monospace;white-space:nowrap}
@@ -30,16 +31,28 @@ dialog{background:#1e3238;border:1px solid #42646b;width:min(700px,90vw)}
   <h1>ELSEWHERE <span>/</span> HUMAN LOAD</h1>
   <select id="count" aria-label="Character count"></select>
   <button id="one" disabled>Render selection</button><button id="all" disabled>Run seven scenes</button>
+  <button id="residents" disabled>Compare residents</button><button id="infected" disabled>Compare infected</button>
   <button id="png" disabled>Save PNG</button><button id="json" disabled>Save JSON</button>
   <button id="show-notices">Credits</button>
 </header>
 <p id="message" role="status">Opening character banks…</p>
 <canvas width="1600" height="900" aria-label="Front view of every submitted character"></canvas>
+<img id="sheet" hidden alt="Four people in nine fitted and instanced versions per row">
 <div><table>
-  <thead><tr><th>Scene</th><th>Submitted</th><th>Draws</th><th>Triangles</th><th>Pose ms</th><th>CPU ms</th>
+  <thead><tr><th>Scene</th><th>Submitted</th><th>Draws</th><th>Triangles</th><th>Body removed</th><th>Pose ms</th><th>CPU ms</th>
     <th>GPU ms</th><th>Interval ms</th><th>Mesh MiB</th><th>Textures MiB</th><th>Heap MiB</th></tr></thead>
   <tbody id="rows"></tbody>
 </table></div>
+<details id="breakdown" hidden>
+  <summary>Latest scene by detail level</summary>
+  <div><table>
+    <thead><tr><th>Level</th><th>People</th><th>Draws</th><th>Triangles</th><th>Body source</th><th>Body drawn</th>
+      <th>Body removed</th><th>Mesh MiB</th><th>Textures MiB</th></tr></thead>
+    <tbody id="tiers"></tbody>
+  </table></div>
+  <p>Body columns count HM08 skin triangles before and after clothing masks. Totals include clothing and equipment.
+  Shared buffers and base texture levels can appear in several rows. The scene totals count each once.</p>
+</details>
 <p>Median of eight measured frames after two warm-ups. CPU includes animation and draw submission.
 GPU requires a valid WebGL timer. Each scene uses a fixed front view with the game’s character meshes,
 pose banks and individual fits. The isolated stage omits world rendering, AI and simulation caps.</p>

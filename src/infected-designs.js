@@ -9,7 +9,7 @@ const paints={
   teal:0x456e70,mint:0x85ab9e,sky:0x7391a0,blue:0x3c5770,jade:0x49695c,fir:0x2f4942,
   moss:0x6d714e,lime:0x9d9e63,lemon:0xc5953f,amber:0xb58144,rust:0x954c38,fire:0xd77336,
   ruby:0xa3433b,wine:0x633844,rose:0xb37e80,plum:0x614960,bark:0x564035,clay:0x906b52,
-  taupe:0x796352,stone:0x8a8880,silver:0xafbab8,gold:0xe1b36d
+  taupe:0x796352,stone:0x8a8880,silver:0xafbab8,gold:0xe1b36d,safety:0xe7d73a
 }
 const patterns=['coat','bib','braces','reflect','stripe','check','vest','quilt','short','gloves',
   'boots','trainers','shorts','knees','cuffs','belt','tunic','piping','tails','harness','buttons','pads','covered','brewer']
@@ -68,7 +68,7 @@ GAR-10 ruby ruby snow muffs racing board quilt cuffs belt
 BLD-01 clay sand bark - bib tools bib boots
 BLD-02 slate navy lemon hard straps pass braces
 BLD-03 moss clay ink - patch pocket belt knees
-BLD-04 rust slate sand - ruler tools check bib short
+BLD-04 safety slate silver brimhard ruler tools reflect gloves boots belt
 BLD-05 milk stone blue flat spatter brush
 BLD-06 fire slate snow brimhard yoke tripod vest
 BLD-07 slate ink lemon comms collar - gloves

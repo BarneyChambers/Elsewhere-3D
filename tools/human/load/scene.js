@@ -1,16 +1,19 @@
-import {AnimationMixer,DirectionalLight,Group,HemisphereLight,Matrix4,OrthographicCamera,Scene} from 'three'
+import {AnimationMixer,DirectionalLight,Group,HemisphereLight,InstancedBufferAttribute,InstancedMesh,
+  Matrix4,OrthographicCamera,Scene,TextureLoader} from 'three'
 import {Crowd,library} from '../../../src/crowd.js'
 import {StreetActors} from '../../../src/street-actors.js'
 import {loadRig} from '../../../src/survivor.js'
 import {motionClips} from '../../../src/stride.js'
 import {uploadInstances} from '../../../src/instance-upload.js'
 import {crowdFrame} from '../../../src/wardrobe/physique.js'
-import {generateOutfit} from '../../../src/wardrobe/population.js'
+import {actorOutfit} from '../../../src/wardrobe/population.js'
+import {outfitMesh} from '../../../src/wardrobe/outfit-mesh.js'
 import {attireCode,infectionStage} from '../../../src/wardrobe/encounters.js'
 import {proxyPortrait} from '../../../src/wardrobe/portrait.js'
 import {clothingKey} from '../../../src/wardrobe/distributions.js'
 import {crowdRow} from '../../../src/infected-costumes.js'
 import {infectedFemale} from '../../../src/infected-identity.js'
+import {motionTrack} from '../../../src/infected-motion.js'
 import {fittings} from '../../../src/infected-body.js'
 import {headContact} from '../../../src/ragdoll-pose.js'
 import {HumanAvatar} from '../../../src/human/avatar.js'
@@ -26,23 +29,43 @@ const keyBody=(id,model)=>crowdFrame(clothingKey(seed,id),infectedFemale(model),
   fittings[model].waist+fittings[model].rise)
 
 function dressInstance(actor,band,infected){
-  const {id,model,phase}=actor
+  const {id,model}=actor
   const slot=actor.slot=band.count++
   if(slot>=band.instanceMatrix.count)throw Error('Instance storage exceeded for rig '+model)
   const attributes=band.geometry.attributes
   if(infected){
-    const key=clothingKey(seed,id),attire=attireCode(seed,id,context(id,true))
-    const row=crowdRow({id,attire},model,seed,key)
-    const look=proxyPortrait(key,infectionStage(key,4),attire&1023,infectedFemale(model))
+    const key=clothingKey(seed,id)
+    const row=crowdRow(actor,model,seed,key)
+    const look=proxyPortrait(key,infectionStage(key,4),actor.attire&1023,infectedFemale(model))
     band.instanceColor.setXYZ(slot,look.skin,look.hair,look.shape)
     attributes.crossPose.setXYZW(slot,0,0,.149,row)
     attributes.bodyFrame.setXYZW(slot,...keyBody(id,model))
   }else{
-    band.instanceColor.setXYZ(slot,.84+.16*phase,.89+.08*(1-phase),.9+.1*phase)
+    // StreetActors uses this subdued multiplier while a civilian waits.
+    band.instanceColor.setXYZ(slot,.76,.64,.58)
     attributes.crossPose.setXY(slot,0,0)
   }
   band.visible=true
   actor.band=band
+}
+
+// Reproduce the single-instance wardrobe fit without asking the gameplay
+// cache to hold two simultaneous detail levels for the same resident.
+function cut(actor,band,pool,infected,wardrobe,atlas){
+  const {lod,model}=actor
+  const sk=pool.fittings.rigs[model].mesh.skeleton
+  const geometry=outfitMesh(sk,model,wardrobe,{lod,blood:true,female:infectedFemale(model),crowd:infected})
+  for(const name of infected?['crossPose','facade','opening']:['crossPose'])
+    geometry.setAttribute(name,new InstancedBufferAttribute(new Float32Array(4),4))
+  geometry.attributes.crossPose.setZ(0,infected?.149:0)
+  const mat=pool.fittings.material(model,lod,band)
+  for(const [key,t] of Object.entries(atlas))mat.uniforms[key].value=t
+  const mesh=new InstancedMesh(geometry,mat,1)
+  mesh.frustumCulled=false
+  mesh.userData.loadTier=actor.tier
+  actor.band=mesh
+  actor.slot=0
+  return mesh
 }
 
 function disposeTree(root){
@@ -70,24 +93,43 @@ export async function makeWorkload(lib,load=loadRig){
   const camera=new OrthographicCamera(-1,1,1,-1,.01,20)
   camera.position.set(0,0,6)
   const matrix=new Matrix4()
+  const atlas={}
   let cohort,submitted=0
   for(const band of bands)band.onAfterRender=()=>{submitted+=band.count}
 
+  async function prepare(images,decode=url=>new TextureLoader().loadAsync(url)){
+    for(const [key,url] of Object.entries(images))if(!atlas[key]){
+      const map=atlas[key]=await decode(url)
+      map.flipY=false
+      map.anisotropy=4
+    }
+    // The near horde material is built at startup. Its portrait texture
+    // arrives lazily with the comparison atlases, before the first draw.
+    for(const band of horde.bands){
+      const {dermis}=band.material.uniforms
+      if(dermis)dermis.value=atlas.dermis
+    }
+  }
   function clear(){
     for(const actor of cohort?.actors??[]){
       actor.avatar?.dispose()
       actor.mount?.removeFromParent()
+      if(actor.tailored&&actor.band){
+        actor.band.removeFromParent()
+        actor.band.geometry.dispose()
+        actor.band.dispose()
+      }
     }
     for(const band of bands){band.count=0;band.visible=false}
     cohort=null
   }
-  function setup(count){
+  function setup(key){
     clear()
     const start=performance.now()
-    const next=cohort=plan(count)
+    const next=cohort=plan(key)
     const {infected,actors,width,height}=next
     const pool=infected?horde:town
-    const poses=[]
+    const poses=[],identities=[],count=actors.length
     camera.left=-width/2;camera.right=width/2
     camera.bottom=-height/2;camera.top=height/2
     camera.updateProjectionMatrix()
@@ -95,7 +137,11 @@ export async function makeWorkload(lib,load=loadRig){
     for(const actor of actors){
       const {id,model,lod}=actor
       const band=pool.bands[3*model+(actor.human?1:lod)]
-      if(!actor.human){
+      // On a comparison sheet, infection ages the same resident and items.
+      actor.attire=attireCode(seed,id,context(id,infected&&!next.comparison))
+      if(infected)actor.variation=motionTrack({id:String(id)}).seed
+      if(!actor.human&&!actor.tailored){
+        band.userData.loadTier=(infected?'Horde ':'Street ')+lod
         dressInstance(actor,band,infected)
         continue
       }
@@ -105,8 +151,14 @@ export async function makeWorkload(lib,load=loadRig){
         person=starter('hiker')
         reference=hero.mesh.skeleton
       }else{
-        wardrobe=generateOutfit(seed,id,context(id,infected))
-        person=crowdPerson(wardrobe,model,infected)
+        wardrobe=actorOutfit({day:5,seedInt:seed},actor,infected)
+        if(actor.tailored){
+          const mesh=cut(actor,band,pool,infected,wardrobe,atlas)
+          mesh.onAfterRender=()=>{submitted++}
+          scene.add(mesh)
+          continue
+        }
+        person=crowdPerson(wardrobe,model)
         const sk=pool.fittings.rigs[model].mesh.skeleton
         reference=poses[model]??=new CrowdPose(sk,headContact[model])
         actor.pose=reference
@@ -114,6 +166,10 @@ export async function makeWorkload(lib,load=loadRig){
       }
       const avatar=actor.avatar=new HumanAvatar(lib,reference,lod)
       avatar.fit(person,{wardrobe})
+      if(next.comparison&&!lod)identities.push({id,model,preset:wardrobe.preset,stage:wardrobe.stage,
+        age:person.morphs.age,tone:person.style.tone,hair:person.style.hair,bindHeight:avatar.pose.height,
+        items:wardrobe.items.map(item=>item.id)})
+      avatar.root.traverse(m=>{if(m.isMesh)m.userData.loadTier='HM08 '+lod})
       avatar.body.onAfterRender=()=>{submitted++}
       actor.mount=new Group()
       actor.mount.position.set(actor.x,actor.y,0)
@@ -127,8 +183,11 @@ export async function makeWorkload(lib,load=loadRig){
       for(const a of [crossPose,bodyFrame,facade,opening])if(a)uploadInstances(a,band.count)
     }
     const spawnMs=performance.now()-start
-    return {count,label:next.label,bands:next.bands,individual:next.near,instanced:count-next.near,
-      batches:bands.filter(b=>b.count).map(b=>b.count),spawnMs,fitMs,spawnsPerSecond:1000*count/Math.max(.001,spawnMs)}
+    const batches=bands.filter(b=>b.count).map(b=>b.count)
+    for(const actor of actors)if(actor.tailored)batches.push(1)
+    const result={count,label:next.label,bands:next.bands,individual:next.near,instanced:count-next.near,batches}
+    if(next.comparison)return {...result,comparison:next.comparison,identities}
+    return {...result,spawnMs,fitMs,spawnsPerSecond:1000*count/Math.max(.001,spawnMs)}
   }
   function animate(time){
     const {infected,actors}=cohort
@@ -137,7 +196,7 @@ export async function makeWorkload(lib,load=loadRig){
     if(cohort.hero)mixer.setTime(time)
     for(const actor of actors){
       const frame=phaseAt(actor,time,infected),row=Math.floor(frame)
-      const blend=infected&&actor.lod===2&&!actor.human?0:frame-row
+      const blend=cohort.comparison||infected&&actor.lod===2&&!actor.human?0:frame-row
       if(actor.human){
         if(actor.pose&&!actor.pose.sample(actor.data,row,blend,0,0))throw Error('Character pose outside bank')
         actor.avatar.update(time,{curl:.24,mood:infected?'Disgust':undefined,intensity:.35})
@@ -145,8 +204,9 @@ export async function makeWorkload(lib,load=loadRig){
         matrix.makeTranslation(actor.x,actor.y,0)
         const a=matrix.elements
         a[3]=row;a[7]=blend
-        if(infected)a[11]=-(1+actor.phase*.99999)
+        if(infected)a[11]=-(1+actor.variation*.99999)
         actor.band.setMatrixAt(actor.slot,matrix)
+        if(actor.tailored)actor.band.instanceMatrix.needsUpdate=true
       }
     }
     for(const band of bands)if(band.count)uploadInstances(band.instanceMatrix,band.count)
@@ -159,16 +219,17 @@ export async function makeWorkload(lib,load=loadRig){
       disposeTree(rig.root)
       rig.mesh.skeleton.dispose()
     }
-    const textures=new Set()
+    const textures=new Set(Object.values(atlas))
     for(const band of bands){
       band.secondaryBody?.dispose()
       for(const u of Object.values(band.material.uniforms))if(u.value?.isTexture)textures.add(u.value)
     }
     for(const texture of textures)texture.dispose()
+    for(const pool of [horde,town])for(const m of pool.fittings.materials)m?.dispose()
     disposeTree(view.scene)
     disposeTree(scene)
     view.trimMat.dispose()
     lib.dispose()
   }
-  return {scene,camera,setup,animate,dispose,get submitted(){return submitted}}
+  return {scene,camera,prepare,setup,animate,dispose,get submitted(){return submitted}}
 }

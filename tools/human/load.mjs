@@ -11,7 +11,7 @@ export const loadEntry=resolve(root,'dist',name)
 
 export async function loadAssets(){
   const {rigs,townspeople,crowd,report}=await packCharacters()
-  const bank={},sizes={}
+  const bank={},sizes={},images={}
   const bytes=text=>Buffer.byteLength(text,'base64')
   for(const id of ['core','outfit','rig']){
     bank[id]=readFileSync(resolve(root,'assets/human/'+id+'.bin'),'base64')
@@ -20,7 +20,12 @@ export async function loadAssets(){
   sizes.hiker=bytes(rigs.hiker)
   sizes.townspeople=Object.values(townspeople).reduce((n,data)=>n+bytes(data),0)
   sizes.crowdFrames=bytes(crowd.frames)
-  return {bank,sizes,poseDigest:report.crowd.sha256,files:{rigs:{hiker:rigs.hiker},townspeople,crowd}}
+  for(const name of ['dermis','fabric']){
+    const data=readFileSync(resolve(root,'assets/'+name+'.webp'))
+    images[name]='data:image/webp;base64,'+data.toString('base64')
+    sizes[name]=data.length
+  }
+  return {bank,sizes,images,poseDigest:report.crowd.sha256,files:{rigs:{hiker:rigs.hiker},townspeople,crowd}}
 }
 
 export async function buildLoad(){

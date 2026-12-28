@@ -7,6 +7,7 @@ import {AnimationMixer,Texture} from 'three'
 import {generateAppearance,encodeAppearance,decodeAppearance} from '../../Elsewhere/characters/appearance.js'
 import {HumanAvatar,createLibrary} from '../../src/human/avatar.js'
 import {motionReference,geometryBytes,summary} from './benchmark.mjs'
+import {visibleStorage} from './load/measure.js'
 
 const compressed=id=>readFileSync(new URL('../../assets/human/'+id+'.bin',import.meta.url))
 const bytes=id=>gunzipSync(compressed(id))
@@ -83,9 +84,10 @@ const p=generateAppearance(12345)
 Object.assign(p.style,{hair:'short02',beard:'full',top:'shirt',outer:'jacket'})
 const a=new HumanAvatar(library,rig.skeleton).fit(p)
 try{
-  const geometry=[a.body,...a.outfit.group.children].map(m=>m.geometry)
-  report.first={triangles:geometry.reduce((n,g)=>n+Math.min(g.drawRange.count,g.index.count)/3,0),
-    bytesIncludingShared:geometry.reduce((n,g)=>n+geometryBytes(g),0),meshes:geometry.length}
+  const geometry=[]
+  a.root.traverse(m=>{if(m.isMesh)geometry.push(m.geometry)})
+  report.first={...visibleStorage(a.root,{tier:()=>'HM08 '+a.lod}),allocatedMeshes:geometry.length,
+    bytesIncludingShared:geometry.reduce((n,g)=>n+geometryBytes(g),0)}
   report.editMs=edits(a)
   report.walkMs=walk(rig,a)
 }finally{a.dispose()}

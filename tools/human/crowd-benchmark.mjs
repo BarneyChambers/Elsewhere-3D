@@ -9,8 +9,10 @@ import {createLibrary} from '../../src/human/avatar.js'
 import {createMorph} from '../../src/human/core.js'
 import {CrowdHumans} from '../../src/human/crowd.js'
 import {attireCode} from '../../src/wardrobe/encounters.js'
+import {detail} from '../../src/wardrobe/catalogue.js'
 import {world} from '../../tests/fixture.mjs'
 import {summary} from './benchmark.mjs'
+import {visibleStorage} from './load/measure.js'
 
 const read=file=>readFileSync(new URL('../../assets/'+file,import.meta.url))
 const elapsed=start=>performance.now()-start
@@ -104,21 +106,26 @@ export async function crowdScene(library){
   return {g,crowd,humans,view,frame,settle,dispose,bake,fit}
 }
 
-function geometryStats(view){
-  let draws=0,triangles=0
-  const arrays=new Set()
-  view.scene.traverseVisible(node=>{
-    if(!node.isMesh)return
-    const {geometry:g}=node,instances=node.isInstancedMesh?node.count:1
-    if(!instances)return
-    const count=Math.min(g.index?.count??g.attributes.position.count,g.drawRange.count)
-    if(!count)return
-    draws++
-    triangles+=instances*count/3
-    for(const a of [g.index,...Object.values(g.attributes),node.instanceMatrix,node.instanceColor])
-      if(a)arrays.add(a.array)
-  })
-  return {draws,triangles,visibleGeometryBytes:[...arrays].reduce((n,a)=>n+a.byteLength,0)}
+// Analyse the production colour pass after reservations and compaction.
+// A human occupies a wardrobe slot. The two limits are not additive.
+export function crowdStats(view){
+  const {crowd}=view,{fittings}=crowd,{humans}=fittings
+  const tier=new Map(),bands={},levels=[0,0,0,0]
+  function record(mesh,key,count=1){
+    if(!mesh.visible||!count)return
+    bands[key]=(bands[key]??0)+count
+    mesh.traverseVisible(node=>{if(node.isMesh)tier.set(node,key)})
+  }
+  for(const {mount,lod} of humans.cache.values())if(mount.visible){
+    levels[lod]++
+    record(mount,'HM08 '+lod)
+  }
+  for(const {mesh,lod} of fittings.cache.values())record(mesh,'Wardrobe '+lod)
+  crowd.bands.forEach((mesh,i)=>record(mesh,'Horde '+i%3,Math.min(mesh.count,mesh.bodies)))
+  const stats=visibleStorage(view.scene,{camera:view.cam,tier:m=>tier.get(m)??'Equipment'})
+  return {near:levels[1],medium:levels[2],far:levels[3],bands,humanLimit:humans.limit,
+    wardrobeLimit:detail.budgets[view.quality],assembliesPerFrame:detail.assemblies,
+    ...stats,visibleGeometryBytes:stats.geometryBytes}
 }
 
 export async function measureCrowd(samples=30){
@@ -138,10 +145,9 @@ export async function measureCrowd(samples=30){
       const {inFrustum,submitted,omitted}=crowd
       if(inFrustum!==count||submitted!==Math.min(count,MAX_INFECTED)||omitted!==count-submitted)
         throw Error('Invalid crowd counts '+[count,inFrustum,submitted,omitted])
-      const levels=[0,0,0]
-      for(const {mount,lod} of humans.cache.values())if(mount.visible)levels[lod]++
-      scenarios.push({count,inFrustum,submitted,omitted,near:levels[1],medium:levels[2],
-        ...geometryStats(view),cpuMs:summary(times)})
+      const stats=crowdStats(view)
+      if(Object.values(stats.bands).reduce((n,v)=>n+v,0)!==submitted)throw Error('Inconsistent colour-pass population')
+      scenarios.push({count,inFrustum,submitted,omitted,...stats,cpuMs:summary(times)})
     }
     if(!scene.fit.length)throw Error('No human promotions')
     return {node:process.version,cpu:cpus()[0].model,samples,limit:MAX_INFECTED,scenarios,
