@@ -19,6 +19,7 @@ export function distributionNotices(product){
   })
   if(product!=='boats')entries.push(['Characters and motion',characters])
   if(product==='game'){
+    entries.push(['Procedural characters','MakeHuman team · HM08 mesh, rig, weights and morph targets. CC0 1.0 Universal. Source and revisions in docs/Human-engine.md and docs/Human-core.json.'])
     entries.push(['Sound and music',read('assets/audio/credits.txt')],...atlasNotices(join(root,'Elsewhere')))
   }
   return entries

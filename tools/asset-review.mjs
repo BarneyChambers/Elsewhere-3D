@@ -37,6 +37,10 @@ function authorship(){
   const art=(credit,origin,transformation,inputs=[],destination='game')=>({credit,origin,transformation,inputs,destination})
   return path=>{
     const name=basename(path),id=name.split('.')[0]
+    if(path.startsWith('assets/human/'))return art('MakeHuman Team · CC0 1.0',
+      id==='rig'?'tools/human/rig.mjs':'docs/Human-core.json',
+      id==='rig'?'Fit anatomical landmarks and normalize the four strongest influences':'Quantize sparse HM08 targets and simplify body levels',
+      [],id==='core-adult'?'optional adult extension':'game')
     if(path.startsWith('assets/characters/'))return art('Grab3D, Quaternius, Kay Lousberg',briefing+'#survivors-and-infected','Retarget motion, simplify and check skin, joints, contact and pose bounds',models([name,...motion]),'game and studios')
     if(path.startsWith('assets/vehicles/'))return art('Mint',briefing+'#vehicles','Two bands, +X forward, scaled to metre reference',models([name]),'survey reference only')
     if(path.startsWith('assets/gear/'))return art('Mint','tools/gear.mjs','Simplify, resize colour texture and centre on ground',models([gear[id]+'.glb']))
@@ -92,17 +96,19 @@ export function registerAssets(entries,{withHistory=false}={}){
   const reviews=JSON.parse(read('tools/asset-reviews.json'))
   if(reviews.format!=='elsewhere-asset-reviews/1'||!Array.isArray(reviews.records))throw Error('Invalid asset review file')
   const records=[]
-  let bytes=0
+  let bytes=0,humanBytes=0
   for(const [path,b] of entries){
     const details=inspectAsset(path,b)
     const row={path,sha256:sha256(b),bytes:b.length,details,...identify(path)}
     row.provenanceId=path+'@'+row.sha256
     row.lastCommitInCheckout=revisions.get(path)
     row.review=reviewsFor(row,reviews.records)
+    if(path.startsWith('assets/human/'))humanBytes+=b.length
     bytes+=b.length
     records.push(row)
   }
-  if(bytes>96*1024**2)throw Error('Inventory exceeds the 96 MiB asset budget')
+  if(humanBytes>7*1024**2)throw Error('Character banks exceed 7 MiB')
+  if(bytes-humanBytes>96*1024**2)throw Error('Inventory exceeds the 96 MiB asset budget')
   const pending=records.filter(x=>x.review.status!=='approved').length
   return {format:'elsewhere-asset-register/1',bytes,pending,records:records.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0)}
 }

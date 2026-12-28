@@ -1,0 +1,244 @@
+// HM08 geometry and authored offsets. The skeleton, fitted garments and face
+// all use original OBJ vertex IDs. UV seam duplicates only exist at upload.
+import {modifiers} from '../../Elsewhere/characters/modifiers.js'
+
+function check(ok){
+  if(!ok)throw Error('Invalid or incompatible HM08 asset')
+}
+const positive=n=>Number.isInteger(n)&&n>0
+
+function decodePart(input,adult,baseSize){
+  const view=ArrayBuffer.isView(input)?new Uint8Array(input.buffer,input.byteOffset,input.byteLength):new Uint8Array(input)
+  check(view.byteLength>=12&&view.byteLength<=64*1024*1024&&view.byteLength%2===0)
+  const head=new DataView(view.buffer,view.byteOffset,view.byteLength)
+  check(head.getUint32(0)===0x484d3038&&head.getUint32(4,true)===1)
+  const length=head.getUint32(8,true)
+  check(length>0&&length<=1024*1024&&length+12<=view.byteLength)
+  const meta=JSON.parse(new TextDecoder().decode(view.subarray(12,length+12)))
+  check(meta.adult===adult&&/^[a-f0-9]{40}$/.test(meta.revision)&&Array.isArray(meta.counts)&&meta.counts.length<=4096)
+  // The copy owns the decompressed columns. Reusing the input to enable the
+  // optional pack must never decode already-expanded vertex indices twice.
+  const bytes=view.slice(12+Math.ceil(length/4)*4)
+  let offset=0
+  function take(Type,count){
+    const size=count*Type.BYTES_PER_ELEMENT
+    check(Number.isSafeInteger(count)&&count>=0&&offset+size<=bytes.byteLength)
+    const values=new Type(bytes.buffer,offset,count)
+    offset+=size
+    return values
+  }
+  const result={meta}
+  if(!adult){
+    const [vertices,corners,...levels]=meta.shape
+    check(positive(vertices)&&vertices<=32767&&positive(corners)&&corners<=65535&&levels.length>=1&&levels.length<=8)
+    baseSize=vertices
+    result.base=take(Float32Array,vertices*3)
+    result.uv=take(Float32Array,corners*2)
+    result.vertex=take(Uint16Array,corners)
+    result.lods=levels.map(n=>{
+      check(positive(n)&&n%3===0)
+      const index=take(Uint16Array,n)
+      check(index.every(i=>i<corners))
+      return index
+    })
+    result.index=result.lods[0]
+    check(result.vertex.every(i=>i<vertices)&&result.base.every(Number.isFinite)&&result.uv.every(Number.isFinite))
+  }
+  result.targets=meta.counts.map(n=>{
+    check(n<=baseSize)
+    const ids=take(Int16Array,n),x=take(Int16Array,n),y=take(Int16Array,n),z=take(Int16Array,n)
+    let last=0
+    for(let i=0;i<n;i++){
+      const gap=ids[i]
+      last+=gap
+      if(last>=baseSize||gap<0||(!gap&&i))throw Error('Invalid HM08 displacement index')
+      ids[i]=last
+      if(i){
+        x[i]+=x[i-1]
+        y[i]+=y[i-1]
+        z[i]+=z[i-1]
+      }
+    }
+    return {ids,x,y,z}
+  })
+  check(offset===bytes.length)
+  return result
+}
+
+export function decodeCore(bytes,adultBytes=null){
+  const {base,vertex,uv,index,lods,meta,targets}=decodePart(bytes,false)
+  const active=modifiers.filter(m=>!m.adult||adultBytes!=null)
+  const descriptors=new Map(active.map(m=>[m.id,m]))
+  const detail=[],macro=[],expressive=[],expressions=new Set(),profiles=new Set()
+  function link(header,bank,start){
+    check(header.revision===meta.revision)
+    const resolve=n=>{
+      check(Number.isInteger(n)&&n>=0&&n<bank.length)
+      return n+start
+    }
+    for(const [slot,id,sign] of [...header.detail,...header.fit]){
+      check(descriptors.has(id)&&!!descriptors.get(id).adult===header.adult&&(sign===-1||sign===1))
+      detail.push({slot:resolve(slot),id,sign})
+    }
+    for(const [slot,...parts] of header.macro){
+      check(parts.length>=3&&parts.length<=6)
+      macro.push({slot:resolve(slot),parts})
+    }
+    for(const [slot,id,profile] of header.expression){
+      check(descriptors.has(profile)&&typeof id==='string')
+      expressions.add(id)
+      profiles.add(profile)
+      expressive.push({target:bank[resolve(slot)-start],id,profile})
+    }
+  }
+  link(meta,targets,0)
+  if(adultBytes!=null){
+    const extra=decodePart(adultBytes,true,base.length/3)
+    link(extra.meta,extra.targets,targets.length)
+    targets.push(...extra.targets)
+  }
+  const covered=new Set(detail.map(d=>d.id))
+  check(active.every(m=>m.category==='macro'||covered.has(m.id)))
+  return {base,vertex,uv,index,lods,revision:meta.revision,adult:adultBytes!=null,modifiers:active,
+    expressions:[...expressions],profiles:[...profiles],expressive,targets,detail,macro}
+}
+
+const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi))
+function axis(dst,value,low,middle,high){
+  const x=value*2-1
+  dst[low]=Math.max(0,-x)
+  if(middle)dst[middle]=1-Math.abs(x)
+  dst[high]=Math.max(0,x)
+}
+
+// Each source macro is a corner of a tensor-product grid. An omitted central
+// shape contributes zero displacement, never renormalize its neighbours.
+function factors(out,s,profiles){
+  const age=(s.age-18)/72
+  out.male=s.gender
+  out.female=1-s.gender
+  out.old=age
+  out.young=1-age
+  axis(out,s.muscle,'minmuscle','averagemuscle','maxmuscle')
+  axis(out,s.weight,'minweight','averageweight','maxweight')
+  axis(out,s.proportions,'uncommonproportions',null,'idealproportions')
+  const h=s.height-.5
+  axis(out,.5+h*(.5+Math.abs(h)),'minheight',null,'maxheight')
+  axis(out,s.cupsize??.5,'mincup','averagecup','maxcup')
+  axis(out,s.firmness??.5,'minfirmness','averagefirmness','maxfirmness')
+  let sum=0
+  for(const id of profiles)sum+=s[id]
+  for(const id of profiles)out[id]=sum?s[id]/sum:1/profiles.length
+}
+
+// Preserve single slider ranges and controlled exaggeration. Keep competing
+// head shapes inside their convex hull. Reduce simultaneous high-amplitude
+// offsets in the same region when many expert controls stack.
+function constrain(core,values,s,energy){
+  const adult=!Object.hasOwn(values,'age')||(Number.isFinite(values.age)&&values.age>=18)
+  let shapeSum=0
+  for(const m of core.modifiers){
+    const v=values[m.id]
+    const amount=Number.isFinite(v)&&(!m.adult||adult)?clamp(v,m.min,m.max):m.default
+    s[m.id]=amount
+    if(m.category==='head'&&m.min===0)shapeSum+=amount
+    else if(m.category!=='macro')energy[m.category]=(energy[m.category]||0)+amount*amount
+  }
+  for(const m of core.modifiers){
+    if(m.category==='head'&&m.min===0)s[m.id]/=Math.max(1,shapeSum)
+    else if(energy[m.category]>4)s[m.id]*=2/Math.sqrt(energy[m.category])
+  }
+  for(const key in energy)energy[key]=0
+}
+
+// Integer ticks and fixed-point coefficients make undo and reordering exact,
+// including after thousands of very small repeated edits. Float64 stores
+// integer sums without rounding. Bake to Float32 only at affected vertices.
+const unit=1048576,scale=.0001/unit
+export function createMorph(core){
+  const positions=core.base.slice(),accumulator=new Float64Array(positions.length)
+  const weights=new Float64Array(core.targets.length),oldWeights=new Int32Array(core.targets.length)
+  const changes=new Uint16Array(positions.length/3),marked=new Uint8Array(changes.length)
+  const values=Object.create(null),energy=Object.create(null),factor=Object.create(null)
+  let count=0,version=0,posed=null,poseIds,poseMarks,poseCount=0,poseVersion=-1
+  function set(input={}){
+    constrain(core,input??{},values,energy)
+    factors(factor,values,core.profiles)
+    weights.fill(0)
+    for(const {slot,id,sign} of core.detail){
+      const value=sign*values[id]
+      if(value>0)weights[slot]+=value
+    }
+    for(const {slot,parts} of core.macro){
+      let weight=1
+      for(let i=0;i<parts.length&&weight;i++)weight*=factor[parts[i]]
+      weights[slot]+=weight
+    }
+    count=0
+    for(let slot=0;slot<weights.length;slot++){
+      const current=Math.round(weights[slot]*unit),delta=current-oldWeights[slot]
+      if(!delta)continue
+      oldWeights[slot]=current
+      const {ids,x,y,z}=core.targets[slot]
+      for(let k=0;k<ids.length;k++){
+        const i=ids[k],v=i*3
+        accumulator[v]+=delta*x[k]
+        accumulator[v+1]+=delta*y[k]
+        accumulator[v+2]+=delta*z[k]
+        if(!marked[i]){
+          marked[i]=1
+          changes[count++]=i
+        }
+      }
+    }
+    for(let k=0;k<count;k++){
+      const i=changes[k],v=i*3
+      marked[i]=0
+      positions[v]=core.base[v]+accumulator[v]*scale
+      positions[v+1]=core.base[v+1]+accumulator[v+1]*scale
+      positions[v+2]=core.base[v+2]+accumulator[v+2]*scale
+    }
+    // A profile change can affect facial actions without moving every vertex.
+    if(count)version++
+    return positions
+  }
+  function pose(input={}){
+    if(!posed){
+      posed=new Float32Array(positions.length)
+      poseIds=new Uint16Array(changes.length)
+      poseMarks=new Uint8Array(changes.length)
+    }
+    if(poseVersion!==version){
+      posed.set(positions)
+      poseMarks.fill(0)
+      poseVersion=version
+    }else for(let k=0;k<poseCount;k++){
+      const i=poseIds[k],v=i*3
+      poseMarks[i]=0
+      posed[v]=positions[v]
+      posed[v+1]=positions[v+1]
+      posed[v+2]=positions[v+2]
+    }
+    poseCount=0
+    for(const {target,id,profile} of core.expressive){
+      const amount=input?.[id]
+      if(!Number.isFinite(amount)||amount<=0||!factor[profile])continue
+      const gain=Math.min(1,amount)*factor[profile]*.0001
+      const {ids,x,y,z}=target
+      for(let k=0;k<ids.length;k++){
+        const i=ids[k],v=i*3
+        posed[v]+=x[k]*gain
+        posed[v+1]+=y[k]*gain
+        posed[v+2]+=z[k]*gain
+        if(!poseMarks[i]){
+          poseMarks[i]=1
+          poseIds[poseCount++]=i
+        }
+      }
+    }
+    return posed
+  }
+  set()
+  return {set,pose,positions,changes,get changedCount(){return count},get version(){return version},
+    bake:()=>positions.slice(),value:id=>values[id]}
+}

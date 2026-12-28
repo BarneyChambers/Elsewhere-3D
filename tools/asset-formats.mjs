@@ -1,3 +1,7 @@
+import {gunzipSync} from 'node:zlib'
+import {decodeRig} from '../src/human/rig.js'
+import {decodeCore} from '../src/human/core.js'
+
 // Import limits for the encodings consumed by the game. The manifest is
 // still authoritative for exact bytes. These diagnostics identify bad exports
 // before a replacement digest is admitted to the inventory.
@@ -88,8 +92,31 @@ function wildlife(b){
   return {format:'wildlife',bones,vertices,near:near/3,far:far/3,samples}
 }
 
+const humanLimits={core:[4096,20],'core-adult':[256,2],rig:[100,1]}
+export function inspectHuman(path,b){
+  const name=path.slice('assets/human/'.length,-4)
+  check(path.endsWith('.bin')&&Object.hasOwn(humanLimits,name),'unknown HM08 bank')
+  const [packed,raw]=humanLimits[name]
+  check(b.length<=packed*1024,'compressed HM08 budget')
+  const bytes=gunzipSync(b,{maxOutputLength:raw*1024**2})
+  const details={format:'human/'+name,unpacked:bytes.length}
+  if(name==='rig'){
+    const {count,joints,sources}=decodeRig(bytes)
+    return {...details,vertices:count,bones:joints.length,sources}
+  }
+  if(name==='core-adult'){
+    const size=bytes.readUInt32LE(8)
+    check(bytes.toString('ascii',0,4)==='HM08'&&bytes.readUInt32LE(4)===1&&
+      size<bytes.length-12&&JSON.parse(bytes.toString('utf8',12,12+size)).adult===true,'expected optional adult bank')
+    return details
+  }
+  const {base,lods,modifiers}=decodeCore(bytes)
+  return {...details,vertices:base.length/3,triangles:lods.map(a=>a.length/3),controls:modifiers.length}
+}
+
 export function inspectAsset(path,b){
   try{
+    if(path.startsWith('assets/human/'))return inspectHuman(path,b)
     const ext=path.split('.').at(-1)
     check(Object.hasOwn(limit,ext),'unsupported asset format')
     check(b.length>0&&b.length<=limit[ext],'asset byte budget')

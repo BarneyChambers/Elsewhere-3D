@@ -181,7 +181,7 @@ export function graph(root=here){
   packed('atlas/tools/build.mjs',f=>f.repo==='atlas'&&(f.kind==='Source'||f.kind==='Vendor'))
   packed('game/tools/build.mjs',({repo,path})=>repo==='game'&&(
     /^(?:src\/(?:main|worker|textures-worker|atlas-bridge)\.js|src\/.*\.css|src\/shell\.html|Elsewhere)$/.test(path)||
-    /^assets\/(?:[^/]+\.webp|(?:vehicles|characters|gear)\/.*\.glb|scenery\.glb|wildlife\/.*\.bin|audio\/.*|postcards\/.*)$/.test(path)))
+    /^assets\/(?:[^/]+\.webp|(?:vehicles|characters|gear)\/.*\.glb|scenery\.glb|(?:wildlife|human)\/.*\.bin|audio\/.*|postcards\/.*)$/.test(path)))
   const visits=new Set(postcards.filter(p=>p.shelf>=4).map(p=>p.id))
   packed('game/tools/field-guide.mjs',({repo,path})=>repo==='game'&&(
     path==='tools/field-guide.css'||path.startsWith('assets/guide/')||
