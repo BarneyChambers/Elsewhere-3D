@@ -1,4 +1,5 @@
 import {receiveResolveRole} from './receive.js'
+import {GENERATOR_ID} from '../../../../Elsewhere/src/revision.js'
 
 const record = value => value !== null && typeof value === 'object' &&
   [Object.prototype, null].includes(Object.getPrototypeOf(value))
@@ -114,6 +115,16 @@ export function intentResolveRole(state,input,context) {
   if (plan.key !== key) return refuse('version_conflict','context.plan.key')
   if (input.planKey !== key) return refuse('version_conflict','input.planKey')
   if (!record(state) || state.planKey !== key) return refuse('version_conflict','state.planKey')
+  // Validate the live world before issuing, acknowledging or reusing an ID.
+  // An offline replay can omit the world and supply its original pair.
+  if (own(context,'world')) {
+    const {world} = context
+    if (world?.generatorId !== GENERATOR_ID || pair.generator !== GENERATOR_ID)
+      return refuse('version_conflict','context.world.generatorId')
+    if (world.seed !== plan.seed) return refuse('version_conflict','context.world.seed')
+    if (own(world,'worldPlan') && world.worldPlan?.key !== plan.key)
+      return refuse('version_conflict','context.world.worldPlan.key')
+  }
   if (!natural(state.revision)) return refuse('invalid_revision','state.revision')
   if (!natural(requestId)) return refuse('invalid_request','context.requestId')
   if (!natural(generation)) return refuse('invalid_request','context.generation')

@@ -678,7 +678,7 @@ Handle station departures and arrival points. Move between timed fast travel and
 - **Source** [ticket counter and shared interior lettering](src/ticket-captions.js)
 - **Tests** [printed station captions](tests/ticket-captions.test.mjs)
 - **Source** [transit](src/transit.js) · [train-trip](src/train-trip.js) · [loading a destination](src/travel-load.js) · [terminus](src/terminus.js) · [rail platforms](src/rail-platform.js)
-- **Tests** [transit](tests/transit.test.mjs) · [restored passenger tickets](tests/world-depth-veh-05-revalidate.test.mjs) · [station role recovery](tests/role-stations.test.mjs) · [role requests and stale replies](tests/role-presentation.test.mjs) · [interrupted journeys](tests/travel-load.test.mjs) · [touring](tests/touring.test.mjs) · [surface boarding](tests/rail-platforms.test.mjs)
+- **Tests** [transit](tests/transit.test.mjs) · [restored passenger tickets](tests/world-depth-veh-05-revalidate.test.mjs) · [station role recovery](tests/role-stations.test.mjs) · [role requests and stale replies](tests/role-presentation.test.mjs) · [live role recovery](tests/role-live-world.test.mjs) · [interrupted journeys](tests/travel-load.test.mjs) · [touring](tests/touring.test.mjs) · [surface boarding](tests/rail-platforms.test.mjs)
 - **Tools** [street to train](tools/railway-walk.mjs)
 - **Docs** [surface trains](docs/Railways.md)
 

@@ -1,10 +1,30 @@
 import {receiveResolveRole} from './receive.js'
+import {GENERATOR_ID} from '../../../../Elsewhere/src/revision.js'
+
+// Retained inspectors can replay a self-contained packet. An attached World
+// is authoritative even when the complete packet belongs to an older world.
+function liveConflict(context) {
+  if (!context || !Object.hasOwn(context, 'world')) return null
+  const {world, pair, plan} = context
+  if (world?.generatorId !== GENERATOR_ID || pair?.generator !== GENERATOR_ID)
+    return 'context.world.generatorId'
+  if (typeof world.seed !== 'string' || world.seed !== plan?.seed)
+    return 'context.world.seed'
+  if (Object.hasOwn(world, 'worldPlan') && world.worldPlan?.key !== plan.key)
+    return 'context.world.worldPlan.key'
+  return null
+}
 
 // A read-only tooling record. Availability means that the binding can be
 // inspected. Progress permission remains with the owner of the progress key.
 // The original service receipt stays separate from presentation metadata.
 export function presentResolveRole(state, input, context) {
-  const result = receiveResolveRole(state, input, context)
+  const field = liveConflict(context)
+  const result = field ? {
+    ok: false, next: state, events: [], reason: 'version_conflict',
+    receipt: Object.freeze({field, recovery: 'reload_matching_world', supportedSchema: 1,
+      actualSchema: Number.isSafeInteger(input?.schema) && input.schema >= 0 ? input.schema : null})
+  } : receiveResolveRole(state, input, context)
   if (!result.ok) {
     const {reason, receipt} = result
     const text = reason === 'version_conflict'
