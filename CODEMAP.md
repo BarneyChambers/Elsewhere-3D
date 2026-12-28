@@ -461,6 +461,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-INPUT.B01
+
+Game rules and checks for A-INPUT.B01.
+
+- **Source** [receive](src/world-depth/input/client/receive.js)
 ### World depth A-ID.B04
 
 Game rules and checks for A-ID.B04.
