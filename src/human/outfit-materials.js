@@ -159,13 +159,16 @@ const groom=`
   float arc=atan(ring,h+.00001);
   angle+=arc*(swept?.067:.46)+.039*sin(5.*arc+3.*angle)+.014*sin(7.*arc-13.*angle);
   if(vFibre.x< -1.5)angle+=.038*sin(34.*arc+.55*sin(28.*angle));
-  float clump=angle*53.+.7*sin(17.*angle-1.3*arc)+.54*sin(2.9*arc);
-  float fine=angle*386.+1.6*sin(clump)+sin(angle*94.+1.6*arc);
+  float wave=sin(angle*11.+2.4*arc+.76*sin(angle*5.-3.1*arc));
+  float clump=angle*53.+1.1*wave+.83*sin(17.*angle-1.3*arc)+.54*sin(2.9*arc);
+  float fine=angle*386.+1.6*sin(clump)+sin(angle*94.+1.6*arc)+1.41*wave;
   float soft=1.-smoothstep(.8,4.,fwidth(clump));
   float thin=1.-smoothstep(1.2,5.,fwidth(fine));
   float lock=smoothstep(.024,.25,ring)*(
-    soft*(.23*sin(clump)+.12*sin(angle*126.+arc*2.7))+
-    thin*(.36*sin(fine)+.22*sin(angle*239.+2.2*sin(clump))));
+    soft*(.16*sin(clump)+.09*sin(angle*126.+arc*2.7))+
+    thin*(.39*sin(fine)+.24*sin(angle*239.+2.2*sin(clump))));
+  float temples=smoothstep(.48,.83,abs(flow.x))*smoothstep(-.89,-.32,flow.y)*(1.-smoothstep(.01,.67,flow.y));
+  float roots=max(temples,1.-smoothstep(.13,.64,ring));
 `
 
 export function outfitMaterial(name,map){
@@ -228,17 +231,30 @@ export function outfitMaterial(name,map){
           float backing=smoothstep(1.03,1.8,vFibre.y);
           diffuseColor.a=max(diffuseColor.a,backing*(.96-.19*exposure.w));
           diffuseColor.rgb=max(diffuseColor.rgb,.38*vColor.rgb*backing);
-          diffuseColor.rgb*=1.06+.44*lock;
-          diffuseColor.a*=smoothstep(.035,.83,vFibre.y+.31*lock);
+          float streak=wave*(.061+.094*exposure.z)*soft;
+          diffuseColor.rgb*=mix(vec3(1.05,.995,.967),vec3(.711,.696,.685),roots);
+          diffuseColor.rgb*=(1.06+.42*lock+streak);
+          diffuseColor.a*=smoothstep(.035,.83,vFibre.y+.31*lock+.14*temples);
         }else if(vFibre.x<1.5){
           diffuseColor.a*=.79;
         }else if(vFibre.x<2.5){
           diffuseColor.a*=.61;
+        }else{
+          // One quarter-atlas whisker tile, with a curved centre line.
+          // Smooth the roots and narrow the long tips before alpha testing.
+          vec2 tuft=fract(vMapUv*4.);
+          float along=1.-tuft.y;
+          float tuftOffset=abs(tuft.x-.5-.07*sin(2.4*along));
+          float taper=1.-smoothstep(.34,.53,tuftOffset+.235*along);
+          float tuftBody=smoothstep(.025,.255,along)*(1.-smoothstep(.568,.988,along))*
+            (1.-smoothstep(.263,.477,tuftOffset+.19*along));
+          diffuseColor.a*=taper*(.64+.68*tuftBody);
+          diffuseColor.rgb*=.76+.46*along;
         }
       `)
       fs=fs.replace('#include <lights_physical_fragment>',`
         #include <lights_physical_fragment>
-        float sheen=vFibre.x<.5?.42+.31*lock:.39;
+        float sheen=vFibre.x<.5?.38+.26*lock-.113*roots:vFibre.x>2.5?.25:.39;
         material.specularColor*=sheen;
         material.specularF90*=sheen;
       `)

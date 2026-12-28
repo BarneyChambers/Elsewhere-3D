@@ -70,24 +70,34 @@ function addWisps({obj,shape},id,cap,zones,points,factor,tile){
   const cropped=['short02','short03'].includes(id)
   let seed=17741
   const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-  const roots=[...cap].filter(i=>{
-    const [,y,z]=points[i]
-    return y>(z>.78?8.23:z>.4?7.62:7.1)&&zones[i]!==2
-  })
-  const count=Math.min(roots.length,cropped?346:tight?185:128)
+  const temples=[],fringe=[],roots=[]
+  for(const i of cap){
+    const [x,y,z]=points[i]
+    if(zones[i]===2)continue
+    if(Math.abs(x)>.5&&y>7.24&&y<7.95&&z>.53&&z<1.17)temples.push(i)
+    else if(z>1.07&&y>7.72&&y<8.24)fringe.push(i)
+    else if(y>(z>.78?8.23:z>.4?7.62:7.1))roots.push(i)
+  }
+  const count=Math.min(roots.length+temples.length+fringe.length,cropped?346:tight?185:128)
   const v=new Vector3(),normal=new Vector3(),flow=new Vector3(),side=new Vector3()
   const uv=obj.uv.length
   for(let j=0;j<3;j++)for(let k=0;k<2;k++)obj.uv.push([k,1-j*.5,tile])
   for(let n=0;n<count;n++){
-    const pick=Math.floor(random()*roots.length),i=roots[pick]
-    roots[pick]=roots.at(-1);roots.pop()
+    // Reserve some of the existing portrait budget for the hairline.
+    // The fine tips turn towards the ears and stay clear of the eyes.
+    const pool=n%5===0&&temples.length?temples:n%4===1&&fringe.length?fringe:
+      roots.length?roots:fringe.length?fringe:temples
+    const pick=Math.floor(random()*pool.length),i=pool[pick]
+    pool[pick]=pool.at(-1);pool.pop()
+    const temple=pool===temples,edge=pool!==roots
     const [x,y,z]=points[i],binding=shape.rows[i]
     normal.set(x*1.49,y-7.61,z-.57).normalize()
     flow.set((swept?0:-.38)+.33*x+.35*(random()-.5),swept?-.19:-1,swept?-1:1.17*(z-.46))
+    if(temple)flow.set(Math.sign(x)*.17,-1,-.33+.19*random())
     flow.addScaledVector(normal,-normal.dot(flow)).normalize()
     side.crossVectors(normal,flow).normalize()
-    const length=(tight?.084:.163)*(.67+random()*.83),width=.013+.023*random()
-    const bend=width*(random()-.5)*1.16,peak=.014+.032*random()
+    const length=(tight?.084:edge?.112:.163)*(.67+random()*.83),width=.013+.023*random()
+    const bend=width*(random()-.5)*1.16,peak=(.014+.032*random())*(edge?.64:1)
     const start=shape.rows.length
     for(let row=0;row<3;row++)for(let k=0;k<2;k++){
       const t=row*.5,dist=length*t

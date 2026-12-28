@@ -17,12 +17,12 @@ const archiveHash='b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0
 const revision='30c159e4632ce72a6c0c6ec9650987cf432608cc'
 const manifestName=join(root,'tools/human/outfit-sources.json')
 
-function ingest(system,basePath){
+function ingest(system,basePath,verifiedRead){
   const files={},assets=new Map()
   function read(path){
     const key=relative(system,path).split(sep).join('/')
     if(key.startsWith('..')||!/^[-_.a-zA-Z0-9/]+$/.test(key))throw Error('Unsafe asset path '+key)
-    const data=readFileSync(path)
+    const data=verifiedRead?verifiedRead(key):readFileSync(path)
     files[key]=hash(data)
     return data
   }
@@ -32,7 +32,9 @@ function ingest(system,basePath){
     if(!text.slice(0,2048).includes('explicitly released as CC0'))throw Error('Unverified asset '+label)
     return text
   }
-  const source=readFileSync(join(basePath,'3dobjs/base.obj'))
+  // Git can check out OBJ as CRLF on Windows. Hash and parse the same
+  // canonical LF content used by the body and skeleton compilers.
+  const source=Buffer.from(readFileSync(join(basePath,'3dobjs/base.obj'),'utf8').replace(/\r\n/g,'\n'))
   const base=parseObj(cc0(source,'HM08'))
   const asset=id=>{
     const row=directory[id]
@@ -85,8 +87,8 @@ function save(path,bytes){
   writeFileSync(path,bytes)
 }
 
-export async function buildOutfit(system,basePath){
-  const {base,sourceItem,skin,eye,report}=ingest(system,basePath)
+export async function buildOutfit(system,basePath,verifiedRead){
+  const {base,sourceItem,skin,eye,report}=ingest(system,basePath,verifiedRead)
   const levels=await levelBuilder(base.coords)
   const records=[],textures={},pieces={}
   const add=item=>{

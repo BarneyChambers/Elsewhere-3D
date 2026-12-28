@@ -5,7 +5,7 @@
   "inventory": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
   "base": {
     "url": "https://github.com/makehumancommunity/mpfb2/blob/30c159e4632ce72a6c0c6ec9650987cf432608cc/src/mpfb/data/3dobjs/base.obj",
-    "sha256": "bea00279464133e86b634220cd2774ebf3b470de280d11222a6b2269e4a8d950",
+    "sha256": "8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c",
     "license": "CC0-1.0"
   },
   "assets": {
@@ -776,7 +776,7 @@
       "indexDeltas": [
         4854,
         1434,
-        534
+        525
       ]
     },
     "short02": {
@@ -799,9 +799,9 @@
       "indices": 14184,
       "hidden": 0,
       "indexDeltas": [
-        4413,
-        1299,
-        615
+        4410,
+        1302,
+        645
       ]
     },
     "short03": {
@@ -825,7 +825,7 @@
       "hidden": 0,
       "indexDeltas": [
         2535,
-        747,
+        744,
         240
       ]
     },
@@ -845,12 +845,12 @@
         5320,
         0.19221
       ],
-      "vertices": 1549,
-      "indices": 4266,
+      "vertices": 1759,
+      "indices": 4686,
       "hidden": 0,
       "indexDeltas": [
         1383,
-        432,
+        420,
         372
       ]
     },
@@ -874,9 +874,9 @@
       "indices": 26958,
       "hidden": 0,
       "indexDeltas": [
-        11184,
-        4797,
-        4071
+        11181,
+        4836,
+        4167
       ]
     },
     "bob02": {
@@ -900,8 +900,8 @@
       "hidden": 0,
       "indexDeltas": [
         2967,
-        873,
-        453
+        876,
+        456
       ]
     },
     "braid01": {
@@ -925,8 +925,8 @@
       "hidden": 0,
       "indexDeltas": [
         7281,
-        2169,
-        1674
+        2181,
+        1665
       ]
     },
     "long01": {
@@ -949,7 +949,7 @@
       "indices": 13860,
       "hidden": 0,
       "indexDeltas": [
-        5421,
+        5418,
         1602,
         516
       ]
@@ -974,9 +974,9 @@
       "indices": 17592,
       "hidden": 0,
       "indexDeltas": [
-        7059,
+        7062,
         2085,
-        681
+        672
       ]
     },
     "afro01": {
@@ -1400,8 +1400,8 @@
         5320,
         0.19221
       ],
-      "vertices": 13364,
-      "indices": 20046,
+      "vertices": 15204,
+      "indices": 22806,
       "hidden": 0
     },
     "teeth": {
@@ -1480,7 +1480,7 @@
     "oldMale": 98402
   },
   "packed": {
-    "size": 3110090,
-    "sha256": "e2f1010c2a75a3f4902d3b9a41e1c8ae2e44b0362a6decb91cac38e53a20da8d"
+    "size": 3130113,
+    "sha256": "056801687679d2f3f6fd5eb868b4de4c6ee86072a49117da5417c48457522637"
   }
 }

@@ -2,6 +2,8 @@
 
 ## Rebuild the library
 
+For all three asset compilers, see the [incremental build and offline setup guide](Human-compiler.md). The steps below cover the body alone.
+
 The character compiler reads the MakeHuman graphical data straight from the pinned MPFB2 checkout. Blender is useful for authoring new assets but is unnecessary for rebuilding these source assets and for playing. Stable OBJ indices survive without a pass through a DCC exporter.
 
 Run from the game root after installing locked dependencies.

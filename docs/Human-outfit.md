@@ -31,7 +31,11 @@ The four clothing levels share the same barycentric records. [The compiler](../t
 
 ## Surface details
 
-Hair cards use an inner cap and outer wisps drawn in that order. [The groom](../tools/human/outfit-groom.mjs) ties each folded tuft to one deforming scalp anchor. The atlas supplies root and tip opacity. The material computes strand colour in skull space and suppresses detail smaller than the screen footprint. A continuous-knit edge binds the newly cut vest and shirt openings. The [baseball cap](../tools/human/outfit-cap.mjs) takes three local skull anchors for each point and carries its curved peak on the same anchors as its forehead band.
+Hair cards use an inner cap and outer wisps drawn in that order. [The groom](../tools/human/outfit-groom.mjs) ties each folded tuft to one deforming scalp anchor. The atlas supplies root and tip opacity. The material computes strand colour in skull space, darkens the crown and temple roots and suppresses detail smaller than the screen footprint.
+
+The full beard has 3,801 short cards divided into a foundation, main locks and longer tips. Each group of four vertices shares one animated point on a facial triangle. The two moustache lobes follow the upper lip while the roots of the sideburns blend into the temples. The beard draws before the translucent hairstyle in the same batch, so even partially transparent hairline pixels cannot hide the shorter hairs beneath them. Stubble narrows and shortens the locks. Longer growth concentrates at the jaw.
+
+A continuous-knit edge binds the newly cut vest and shirt openings. The [baseball cap](../tools/human/outfit-cap.mjs) takes three local skull anchors for each point and carries its curved peak on the same anchors as its forehead band.
 
 Each cloth vertex has a fabric index from the wardrobe catalogue. Set `topPattern`, `bottomPattern`, `outerPattern`, `hatPattern` or `feetPattern` on the local style. The torso accepts `pattern` as a fallback. The jacket's inset inherits the shirt's dye and print. Abrasion, slashes, moisture and stains stay in bind coordinates. Dark lining remains visible beneath torn patches. Loose cloth and hair use skeletal deformation without separate physics simulations.
 
@@ -48,13 +52,13 @@ Run `pnpm test tests/human-material.test.mjs tests/human-avatar.test.mjs` for la
 
 ## Cost and limits
 
-The 44 fitted pieces and seven WebP sheets use 3,110,090 compressed bytes and 4,255,688 unpacked bytes. For the default shirt, trousers, shoes, cropped hair, brows and eyes, the following counts exclude the body, optional equipment and shared textures. The closest level includes lashes, teeth and tongue.
+The 44 fitted pieces and seven WebP sheets use 3,130,113 compressed bytes and 4,305,374 unpacked bytes. For the default shirt, trousers, shoes, cropped hair, brows and eyes, the following counts exclude the body, optional equipment and shared textures. The closest level includes lashes, teeth and tongue.
 
 | Level | Draws | Triangles | Vertices | Index and attribute bytes |
 | --- | ---: | ---: | ---: | ---: |
 | 0 | 4 | 25,188 | 16,482 | 1,100,183 |
-| 1 | 3 | 6,737 | 4,169 | 281,001 |
-| 2 | 3 | 2,934 | 1,958 | 129,595 |
-| 3 | 3 | 1,373 | 1,002 | 65,456 |
+| 1 | 3 | 6,736 | 4,167 | 280,862 |
+| 2 | 3 | 2,936 | 1,965 | 130,013 |
+| 3 | 3 | 1,383 | 1,014 | 66,237 |
 
 A 32-edit local sample on Node 24.24 after four warm-ups measured 2.98 ms median and 3.14 ms p95 for refitting that look at level 0. It excludes the body morph, skeleton, material compilation and GPU upload. Numeric stress tests detect invalid bounds, broken weights and resource reuse failures. They cannot establish that every extreme pose is free of clipping.

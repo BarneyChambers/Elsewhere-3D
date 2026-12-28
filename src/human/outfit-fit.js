@@ -62,8 +62,10 @@ export function outfitLayers(pack,style,state,{lod=0,helmet=false,faceCover=fals
   const bottom=pick('bottom',style.bottom)??items.briefs
   const clothes=[top,bottom.id==='skirt'&&items.briefs,bottom,pick('feet',style.feet),hat].filter(Boolean)
   const beard=style.beard&&style.beard!=='none'?style.beard:state.beardGrowth>.1?'stubble':'none'
-  const hair=[!helmet&&pick('hair',style.hair),!fullFace&&pick('brows',style.brows),
-    !fullFace&&lod<1&&pick('lashes',style.lashes),!faceCover&&beard!=='none'&&items.beard].filter(Boolean)
+  // Lay the shorter facial fibres down before the translucent fringe.
+  // Otherwise even a faint temple card cuts a hole in both sideburns.
+  const hair=[!faceCover&&beard!=='none'&&items.beard,!fullFace&&pick('brows',style.brows),
+    !fullFace&&lod<1&&pick('lashes',style.lashes),!helmet&&pick('hair',style.hair)].filter(Boolean)
   const layers={cloth:clothes,hair,eyes:!fullFace?[items.eyes]:[],
     mouth:lod<1&&!faceCover?[items.teeth,items.tongue]:[]}
   for(const batch in layers)layers[batch]=layers[batch].map(item=>{
@@ -90,7 +92,9 @@ export function writeFit(target,start,item,p,style,state,cut){
   const top=p[881*3+1],chin=p[791*3+1],head=top-chin
   const mid=(p[5399*3]+p[11998*3])*.5,depth=(p[962*3+2]+p[5320*3+2])*.5
   const neckY=p[17916*3+1],neckZ=p[17921*3+2]-head*.26
-  const beard=(cut.beard==='stubble'?.12:.45+(style.beardLength??.5)*1.27)+(state.beardGrowth||0)*.85
+  const beard=(cut.beard==='stubble'?.21:.45+(style.beardLength??.5)*1.27)+(state.beardGrowth||0)*.85
+  const breadth=Math.sqrt(Math.min(1,beard))
+  const tucked=slot==='hair'&&['short01','short02','short03','short04','braid01','ponytail01'].includes(item.id)
   const length=(style.hairLength??.5)-.5,volume=(style.hairVolume??.5)-.5
   for(let i=0,j=0,out=start*3;i<n;i++,j+=3,out+=3){
     const u=blend[i*2]/weightUnit,v=blend[i*2+1]/weightUnit,w=1-u-v
@@ -101,7 +105,9 @@ export function writeFit(target,start,item,p,style,state,cut){
     if(slot==='hair'){
       const h=(top-y)/head
       const end=(zone[i]&63)/63,root=clamp((.69-h)*4,0,1)
-      const room=1+.14*volume+root*(.021-.096*Math.min(0,volume))
+      const temple=tucked?clamp((Math.abs(x-mid)/head-.17)*9,0,1)*
+        clamp((h-.23)*6,0,1)*clamp((.66-h)*8,0,1):0
+      const room=1+.14*volume+root*(.021-.096*Math.min(0,volume))-temple*(.042+.061*Math.max(0,volume))
       const volumeScale=cut.hat?Math.min(room,1.03-.27*clamp((.45-h)*8,0,1)):room
       x=mid+(x-mid)*volumeScale
       z=depth+(z-depth)*volumeScale
@@ -150,9 +156,12 @@ export function writeFit(target,start,item,p,style,state,cut){
         z=depth+(z-depth)*1.103
       }
     }else if(slot==='beard'){
-      const k=beard-1
+      // Shorten the width as well as the length of stubble. Keep long
+      // growth concentrated at the jaw, clear of the lip and ear.
+      const k=(beard-1)*(beard>1&&zone[i]<=2?.37:1)
+      x+=delta[j]*dx*(breadth-1)
       y+=delta[j+1]*dy*k
-      z+=delta[j+2]*dz*k*.36
+      z+=delta[j+2]*dz*(breadth-1+Math.max(0,k)*.36)
     }
     target[out]=x;target[out+1]=y;target[out+2]=z
   }

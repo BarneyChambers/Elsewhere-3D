@@ -150,51 +150,74 @@ export function tailor(item,base){
   return item
 }
 
-// Generate short overlapping cards directly on the adult HM08 face. Each
-// root is a triangle coordinate instead of a floating point in head space.
+// Sample adult HM08 triangles by area. These are rest-space distances
+// in the source mesh. Translate the whole lock with its barycentric root.
 export function facialHair({coords,faces}){
   const obj={faces:[],uv:[[0,1],[1,1],[1,0],[0,0]]},rows=[],zones=[]
   const scale=[5399,11998,.148,791,881,.23298,962,5320,.19221]
   let seed=240124
   const sample=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  const fade=(x,a,b)=>{
+    const t=Math.max(0,Math.min(1,(x-a)/(b-a)))
+    return t*t*(3-2*t)
+  }
+  const bell=x=>Math.exp(-x*x)
+  // Depth-writing translucent cards need the shorter foundation first.
+  // Group by layer so every detail level keeps all three lengths.
+  const locks=[[],[],[]]
 
   function seedTriangle(a,b,c){
     const p=coords[a],q=coords[b],r=coords[c]
-    if(p[1]<5.9||p[1]>7.65||p[2]<.28)return
+    if(p[1]<5.9||p[1]>7.88||p[2]<.28)return
     const u=q.map((v,i)=>v-p[i]),v=r.map((v,i)=>v-p[i])
     let nx=u[1]*v[2]-u[2]*v[1],ny=u[2]*v[0]-u[0]*v[2],nz=u[0]*v[1]-u[1]*v[0]
     const area=Math.hypot(nx,ny,nz)
     if(area<1e-8||nx*p[0]+nz*(p[2]-.71)<0)return
     nx/=area;ny/=area;nz/=area
-    // Sample by area across both triangles, classifying each root at its
-    // own location. A whole polygon never switches on at the beard edge.
-    const count=Math.round(area*1090+sample()-.5)
+    const lipBand=p[1]>6.49&&p[1]<6.91&&Math.abs(p[0])<.32&&p[2]>1.345
+    const count=Math.floor(area*(lipBand?2200:1508)+sample())
     for(let j=0;j<count;j++){
       const edge=Math.sqrt(sample()),a1=1-edge,b1=edge*sample(),c1=edge-b1
       const x=a1*p[0]+b1*q[0]+c1*r[0],y=a1*p[1]+b1*q[1]+c1*r[1],z=a1*p[2]+b1*q[2]+c1*r[2]
       const ax=Math.abs(x),side=Math.sign(x)
-      if(y<6.13||y>7.52||z<.53||z<1.26-.79*ax||ax>.73)continue
-      const drift=(sample()-.5)*.052
-      const moustache=y>6.724-.39*ax&&y<6.828-.34*ax+drift&&ax<.338&&z>1.29&&nz>.18
-      const chin=ax<.31&&y<6.433+.46*ax+.083*Math.exp(-180*x*x)+drift
-      const burns=ax>.54&&z<.935+drift&&z>.534&&y>6.65
-      const cheek=y<6.465+.71*ax+drift&&(ax>.278||chin)&&z>.69
-      const zone=burns?1:moustache?2:chin?3:cheek?4:0
-      if(!zone)continue
-      const refs=[a,b,c,a1,b1,c1],ratio=(sample()-.5)*.31
-      const width=.021+sample()*.017,length=(moustache?.073:burns?.097:.15)*(.72+.46*sample())
-      const tilt=side*(moustache?.81:burns?.05:-.21)+ratio
+      if(y<6.1||y>7.71||z<.65||ax>.747)continue
+
+      // Twin rounded lobes follow the upper lip. Soften the philtrum and
+      // fan out gradually towards the corners of the lips.
+      const corner=fade(ax,.102,.329)
+      const top=6.78+.013*bell((ax-.116)/.092)-.092*corner
+      const lip=6.687+.016*bell((ax-.08)/.07)-.119*corner
+      const moustache=z>1.304&&nz>.18?fade(y,lip-.017,lip+.021)*fade(y,top+.014,top-.019)*fade(ax,.368,.296):0
+      const chin=6.424+.12*fade(ax,.115,.297)+.056*bell(ax/.093)
+      const cheek=6.574+.359*fade(ax,.26,.747)+.014*Math.sin(x*14)
+      const line=chin+(cheek-chin)*fade(ax,.19,.32)
+      const jaw=fade(y,line+.044,line-.054)*fade(z,1.125-.68*ax,1.257-.66*ax)
+      const ear=fade(z,.68,.747)*fade(z,1.023+.121*fade(y,7.13,6.81),.867+.106*fade(y,7.12,6.91))
+      const burns=fade(ax,.553,.64)*fade(ax,.747,.698)*fade(y,6.62,6.89)*fade(y,7.71,7.41)*ear
+      const density=Math.max(moustache,jaw*.819,burns*.799)
+      if(sample()>density)continue
+      const goatee=ax<.306-.064*fade(y,6.48,6.17)+.021*(sample()-.5)
+      const zone=burns>jaw&&y>6.71+.58*(z-.688)+.088*sample()?1:moustache>jaw?2:goatee?3:4
+      const lipHair=zone===2,temple=zone===1
+      const root=[a,b,c,a1,b1,c1]
+      const layer=sample()<.53?0:sample()<.84?1:2
+      const width=(layer===0?.034:.02)+sample()*.011
+      const size=lipHair?.072:temple?.086:.156-.042*fade(ax,.215,.57)
+      const length=size*[.54,1,1.207][layer]*(.84+.31*sample())*(.7+.3*density)*(.77+.23*fade(y,6.13,6.3))
+      const curl=.12*Math.sin(38*x+13*z+16*y)+.064*Math.sin(83*x-27*y)
+      const tilt=(lipHair?.435*Math.tanh(x*12):temple?-.081*side:-.4*Math.tanh(x*5))+curl+(sample()-.5)*.33
       const tangent=Math.max(.1,Math.hypot(nx,nz))
       const face=[]
       for(let k=0;k<4;k++){
-        const tip=k>=2,dx=(k===0||k===3?-1:1)*width*(tip?.76:1)
-        const t=tip?length:-.012,across=dx+t*tilt
-        const lift=(tip?.019:.006)+t*(.25+.37*ny)
+        const tip=k>=2,dx=(k===0||k===3?-1:1)*width*(tip?.81:1)
+        const t=tip?length:-.006,across=dx+t*tilt
+        const rise=tip?[.005,.013,.018][layer]:(lipHair?.009:.003)
+        const lift=rise+t*(.216+.32*ny)
         const off=[across*nz/tangent+nx*lift,-t,nz*lift-across*nx/tangent]
         face.push([rows.length,k])
-        rows.push([...refs,...off]);zones.push(zone)
+        rows.push([...root,...off]);zones.push(zone)
       }
-      obj.faces.push(face)
+      locks[layer].push(face)
     }
   }
   for(const f of faces){
@@ -202,5 +225,6 @@ export function facialHair({coords,faces}){
     seedTriangle(f[0][0],f[1][0],f[2][0])
     if(f.length===4)seedTriangle(f[0][0],f[2][0],f[3][0])
   }
+  obj.faces=locks.flat()
   return {obj,shape:{rows,scale,hide:[]},zone:v=>zones[v]}
 }

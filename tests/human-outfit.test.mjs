@@ -235,6 +235,46 @@ test('beard shapes select complete cards and the skirt always carries a fitted o
   }
 })
 
+test('beard layers share animated roots, soften the centre part and precede the temple fringe',()=>{
+  const p=person(),body={positions:core.base}
+  Object.assign(p.style,{hair:'short02',beard:'full'})
+  for(let lod=0;lod<4;lod++){
+    const {layers}=outfitLayers(pack,p.style,p.state,{lod})
+    assert.equal(layers.hair[0].slot,'beard')
+    assert.equal(layers.hair.at(-1).slot,'hair')
+    const {ref,blend,zone,vertices}=layers.hair[0]
+    assert.equal(new Set(zone).size,4)
+    for(let i=0;i<vertices;i+=4)for(let k=1;k<4;k++){
+      for(let j=0;j<3;j++)assert.equal(ref[3*i+j],ref[3*(i+k)+j])
+      for(let j=0;j<2;j++)assert.equal(blend[2*i+j],blend[2*(i+k)+j])
+    }
+  }
+  const fit=fitOutfit(pack,body,p)
+  try{
+    const batch=fit.group.getObjectByName('HM08 hair').geometry
+    const {position}=batch.attributes
+    let roots=0,lean=0
+    const {zone}=pack.items.beard
+    for(let i=0;i<zone.length;i+=4){
+      if(zone[i]!==2)continue
+      const x=position.getX(i)+position.getX(i+1)
+      if(Math.abs(x)>.012)continue
+      const dx=position.getX(i+2)+position.getX(i+3)-x
+      const dy=position.getY(i+2)-position.getY(i)
+      lean+=Math.abs(dx/(2*dy))
+      roots++
+    }
+    assert.ok(roots>12&&lean/roots<.4)
+    const width=()=>Math.hypot(...[0,1,2].map(d=>position.getComponent(1,d)-position.getComponent(0,d)))
+    const long=width()
+    p.style.beard='stubble'
+    fitOutfit(pack,body,p,fit)
+    const cropped=fit.group.getObjectByName('HM08 hair').geometry.attributes.position
+    const short=Math.hypot(...[0,1,2].map(d=>cropped.getComponent(1,d)-cropped.getComponent(0,d)))
+    assert.ok(short<long*.58)
+  }finally{fit.dispose()}
+})
+
 test('baseball peak projects beyond the fedora, the shirt reaches the elbows and distant hair keeps its crown',()=>{
   const style={...styleDefaults,hair:'ponytail01',outer:'none',feet:'none',bottom:'pants'}
   const extent=(changes,slot,axis)=>{
