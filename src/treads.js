@@ -313,6 +313,7 @@ export function treadGoal(g,leg,gait,target,origin,hipY,shoe,w=gait.amount,t=gai
     tread.forward.set(Math.sin(mid),0,-Math.cos(mid))
   }else tread.forward.set(dir*forward[0],0,dir*forward[1])
   tread.weight=w
+  tread.edge=edge
   tread.x=px;tread.z=pz;tread.ground=ground;tread.contact=contact
   tread.touch=arc<.05;tread.opacity=1-arc*(gait.pivot?1:moving)
   tread.floor=moving>.99&&!gait.pivot&&!gait.shuffle?swing<.5?h1:h2:ground

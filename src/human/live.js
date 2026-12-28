@@ -3,6 +3,7 @@ import {decodeAppearance} from '../../Elsewhere/characters/appearance.js'
 import {availableHumans,humanLibrary,publicLibrary,retainLibrary,releaseLibrary} from './library.js'
 import {graspFrame} from './grasp.js'
 import {seatTarget} from './seat-fit.js'
+import {terrainTarget} from './terrain.js'
 import {anchorHelmet} from './anchors.js'
 import {HumanAvatar} from './avatar.js'
 import {wornHuman} from './wardrobe.js'
@@ -86,7 +87,8 @@ export function followHuman(actor,g,avatar){
   input.state=actor.face.state
   input.seat=seatTarget(avatar,actor,g)
   input.grip=!!(g.equip?.gun||actor.blade||g.interaction||g.board||g.driving||g.helm||g.vault||actor.grip.enabled)
-  input.ground=!(g.air||g.vault||g.swimming||g.seat||g.board||g.driving||g.helm||g.dead)
+  input.ground=!(g.air||g.vault||g.swimming||actor.swim>.03||g.evading||g.seat||g.board||g.driving||g.helm||g.dead)
+  input.terrain=input.ground?terrainTarget(actor,avatar,g):null
   input.carry=!!(actor.blade||g.equip?.gun&&actor.fieldPose.show)
   input.grasp=graspFrame(actor,g)
   input.curl=actor.bend.x

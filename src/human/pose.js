@@ -1,5 +1,6 @@
 import {gripPoint,closeThumb} from './grasp.js'
 import {settle,seatPalms} from './seat-fit.js'
+import {plantFeet} from './terrain.js'
 import {Bone,Group,Quaternion,Skeleton,Vector3} from 'three'
 
 // Names in the motion bank and in the MPFB game rig. Only the animator's
@@ -27,7 +28,7 @@ function forward(node){
 }
 // Analytic two-link solve. Project the sampled elbow onto the pole plane.
 // Targets outside the reachable sphere stop at full extension without scale.
-function reach(arm,fore,hand,target){
+function reach(arm,fore,hand,target,pole){
   const l=fore.offset.length(),r=hand.offset.length()
   if(l<.001||r<.001)return
   a.subVectors(target,arm.point)
@@ -37,7 +38,7 @@ function reach(arm,fore,hand,target){
   const end=Math.max(Math.abs(l-r)+.00001,Math.min(l+r-.00001,distance))
   const along=(end*end+l*l-r*r)/(2*end)
   b.subVectors(fore.point,arm.point).normalize()
-  c.copy(b).addScaledVector(a,-b.dot(a))
+  c.copy(pole??b).addScaledVector(a,-(pole??b).dot(a))
   if(c.lengthSq()<1e-7)c.crossVectors(a,Math.abs(a.x)<.9?xAxis:up)
   c.setLength(Math.sqrt(Math.max(0,l*l-along*along))).addScaledVector(a,along)
   d.copy(a).multiplyScalar(end).sub(c).normalize()
@@ -171,7 +172,7 @@ export class AdaptiveSkeleton{
       if(!moved)break
     }
   }
-  follow({ground=true,soles,seat,grasp,grip=false,carry=false,curl=.1,rightCurl=curl,posture=.5,clearance=0,neutral=false}={}){
+  follow({ground=true,soles,terrain,seat,grasp,grip=false,carry=false,curl=.1,rightCurl=curl,posture=.5,clearance=0,neutral=false}={}){
     const pelvis=this.at.pelvis
     this.root.position.y=-this.minY+clearance
     for(const j of this.mapped){
@@ -192,7 +193,8 @@ export class AdaptiveSkeleton{
           j.rotation.premultiply(q.setFromAxisAngle(xAxis,(posture-.5)*.34))
       }
     }
-    if(!neutral&&ground){
+    if(!neutral&&ground&&terrain&&soles)plantFeet(this,terrain,soles,reach)
+    else if(!neutral&&ground){
       let air=Infinity
       for(const {foot,toe} of this.limbs)
         air=Math.min(air,foot.sourcePoint.y-foot.origin.y,toe.sourcePoint.y-toe.origin.y)
