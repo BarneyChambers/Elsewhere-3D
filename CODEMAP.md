@@ -469,6 +469,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.A04
+
+Game rules and checks for A-LIFE.A04.
+
+- **Source** [evaluate](src/world-depth/life/owner/evaluate.js)
 ### World depth A-SAVE.K01
 
 Game rules and checks for A-SAVE.K01.
