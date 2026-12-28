@@ -482,11 +482,13 @@ Game rules and checks for A-SAVE.K02.
 Game rules and checks for A-LIFE.A04.
 
 - **Source** [evaluate](src/world-depth/life/owner/evaluate.js)
+- **Tests** [Resident evaluation](tests/resident-evaluation.test.mjs)
 ### World depth A-SAVE.K01
 
 Game rules and checks for A-SAVE.K01.
 
 - **Source** [contract](src/world-depth/save/contract.js)
+- **Tests** [Campaign saves and interrupted restores](tests/world-depth-save-integration.test.mjs)
 ### World depth A-LIFE.A02
 
 Game rules and checks for A-LIFE.A02.
