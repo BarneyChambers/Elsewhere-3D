@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {receiveAdvanceCalendar} from '../src/world-depth/clock/client/receive.js'
 import {schemaAdvanceCalendar} from '../src/world-depth/clock/owner/schema.js'
+import {eligibleAdvanceCalendar} from '../src/world-depth/clock/owner/eligible.js'
 import {readAdvanceCalendar} from '../src/world-depth/clock/owner/read.js'
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
 import {createHash} from 'node:crypto'
@@ -499,5 +500,37 @@ test('a calendar reader admits only the local proposal and never delivers delaye
     assert.deepEqual(confirmed.next,after)
     assert.deepEqual(confirmed.events,[])
     assert.deepEqual(confirmed.receipt,first.receipt)
+  }
+})
+
+test('host calendar selection filters remote, duplicate, saved and non-inspection requests before settlement',async()=>{
+  const worlds=records().map(row=>new World(row.seed))
+  const requests=worlds.map((world,i)=>clockRequest(records()[i],world))
+  for(const [i,request] of requests.entries()){
+    const {state,input,context}=request
+    const inspect={...context,phase:'inspect'}
+    const remote={...requests[1-i].context,phase:'inspect'}
+    const alternate={...inspect,command:{...inspect.command,id:'arrive-at-platform'}}
+    const second=advanceCalendar(state,input,alternate)
+    const saved=await saveWorld(worlds[i],{progress:request})
+    const proposed=invoke(request)
+    assert.equal(second.ok,true)
+    const choose=eligibleAdvanceCalendar.select
+    const rows=[remote,{...inspect,authority:'guest'},context,alternate,inspect,reload(inspect),alternate]
+    Object.defineProperty(rows,7,{get:()=>assert.fail('invoked a computed candidate'),enumerable:true})
+    rows.push({get phase(){return assert.fail('computed an inspection phase')}})
+    assert.deepEqual(choose(state,input,rows),[second.receipt,proposed.receipt])
+    assert.deepEqual(choose(state,input,[inspect,alternate]),[proposed.receipt,second.receipt])
+    assert.deepEqual(choose(state,input,[remote,context]),[])
+    assert.deepEqual(choose(state,input,null),[])
+    assert.equal(await saveWorld(worlds[i],{progress:request}),saved)
+    const {progress}=await restoreWorld(saved)
+    const first=eligibleAdvanceCalendar(progress.state,progress.input,progress.context)
+    assert.deepEqual(first,proposed)
+    const retained=reload(first.next)
+    assert.deepEqual(choose(retained,input,rows),[])
+    const retry=eligibleAdvanceCalendar(retained,input,context)
+    assert.deepEqual(retry,{...first,next:retained,events:[]})
+    assert.deepEqual(retained,first.next)
   }
 })
