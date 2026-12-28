@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {KeyBindings} from '../src/key-bindings.js'
 import {describeAction} from '../src/world-depth/input/contract.js'
+import {schemaDescribeAction} from '../src/world-depth/input/owner/schema.js'
+import {receiveDescribeAction} from '../src/world-depth/input/client/receive.js'
 
 // Use the same saved bytes for the binding producer and prompt consumer.
 // These identities are inert until the atlas supplies generated roles.
@@ -146,3 +148,62 @@ test('world identity preserves exact UTF-16 code units through JSON',()=>{
   const denied=describeAction(state,input,{...context,planKey:tooLong})
   assert.deepEqual(denied,{ok:false,next:state,events:[],reason:'invalid_world',receipt:{field:'context.planKey'}})
 })
+
+for(const {seed,state,input,context} of cases()){
+  test('the dock reader releases only its active prompt on '+JSON.stringify(seed),()=>{
+    const data=schemaDescribeAction(state,input,context)
+    assert.equal(data.ok,true)
+    const role=data.events[0].role
+    const reply=reload({id:5,generation:2,schema:1,planKey:context.planKey,role,data})
+    const read=(saved,action=input,changes={})=>receiveDescribeAction(saved,action,{
+      ...context,describeAction:schemaDescribeAction,requestId:5,generation:2,role,reply,...changes
+    })
+    const accepted=read(state)
+    assert.deepEqual(accepted,data)
+    const active=reload(accepted.next)
+    const before=reload(active)
+    assert.equal(active.focus,input.actor)
+    assert.equal(active.settings.muted,true)
+    assert.deepEqual(read(active),{...data,events:[]})
+    for(const change of [{generation:3},{reply:{...reply,schema:2}},{reply:{...reply,planKey:'foreign'}}]){
+      const refused=read(active,input,change)
+      assert.equal(refused.ok,false)
+      assert.equal(refused.next,active)
+      assert.deepEqual(refused.events,[])
+      if(change.reply?.schema===2)assert.equal(refused.receipt.recovery,'reload_matching_world')
+    }
+    for(const overlap of [
+      {...input,cancel:context.binding},
+      {...input,bindings:[...input.bindings,input.cancel]}
+    ]){
+      for(const [action,request] of [
+        [overlap,{}],
+        [overlap,{edge:'inspect',phase:'inspect'}],
+        [{...overlap,actor:'elsewhere'},{edge:'other'}],
+        [overlap,{edge:'exit',phase:'exit'}],
+        [overlap,{edge:'missing',candidates:[]}]
+      ]){
+        const denial=read(active,action,request)
+        assert.equal(denial.reason,'binding_conflict')
+        assert.equal(denial.receipt.field,'input.cancel')
+        assert.equal(denial.next,active)
+        assert.deepEqual(denial.events,[])
+      }
+      const rejected=read(active,overlap,{edge:'denied-new'})
+      assert.equal(rejected.reason,'binding_conflict')
+      assert.deepEqual(rejected.events,[])
+      const restored={...active,focus:state.focus}
+      delete restored.activePrompt
+      delete restored.returnFocus
+      assert.deepEqual(rejected.next,restored)
+      assert.deepEqual(active,before)
+      const retry=reload(rejected.next)
+      assert.deepEqual(read(retry,overlap,{edge:'denied-new'}).next,restored)
+      const next={...context,edge:'next-valid'}
+      const valid=schemaDescribeAction(retry,input,next)
+      assert.equal(valid.ok,true,valid.reason)
+      assert.deepEqual(read(retry,input,{edge:next.edge,reply:{...reply,data:reload(valid)}}),valid)
+      assert.equal(valid.events.length,1)
+    }
+  })
+}
