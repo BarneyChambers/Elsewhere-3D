@@ -38,8 +38,10 @@ export function gearItems(wardrobe,helmet){
 
 // A close glove inherits the actual fingertips, knuckles and wrist blend.
 // The moving hand remains the same size and orientation at the weapon grip.
-function sleeve(b,items,pose,rig,core,hidden,skin){
-  const p=pose.positions,normals=surfaceNormals(core,p),ids=core.vertex,triangles=core.index
+function sleeve(b,items,pose,rig,core,hidden,skin,lod=0){
+  // A covered triangle and its offset must share the same three corners.
+  // At a distance this also removes thousands of unseen fingertip faces.
+  const p=pose.positions,normals=surfaceNormals(core,p),ids=core.vertex,triangles=core.lods[lod]
   const n=new Vector3(),v=new Vector3()
   const joints=pose.nodes.map(j=>/^(hand|thumb|index|middle|ring|pinky|lowerarm)/.test(j.name))
   for(const sign of [-1,1]){
@@ -105,7 +107,7 @@ function build(pose,wardrobe,items,options,hidden,layers,trim){
     if(slot(g)==='backpack')b.mountPack(start)
   }
   b.device=null
-  if(hands.length)sleeve(b,hands,pose,rig,core,hidden,skin)
+  if(hands.length)sleeve(b,hands,pose,rig,core,hidden,skin,options.lod)
   if(trim)trimClothes(b,trim)
   if(!b.triangles.length)return null
   const n=b.points.length,geometry=new BufferGeometry()

@@ -235,6 +235,34 @@ test('right glove follows deformed fingers and the bare hand returns when it is 
   kit.dispose();outfit.dispose();pose.dispose()
 })
 
+test('glove shells decimate with the hands and retain the fingertips and covered triangles',()=>{
+  const pose=poseFor({height:.62,weight:.72}),outfit=outfitFor(pose.positions)
+  const state=gear('workGloves')
+  let layer,previous=Infinity
+  try{
+    for(let lod=0;lod<4;lod++){
+      layer=fitGear(pose,state,layer,{core,rig,outfit,lod})
+      const garment=layer.group.children[0].geometry
+      const fingers=new Set(),{skinIndex,position}=garment.attributes
+      for(let i=0;i<position.count;i++){
+        const name=pose.nodes[skinIndex.getX(i)].name
+        if(/^(index|ring|middle|thumb|pinky)_/.test(name))fingers.add(name)
+      }
+      assert.ok(fingers.size>=(lod===3?20:30))
+      let hidden=0
+      const surface=core.lods[lod]
+      for(let k=0;k<surface.length;k+=3){
+        if(layer.hidden[core.vertex[surface[k]]]&&layer.hidden[core.vertex[surface[k+1]]]&&
+          layer.hidden[core.vertex[surface[k+2]]])hidden++
+      }
+      const count=garment.index.count/3
+      assert.ok(hidden>0&&count>=hidden)
+      assert.ok(count<previous*.58)
+      previous=count
+    }
+  }finally{layer?.dispose();outfit.dispose();pose.dispose()}
+})
+
 test('changing skull width and chest measurements moves equipment and preserves explicit blood preferences',()=>{
   const state=equip(blank,'plateCarrier',{condition:{blood:.8}})
   const suit=equip(state,'hardHat'),morph=createMorph(core)
