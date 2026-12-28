@@ -14,6 +14,90 @@ export function lashZones({faces}){
   if(upper.size!==130)throw Error('Unexpected eyelash topology')
   return v=>upper.has(v)?1:0
 }
+
+function topology(obj){
+  const links=Array.from({length:obj.coords.length},()=>new Set()),border=new Map()
+  for(const face of obj.faces)for(let i=0;i<face.length;i++){
+    const a=face[i][0],b=face[(i+1)%face.length][0],key=Math.min(a,b)*65536+Math.max(a,b)
+    links[a].add(b);links[b].add(a)
+    if(!border.delete(key))border.set(key,[a,b])
+  }
+  return {links,border}
+}
+
+export function hairZones(source,base){
+  const {links,border}=topology(source.obj),points=fitted(base,source.shape)
+  const zones=new Uint8Array(links.length)
+  // Only feather the edge of the continuous scalp. Floating wisps and
+  // small cards already have a soft alpha authored into the diffuse map.
+  const island=new Set(),seen=new Set()
+  for(let i=0;i<links.length;i++)if(!seen.has(i)){
+    const connected=new Set([i])
+    for(const j of connected){
+      seen.add(j)
+      for(const sibling of links[j])connected.add(sibling)
+    }
+    if(connected.size>270)for(const j of connected)island.add(j)
+  }
+  for(const edge of border.values())for(const i of edge){
+    const [,y,z]=points[i]
+    if(island.has(i)&&y>6.78&&z>.37){
+      zones[i]=2
+      for(const j of links[i])if(!zones[j])zones[j]=1
+    }
+  }
+  return (v,p)=>zones[v]*64+Math.round(Math.max(0,Math.min(1,(7.4-p[1])/2))*63)
+}
+
+export function trimLashes(source,base){
+  const {links}=topology(source.obj),points=fitted(base,source.shape)
+  const upper=lashZones(source.obj)
+  // Each of the four lash strips is five vertices deep. Follow the short
+  // cross-sections from the eyelid edge to the tip. Keep the eyelid roots
+  // in their original cages and shorten the overhang on the lower lid most.
+  const corners=[...links.keys()].filter(i=>links[i].size===2)
+  const seen=new Set()
+  for(const a of corners)if(!seen.has(a)){
+    const rows=[new Set([a])],visited=new Set([a])
+    for(const layer of rows){
+      const next=new Set()
+      for(const i of layer)for(const j of links[i])if(!visited.has(j)){next.add(j);visited.add(j)}
+      if(next.size)rows.push(next)
+    }
+    for(const i of visited)seen.add(i)
+    const b=[...rows[4]].find(i=>links[i].size===2)
+    if(b==null)throw Error('Unknown lash strip')
+    const start=points[a][2]<points[b][2]?a:b
+    const opposite=start===a?b:a
+    const root=[start]
+    const allowed=new Set()
+    for(const i of visited)if(links[i].size<4)allowed.add(i)
+    // The longer edge has > 5 points. Walk both directions from the corner
+    // and choose the edge opposite the short row.
+    for(const neighbour of links[start]){
+      const path=[start,neighbour]
+      while(links[path.at(-1)].size!==2){
+        const next=[...links[path.at(-1)]].find(i=>allowed.has(i)&&i!==path.at(-2))
+        if(next==null||path.includes(next))throw Error('Invalid lash edge')
+        path.push(next)
+      }
+      if(path.at(-1)!==opposite)root.push(...path.slice(1))
+    }
+    let strip=root
+    const applied=new Set(root)
+    for(let row=1;row<5;row++){
+      const next=strip.map(v=>[...links[v]].find(j=>!applied.has(j)))
+      for(let k=0;k<next.length;k++){
+        const i=next[k],p=points[i],q=points[root[k]]
+        const factor=upper(i)?.45:.54
+        for(let j=0;j<3;j++)source.shape.rows[i][6+j]+=factor*(q[j]-p[j])
+        applied.add(i)
+      }
+      strip=next
+    }
+  }
+  return upper
+}
 const above=y=>([,height])=>height>y
 const below=y=>([,height])=>height<y
 
@@ -85,35 +169,50 @@ export function facialHair({coords,faces}){
   const scale=[5399,11998,.148,791,881,.23298,962,5320,.19221]
   let seed=240124
   const sample=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-  for(const f of faces){
-    if(f.some(([i])=>i>=13380))continue
-    const [a,b,c]=f.map(([i])=>i),p=coords[a],q=coords[b],r=coords[c]
-    const x=(p[0]+q[0]+r[0])/3,y=(p[1]+q[1]+r[1])/3,z=(p[2]+q[2]+r[2])/3
-    const ax=Math.abs(x),side=Math.sign(x)
-    if(y<6.12||y>7.49||z<.44||z<1.38-.8*ax||ax>.735)continue
-    const moustache=y>6.72-.45*ax&&y<6.83-.42*ax&&ax<.305&&z>1.33
-    const chin=ax<.284&&y<6.42+.16*ax
-    const burns=ax>.55&&z<1.09&&y>6.67
-    const jaw=y<6.455+.69*ax&&(ax>.27||chin)&&z>.69
-    const zone=burns?1:moustache?2:chin?3:jaw?4:0
-    if(!zone)continue
+
+  function seedTriangle(a,b,c){
+    const p=coords[a],q=coords[b],r=coords[c]
+    if(p[1]<5.9||p[1]>7.65||p[2]<.28)return
     const u=q.map((v,i)=>v-p[i]),v=r.map((v,i)=>v-p[i])
-    const nx=u[1]*v[2]-u[2]*v[1],nz=u[0]*v[1]-u[1]*v[0]
-    if(nx*x+nz*(z-.71)<0)continue
-    const n=Math.max(1,Math.min(9,Math.round(Math.hypot(nx,nz)*750)))
-    for(let j=0;j<n;j++){
-      const a1=sample(),b1=(1-a1)*sample(),refs=[a,b,c,a1,b1,1-a1-b1]
-      const width=.031+sample()*.019,length=(moustache?.065:burns?.115:.185)*(.81+.32*sample())
-      const tilt=side*(moustache?.74:burns?.07:-.17),sx=Math.max(.12,1-ax*1.18),sz=-1.25*x
+    let nx=u[1]*v[2]-u[2]*v[1],ny=u[2]*v[0]-u[0]*v[2],nz=u[0]*v[1]-u[1]*v[0]
+    const area=Math.hypot(nx,ny,nz)
+    if(area<1e-8||nx*p[0]+nz*(p[2]-.71)<0)return
+    nx/=area;ny/=area;nz/=area
+    // Sample by area across both triangles, classifying each root at its
+    // own location. A whole polygon never switches on at the beard edge.
+    const count=Math.round(area*1090+sample()-.5)
+    for(let j=0;j<count;j++){
+      const edge=Math.sqrt(sample()),a1=1-edge,b1=edge*sample(),c1=edge-b1
+      const x=a1*p[0]+b1*q[0]+c1*r[0],y=a1*p[1]+b1*q[1]+c1*r[1],z=a1*p[2]+b1*q[2]+c1*r[2]
+      const ax=Math.abs(x),side=Math.sign(x)
+      if(y<6.13||y>7.52||z<.53||z<1.26-.79*ax||ax>.73)continue
+      const drift=(sample()-.5)*.052
+      const moustache=y>6.724-.39*ax&&y<6.828-.34*ax+drift&&ax<.338&&z>1.29&&nz>.18
+      const chin=ax<.31&&y<6.433+.46*ax+.083*Math.exp(-180*x*x)+drift
+      const burns=ax>.54&&z<.935+drift&&z>.534&&y>6.65
+      const cheek=y<6.465+.71*ax+drift&&(ax>.278||chin)&&z>.69
+      const zone=burns?1:moustache?2:chin?3:cheek?4:0
+      if(!zone)continue
+      const refs=[a,b,c,a1,b1,c1],ratio=(sample()-.5)*.31
+      const width=.021+sample()*.017,length=(moustache?.073:burns?.097:.15)*(.72+.46*sample())
+      const tilt=side*(moustache?.81:burns?.05:-.21)+ratio
+      const tangent=Math.max(.1,Math.hypot(nx,nz))
       const face=[]
       for(let k=0;k<4;k++){
-        const dx=k===0||k===3?-width:width,t=k>=2?length:0,lift=.009+t*.21
-        const off=[(dx+t*tilt)*sx-sz*lift,.016-t,(dx+t*tilt)*sz+sx*lift]
+        const tip=k>=2,dx=(k===0||k===3?-1:1)*width*(tip?.76:1)
+        const t=tip?length:-.012,across=dx+t*tilt
+        const lift=(tip?.019:.006)+t*(.25+.37*ny)
+        const off=[across*nz/tangent+nx*lift,-t,nz*lift-across*nx/tangent]
         face.push([rows.length,k])
         rows.push([...refs,...off]);zones.push(zone)
       }
       obj.faces.push(face)
     }
+  }
+  for(const f of faces){
+    if(f.some(([i])=>i>=13380))continue
+    seedTriangle(f[0][0],f[1][0],f[2][0])
+    if(f.length===4)seedTriangle(f[0][0],f[2][0],f[3][0])
   }
   return {obj,shape:{rows,scale,hide:[]},zone:v=>zones[v]}
 }

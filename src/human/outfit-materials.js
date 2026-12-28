@@ -16,12 +16,14 @@ const eyes=`
   pigment*=1.-.58*smoothstep(.78,.995,band);
   pigment=mix(vec3(.004,.005,.006),pigment,smoothstep(aperture-.003,aperture+.003,r));
   float edge=smoothstep(iris-.004,iris+.004,r);
-  vec3 white=sclera*vec3(1.65,1.8,1.86);
+  vec3 white=sclera*vec3(1.02,1.08,1.11);
   white=mix(white,white*vec3(1.12,.56,.47),exposure.x);
   vec3 eye=mix(pigment,white,edge);
+  vec2 socket=vMapUv-center;
+  eye*=1.-.42*smoothstep(.005,.105,socket.y)-.17*smoothstep(.105,.215,abs(socket.x));
   eye=mix(eye,vec3(.45,.51,.45),exposure.x*.82);
   vec2 glint=(pupil-vec2(-.037,.04))/vec2(.012,.016);
-  eye+=vec3(.87,.93,1.)*exp(-dot(glint,glint))*(1.-exposure.x*.75);
+  eye+=vec3(.51,.55,.62)*exp(-dot(glint,glint))*(1.-exposure.x*.75);
   diffuseColor.rgb*=eye;
 `
 
@@ -59,10 +61,35 @@ const textureNoise=`
   }
 `
 
+// Hair grows around a crown or pulls back towards the nape. Evaluate
+// strands in bind space so turns, wind and blinks never slide the pattern.
+// Frequencies are whole turns and fade out before individual fibres alias.
+const groom=`
+  vec3 flow=vCrown;
+  bool swept=vFibre.x<-.5&&vFibre.x> -1.5;
+  vec2 radial=swept?vec2(flow.x,.88*flow.y+.475*flow.z):
+    vec2(.95*flow.x-.312*flow.y,flow.z+.23*flow.y);
+  float h=swept?.475*flow.y-.88*flow.z:.95*flow.y+.312*flow.x-.2*flow.z;
+  float ring=length(radial);
+  float angle=atan(radial.y,radial.x+.00001);
+  float arc=atan(ring,h+.00001);
+  angle+=arc*(swept?.067:.46)+.034*sin(4.*arc+3.*angle);
+  if(vFibre.x< -1.5)angle+=.038*sin(34.*arc+.55*sin(28.*angle));
+  float clump=angle*53.+.7*sin(17.*angle-1.3*arc)+.54*sin(2.9*arc);
+  float fine=angle*386.+1.6*sin(clump)+sin(angle*94.+1.6*arc);
+  float soft=1.-smoothstep(.8,4.,fwidth(clump));
+  float thin=1.-smoothstep(1.2,5.,fwidth(fine));
+  float lock=smoothstep(.024,.25,ring)*(
+    soft*(.38*sin(clump)+.18*sin(angle*126.+arc*2.7))+
+    thin*(.42*sin(fine)+.29*sin(angle*239.+2.2*sin(clump))));
+`
+
 export function outfitMaterial(name,map){
   const hair=name==='hair',eye=name==='eyes'
   const material=new MeshStandardMaterial({name:'HM08 '+name,map,side:DoubleSide,vertexColors:true,
-    roughness:eye?.16:hair?.62:.85,alphaTest:hair?.29:0})
+    roughness:eye?.21:hair?.73:.85,alphaTest:hair?.028:0,transparent:hair})
+  material.forceSinglePass=true
+  if(name==='mouth')material.color.setScalar(.063)
   const focus=new Vector4(),exposure=new Vector4()
   material.userData={focus,exposure}
   material.customProgramCacheKey=()=>'outfit-v1-'+name
@@ -76,13 +103,52 @@ export function outfitMaterial(name,map){
       shader.vertexShader='varying vec3 vTailorBind;\n'+
         shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vTailorBind=position;')
       fs=textureNoise+fs.replace('#include <color_fragment>','#include <color_fragment>\n'+cloth)
+    }else if(name==='mouth'){
+      // Enamel inside the closed mouth only receives indirect spill.
+      // Include the wet reflection in occlusion, or it glows at the lip seam.
+      fs=fs.replace('#include <lights_physical_fragment>',`
+        #include <lights_physical_fragment>
+        material.specularColor*=diffuse.r;
+        material.specularF90*=diffuse.r;
+      `)
     }else if(hair){
+      const varying='varying vec2 vFibre; varying vec3 vCrown;\n'
+      shader.vertexShader='attribute vec2 hmFibre; uniform vec4 focus;\n'+varying+
+        shader.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          vFibre=hmFibre;
+          vCrown=(position-focus.xyz)*focus.w*vec3(1.23,1.,1.);
+        `)
+      fs=varying+fs
       fs=fs.replace('#include <color_fragment>',`
         #include <color_fragment>
-        float strand=fract(sin(floor(vMapUv.x*1834.))*1919.);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.61,.58,.52)*diffuseColor.a,smoothstep(0.,1.,exposure.y*(strand+.49)));
-        diffuseColor.rgb*=1.+(strand-.5)*exposure.z*.98-exposure.x*.32;
-        diffuseColor.a*=1.-exposure.w*.46*strand;
+        float thread=vMapUv.x*28304.+vMapUv.y*1390.;
+        float strand=sin(thread+2.8*sin(thread*.24));
+        float detail=1.-smoothstep(1.,5.,fwidth(thread));
+        float filament=strand*detail;
+        ${groom}
+        if(vFibre.x<.5)filament=lock;
+        float silver=pow(exposure.y,2.55)*(.9+.1*filament);
+        if(vFibre.x<.5||vFibre.x>2.5){
+          float fibreTone=texture2D(map,vMapUv).g;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.68,.63)*fibreTone,silver);
+          diffuseColor.rgb*=(1.+(.14+exposure.z*.21)*filament)*(1.-exposure.x*.29);
+          diffuseColor.a*=1.-exposure.w*(.28+.17*filament);
+        }
+        if(vFibre.x<.5){
+          diffuseColor.rgb*=1.06+.44*lock;
+          diffuseColor.a*=smoothstep(.035,.83,vFibre.y+.31*lock);
+        }else if(vFibre.x<1.5){
+          diffuseColor.a*=.79;
+        }else if(vFibre.x<2.5){
+          diffuseColor.a*=.61;
+        }
+      `)
+      fs=fs.replace('#include <lights_physical_fragment>',`
+        #include <lights_physical_fragment>
+        float sheen=vFibre.x<.5?.42+.31*lock:.39;
+        material.specularColor*=sheen;
+        material.specularF90*=sheen;
       `)
     }
     shader.fragmentShader=fs
@@ -105,7 +171,7 @@ export function finishMaterial(batch,style,state){
       break
     case 'hair':
       exposure.set(wet,style.grey||0,style.highlights||0,decay)
-      m.roughness=.62-wet*.31
+      m.roughness=.76-wet*.32
   }
 }
 

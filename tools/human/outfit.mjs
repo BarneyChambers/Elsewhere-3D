@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url'
 import {gzipSync} from 'node:zlib'
 import {parseOutfit,outfitFormat,sourceCount} from '../../src/human/outfit-pack.js'
 import {anchorTable,parseObj,parseBinding,directive,compileItem} from './outfit-geometry.mjs'
-import {garments,hairIds,range,facialHair,tailor,lashZones} from './outfit-pieces.mjs'
+import {garments,hairIds,range,facialHair,tailor,hairZones,trimLashes} from './outfit-pieces.mjs'
 import {atlas,portrait,iris} from './outfit-textures.mjs'
 
 const root=fileURLToPath(new URL('../..',import.meta.url))
@@ -100,13 +100,12 @@ export async function buildOutfit(system,basePath){
   for(const [i,id] of hairIds.entries()){
     const source=sourceItem(id)
     const tile=await hair.add(source.material(),cell(i),'hair')
-    add({id,source:id,...source,slot:'hair',map:'hair',tile,
-      zone:(_,p)=>Math.round(Math.max(0,Math.min(1,(7.4-p[1])/2))*255)})
+    add({id,source:id,...source,slot:'hair',map:'hair',tile,zone:hairZones(source,base.coords)})
   }
   for(const [i,id] of [...range(12,'eyebrow0'),...range(4,'eyelashes')].entries()){
     const source=sourceItem(id),slot=i<12?'brows':'lashes'
     const tile=await hair.add(source.material(),[i%8*192,1152+Math.floor(i/8)*192,192,192],'brows')
-    add({id,source:id,...source,slot,map:'hair',tile,zone:slot==='lashes'?lashZones(source.obj):undefined})
+    add({id,source:id,...source,slot,map:'hair',tile,zone:slot==='lashes'?trimLashes(source,base.coords):undefined})
   }
   add({...facialHair(base),id:'beard',slot:'beard',map:'hair',tile:await hair.add(null,cell(10),'whiskers')})
   for(const [i,id] of ['teeth_base','tongue01'].entries()){

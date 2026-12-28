@@ -74,6 +74,7 @@ function createBatch(name,pack,parts,body,beard,key){
   attribute('position',Float32Array,3)
   attribute('uv',Uint16Array,2,true)
   attribute('color',Uint8Array,3,true)
+  if(name==='hair')attribute('hmFibre',Float32Array,2)
   const skinned=!!body.indices
   if(skinned){
     attribute('skinIndex',Uint16Array,4)
@@ -89,6 +90,11 @@ function createBatch(name,pack,parts,body,beard,key){
       attrs.skinWeight.array.set(skin.weights,4*start)
     }
     attrs.uv.array.set(item.uv,start*2)
+    if(attrs.hmFibre){
+      const swept=['short04','ponytail01','long01','braid01'].includes(item.id)
+      const category={hair:item.id==='afro01'?-2:swept?-1:0,brows:1,lashes:2,beard:3}[item.slot]
+      for(let i=0;i<item.vertices;i++)attrs.hmFibre.setXY(start+i,category,1-(item.zone[i]>>6)*.46)
+    }
     for(let k=0;k<item.index.length;k+=3){
       const t=item.index
       if(item.slot==='beard'&&!(beardZones[beard]&(1<<(item.zone[t[k]]-1))))continue
@@ -109,6 +115,32 @@ function createBatch(name,pack,parts,body,beard,key){
   return {mesh,key,name,spans}
 }
 
+// Smooth the continuous part of each haircut around the actual skull.
+// Authored split UVs and the ends of cards would otherwise cast hard
+// bands of light across the same lock. Keep the free ends' own normals.
+function shapeHair(batch,p){
+  const {mesh,spans}=batch
+  const cap=spans.find(({item})=>item.slot==='hair')
+  if(!cap)return
+  const {start,item}=cap
+  const {normal,position}=mesh.geometry.attributes
+  const a=normal.array,b=position.array
+  const height=Math.max(.12,p[881*3+1]-p[791*3+1])
+  const x=(p[5399*3]+p[11998*3])*.5,y=p[881*3+1]-.376*height,z=(p[962*3+2]+p[5320*3+2])*.5
+  mesh.material.userData.focus.set(x,y,z,2.4/height)
+  for(let i=0,j=start*3;i<item.vertices;i++,j+=3){
+    const dx=(b[j]-x)*1.42,dy=b[j+1]-y,dz=(b[j+2]-z)*.93
+    const coverage=sat(1+dy/height*3.8)
+    if(!coverage)continue
+    const dot=a[j]*dx+a[j+1]*dy+a[j+2]*dz
+    const k=(dot<0?-1:1)*coverage*3.4/Math.max(.01,Math.sqrt(dx*dx+dy*dy+dz*dz))
+    const nx=a[j]+k*dx,ny=a[j+1]+k*dy,nz=a[j+2]+k*dz
+    const d=1/Math.sqrt(nx*nx+ny*ny+nz*nz)
+    a[j]=nx*d;a[j+1]=ny*d;a[j+2]=nz*d
+  }
+  normal.needsUpdate=true
+}
+
 function release(batch){
   batch.mesh.removeFromParent()
   batch.mesh.geometry.dispose()
@@ -122,9 +154,13 @@ function createFitting(pack){
 
   function animate(batch,amount){
     if(!batch)return
+    if(batch.name==='mouth')batch.mesh.material.color.setScalar(.063+.67*Math.sqrt(amount))
     const positions=batch.mesh.geometry.attributes.position
     const p=positions.array
-    positions.clearUpdateRanges()
+    // A refit can precede an animated blink in the same render frame.
+    // Preserve its full upload until WebGL has consumed it.
+    const full=positions.updateRanges.some(range=>range.count===p.length)
+    if(!full)positions.clearUpdateRanges()
     for(const {start,rest,item} of batch.spans)if(rest){
       const lids=item.slot==='lashes'
       const step=headScale*amount,dz=lids?.0012:-.0045
@@ -133,7 +169,7 @@ function createFitting(pack){
         p[j+1]=rest[k+1]+step*(lids?(item.zone[i]?-.009:.0028):-.016)
         p[j+2]=rest[k+2]+step*dz
       }
-      positions.addUpdateRange(3*start,rest.length)
+      if(!full)positions.addUpdateRange(3*start,rest.length)
     }
     if(positions.updateRanges.length)positions.needsUpdate=true
   }
@@ -185,9 +221,11 @@ function createFitting(pack){
         }
         finishMaterial(batch,style,state)
         position.clearUpdateRanges()
+        position.addUpdateRange(0,p.length)
         position.needsUpdate=true
         color.needsUpdate=true
         g.computeVertexNormals()
+        if(name==='hair')shapeHair(batch,body.positions)
         g.boundingBox=g.boundingSphere=null
       }
       if(blink)animate(batches.get('hair'),blink)

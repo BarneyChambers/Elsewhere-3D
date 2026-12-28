@@ -41,12 +41,12 @@ async function tile(source,w,h,kind){
       const grain=noise(x,y)*14+4*Math.cos(.31*x+3*y)
       data[i]=data[i+1]=data[i+2]=clamp(225+grain+6*Math.cos(33*x/w+.7*Math.sin(42*y/h)))
     }else if(kind==='whiskers'){
-      const f=x/w,t=y/h,c=f-.5-.18*Math.sin(2.4*t)
-      const strand=Math.floor((c+.5)*42),length=.55+.45*noise(strand,12)
-      const shape=(1-t*.94)**.6
-      const fade=Math.max(0,Math.min(1,(length-t)*15,(shape*.49-Math.abs(c))*25))
-      data[i]=data[i+1]=data[i+2]=clamp(161+noise(strand,47)*92)
-      data[i+3]=clamp(fade*255*(.55+.45*noise(strand,2)))
+      const f=x/w,t=y/h,c=f-.5-.086*Math.sin(2.4*t)
+      const strand=Math.floor((c+.5)*18),length=.64+.36*noise(strand,12)
+      const shape=(1-t*.94)**.55,root=noise(strand,24)*.15
+      const fade=Math.max(0,Math.min(1,(t-root)*6,(length-t)*12,(shape*.47-Math.abs(c))*11))
+      data[i]=data[i+1]=data[i+2]=clamp(146+noise(strand,47)*86)
+      data[i+3]=clamp(fade*205*(.38+.62*noise(strand,2)))
     }
   }
   return data

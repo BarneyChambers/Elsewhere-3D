@@ -1220,8 +1220,8 @@
         5320,
         0.19221
       ],
-      "vertices": 3828,
-      "indices": 5742,
+      "vertices": 13364,
+      "indices": 20046,
       "hidden": 0
     },
     "teeth": {
@@ -1287,7 +1287,7 @@
   },
   "webp": {
     "cloth": 321520,
-    "hair": 616614,
+    "hair": 612202,
     "eyes": 16962,
     "youngFemale": 56190,
     "youngMale": 50902,
@@ -1295,7 +1295,7 @@
     "oldMale": 98402
   },
   "packed": {
-    "size": 2612588,
-    "sha256": "adc9aa2229908eafe9608929cd9383dfbcdf450d93ea29d653e41cc48b8beab7"
+    "size": 2685985,
+    "sha256": "b9bf5ae62335f52fbcea1c01f43aaf6c2985c294a41694acd50fa07cd507794c"
   }
 }

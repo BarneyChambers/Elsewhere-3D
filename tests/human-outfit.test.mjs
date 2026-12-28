@@ -113,11 +113,14 @@ test('gaze, blinking, speech, damage and hair controls layer over permanent iden
   const mesh=n=>fit.group.getObjectByName('HM08 '+n)
   const data=n=>mesh(n).geometry.attributes.position.array
   const hair=data('hair').slice(),mouth=data('mouth').slice(),bodyCopy=body.positions.slice()
+  const indirect=mesh('mouth').material.color.r
   fit.gaze(.75,-.1,.98,.63)
+  assert.ok(mesh('mouth').material.color.r>indirect+.35)
   assert.notDeepEqual(hair,data('hair'))
   assert.notDeepEqual(mouth,data('mouth'))
   assert.ok(mesh('eyes').material.userData.focus.x>0)
   fit.gaze()
+  assert.equal(mesh('mouth').material.color.r,indirect)
   assert.deepEqual(hair,data('hair'));assert.deepEqual(mouth,data('mouth'))
   fit.weather({...stateDefaults,infection:5,blood:.5,wetness:1})
   assert.equal(mesh('eyes').material.userData.exposure.x,1)
