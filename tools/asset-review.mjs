@@ -37,6 +37,8 @@ function authorship(){
   const art=(credit,origin,transformation,inputs=[],destination='game')=>({credit,origin,transformation,inputs,destination})
   return path=>{
     const name=basename(path),id=name.split('.')[0]
+    if(path==='assets/human/outfit.bin')return art('MakeHuman Team and contributors · CC0 1.0',
+      'tools/human/outfit-sources.json','Compile fitted proxy attachments, opacity masks and shared WebP atlases')
     if(path.startsWith('assets/human/'))return art('MakeHuman Team · CC0 1.0',
       id==='rig'?'tools/human/rig.mjs':'docs/Human-core.json',
       id==='rig'?'Fit anatomical landmarks and normalize the four strongest influences':'Quantize sparse HM08 targets and simplify body levels',

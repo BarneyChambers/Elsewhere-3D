@@ -1,0 +1,105 @@
+import {sourceCount,bodyCount,weightUnit,offsetUnit} from './outfit-pack.js'
+
+const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
+
+// Signed barycentric coefficients extrapolate the *shape* of a sleeve or
+// curl. Skin weights must stay nonnegative. Merge equal joint influences
+// before taking the largest four, then renormalize the survivors.
+export function transferWeights(anchors,item,{indices,weights}){
+  const ids=new Uint16Array(item.vertices*4),values=new Float32Array(item.vertices*4)
+  const bones=new Uint16Array(12),sums=new Float32Array(12)
+  for(let i=0;i<item.vertices;i++){
+    const u=item.blend[2*i]/weightUnit,v=item.blend[2*i+1]/weightUnit
+    let count=0
+    for(let k=0;k<3;k++){
+      const factor=k===0?u:k===1?v:1-u-v
+      if(factor<=0)continue
+      const ref=item.ref[3*i+k]
+      const vertex=ref*4<weights.length?ref:anchors[ref-bodyCount]
+      for(let j=vertex*4;j<vertex*4+4;j++){
+        const weight=factor*weights[j]
+        if(weight<=0)continue
+        const joint=indices[j]
+        let slot=0
+        while(slot<count&&bones[slot]!==joint)slot++
+        if(slot===count){bones[slot]=joint;sums[slot]=0;count++}
+        sums[slot]+=weight
+      }
+    }
+    const start=i*4
+    let total=0
+    for(let j=0;j<4&&count;j++){
+      let best=0
+      for(let k=1;k<count;k++)if(sums[k]>sums[best])best=k
+      ids[start+j]=bones[best]
+      values[start+j]=sums[best];total+=sums[best]
+      count--;bones[best]=bones[count];sums[best]=sums[count]
+    }
+    if(!(total>0))throw Error('Missing clothing joint weights at '+item.id+'/'+i)
+    for(let j=start;j<start+4;j++)values[j]/=total
+  }
+  return {indices:ids,weights:values}
+}
+
+export function outfitLayers(pack,style,state,{lod=0,helmet=false}={}){
+  const {items}=pack
+  const pick=(slot,id)=>Object.hasOwn(items,id)&&items[id].slot===slot?items[id]:null
+  const outer=pick('outer',style.outer),hat=helmet?null:pick('hat',style.hat)
+  // No shared code, save or missing asset can take away the foundation.
+  // A jacket's inset shirt is sewn into that piece and inherits the top dye.
+  const top=outer??pick('top',style.top)??items.undershirt
+  const bottom=pick('bottom',style.bottom)??items.briefs
+  const clothes=[top,bottom,pick('feet',style.feet),hat].filter(Boolean)
+  const beard=style.beard&&style.beard!=='none'?style.beard:state.beardGrowth>.1?'stubble':'none'
+  const hair=[!helmet&&pick('hair',style.hair),lod<2&&pick('brows',style.brows),
+    lod<1&&pick('lashes',style.lashes),lod<2&&beard!=='none'&&items.beard].filter(Boolean)
+  const layers={cloth:clothes,hair,eyes:lod<3?[items.eyes]:[],mouth:lod<1?[items.teeth,items.tongue]:[]}
+  return {layers,hat:!!hat,beard}
+}
+
+function partScale(shape,i,p){
+  const j=3*i
+  const d=Math.abs(p[3*shape[j]+i]-p[3*shape[j+1]+i])
+  // Protect the offset term against collapsed landmarks. The dominant
+  // displacement comes from the cage and remains responsive even at limits.
+  return clamp(d/shape[j+2],.35,2.6)/offsetUnit
+}
+
+export function writeFit(target,start,item,p,style,state,cut){
+  const {scale,delta,blend,ref,vertices:n,slot,zone}=item
+  const dx=partScale(scale,0,p),dy=partScale(scale,1,p),dz=partScale(scale,2,p)
+  const top=p[881*3+1],chin=p[791*3+1],head=top-chin
+  const mid=(p[5399*3]+p[11998*3])*.5,depth=(p[962*3+2]+p[5320*3+2])*.5
+  const beard=(cut.beard==='stubble'?.12:.45+(style.beardLength??.5)*1.27)+(state.beardGrowth||0)*.85
+  const length=(style.hairLength??.5)-.5,volume=(style.hairVolume??.5)-.5
+  for(let i=0,j=0,out=start*3;i<n;i++,j+=3,out+=3){
+    const u=blend[i*2]/weightUnit,v=blend[i*2+1]/weightUnit,w=1-u-v
+    const a=3*ref[j],b=3*ref[j+1],c=3*ref[j+2]
+    let x=u*p[a]+v*p[b]+w*p[c]+delta[j]*dx
+    let y=u*p[a+1]+v*p[b+1]+w*p[c+1]+delta[j+1]*dy
+    let z=u*p[a+2]+v*p[b+2]+w*p[c+2]+delta[j+2]*dz
+    if(slot==='hair'){
+      const h=(top-y)/head
+      const end=zone[i]/255,volumeScale=1+.14*volume-(cut.hat?.27:0)*clamp((.44-h)*9,0,1)
+      x=mid+(x-mid)*volumeScale
+      z=depth+(z-depth)*volumeScale
+      // The first part of a lock keeps its root on the scalp. Long tips
+      // change length more than short layers. Keep the cap silhouette clear.
+      y+=head*(volume*.07*clamp(1-h*2,0,1)-length*end*clamp((h-.38)*.41,.06,.66))
+      if(cut.hat)y=Math.min(y,top-head*.07)
+    }else if(slot==='beard'){
+      const k=beard-1
+      y+=delta[j+1]*dy*k
+      z+=delta[j+2]*dz*k*.36
+    }
+    target[out]=x;target[out+1]=y;target[out+2]=z
+  }
+}
+
+export function validateBody({positions,indices,weights}){
+  if(positions?.length!==sourceCount*3)throw Error('Expected all HM08 body and helper coordinates')
+  if(indices||weights){
+    if(!indices||!weights||indices.length!==weights.length||
+      indices.length!==bodyCount*4&&indices.length!==sourceCount*4)throw Error('Expected four HM08 joint influences')
+  }
+}

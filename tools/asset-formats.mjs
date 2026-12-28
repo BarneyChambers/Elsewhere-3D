@@ -1,4 +1,5 @@
 import {gunzipSync} from 'node:zlib'
+import {parseOutfit} from '../src/human/outfit-pack.js'
 import {decodeRig} from '../src/human/rig.js'
 import {decodeCore} from '../src/human/core.js'
 
@@ -92,7 +93,7 @@ function wildlife(b){
   return {format:'wildlife',bones,vertices,near:near/3,far:far/3,samples}
 }
 
-const humanLimits={core:[4096,20],'core-adult':[256,2],rig:[100,1]}
+const humanLimits={core:[4096,20],'core-adult':[256,2],rig:[100,1],outfit:[3072,16]}
 export function inspectHuman(path,b){
   const name=path.slice('assets/human/'.length,-4)
   check(path.endsWith('.bin')&&Object.hasOwn(humanLimits,name),'unknown HM08 bank')
@@ -100,6 +101,11 @@ export function inspectHuman(path,b){
   check(b.length<=packed*1024,'compressed HM08 budget')
   const bytes=gunzipSync(b,{maxOutputLength:raw*1024**2})
   const details={format:'human/'+name,unpacked:bytes.length}
+  if(name==='outfit'){
+    const {items,textures}=parseOutfit(bytes)
+    const sheets=Object.fromEntries(Object.entries(textures).map(([id,data])=>[id,webp(Buffer.from(data))]))
+    return {...details,items:Object.keys(items).length,sheets}
+  }
   if(name==='rig'){
     const {count,joints,sources}=decodeRig(bytes)
     return {...details,vertices:count,bones:joints.length,sources}

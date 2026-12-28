@@ -1,0 +1,1301 @@
+{
+  "archive": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+  "archiveHash": "b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107",
+  "license": "CC0-1.0",
+  "inventory": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+  "base": {
+    "url": "https://github.com/makehumancommunity/mpfb2/blob/30c159e4632ce72a6c0c6ec9650987cf432608cc/src/mpfb/data/3dobjs/base.obj",
+    "sha256": "bea00279464133e86b634220cd2774ebf3b470de280d11222a6b2269e4a8d950",
+    "license": "CC0-1.0"
+  },
+  "assets": {
+    "male_casualsuit06": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "clothes"
+    },
+    "male_casualsuit03": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "clothes"
+    },
+    "male_casualsuit04": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "clothes"
+    },
+    "female_casualsuit02": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "clothes"
+    },
+    "female_elegantsuit01": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "clothes"
+    },
+    "male_casualsuit05": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "clothes"
+    },
+    "male_elegantsuit01": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "clothes"
+    },
+    "shoes02": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "clothes"
+    },
+    "shoes03": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "clothes"
+    },
+    "fedora01": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "clothes"
+    },
+    "female_sportsuit01": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "clothes"
+    },
+    "short01": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "hair"
+    },
+    "short02": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "hair"
+    },
+    "short03": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "hair"
+    },
+    "short04": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "hair"
+    },
+    "bob01": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "hair"
+    },
+    "bob02": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "hair"
+    },
+    "braid01": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "hair"
+    },
+    "long01": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "hair"
+    },
+    "ponytail01": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "hair"
+    },
+    "afro01": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "hair"
+    },
+    "eyebrow001": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyebrows"
+    },
+    "eyebrow002": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyebrows"
+    },
+    "eyebrow003": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyebrows"
+    },
+    "eyebrow004": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyebrows"
+    },
+    "eyebrow005": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyebrows"
+    },
+    "eyebrow006": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyebrows"
+    },
+    "eyebrow007": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyebrows"
+    },
+    "eyebrow008": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyebrows"
+    },
+    "eyebrow009": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyebrows"
+    },
+    "eyebrow010": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyebrows"
+    },
+    "eyebrow011": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyebrows"
+    },
+    "eyebrow012": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyebrows"
+    },
+    "eyelashes01": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyelashes"
+    },
+    "eyelashes02": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyelashes"
+    },
+    "eyelashes03": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyelashes"
+    },
+    "eyelashes04": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyelashes"
+    },
+    "teeth_base": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "teeth"
+    },
+    "tongue01": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "tongue"
+    },
+    "high-poly": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyes"
+    },
+    "grey": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "eyes"
+    },
+    "young_caucasian_female": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "skins"
+    },
+    "young_caucasian_male": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "skins"
+    },
+    "old_caucasian_female": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "skins"
+    },
+    "old_caucasian_male": {
+      "author": "makehuman_system",
+      "license": "CC0",
+      "type": "skins"
+    }
+  },
+  "files": {
+    "packs/makehuman_system_assets.json": "e86f1572432cfd062f372adddba4eb7c2e2e31280e96c29291a970320e0a5df0",
+    "clothes/male_casualsuit06/male_casualsuit06.mhclo": "9cebda22a0fa57fc556a1a77723f59b176724dc7e987c01214283677444ddcc5",
+    "clothes/male_casualsuit06/male_casualsuit06.obj": "9a86386435d7557a520320b8db4cd0ffe4755040044d1925c2b5730b864a603e",
+    "clothes/male_casualsuit03/male_casualsuit03.mhclo": "ce796e4cc6ac312e0426d793ccc874d0d94c085e1c06764fe096ec8d59ae94c5",
+    "clothes/male_casualsuit03/male_casualsuit03.obj": "c55e02caa1f04126606eee5ac704637e9d3461bd527f26ade65e01973dc7aabb",
+    "clothes/male_casualsuit03/male_casualsuit03.mhmat": "5fbf673d1db072aecb850ced389201ae729794deee851c0668e810e6ad082e5b",
+    "clothes/male_casualsuit03/male_casualsuit03_diffuse.png": "d9079ed2e52d23e1ccce53ddc3d4397e48883729f9324c97c2737f4f79af5153",
+    "clothes/male_casualsuit04/male_casualsuit04.mhclo": "8c1a2d3272cd51ba03f0840d593eddc6325d3d2c4c8529f8203d2c2cad3d0cef",
+    "clothes/male_casualsuit04/male_casualsuit04.obj": "9a56b7b1cb27589233dc048e8ccf1fd93d03f3a5c01a668f0e8a189ebdea7a34",
+    "clothes/male_casualsuit04/male_casualsuit04.mhmat": "0408dea995c10e078ab79a3b68fa3092bdf18d3241b74fa35d48fe5397b42430",
+    "clothes/male_casualsuit04/male_casualsuit04_diffuse.png": "eb33337f43b006159773ab2fdff1293f51f72c3d0d24c132c2272b4deff9bcbe",
+    "clothes/female_casualsuit02/female_casualsuit02.mhclo": "dbbce782dcb95f2dc9d9b70fe66629c9a177fe0a8d14fd546961ed01eeb556c8",
+    "clothes/female_casualsuit02/female_casualsuit02.obj": "569ce1a79f61c1a213fd813d14da656863e6832badaa41225543fcba93bbe1ce",
+    "clothes/female_casualsuit02/female_casualsuit02.mhmat": "d44cdca8e96ce4f78b79b5a92e15d6c607820ea5c5e8c30fe0104188635cfc9a",
+    "clothes/female_casualsuit02/female_casualsuit02_diffuse.png": "23bd3c8e4df3993fe3bdb849daba7a4dd0476f3a28fd8402cd28abbb26666f49",
+    "clothes/female_elegantsuit01/female_elegantsuit01.mhclo": "8ed657dbc49466e6a485993cfdcfd7b6ac30a0f44408dfd38de7a649477d8928",
+    "clothes/female_elegantsuit01/female_elegantsuit01.obj": "3b46cef6d63968954dc00c39ede649d76c05e5d36fe9f9c677349c88fd424de9",
+    "clothes/female_elegantsuit01/female_elegantsuit01.mhmat": "a0b1708efbff3c4ad96f8e7d8cc27fb1652719549455ce94b89bcf6294cfbed0",
+    "clothes/female_elegantsuit01/female_elegantsuit01_diffuse.png": "ebe6f2afcbaadbe56d5cee6e00bab45e97ce482f0be0e34491d16ca5f98b38ac",
+    "clothes/male_casualsuit05/male_casualsuit05.mhclo": "df41c9fba3da054e35b964706ad2f8d189e65cc00a45f4a34f65235946f647f0",
+    "clothes/male_casualsuit05/male_casualsuit05.obj": "6069dd8b828591c16f74678c235387954775b815b5b77640d24fb7c9541b85c2",
+    "clothes/male_casualsuit05/male_casualsuit05.mhmat": "e29fdf895bfc03ebf49f1fcb784cd41cfd8cf95beba4a0a54bc95c084b9b9528",
+    "clothes/male_casualsuit05/male_casualsuit05_diffuse.png": "d4345efe9332c23e9302f5a3bca8c895004be841b5ebea593c96189870e3852a",
+    "clothes/male_elegantsuit01/male_elegantsuit01.mhclo": "6e725b0adac1a07173a14e15207d0b0125d5510455ef6dee756b5fa1c51cccef",
+    "clothes/male_elegantsuit01/male_elegantsuit01.obj": "3f6dfc8c10de6160b1e23aad6b4b201b7651914bf3ea5bc8a8aba03e0c0298ea",
+    "clothes/male_elegantsuit01/male_elegantsuit01.mhmat": "787bc0744174301c9ac0e33da4669bf37df9ac572ce950989f1bc6e71e938adf",
+    "clothes/male_elegantsuit01/male_elegantsuit01_diffuse.png": "eba3c9b662a35f145f28c8932fe96c01db258080daf1a1c09807def5497e3420",
+    "clothes/shoes02/shoes02.mhclo": "0d447fd6b7415d6b2603e91697336ee51ac2f00ef85878d6667e9acfb45a20fe",
+    "clothes/shoes02/shoes02.obj": "5726aabac42ff489998d0a769545dea013961bbb71b9c6024d75170181a98818",
+    "clothes/shoes02/shoes02.mhmat": "7f2cb19506784fbe22ba3f766f94bb13d1eee1712dd29ed10b926c5905bab924",
+    "clothes/shoes02/shoes02_diffuse.png": "efef94ea34b0e0c2283095cb47a9e0389b55449c61a4f4972d0ad4d2bf06b4f0",
+    "clothes/shoes03/shoes03.mhclo": "5a388e18e6759db99bcc8c7d062a2b3bed02eecd32705731ba90063a6e35265b",
+    "clothes/shoes03/shoes03.obj": "b03f46c0b5cdc38e4472e4747ba267f101e1e8ae88656180b1334986646108b2",
+    "clothes/shoes03/shoes03.mhmat": "0104a8ecf68aa81bca878c12f909aca45a59e265f8b49cf4e4d5e2667773776e",
+    "clothes/shoes03/shoes03_diffuse.png": "fe8216fbd0c34ecd3ac0e1a01970a4ccf844417be5fd1d72c527c9209256db93",
+    "clothes/fedora01/fedora01.mhclo": "c3af725d316d7003d2d00fc3d79750edc431f71af9ef539051217a3d308d3b15",
+    "clothes/fedora01/fedora.obj": "09653260c082e2039f11b41615d6b59a7609d134aae3e2bfcf95da3ed555303c",
+    "clothes/fedora01/fedora.mhmat": "8d51b0a5d6d6e813d2af195261ad0a53e99bf4a52f91987b74b32941308820c5",
+    "clothes/fedora01/fedora_diffuse.png": "5bd5e7dbf74f630327f8b3d45cd3e475e85088a8f9cf7f9719872a9fc0b0ae7f",
+    "clothes/female_sportsuit01/female_sportsuit01.mhclo": "6df057d3116db93afbbbb6d692f92cce84aa16db699f47dd14e825d07c6fd42f",
+    "clothes/female_sportsuit01/female_sportsuit01.obj": "fd529bb8dd6a994c1e9a3fb2fd8b236f52c0cc7cebb1f6fd9328953d9df6d6ff",
+    "hair/short01/short01.mhclo": "ae1ffaa98da5753b803b3a173bede4895d2215e6bb94763f3765a71f0e984f35",
+    "hair/short01/short01.obj": "d998d8416f9b5d5591f1d756f4d292288d000a6951bc0f4d2e8e72727bbc44fa",
+    "hair/short01/short01.mhmat": "01e2e12ce3f3d3c859225456660acadcdd27d4f4b4d888bcbd6f11998cadd975",
+    "hair/short01/short01_diffuse.png": "f34a0957184e3d1e911ed59245f874f8d4843f61ee44ff49f43edb4be0196949",
+    "hair/short02/short02.mhclo": "625736cdb73e6d094df6e5a2df18f371781f1d2cd37b0ae15795c5d7051c3ec2",
+    "hair/short02/short02.obj": "48f979114adfa712165a69cc55c45a70831af1fb3cba8e2a89120f0c87407b64",
+    "hair/short02/short02.mhmat": "2ed04c8aad9c1a35d858ca72091525d32b1da3b61b5a031634dd528fd8530f6d",
+    "hair/short02/short02_diffuse.png": "47fe33831a3929567c733356dd66243116e05df2ace1f884ddca0080b728229f",
+    "hair/short03/short03.mhclo": "d80bbb8fd9b06721c481756fb3e1d6dce04fcfc9ca8a379edd4ea3c0d81ed17f",
+    "hair/short03/short03.obj": "4a9fc385718f2c46fb328ab99d33e3a946cecdb717987c8b324cf2466b59bd9c",
+    "hair/short03/short03.mhmat": "8dcf42b677301ab6a66f96ff41751ecf88fba6c6cd7c564e6953f9c78e40a8fd",
+    "hair/short03/short03_diffuse.png": "fe6ed0bb14498a48a2e8fc07e80e2a6f62c8b67686fcd0a7a570d345faec97da",
+    "hair/short04/short04.mhclo": "d60640aa4c4ffce1aa269647ba436b6ee0bb21bb948f927b84e27a48d2107157",
+    "hair/short04/short04.obj": "676964a133ee35ffcea1195382bf75542da7a298931e4001bc7b0d7b707225de",
+    "hair/short04/short04.mhmat": "7a3ac74db8478aa0afdb8a596c6fe3997d1a8a09d12211d70e8f1e9f0b7e0e97",
+    "hair/short04/short04_diffuse.png": "0bef7fc0e403db5a40fabb2111ebfa6f7e8158e204c6e56b8da98e9ef527846e",
+    "hair/bob01/bob01.mhclo": "a295b11ab6c7808afa1e01d0c79fb595bbbd7885f65252766486c9fcf6d158c5",
+    "hair/bob01/bob01.obj": "d7fb73806f47ee37ba3c37bcfadff40a91ba99635d08c3e02d94b4acbf97c231",
+    "hair/bob01/bob01.mhmat": "9c3015044a832fb9a72a5d2f28218914ebfbdf6725cfd237cc53a3d95f054e3b",
+    "hair/bob01/bob01_diffuse.png": "2b38bc7a028e06e8e633accb7fe2dd1b2bacbb9d32463df73f39f82e63ef9009",
+    "hair/bob02/bob02.mhclo": "a48dcf87c6a618f9c6e90fcb00eed07cd59ab024d8d994606fa1b070da515b96",
+    "hair/bob02/bob02.obj": "30d44038836d786364eb4134a9259cf93ca0c707f883861b0135ebfb149caa08",
+    "hair/bob02/bob02.mhmat": "32c1712308159f4f5b3775a633352070245bf1ea8b6f837ab4f4ba82b5e9fccd",
+    "hair/bob02/bob02_diffuse.png": "38c88e6f71631356591f09b1f17a1bb5a99c3bb095b1a29003f1dc3d3e839b0d",
+    "hair/braid01/braid01.mhclo": "e350614dab32230c47d67e7747079b89859d36e62a890ca47890f068eca4f7a9",
+    "hair/braid01/braid01.obj": "ad0b449c80244452bc8d437f5d59c25ec2ac17b2eb35e1ae2d9531fc00b73b0a",
+    "hair/braid01/braid01.mhmat": "c8fdc8452c94715e9bf8fc194c82dc1e53124475b0665058d31b142bf0f3f762",
+    "hair/braid01/braid01_diffuse.png": "24c0d2a639f04704734c3e38af97d110777c1b203e5a10c66a5c89563643a018",
+    "hair/long01/long01.mhclo": "94ecbebfd834da2cbee2ce90b730972590eb22a252ecd9592038ea736e063646",
+    "hair/long01/long01.obj": "7f1d6dadbdf9e96435251955d6657e77ea5433c9bc7c85a5c5f5e4eae0cb9a8c",
+    "hair/long01/long01.mhmat": "74ec88267e679d316f8037a074511ffc887b27e198ea381d0ae4a3f180f96760",
+    "hair/long01/long01_diffuse.png": "e8dc25d90f8f62467e8630420e1240a400d070054fb7c3f1d3f7bf3e457d6c2c",
+    "hair/ponytail01/ponytail01.mhclo": "97fc50b12bcb3b1c7b33edddd8d427a2604ffb06fe79b31132bf47f82d7afbac",
+    "hair/ponytail01/ponytail01.obj": "d9f5fe96fbedbc8006220d87aad0e4a33d15286eb6b21f5929661cdc490ebf5a",
+    "hair/ponytail01/ponytail01.mhmat": "b145f5a7c9606859ad523f5113482a1cf989cf0e26dccc2ea95c377cb1c2557f",
+    "hair/ponytail01/ponytail01_diffuse.png": "dcb364300cac06ce8bef91b2f7c0970baf310898bbdd06b0c6b884ee9306eb97",
+    "hair/afro01/afro01.mhclo": "9977bd4507e2dd1408504b7a39a6f585ffa2d3ba3aa40ad4bdc2844884bbebb5",
+    "hair/afro01/afro01.obj": "8344fffef15120a05a89219f31184ca2958537223fa885c885137ad1e97edcb8",
+    "hair/afro01/afro01.mhmat": "6da1c6778df2450b135009274ed0145dc2dffbc5d8e287fc1d4c69ba539b483c",
+    "hair/afro01/afro_diffuse.png": "dc0db7dd8a13802f02303ca7e49844b219e09db134471b7061538a8af8f7c7fb",
+    "eyebrows/eyebrow001/eyebrow001.mhclo": "54c8892c2ba577f4152d779ce1f20f7cd323beb8cbd9cb701796165c221b4f5b",
+    "eyebrows/eyebrow001/eyebrow001.obj": "88b13146395133f3901715e11706cdfd293e5d6087ad7c5e01efe1485a26b513",
+    "eyebrows/eyebrow001/eyebrow001.mhmat": "976e5f4f1d3922d7a11c6e2db233f8b4584b068d00619d5749687e81c92d61fc",
+    "eyebrows/eyebrow001/eyebrow001.png": "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+    "eyebrows/eyebrow002/eyebrow002.mhclo": "550781113f5c3971e7e200450d7d94e2290d43e9449a42667d2bf972c1eb0593",
+    "eyebrows/eyebrow002/eyebrow002.obj": "7fe4e036311c41802bd6889acb02d1b06184a0dd759ac72e1d9fba1037243667",
+    "eyebrows/eyebrow002/eyebrow002.mhmat": "57fc4d1f089be90b2ab4774bdc7c077b5a519f33a293e57ee74762c7714a3b34",
+    "eyebrows/eyebrow002/eyebrow002.png": "1de4e4cb69b3f4324390219ffbeb17a0b2555104d3211d1ac667655b69b64038",
+    "eyebrows/eyebrow003/eyebrow003.mhclo": "43028df55838152be8568eaa9a736746a2581ca327129a443d8d214554448632",
+    "eyebrows/eyebrow003/eyebrow003.obj": "dda3828f484f877f011fb8c52b75be0d7870561111739ff4cc5c83fb5ac6acd7",
+    "eyebrows/eyebrow003/eyebrow003.mhmat": "91d53fb4fad2927ae412b38aaa8785bb26c6e886be049d5889a276ad3a875ea2",
+    "eyebrows/eyebrow003/eyebrow003.png": "e98837d77247f2c11a8259f8b265243b9053ba55683bd70223c668110e7dfb62",
+    "eyebrows/eyebrow004/eyebrow004.mhclo": "c0d0c3a0e457ecf6a6a969bb57d1ddd42909845ad612d7ca3b129d265dd6c157",
+    "eyebrows/eyebrow004/eyebrow004.obj": "f46d623621f28bbad757465721bcc7bbe816f0958d7a4b0f925b0e27733944e1",
+    "eyebrows/eyebrow004/eyebrow004.mhmat": "e84a531d1a5cf4229e5c1985c97be0e515c7d5119ed98438a8850f05002d3e00",
+    "eyebrows/eyebrow004/eyebrow004.png": "899b2ae3d6d46bef093b8da0fa2e2c21f07f7565b5e13c57139d1288a3a8e27e",
+    "eyebrows/eyebrow005/eyebrow005.mhclo": "84e8aa146f1c7a2985d024bb741f43323c65c2970b4bb86491d8e6a7b0daaeef",
+    "eyebrows/eyebrow005/eyebrow005.obj": "c89d4d0b6f89a6bdf5a33c5e3ed22414046d2465e37ba9ecd2d75613dcb74e63",
+    "eyebrows/eyebrow005/eyebrow005.mhmat": "28ecdda0aefc150974d30867e7ef3cfc8e720d2daaf52c33493138af5df4322a",
+    "eyebrows/eyebrow005/eyebrow005.png": "7258dd3cf12413289ac814f81ab6b6afa00827f7cbd5deda80743308dd8c0389",
+    "eyebrows/eyebrow006/eyebrow006.mhclo": "3f14073a558605d78deb25b195c6db8c4ef1310ec5f3f230094b01f8cabd01ad",
+    "eyebrows/eyebrow006/eyebrow006.obj": "7e3963bde6bc23a629eb78a9f83d050e247a5b1d370885afa0a92dede192cdb1",
+    "eyebrows/eyebrow006/eyebrow006.mhmat": "0df50e6595ffdfcd485ba1f3d00f26b341dddb2c8e0df2c31fb72dd141b0df40",
+    "eyebrows/eyebrow006/eyebrow006.png": "1f6d34d722ef18e73494e62f2c7f1a933ff58ce75d01fd34de21d178d5afe4d8",
+    "eyebrows/eyebrow007/eyebrow007.mhclo": "1c70518b0b4ed9cce46b5728e8b2ea1012466b54718f6ee82c03896546adb4ab",
+    "eyebrows/eyebrow007/eyebrow007.obj": "63326994bc56e0b0a29822d813daf96d48ba638e19523d9e21e9184e2f70e71f",
+    "eyebrows/eyebrow007/eyebrow007.mhmat": "f025cb04f2fc8e7443ff8aaede885042ef36659e2ad8eba75a576d865174a34d",
+    "eyebrows/eyebrow007/eyebrow007.png": "1827b24aaa1c928353027c5a86b8db59c1c22f06258b18faa2117d81f5ff9b05",
+    "eyebrows/eyebrow008/eyebrow008.mhclo": "2b9de3129344240abbbf19fbcb88c5f29f34ce1b9883229516c7e60f51bed226",
+    "eyebrows/eyebrow008/eyebrow008.obj": "096453e23c6a626ec79045e3c157fc726b678d7d7d957ddc56673aa59c6d34ea",
+    "eyebrows/eyebrow008/eyebrow008.mhmat": "02ce64d7fd998268e3b0632d80c455551752a3eef09eba1fca99104eb89e6bdf",
+    "eyebrows/eyebrow008/eyebrow008.png": "b2243e030ca6e74d402f2ec421262f67773b13e1b9f1930fcca626b5cd8e7d84",
+    "eyebrows/eyebrow009/eyebrow009.mhclo": "14819547ba73a98baac1f6eb445e19c22010d2ea30b8a15ee0ca8767c0f3e509",
+    "eyebrows/eyebrow009/eyebrow009.obj": "037a2edb3252e1fe4a57e63dcb1598916609fd0339f2b453b2f71e9c4cbd481c",
+    "eyebrows/eyebrow009/eyebrow009.mhmat": "53eca588d5de9378b60f22153d212485e1c76ea907ffc8f5f97b6ca824fe55b0",
+    "eyebrows/eyebrow009/eyebrow009.png": "4d33c85718ca5accf44625652daf0ae6e8cc007ed8138280e4d95601717910c3",
+    "eyebrows/eyebrow010/eyebrow010.mhclo": "f007d2739463323d1398f20e6c77afd683da997956527ce5bc7cf9e56160e81e",
+    "eyebrows/eyebrow010/eyebrow010.obj": "db7a9747ffdc534b10de584f2d140f2006cc528ffffb6eff5071fef2ed94dce9",
+    "eyebrows/eyebrow010/eyebrow010.mhmat": "5af8c410d415fc33bbb726245350cfd0ac7d6baec4a16ab07a2696c90539bfbb",
+    "eyebrows/eyebrow010/eyebrow010.png": "d0aca671c7d51008177a2a607dc8eba3d3e84935375c6fcac2f85841563e44f3",
+    "eyebrows/eyebrow011/eyebrow011.mhclo": "7491fb45352a747bd702fe35f28246bc81bc3ef78e6224e9dcc839ef9d2c52c0",
+    "eyebrows/eyebrow011/eyebrow011.obj": "cc1154d366466f402e30df8a0e54b679701b3b77850eab72a61727feba86394f",
+    "eyebrows/eyebrow011/eyebrow011.mhmat": "be87ebee9b48d39ded7b3163b2d4b7b4b5f6da65c1e8884f425f5ff2e9c01a01",
+    "eyebrows/eyebrow011/eyebrow011.png": "df767b406c6b04388e3bd4dd3ed627307948f5df3dff4e92d860e6b800a1ad07",
+    "eyebrows/eyebrow012/eyebrow012.mhclo": "780fa7314eb3775f09b0f804dbc9fa5be7ee5bc8960f5e27d0211b7827c3d8fa",
+    "eyebrows/eyebrow012/eyebrow012.obj": "0a8d119c47f2d037e0ace7d2121f756084d9c614a5aec24459b4aa3385c0811a",
+    "eyebrows/eyebrow012/eyebrow012.mhmat": "8c5c7d8893d0a23606525b767c427647ded3b8d2ccd849f782b6c8cfdcedf711",
+    "eyebrows/eyebrow012/eyebrow012.png": "d352e9b3d6ccb9499be5e6cb5c0d462e8d7341539e1e28a003a29c83e5ca1b0f",
+    "eyelashes/eyelashes01/eyelashes01.mhclo": "5a86b29c15649273d723084954b7fa7bf199112571d4f58539b46734d397ee6b",
+    "eyelashes/eyelashes01/eyelashes01.obj": "f78f5b93fea1946fcae103d32c4f082dd9612a1ec2e7e2f90b03ebe59b0baf20",
+    "eyelashes/eyelashes01/eyelashes01.mhmat": "8029c99d94f3d87a1e81825fad6b90eec773ae6955a5b2592222ef237377e190",
+    "eyelashes/eyelashes01/eyelashes01.png": "4b69c0fff2648874460e9caf80c31413c444218a5c50afebc425aeaa65484a35",
+    "eyelashes/eyelashes02/eyelashes02.mhclo": "51b858de6005bf9476035a739a695726b2227b853daf60cbf0f6b5eb9f70628e",
+    "eyelashes/eyelashes02/eyelashes02.obj": "331595b4e19a179be1fe603edc58ba6d088ab7898007b7e8321428efcbaf2eba",
+    "eyelashes/eyelashes02/eyelashes02.mhmat": "b4866317918a984e4a20a1ce67b56e7186da6dc5d5436fe0c36f1f058d7dcc6f",
+    "eyelashes/eyelashes02/eyelashes02.png": "6375eb8934d86d49eb2a37589e179614fb557dd92a772ced11e269ad6d72d79d",
+    "eyelashes/eyelashes03/eyelashes03.mhclo": "d98e0c9b8c7df400fe850952fd7c8471eceeb5814ded4fece8bcceac8e55b2ec",
+    "eyelashes/eyelashes03/eyelashes03.obj": "d1073c69e962e3b2524158d4b5e7026c85e4d181206d4d331dfbe2d2d16ac160",
+    "eyelashes/eyelashes03/eyelashes03.mhmat": "43a571e0a7587c3af38947164f668ff5a43a1396abbeb2da4af4e5262fceeaf6",
+    "eyelashes/eyelashes03/eyelashes03.png": "3bae1d182039b695d5012b0d463bdc6a7c6e6669c7e0cf2eadef35aec4023ec5",
+    "eyelashes/eyelashes04/eyelashes04.mhclo": "d63a2449072ce96a5d074ed8490970cd1476d4f4773b47c4523ae0c6a00a4aeb",
+    "eyelashes/eyelashes04/eyelashes04.obj": "2a9737362e993cf027be88fffbbf531dab42699682c571cda3e7e6f914be17da",
+    "eyelashes/eyelashes04/eyelashes04.mhmat": "5948de950f129d79891a20f579fa6d2ec31b0278566cf0e63b49b0383a63d3f3",
+    "eyelashes/eyelashes04/eyelashes04.png": "e08c934091e227b38239f993427062f9006c7cf8f2f62cbef10076bd345dcb4a",
+    "teeth/teeth_base/teeth_base.mhclo": "9edc3deff3bb97a95c791878064dd069a74a38f95ea6d9707a9ba68d888b3b5c",
+    "teeth/teeth_base/teeth_base.obj": "f55198069e55d360c4b4cc7ecb1cc292b2c7665753ab8b65eabf46a8783f2875",
+    "teeth/teeth_base/teeth.mhmat": "3baeff72d9eb06ca16c3cff7ca2ab304216717dee247e0d88f1dc33037c8320e",
+    "teeth/teeth_base/teeth.png": "d0afb57869c6fbb56b98f5efc4aec629ee7593e70d8dd2bfb9de923acfb65f43",
+    "tongue/tongue01/tongue01.mhclo": "61d825899cd78ff3146fa1324118060cb44b095fae1427d408c199ade74e3c9e",
+    "tongue/tongue01/tongue01.obj": "12f4a6a9f85abae2ce3b4aa42d8119e1f679a437e0e89cb928ec68b29a7a1587",
+    "tongue/tongue01/tongue01.mhmat": "7769df66c69b8c09a0ec713d70d8381abbb08ac82207369f5413970495cd4340",
+    "tongue/tongue01/tongue01_diffuse.png": "3150be398e48e8ba1feac164c3143c16c0b2e959d9ffb6155f0171f59cfb4ea9",
+    "eyes/high-poly/high-poly.mhclo": "b183cfe37120ab726f9b3f2ea6cd3a64c44ce7b4bd91a77c841cf70c04f83a0d",
+    "eyes/high-poly/high-poly.obj": "da2493215b708a344c33dc72f2a9a5b8fa985dcc5a70ad3b208995cf871da8e1",
+    "eyes/materials/grey.mhmat": "65c536157ef0550b2f8461a9526c726707533dc7cfe8a65abb9b9db0b4e6b25e",
+    "eyes/materials/grey_eye.png": "ecb05613126036a3d017880fabbd570501c5f14032c186462d8f6e2d719f6c4f",
+    "skins/young_caucasian_female/young_caucasian_female.mhmat": "0bdea7786201f0b1132a24088336a97496ccdc54e9984db65d253a6a6d66f24f",
+    "skins/young_caucasian_female/young_lightskinned_female_diffuse.png": "b2a6ac8cd4f9febdb447368e29c76cd68410bb66e46d9dcfa2d5f75126eea8fc",
+    "skins/young_caucasian_male/young_caucasian_male.mhmat": "6eda60b07ff2afbde078a2535ef3913593d84e9de92b2eb76c30f396a181fe2e",
+    "skins/young_caucasian_male/young_lightskinned_male_diffuse.png": "862a26e335e958b70534cb5f0d7c47ef30ab148a56c42b3e9da969cf76f12963",
+    "skins/old_caucasian_female/old_caucasian_female.mhmat": "a88440d9f1225d3b4c963259e6f434eb3be7d3a2932e46ea88cfc675ed20c387",
+    "skins/old_caucasian_female/old_lightskinned_female_diffuse.png": "00c45246c145562b917371e92de44a1fe394bc5f4bd91418addf24b6adff5e9d",
+    "skins/old_caucasian_male/old_caucasian_male.mhmat": "001eccec34180d4eb7369933360116a7ea1022c72674c1b012b988af65002600",
+    "skins/old_caucasian_male/old_lightskinned_male_diffuse.png": "dfb2310ed3e0ad024ea7a3ad321215e2e9e2994cca64043d9f3d07c6543ec847"
+  },
+  "version": 1,
+  "pieces": {
+    "shirt": {
+      "asset": "male_casualsuit06",
+      "id": "shirt",
+      "slot": "top",
+      "map": "cloth",
+      "scale": [
+        5399,
+        11998,
+        0.1434,
+        791,
+        881,
+        0.24098000000000003,
+        962,
+        5320,
+        0.20001000000000002
+      ],
+      "vertices": 3064,
+      "indices": 16368,
+      "hidden": 1466
+    },
+    "longshirt": {
+      "asset": "male_casualsuit03",
+      "id": "longshirt",
+      "slot": "top",
+      "map": "cloth",
+      "scale": [
+        5399,
+        11998,
+        0.1434,
+        791,
+        881,
+        0.24098000000000003,
+        962,
+        5320,
+        0.20001000000000002
+      ],
+      "vertices": 1825,
+      "indices": 9264,
+      "hidden": 2186
+    },
+    "vest": {
+      "asset": "male_casualsuit04",
+      "id": "vest",
+      "slot": "top",
+      "map": "cloth",
+      "scale": [
+        5399,
+        11998,
+        0.1434,
+        791,
+        881,
+        0.24098000000000003,
+        962,
+        5320,
+        0.20001000000000002
+      ],
+      "vertices": 782,
+      "indices": 3864,
+      "hidden": 1350
+    },
+    "pants": {
+      "asset": "male_casualsuit04",
+      "id": "pants",
+      "slot": "bottom",
+      "map": "cloth",
+      "scale": [
+        5399,
+        11998,
+        0.1434,
+        791,
+        881,
+        0.24098000000000003,
+        962,
+        5320,
+        0.20001000000000002
+      ],
+      "vertices": 971,
+      "indices": 5136,
+      "hidden": 1126
+    },
+    "shorts": {
+      "asset": "female_casualsuit02",
+      "id": "shorts",
+      "slot": "bottom",
+      "map": "cloth",
+      "scale": [
+        5399,
+        11998,
+        0.1398,
+        791,
+        881,
+        0.22048,
+        962,
+        5320,
+        0.18461000000000002
+      ],
+      "vertices": 1769,
+      "indices": 8892,
+      "hidden": 317
+    },
+    "skirt": {
+      "asset": "female_elegantsuit01",
+      "id": "skirt",
+      "slot": "bottom",
+      "map": "cloth",
+      "scale": [
+        5399,
+        11998,
+        0.1398,
+        791,
+        881,
+        0.22048,
+        962,
+        5320,
+        0.18461000000000002
+      ],
+      "vertices": 420,
+      "indices": 2184,
+      "hidden": 542
+    },
+    "jacket": {
+      "asset": "male_casualsuit05",
+      "id": "jacket",
+      "slot": "outer",
+      "map": "cloth",
+      "scale": [
+        5399,
+        11998,
+        0.1434,
+        791,
+        881,
+        0.24098000000000003,
+        962,
+        5320,
+        0.20001000000000002
+      ],
+      "vertices": 2900,
+      "indices": 12852,
+      "hidden": 2220
+    },
+    "coat": {
+      "asset": "male_elegantsuit01",
+      "id": "coat",
+      "slot": "outer",
+      "map": "cloth",
+      "scale": [
+        5399,
+        11998,
+        0.1434,
+        791,
+        881,
+        0.24098000000000003,
+        962,
+        5320,
+        0.20001000000000002
+      ],
+      "vertices": 7003,
+      "indices": 36990,
+      "hidden": 2384
+    },
+    "shoes": {
+      "asset": "shoes02",
+      "id": "shoes",
+      "slot": "feet",
+      "map": "cloth",
+      "scale": [
+        12839,
+        12860,
+        0.07045,
+        12828,
+        12888,
+        0.058750000000000004,
+        11609,
+        12442,
+        0.2539
+      ],
+      "vertices": 1744,
+      "indices": 9192,
+      "hidden": 2286
+    },
+    "boots": {
+      "asset": "shoes03",
+      "id": "boots",
+      "slot": "feet",
+      "map": "cloth",
+      "scale": [
+        12839,
+        12860,
+        0.07045,
+        12828,
+        12888,
+        0.058750000000000004,
+        11609,
+        12442,
+        0.2539
+      ],
+      "vertices": 2542,
+      "indices": 12384,
+      "hidden": 2286
+    },
+    "fedora": {
+      "asset": "fedora01",
+      "id": "fedora",
+      "slot": "hat",
+      "map": "cloth",
+      "scale": [
+        5399,
+        11998,
+        0.148,
+        791,
+        881,
+        0.23298000000000002,
+        962,
+        5320,
+        0.19221
+      ],
+      "vertices": 702,
+      "indices": 3732,
+      "hidden": 0
+    },
+    "cap": {
+      "asset": "fedora01",
+      "id": "cap",
+      "slot": "hat",
+      "map": "cloth",
+      "scale": [
+        5399,
+        11998,
+        0.148,
+        791,
+        881,
+        0.23298000000000002,
+        962,
+        5320,
+        0.19221
+      ],
+      "vertices": 702,
+      "indices": 3732,
+      "hidden": 0
+    },
+    "undershirt": {
+      "asset": "female_sportsuit01",
+      "id": "undershirt",
+      "slot": "top",
+      "map": "cloth",
+      "scale": [
+        5399,
+        11998,
+        0.1398,
+        791,
+        881,
+        0.22048,
+        962,
+        5320,
+        0.18461000000000002
+      ],
+      "vertices": 1015,
+      "indices": 5172,
+      "hidden": 784
+    },
+    "briefs": {
+      "asset": "female_casualsuit02",
+      "id": "briefs",
+      "slot": "bottom",
+      "map": "cloth",
+      "scale": [
+        5399,
+        11998,
+        0.1398,
+        791,
+        881,
+        0.22048,
+        962,
+        5320,
+        0.18461000000000002
+      ],
+      "vertices": 1498,
+      "indices": 7572,
+      "hidden": 317
+    },
+    "short01": {
+      "asset": "short01",
+      "id": "short01",
+      "slot": "hair",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.16682,
+        791,
+        881,
+        0.28351000000000004,
+        962,
+        5320,
+        0.23542000000000002
+      ],
+      "vertices": 3177,
+      "indices": 11034,
+      "hidden": 0
+    },
+    "short02": {
+      "asset": "short02",
+      "id": "short02",
+      "slot": "hair",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1434,
+        791,
+        881,
+        0.24098000000000003,
+        962,
+        5320,
+        0.20001000000000002
+      ],
+      "vertices": 2061,
+      "indices": 10032,
+      "hidden": 0
+    },
+    "short03": {
+      "asset": "short03",
+      "id": "short03",
+      "slot": "hair",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1398,
+        791,
+        881,
+        0.22048,
+        962,
+        5320,
+        0.18461000000000002
+      ],
+      "vertices": 1071,
+      "indices": 5766,
+      "hidden": 0
+    },
+    "short04": {
+      "asset": "short04",
+      "id": "short04",
+      "slot": "hair",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.148,
+        791,
+        881,
+        0.23298000000000002,
+        962,
+        5320,
+        0.19221
+      ],
+      "vertices": 991,
+      "indices": 3150,
+      "hidden": 0
+    },
+    "bob01": {
+      "asset": "bob01",
+      "id": "bob01",
+      "slot": "hair",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1398,
+        791,
+        881,
+        0.22048,
+        962,
+        5320,
+        0.18461000000000002
+      ],
+      "vertices": 5961,
+      "indices": 25422,
+      "hidden": 0
+    },
+    "bob02": {
+      "asset": "bob02",
+      "id": "bob02",
+      "slot": "hair",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1398,
+        791,
+        881,
+        0.22048,
+        962,
+        5320,
+        0.18461000000000002
+      ],
+      "vertices": 1759,
+      "indices": 6744,
+      "hidden": 0
+    },
+    "braid01": {
+      "asset": "braid01",
+      "id": "braid01",
+      "slot": "hair",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1398,
+        791,
+        881,
+        0.22048,
+        962,
+        5320,
+        0.18461000000000002
+      ],
+      "vertices": 4771,
+      "indices": 16554,
+      "hidden": 0
+    },
+    "long01": {
+      "asset": "long01",
+      "id": "long01",
+      "slot": "hair",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1398,
+        791,
+        881,
+        0.22048,
+        962,
+        5320,
+        0.18461000000000002
+      ],
+      "vertices": 3314,
+      "indices": 12324,
+      "hidden": 0
+    },
+    "ponytail01": {
+      "asset": "ponytail01",
+      "id": "ponytail01",
+      "slot": "hair",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1398,
+        791,
+        881,
+        0.22048,
+        962,
+        5320,
+        0.18461000000000002
+      ],
+      "vertices": 4049,
+      "indices": 16056,
+      "hidden": 0
+    },
+    "afro01": {
+      "asset": "afro01",
+      "id": "afro01",
+      "slot": "hair",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.17412000000000002,
+        791,
+        881,
+        0.27409,
+        962,
+        5320,
+        0.22613
+      ],
+      "vertices": 2276,
+      "indices": 6576,
+      "hidden": 0
+    },
+    "eyebrow001": {
+      "asset": "eyebrow001",
+      "id": "eyebrow001",
+      "slot": "brows",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1416,
+        791,
+        881,
+        0.23073000000000002,
+        962,
+        5320,
+        0.19231
+      ],
+      "vertices": 126,
+      "indices": 576,
+      "hidden": 0
+    },
+    "eyebrow002": {
+      "asset": "eyebrow002",
+      "id": "eyebrow002",
+      "slot": "brows",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1416,
+        791,
+        881,
+        0.23073000000000002,
+        962,
+        5320,
+        0.19231
+      ],
+      "vertices": 126,
+      "indices": 576,
+      "hidden": 0
+    },
+    "eyebrow003": {
+      "asset": "eyebrow003",
+      "id": "eyebrow003",
+      "slot": "brows",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1416,
+        791,
+        881,
+        0.23073000000000002,
+        962,
+        5320,
+        0.19231
+      ],
+      "vertices": 126,
+      "indices": 576,
+      "hidden": 0
+    },
+    "eyebrow004": {
+      "asset": "eyebrow004",
+      "id": "eyebrow004",
+      "slot": "brows",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1416,
+        791,
+        881,
+        0.23073000000000002,
+        962,
+        5320,
+        0.19231
+      ],
+      "vertices": 126,
+      "indices": 576,
+      "hidden": 0
+    },
+    "eyebrow005": {
+      "asset": "eyebrow005",
+      "id": "eyebrow005",
+      "slot": "brows",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1416,
+        791,
+        881,
+        0.23073000000000002,
+        962,
+        5320,
+        0.19231
+      ],
+      "vertices": 126,
+      "indices": 576,
+      "hidden": 0
+    },
+    "eyebrow006": {
+      "asset": "eyebrow006",
+      "id": "eyebrow006",
+      "slot": "brows",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1416,
+        791,
+        881,
+        0.23073000000000002,
+        962,
+        5320,
+        0.19231
+      ],
+      "vertices": 126,
+      "indices": 576,
+      "hidden": 0
+    },
+    "eyebrow007": {
+      "asset": "eyebrow007",
+      "id": "eyebrow007",
+      "slot": "brows",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1416,
+        791,
+        881,
+        0.23073000000000002,
+        962,
+        5320,
+        0.19231
+      ],
+      "vertices": 126,
+      "indices": 576,
+      "hidden": 0
+    },
+    "eyebrow008": {
+      "asset": "eyebrow008",
+      "id": "eyebrow008",
+      "slot": "brows",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1416,
+        791,
+        881,
+        0.23073000000000002,
+        962,
+        5320,
+        0.19231
+      ],
+      "vertices": 126,
+      "indices": 576,
+      "hidden": 0
+    },
+    "eyebrow009": {
+      "asset": "eyebrow009",
+      "id": "eyebrow009",
+      "slot": "brows",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1416,
+        791,
+        881,
+        0.23073000000000002,
+        962,
+        5320,
+        0.19231
+      ],
+      "vertices": 126,
+      "indices": 576,
+      "hidden": 0
+    },
+    "eyebrow010": {
+      "asset": "eyebrow010",
+      "id": "eyebrow010",
+      "slot": "brows",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1416,
+        791,
+        881,
+        0.23073000000000002,
+        962,
+        5320,
+        0.19231
+      ],
+      "vertices": 126,
+      "indices": 576,
+      "hidden": 0
+    },
+    "eyebrow011": {
+      "asset": "eyebrow011",
+      "id": "eyebrow011",
+      "slot": "brows",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1416,
+        791,
+        881,
+        0.23073000000000002,
+        962,
+        5320,
+        0.19231
+      ],
+      "vertices": 126,
+      "indices": 576,
+      "hidden": 0
+    },
+    "eyebrow012": {
+      "asset": "eyebrow012",
+      "id": "eyebrow012",
+      "slot": "brows",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.1416,
+        791,
+        881,
+        0.23073000000000002,
+        962,
+        5320,
+        0.19231
+      ],
+      "vertices": 126,
+      "indices": 576,
+      "hidden": 0
+    },
+    "eyelashes01": {
+      "asset": "eyelashes01",
+      "id": "eyelashes01",
+      "slot": "lashes",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.148,
+        791,
+        881,
+        0.23298000000000002,
+        962,
+        5320,
+        0.19221
+      ],
+      "vertices": 250,
+      "indices": 1104,
+      "hidden": 0
+    },
+    "eyelashes02": {
+      "asset": "eyelashes02",
+      "id": "eyelashes02",
+      "slot": "lashes",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.148,
+        791,
+        881,
+        0.23298000000000002,
+        962,
+        5320,
+        0.19221
+      ],
+      "vertices": 250,
+      "indices": 1104,
+      "hidden": 0
+    },
+    "eyelashes03": {
+      "asset": "eyelashes03",
+      "id": "eyelashes03",
+      "slot": "lashes",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.148,
+        791,
+        881,
+        0.23298000000000002,
+        962,
+        5320,
+        0.19221
+      ],
+      "vertices": 250,
+      "indices": 1104,
+      "hidden": 0
+    },
+    "eyelashes04": {
+      "asset": "eyelashes04",
+      "id": "eyelashes04",
+      "slot": "lashes",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.148,
+        791,
+        881,
+        0.23298000000000002,
+        962,
+        5320,
+        0.19221
+      ],
+      "vertices": 254,
+      "indices": 1104,
+      "hidden": 0
+    },
+    "beard": {
+      "asset": "HM08",
+      "id": "beard",
+      "slot": "beard",
+      "map": "hair",
+      "scale": [
+        5399,
+        11998,
+        0.148,
+        791,
+        881,
+        0.23298,
+        962,
+        5320,
+        0.19221
+      ],
+      "vertices": 3828,
+      "indices": 5742,
+      "hidden": 0
+    },
+    "teeth": {
+      "asset": "teeth_base",
+      "id": "teeth",
+      "slot": "mouth",
+      "map": "cloth",
+      "scale": [
+        15077,
+        15111,
+        0.05002,
+        14993,
+        15061,
+        0.03132,
+        15061,
+        15068,
+        0.04465
+      ],
+      "vertices": 4712,
+      "indices": 21360,
+      "hidden": 0
+    },
+    "tongue": {
+      "asset": "tongue01",
+      "id": "tongue",
+      "slot": "mouth",
+      "map": "cloth",
+      "scale": [
+        5399,
+        11998,
+        0.148,
+        791,
+        881,
+        0.23298000000000002,
+        962,
+        5320,
+        0.19221
+      ],
+      "vertices": 264,
+      "indices": 1344,
+      "hidden": 0
+    },
+    "eyes": {
+      "asset": "high-poly",
+      "id": "eyes",
+      "slot": "eyes",
+      "map": "eyes",
+      "scale": [
+        5399,
+        11998,
+        0.16482000000000002,
+        791,
+        881,
+        0.27213,
+        962,
+        5320,
+        0.22795
+      ],
+      "vertices": 552,
+      "indices": 3180,
+      "hidden": 0
+    }
+  },
+  "webp": {
+    "cloth": 321520,
+    "hair": 616614,
+    "eyes": 16962,
+    "youngFemale": 56190,
+    "youngMale": 50902,
+    "oldFemale": 70364,
+    "oldMale": 98402
+  },
+  "packed": {
+    "size": 2612588,
+    "sha256": "adc9aa2229908eafe9608929cd9383dfbcdf450d93ea29d653e41cc48b8beab7"
+  }
+}

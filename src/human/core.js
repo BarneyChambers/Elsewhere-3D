@@ -1,6 +1,7 @@
 // HM08 geometry and authored offsets. The skeleton, fitted garments and face
 // all use original OBJ vertex IDs. UV seam duplicates only exist at upload.
 import {modifiers} from '../../Elsewhere/characters/modifiers.js'
+export {createSurface,surfacePositions,surfaceNormals} from './core-surface.js'
 
 function check(ok){
   if(!ok)throw Error('Invalid or incompatible HM08 asset')
