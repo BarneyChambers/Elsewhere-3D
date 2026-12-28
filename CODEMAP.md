@@ -538,7 +538,7 @@ Build mesh batches, prepare texture and label atlases, shade the scene and cull 
 - **Tests** [lamp placement, beam range and transitions](tests/vehicle-lights.test.mjs)
 - **Source** [scene capture](src/scene-report.js) · [local preview](src/scene-tools.js)
 - **Docs** [scene inspection](docs/Scene-inspection.md)
-- **Tools** [scene command](tools/scene-inspector.mjs) · [synthetic example](tools/scene-example.mjs) · [scene contract](tools/scene-validation.mjs) · [run capture contract](tools/world-depth/lab/contract.js) · [replay](tools/scene-replay.mjs) · [run capture examples](tools/world-depth/lab/examples.json)
+- **Tools** [scene command](tools/scene-inspector.mjs) · [synthetic example](tools/scene-example.mjs) · [scene contract](tools/scene-validation.mjs) · [run capture contract](tools/world-depth/lab/contract.js) · [replay](tools/scene-replay.mjs) · [run capture examples](tools/world-depth/lab/examples.json) · [run capture schema](tools/world-depth/lab/owner/schema.js)
 - **Tests** [run capture exchange](tests/world-depth-lab-contract.test.mjs)
 - **Tools** [scene layers](tools/scene-layers.mjs) · [inspector page](tools/scene-view.mjs) · [inspector controls](tools/scene-client.js) · [packaged review](tools/scene-smoke.mjs)
 - **Tests** [scene reports](tests/scene-report.test.mjs)
