@@ -1,4 +1,5 @@
 import {MeshoptSimplifier} from 'meshoptimizer'
+import {bodyCount} from '../../src/human/outfit-pack.js'
 import {writeFit} from '../../src/human/outfit-fit.js'
 
 // A single large triangle spanning two moving joints cuts through a
@@ -14,7 +15,19 @@ export async function levelBuilder(coords){
   const base=Float32Array.from(coords.flat(),v=>v*.1)
   return ({info,arrays},source)=>{
     if(['mouth','beard','lashes'].includes(info.slot))return
-    const [ref,blend,delta,uv,zone,index]=arrays
+    const [ref,blend,delta,uv,zone,index,mask]=arrays
+    // Extra coverage belongs to each cut. Keep the outer leg below
+    // the opening intact and use the common mask for a skirt lining.
+    if(info.id==='shorts'||info.id==='briefs'){
+      const rear=[4262,4402,10893,11020],fold=[]
+      const common=new Set(mask)
+      for(let i=0;i<bodyCount;i++){
+        const y=base[3*i+1],z=base[3*i+2]
+        if(y>(z>.065?-.081:-.063)&&y<-.015&&!common.has(i))fold.push(i)
+      }
+      info.lodMasks=[rear,rear,fold,fold]
+    }
+    if(info.id==='skirt')info.lodMasks=[[],[],[4402,11020],[]]
     const pos=new Float32Array(info.vertices*3)
     const attrs=Float32Array.from(uv,v=>v/65535)
     const item={...info,ref,blend,delta,uv,zone,index}

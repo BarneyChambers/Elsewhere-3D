@@ -9,6 +9,7 @@ import {gunzipSync,gzipSync} from 'node:zlib'
 import {MeshoptSimplifier} from 'meshoptimizer'
 import {parameterTable,revision,sourceTable} from './core-parameters.mjs'
 import {compileContacts} from './core-contacts.mjs'
+import {repairFolds} from './core-proxies.mjs'
 import {surfaceNormals} from '../../src/human/core-surface.js'
 
 const game=fileURLToPath(new URL('../../',import.meta.url))
@@ -80,6 +81,10 @@ function facialDetail(mesh){
     // when their independent length controls change.
     const sole=y<-.812&&z>.05
     if(lip||lid||nose||sole)near[i]=1
+    // Keep one ring across the front of the upper thighs. Spanning
+    // both sides of a fitted hem with one triangle pulls it through
+    // the cloth on a sprint. Spend the same distance budget here.
+    if(y>-.088&&y<-.026&&z>.065&&x<.18)far[i]=1
     // Do not span the open lapel with one long chest triangle.
     if(y>.503&&y<.524&&z>.03&&x<.23)far[i]=1
   }
@@ -124,6 +129,7 @@ async function meshFromOBJ(text){
     lods.push(Uint16Array.from(reduced))
     errors.push(error)
   }
+  mesh.repairs=repairFolds(mesh)
   return mesh
 }
 
@@ -312,7 +318,7 @@ export async function buildCore(root){
     expressionTargets:core.meta.expression.length,
     vertices:mesh.base.length/3,renderVertices:mesh.vertex.length,
     contacts:Object.fromEntries(core.meta.contacts),
-    lods:mesh.lods.map((indices,i)=>({triangles:indices.length/3,vertices:new Set(indices).size,error:mesh.errors[i]})),
+    lods:mesh.lods.map((indices,i)=>({triangles:indices.length/3,vertices:new Set(indices).size,error:mesh.errors[i],repairs:mesh.repairs[i]})),
     packs:{core:main.summary,'core-adult':adult.summary},excludedJuvenileTargets:excluded.length,sources}
   return {main:main.output,adult:adult.output,table:sourceTable(table.modifiers),manifest}
 }

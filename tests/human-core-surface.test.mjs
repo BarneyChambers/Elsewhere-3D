@@ -82,6 +82,22 @@ test('the lip seam, inner cheeks and nostril fold stay separate on prior contact
   }
 })
 
+test('reduced bodies keep the mouth, eye corners, ear folds and joints clear on contact outliers',()=>{
+  const morph=createMorph(core)
+  const cases=[
+    [1,[61,152,589,611,869,1021]],
+    [2,[3,4,5,15,23,51,67,70,88,94,107,193,194,211,353,435,465,611,1021,1107,1387]],
+    [3,[1,3,4,60,419,506,620,735,1227,1512,1591,1728,1848,1855,1938]]
+  ]
+  for(const [lod,seeds] of cases){
+    const triangles=core.lods[lod].map(i=>core.vertex[i])
+    for(const seed of seeds){
+      const p=morph.set(generateAppearance(seed).morphs)
+      assert.equal(crossings(p,triangles).count,0,'LOD '+lod+' seed '+seed)
+    }
+  }
+})
+
 test('sparse uploads reproduce full positions and normals including cleared expressions',()=>{
   const morph=createMorph(core)
   for(let lod=0;lod<core.lods.length;lod++){

@@ -1047,7 +1047,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Source** [persistent appearance and symptoms](src/human/persistence.js)
 - **Docs** [human saves and multiplayer](docs/Human-network.md)
 - **Tests** [human persistence and transport](tests/human-persistence.test.mjs)
-- **Tools** [anatomical contact constraints](tools/human/core-contacts.mjs)
+- **Tools** [anatomical contact constraints](tools/human/core-contacts.mjs) · [reduced body topology](tools/human/core-proxies.mjs)
 - **Source** [adaptive equipment](src/human/gear.js) · [equipment anchors](src/human/gear-fit.js) · [coverage projection](src/human/outfit-coverage.js)
 - **Tools** [outfit coverage audit](tools/human/outfit-audit.mjs)
 - **Tests** [equipment and masks](tests/human-gear.test.mjs)

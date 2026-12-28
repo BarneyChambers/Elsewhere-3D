@@ -49,28 +49,44 @@
     {
       "triangles": 26756,
       "vertices": 14517,
-      "error": 0
+      "error": 0,
+      "repairs": {
+        "samples": 0,
+        "diagonals": 0
+      }
     },
     {
       "triangles": 10800,
       "vertices": 5913,
-      "error": 0.001379888504743576
+      "error": 0.001379888504743576,
+      "repairs": {
+        "samples": 0,
+        "diagonals": 7
+      }
     },
     {
       "triangles": 4350,
       "vertices": 2485,
-      "error": 0.003164057619869709
+      "error": 0.003164057619869709,
+      "repairs": {
+        "samples": 7,
+        "diagonals": 16
+      }
     },
     {
       "triangles": 1750,
-      "vertices": 1056,
-      "error": 0.006462325807660818
+      "vertices": 1052,
+      "error": 0.006730782333761454,
+      "repairs": {
+        "samples": 19,
+        "diagonals": 3
+      }
     }
   ],
   "packs": {
     "core": {
-      "sha256": "a6ec550c81f04f9dc22bc65846621701c3cc20685498ce96d83559441501f494",
-      "bytes": 3699648,
+      "sha256": "dfe193facd9389b4ff7fa471d5179d845013c64928d846aad872b0a508ac77d4",
+      "bytes": 3699851,
       "rawBytes": 15836746,
       "uniqueTargets": 713,
       "entries": 1874414

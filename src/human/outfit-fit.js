@@ -195,11 +195,22 @@ export function writeFit(target,start,item,p,style,state,cut){
           clamp((.56-y)*18,0,1)*clamp((y-.15)*6,0,1)
         z+=Math.sign(z-.022)*ease
         x+=x*ease*4
+        if(item.id==='vest'){
+          // The sleeve opening follows the displaced shoulder, even
+          // when the top of a tall back lies above the neutral chest.
+          const drop=(neckY-y)/head
+          const rim=clamp((drop+.05)*4.5,0,1)*clamp((1.38-drop)*2,0,1)
+          const back=clamp((neckZ+.035-z)*18,0,1)
+          z-=rim*back*.009
+          x*=1+.036*clamp(drop*3,0,1)
+        }
       }
-    }else if(item.id==='shorts'&&cut.lod===3){
+    }else if((item.id==='shorts'||item.id==='briefs'&&style.bottom!=='skirt')&&cut.lod===3){
       // Restore the small hem lost to long chords across the bent thigh.
       // Keep the waist anchored and retain the visible leg below the edge.
-      y-=.016*clamp((p[4374*3+1]+.116-y)*10,0,1)
+      const hem=clamp((p[4374*3+1]+.116-y)*10,0,1)
+      y-=.019*hem
+      z+=.009*hem*clamp((z-.04)*20,0,1)
     }else if(item.id==='briefs'&&style.bottom==='skirt'){
       x*=.965
       z-=(z-.022)*.047

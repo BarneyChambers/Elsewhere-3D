@@ -174,6 +174,10 @@ export function showCoverage(fit,stats){
     'Shoe clearance           '+n1(stats.clearance*100)+' cm','','Batch       Triangles     Vertices',
     ...stats.batches.map(b=>b.name.padEnd(12)+String(b.triangles).padStart(9)+String(b.vertices).padStart(13))
   ].join('\n'),text)
-  element('p','Projection at the current angle and pose. Skin coverage uses the full body topology. Hair cards are opaque here. '+
+  if(fit.contacts.length){
+    element('pre',['Visible samples · source vertices',...fit.contacts.slice(0,8).map(c=>
+      String(c.samples).padStart(4)+' px   '+c.vertices.join('  '))].join('\n'),text)
+  }
+  element('p','Projection at the current angle and pose. Coverage includes the worn equipment and level '+stats.lod+' mesh. Hair cards are opaque here. '+
     'Outline gaps can include shoe silhouettes. Inspect seams in surface view and recheck from other angles.',text)
 }

@@ -1,3 +1,4 @@
+import {bodyCount} from '../../src/human/outfit-pack.js'
 import {fitted} from './outfit-geometry.mjs'
 import {comb} from './outfit-groom.mjs'
 import {trim} from './outfit-trim.mjs'
@@ -90,7 +91,9 @@ export const garments=[
   {id:'shirt',source:'male_casualsuit06',slot:'top',select:v=>v<2822,hidden:above(.65),kind:'jersey'},
   {id:'longshirt',source:'male_casualsuit03',slot:'top',select:v=>v<1613,hidden:above(.65)},
   {id:'vest',source:'male_casualsuit04',slot:'top',select:v=>v<810,
-    hidden:([x,y])=>y>.81&&y<5.22&&Math.abs(x)<(y<3.81?1.62:1.35),kind:'jersey'},
+    // Keep the side seam and the back panel under the arm opening
+    // inside the source deletion mask. The upper arm stays exposed.
+    hidden:([x,y,z])=>y>.81&&y<5.22&&Math.abs(x)<(y<3.81?1.66:y<4.58&&z<-.03?1.61:1.35),kind:'jersey'},
   {id:'pants',source:'male_casualsuit04',slot:'bottom',select:v=>v>=810,hidden:below(1.06)},
   {id:'shorts',source:'female_casualsuit02',slot:'bottom',select:v=>v<1565,hidden:below(.89)},
   {id:'skirt',source:'female_elegantsuit01',slot:'bottom',select:v=>v<395,hidden:()=>false,
@@ -136,6 +139,17 @@ function cutSleeves(obj,positions){
 }
 
 export function tailor(item,base){
+  if(item.id==='pants'){
+    // The source deletion mask stops in the middle of the calf. Under
+    // simplification a long edge can then cross the back of the trousers.
+    // Extend the covered ring in source decimetres, well above the cuff.
+    const covered=new Set(item.shape.hide)
+    for(let i=0;i<bodyCount;i++){
+      const y=base[i][1]
+      if(y< -5&&y> -6.4)covered.add(i)
+    }
+    item.shape.hide=[...covered]
+  }
   if(item.id==='vest')cutSleeves(item.obj,fitted(base,item.shape))
   if(item.slot==='top'&&item.kind==='jersey')trim(item,base)
   if(item.id==='skirt'){
@@ -221,7 +235,7 @@ export function facialHair({coords,faces}){
     }
   }
   for(const f of faces){
-    if(f.some(([i])=>i>=13380))continue
+    if(f.some(([i])=>i>=bodyCount))continue
     seedTriangle(f[0][0],f[1][0],f[2][0])
     if(f.length===4)seedTriangle(f[0][0],f[2][0],f[3][0])
   }

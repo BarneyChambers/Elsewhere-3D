@@ -20,13 +20,16 @@ export function projectSkin(input,indices,weights,palette,angle){
   return points
 }
 
-export function inspectCoverage(core,rig,pose,fit,{width=256,height=368,angle=0,protectedAt=coreCoverage}={}){
+export function inspectCoverage(core,rig,pose,fit,{width=256,height=368,angle=0,protectedAt=coreCoverage,trace=false}={}){
   if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||
     width>2048||height>2048||!Number.isFinite(angle))throw Error('Invalid coverage frame')
   const count=width*height
   const zbuf=new Float32Array(count).fill(-Infinity)
   const target=new Uint8Array(count),result=new Uint8Array(count)
   const pixels=new Uint8Array(count*3)
+  // Attribute a sample only after the final depth test. Another layer
+  // may cover it. Ordinary batch checks skip this extra buffer.
+  const source=trace?new Uint32Array(count):null
   const m=pose.skeleton.boneMatrices
   const body=projectSkin(pose.positions,rig.indices,rig.weights,m,angle)
   let lo=Infinity,hi=-Infinity,left=Infinity,right=-Infinity
@@ -71,6 +74,7 @@ export function inspectCoverage(core,rig,pose,fit,{width=256,height=368,angle=0,
           h*rest[a]+t*rest[b]+s*rest[c],
           h*rest[a+1]+t*rest[b+1]+s*rest[c+1],
           h*rest[a+2]+t*rest[b+2]+s*rest[c+2])?2:1)
+        if(source&&result[at]===2)source[at]=j
         pixels[3*at]=red;pixels[3*at+1]=green;pixels[3*at+2]=blue
       }
     }
@@ -81,16 +85,26 @@ export function inspectCoverage(core,rig,pose,fit,{width=256,height=368,angle=0,
     const points=projectSkin(a.position.array,a.skinIndex.array,a.skinWeight.array,m,angle)
     draw(points,g.index.array,3,a.color)
   }
+  const counts=trace?new Map():null
   let gaps=0,leaks=0,area=0
   for(let i=0;i<count;i++){
     if(target[i])area++
-    if(result[i]===2){leaks++;pixels.set([255,48,149],i*3)}
+    if(result[i]===2){
+      if(source)counts.set(source[i],(counts.get(source[i])||0)+1)
+      leaks++;pixels.set([255,48,149],i*3)
+    }
     if(!result[i]){
       if(target[i])gaps++
       pixels.set(target[i]?[255,207,48]:[32,37,43],i*3)
     }
   }
-  return {pixels,width,height,gaps,leaks,area}
+  const out={pixels,width,height,gaps,leaks,area}
+  if(trace){
+    out.contacts=Array.from(counts,([j,samples])=>({
+      samples,triangle:j/3,vertices:[0,1,2].map(k=>core.vertex[core.index[j+k]])
+    })).sort((a,b)=>b.samples-a.samples||a.triangle-b.triangle)
+  }
+  return out
 }
 
 // Common protected areas inside the opaque foundation layers. Coordinates

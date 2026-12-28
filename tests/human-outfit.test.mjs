@@ -66,6 +66,35 @@ test('malformed archives, bindings and skeletons fail before the scene is mutate
   assert.equal(releases,Object.keys(pack.maps).length-1)
 })
 
+test('per-level lining metadata is ordered, bounded and separate from the common mask',()=>{
+  const {shorts,briefs,skirt}=pack.items
+  for(const item of [shorts,briefs,skirt]){
+    assert.equal(item.lodMasks.length,4)
+    for(const mask of item.lodMasks){
+      for(const id of mask)assert.ok(id<bodyCount&&!item.mask.includes(id))
+    }
+  }
+  assert.ok(shorts.lodMasks[3].includes(4415))
+  assert.ok(!shorts.lodMasks[0].includes(4415))
+  const bad=outfit.slice()
+  const old=new TextEncoder().encode('"lodMasks":[[4262,')
+  const start=Buffer.from(bad).indexOf(old)
+  assert.ok(start>0)
+  // A duplicate point must fail the ordered-mask check before fitting.
+  bad.set(new TextEncoder().encode('4402'),start+old.length-5)
+  assert.throws(()=>parseOutfit(bad),/LOD mask/)
+})
+
+test('trousers conceal the shin through the calf and leave the ankle outside the mask',()=>{
+  const mask=new Set(pack.items.pants.mask)
+  for(let i=0;i<bodyCount;i++){
+    const y=core.base[3*i+1]
+    if(y<-.50&&y>-.64)assert.ok(mask.has(i),'missed shin vertex '+i)
+    if(y<-.72)assert.ok(!mask.has(i),'masked the foot at '+i)
+  }
+  for(const id of ['shorts','briefs','skirt'])for(const i of pack.items[id].mask)assert.ok(core.base[3*i+1]>-.35)
+})
+
 test('every helper binding retains a normalized four-joint skin on both full and surface-only rigs',()=>{
   for(const item of Object.values(pack.items)){
     const skin=pack.binding(item,rig)

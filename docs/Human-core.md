@@ -59,11 +59,15 @@ The compiler gives extra weight to facial curvature, preserves individual eyelid
 
 | Level | Body triangles | Mean normal error | Mean capped depth error | Samples over 6 mm |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 10,800 | 0.65° | 0.19 mm | 6 |
-| 2 | 4,350 | 2.44° | 0.76 mm | 107 |
-| 3 | 1,750 | 4.30° | 1.24 mm | 257 |
+| 1 | 10,800 | 0.66° | 0.19 mm | 6 |
+| 2 | 4,350 | 2.44° | 0.75 mm | 107 |
+| 3 | 1,750 | 4.42° | 1.27 mm | 271 |
 
-The earlier reductions averaged 5.5°, 11.4° and 20.0° respectively. No nasal sample exceeded 6 mm in the revised meshes. Four lip samples did at the farthest level. All four rest meshes passed the whole-body crossing test. In a separate check of 20 generated bodies, the lower-detail proxies still had occasional intersections in narrow folds. The highest counts were six pairs per medium or distant body. Precise editing and close inspection use the original high-detail surface.
+The earlier reductions averaged 5.5°, 11.4° and 20.0° respectively. No nasal sample exceeded 6 mm. Three distant lip samples did. The distant mesh spends part of the same triangle budget on the running thigh and open collar.
+
+The [offline proxy corrections](../tools/human/core-proxies.mjs) use zero-based physical vertex IDs from the pinned OBJ. Each sample pair replaces a retained point with an unused one on the same UV chart. Each four-point row replaces a diagonal between the first two points with one between the last two. The compiler rejects an unexpected face, a UV seam through the proposed diagonal or a merged sample. The counts are recorded in the manifest. The reported meshoptimizer error is measured before these local edits. The face table measures the finished mesh.
+
+To reproduce the whole-body check, run `node tools/human/core-diagnostics.mjs --lod=3 --samples=2048 --intersections`, then repeat with levels 2 and 1. On the earlier distant mesh, the first 256 public bodies produced 693 crossing pairs, concentrated near the ears, eyelids and mouth. The revised three proxies passed 2,048 unposed public bodies each with zero interior crossings, collapsed triangles or nonfinite bounds. The [regression cases](../tests/human-core-surface.test.mjs) include the original outliers. Recheck the IDs and the silhouette whenever the source topology or reduction settings change. This finite set does not cover every pose, expression or slider combination.
 
 ## Storage and extension
 

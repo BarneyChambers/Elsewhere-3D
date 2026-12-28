@@ -17,7 +17,7 @@ import {ClothSurface} from '../src/human/gear-surface.js'
 import {humanStyle,wornHuman} from '../src/human/wardrobe.js'
 import {skull} from '../src/human/gear-fit.js'
 import {motionReference} from '../tools/human/benchmark.mjs'
-import {auditOutfits} from '../tools/human/outfit-audit.mjs'
+import {auditOutfits,coverageCases} from '../tools/human/outfit-audit.mjs'
 import {generateAppearance,stateDefaults,styleDefaults} from '../Elsewhere/characters/appearance.js'
 
 const read=id=>new Uint8Array(gunzipSync(readFileSync(new URL('../assets/human/'+id+'.bin',import.meta.url))))
@@ -151,10 +151,40 @@ test('a crouching stage-five wearer retains the rear skirt lining at the second 
       fitOutfit(pack,{...rig,positions},person,fit,{lod})
       assert.equal(fit.hidden[4402]+fit.hidden[11020],0)
     }
+    // The standalone base layer covers the front fold as well.
+    assert.equal(fit.hidden[4415]+fit.hidden[11033],0)
     person.style.bottom='none'
     fitOutfit(pack,{...rig,positions},person,fit,{lod:2})
-    assert.equal(fit.hidden[4402]+fit.hidden[11020],0)
+    assert.equal(fit.hidden[4415]+fit.hidden[11033],2)
+    person.style.bottom='skirt'
+    fitOutfit(pack,{...rig,positions},person,fit,{lod:2})
+    assert.equal(fit.hidden[4415]+fit.hidden[11033],0)
+    assert.equal(fit.hidden[4402]+fit.hidden[11020],2)
   }finally{mixer.stopAllAction();pose.dispose();fit.dispose()}
+})
+
+test('the fit probe locates each visible sample on the selected source triangles',()=>{
+  const pose=poseFor({height:.8})
+  const fit=outfitFor(pose.positions,{lod:3})
+  try{
+    pose.follow({ground:true})
+    pose.root.updateMatrixWorld(true)
+    pose.skeleton.update()
+    const index=core.lods[3],surface={...core,index},settings={width:160,height:208,angle:.9,protectedAt:()=>true}
+    const traced=inspectCoverage(surface,rig,pose,fit,{...settings,trace:true})
+    const standard=inspectCoverage(surface,rig,pose,fit,settings)
+    assert.ok(traced.leaks>0)
+    assert.deepEqual(traced.pixels,standard.pixels)
+    assert.equal(standard.contacts,undefined)
+    assert.equal(traced.contacts.reduce((n,c)=>n+c.samples,0),traced.leaks)
+    let last=Infinity
+    for(const {triangle,vertices,samples} of traced.contacts){
+      assert.deepEqual(vertices,[0,1,2].map(i=>core.vertex[index[triangle*3+i]]))
+      assert.ok(samples>0&&samples<=last)
+      assert.ok(vertices.some(v=>!fit.hidden[v]))
+      last=samples
+    }
+  }finally{pose.dispose();fit.dispose()}
 })
 
 test('the distant shorts hem clears the bent thigh without masking the lower leg',async()=>{
@@ -179,11 +209,15 @@ test('the distant shorts hem clears the bent thigh without masking the lower leg
     }
     assert.equal(fit.hidden[4262]+fit.hidden[10893],2)
     assert.equal(fit.hidden[4431]+fit.hidden[11049],0)
-    fitOutfit(pack,body,p,fit,{lod:2})
-    assert.equal(fit.hidden[4262]+fit.hidden[10893],0)
-    p.style.bottom='none'
-    fitOutfit(pack,body,p,fit,{lod:3})
-    assert.equal(fit.hidden[4262]+fit.hidden[10893],0)
+    // These two points are still above the hem at level 2. Both
+    // short cuts cover them late in a stride. The next row stays free.
+    for(const bottom of ['none','shorts'])for(const lod of [0,1,2,3]){
+      p.style.bottom=bottom
+      fitOutfit(pack,body,p,fit,{lod})
+      assert.equal(fit.hidden[4262]+fit.hidden[10893],2)
+      assert.equal(fit.hidden[4431]+fit.hidden[11049],0)
+      assert.equal(fit.hidden[4415]+fit.hidden[11033],lod>=2?2:0)
+    }
   }finally{mixer.stopAllAction();pose.dispose();fit.dispose()}
 })
 
@@ -491,6 +525,38 @@ test('changing skull width and chest measurements moves equipment and preserves 
   assert.notDeepEqual(a.position.array,b.position.array)
   assert.notDeepEqual(a.color.array,b.color.array)
   kit.dispose();outfit.dispose();pose.dispose()
+})
+
+test('coverage rejects missing camera angles and invalid pose inputs before fitting',async()=>{
+  for(const options of [{angles:[0]},{angles:[0,1,2,NaN]},{phase:1.1},{width:0},{height:1.2},{people:[]},{people:[-1]}]){
+    await assert.rejects(auditOutfits(options),/Invalid coverage/)
+  }
+})
+
+test('reduced hems retain overlap late in the stride and leave both lower legs clear',async()=>{
+  const {people}=coverageCases[1]
+  for(const bottom of ['shorts','none'])for(const lod of [2,3]){
+    const rows=await auditOutfits({...coverageCases[1],bottom,lod,trace:true})
+    assert.equal(rows.length,people.length*4)
+    assert.equal(rows[0].seed,people[0])
+    assert.equal(rows[3].angle,2.7)
+    for(const row of rows){
+      assert.equal(row.leaks,0,JSON.stringify(row))
+      assert.ok(row.gaps/row.area<.012)
+    }
+  }
+})
+
+test('simplified trousers, vest and short hems cover their panels without cutting holes at the cuffs',async()=>{
+  for(const [lod,bottom,seeds] of [[3,'pants',7],[2,'pants',7],[3,'none',5],[3,'shorts',9],[0,'shorts',3]]){
+    const rows=await auditOutfits({seeds,lod,bottom,trace:true})
+    assert.equal(rows.length,seeds*4)
+    for(const row of rows){
+      const why=JSON.stringify({lod,bottom,...row})
+      assert.equal(row.leaks,0,why)
+      assert.ok(row.gaps/row.area<.012,why)
+    }
+  }
 })
 
 test('clothed projections cover torso and thighs through standing, running and crouching',async()=>{

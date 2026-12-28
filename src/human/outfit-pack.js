@@ -59,7 +59,16 @@ export function parseOutfit(input){
       }
     }
     if(slot==='beard')check(index.length%6===0,id+' card index')
-    items[id]={id,slot,map,scale,vertices:n,ref,blend,delta,uv,zone,index,mask,lods}
+    let lodMasks
+    if(row.lodMasks!==undefined){
+      check(Array.isArray(row.lodMasks)&&row.lodMasks.length===lods.length,id+' LOD mask count')
+      lodMasks=row.lodMasks.map(ids=>{
+        check(Array.isArray(ids)&&ids.length<=bodyCount&&ids.every((v,i)=>
+          Number.isInteger(v)&&v>=0&&v<bodyCount&&(!i||ids[i-1]<v)),id+' LOD mask')
+        return Uint16Array.from(ids)
+      })
+    }
+    items[id]={id,slot,map,scale,vertices:n,ref,blend,delta,uv,zone,index,mask,lods,lodMasks}
   }
   for(const [name,size] of Object.entries(meta.textures)){
     check(valid(name)&&size>=30&&size<16*1024*1024,'texture size')

@@ -183,7 +183,9 @@ export function createStage(canvas,lib,motion){
     draw,clips:source.clips,
     coverage(){
       avatar.pose.skeleton.update()
-      return inspectCoverage(lib.core,lib.rig,avatar.pose,avatar.outfit,{angle,width:384,height:512})
+      const surface={...lib.core,index:avatar.surface.index}
+      const fit={...avatar.outfit,gear:avatar.gear}
+      return inspectCoverage(surface,lib.rig,avatar.pose,fit,{angle,width:384,height:512,trace:true})
     },
     dispose(){
       release()
