@@ -463,6 +463,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.K02
+
+Game rules and checks for A-LIFE.K02.
+
+- **Source** [examples](src/world-depth/life/examples.json)
+- **Tests** [world depth life contract.test](tests/world-depth-life-contract.test.mjs)
 ### World depth A-LIFE.K01
 
 Game rules and checks for A-LIFE.K01.
