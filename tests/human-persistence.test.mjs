@@ -8,6 +8,8 @@ import {parseSurvivor,starterDNA,starterLook,starterSelection,saveStarterLook,su
 import {validateSurvivor} from '../src/survivor-save.js'
 import {launchDraft} from '../src/load-control.js'
 import {hurtSurvivor} from '../src/after-action.js'
+import {finishTrip} from '../src/transit.js'
+import {MINUTES_PER_SECOND} from '../src/climate.js'
 import {retryRun} from '../src/run-session.js'
 import {checkpoint,restoreCheckpoint} from '../src/coop-save.js'
 import {CoopSession,pose,PeerMotion} from '../src/coop-session.js'
@@ -58,7 +60,8 @@ test('visible injuries, exposure and changing needs persist through game saves a
   advance(g,.15)
   hurtSurvivor(g,12,'Infected attack',[2,3])
   assert.ok(g.humanState.scarring>0&&g.humanState.blood>0&&g.humanState.bruising>0)
-  g.speed=4;g.sprint=true;g.clock+=72;g.infection=57;g.food=10
+  g.speed=4;g.sprint=true;g.infection=57;g.food=10
+  assert.ok(g.advance(72))
   advanceAppearance(g,1)
   const state=g.humanState
   assert.equal(state.infection,3)
@@ -86,6 +89,70 @@ test('visible injuries, exposure and changing needs persist through game saves a
   for(const bad of [{human:human+'?'},{human:undefined},{humanState:{infection:6}},
     {humanState:{dirt:-.1}},{humanState:{token:1}},{humanState:[]}])
     assert.throws(()=>validateSurvivor({...saved,...bad},saved.seed),/human appearance/)
+})
+
+const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-10,actual+' vs '+expected)
+test('an immediate save after sleep or paid travel preserves all and only the elapsed calendar effects',()=>{
+  const leg={kind:'Rail',name:'Harbour',minutes:120,metres:17000}
+  for(const travel of [false,true]){
+    const g=world({human})
+    g.readyAtSpawn()
+    g.enemies.length=0
+    g.food=18
+    g.infection=15
+    Object.assign(g.humanState,{bruising:.9,wetness:.4,dirt:.2})
+    const minutes=travel?leg.minutes:240
+    if(travel)assert.ok(finishTrip(g,leg))
+    else assert.equal(g.sleep(minutes),minutes)
+    const saved=validateSurvivor(wire(g.snapshot()),g.seed)
+    const s=saved.humanState
+    near(s.beardGrowth,minutes/10080)
+    near(s.bruising,.9-minutes/2160)
+    near(s.weightDelta,-minutes/28800)
+    assert.equal(s.infection,1)
+    assert.equal(s.wetness,.4)
+    assert.equal(s.dirt,.2)
+    const resumed=world({saved})
+    assert.equal(resumed.human,human)
+    assert.deepEqual(resumed.humanState,g.humanState)
+    advance(g,.1)
+    advance(resumed,.1)
+    near(g.humanState.beardGrowth,(minutes+.1*MINUTES_PER_SECOND)/10080)
+    assert.deepEqual(resumed.humanState,g.humanState)
+  }
+})
+
+test('a fatal time skip applies only the lived interval before death and retry starts fresh',()=>{
+  const g=world({human}),start=g.clock
+  g.infection=100
+  g.health=.1
+  let atDeath
+  g.onDead=()=>{atDeath={...g.humanState}}
+  assert.equal(g.advance(120,'travel'),false)
+  assert.ok(g.dead&&g.clock>start&&g.clock<start+1)
+  near(atDeath.beardGrowth,(g.clock-start)/10080)
+  assert.equal(atDeath.infection,5)
+  advance(g,.25)
+  assert.deepEqual(g.humanState,atDeath)
+  const retry=world(retryRun(g,123))
+  assert.equal(retry.human,human)
+  assert.deepEqual(retry.humanState,stateDefaults)
+})
+
+test('clock corrections and replicas do not age an identity, accelerated Exploration still does',()=>{
+  const g=world({human,mode:'explore'})
+  g.clock+=1440
+  g.climateControl={rate:0}
+  advance(g,.1)
+  assert.equal(g.humanState.beardGrowth,0)
+  g.climateControl.rate=12
+  advance(g,.1)
+  near(g.humanState.beardGrowth,.1*12*MINUTES_PER_SECOND/10080)
+  const before={...g.humanState}
+  g.serverReplica=true
+  g.advance(5)
+  advanceAppearance(g,.1)
+  assert.deepEqual(g.humanState,before)
 })
 
 test('public identity omits local morphs and shared symptoms while the condition tag has fixed bounds',()=>{

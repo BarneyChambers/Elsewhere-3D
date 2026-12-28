@@ -49,6 +49,7 @@ import {madeForList} from './shopping.js'
 import {reclaimPlans} from './reclaim.js'
 
 import {advanceVitals,campHeat} from './metabolism.js'
+import {advanceAppearanceTime} from './human/persistence.js'
 import {normalEnergy,sickLimit} from './condition-guide.js'
 
 const bankSamples=[2.7,1.2].flatMap(range=>
@@ -708,6 +709,7 @@ export class Survival {
     }
     const start=this.clock
     minutes=advanceVitals(this,minutes,activity,worldStep)
+    if(this.human)advanceAppearanceTime(this,minutes)
     settlePack(this)
     for(const b of this.structures){
       if(this.otherSimulation?.has(b))continue
