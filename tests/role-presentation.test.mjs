@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {once} from 'node:events'
 import {MessageChannel} from 'node:worker_threads'
 import {World,GENERATOR_ID,saveWorld,restoreWorld} from '../Elsewhere/src/index.js'
+import {resolveRole as lookupPlacement} from '../Elsewhere/src/world-depth/resolve.js'
 import {resolveRole} from '../Elsewhere/src/world-depth/id/contract.js'
 import {receiveResolveRole} from '../src/world-depth/id/client/receive.js'
 import {bindResolveRole} from '../src/world-depth/id/client/bind.js'
@@ -201,5 +202,55 @@ test('retained role packets cannot acknowledge a different generator',()=>{
     const stale={...context,reply:{...context.reply,data:clone(original)}}
     unavailable({state,input,context:stale},'version_conflict','reply.data.receipt.planKey')
     assert.equal(show({state,input,context}).presentation.available,true)
+  }
+})
+
+test('terminal source is authoritative for an alias through acknowledge, retry and a refreshed plan',()=>{
+  for(const row of records){
+    const {state,input,context}=clone(row)
+    const {plan}=context
+    const [alias,terminal]=plan.bindings
+    const source='official/'+plan.seed
+    const other='other/'+plan.seed
+    terminal.source=source
+    alias.aliasOf='middle'
+    plan.bindings.push({role:'middle',aliasOf:terminal.role,slot:5})
+    const world=new World(plan.seed)
+    const active={...context,world,generation:4,requestId:73,resolveRole,lookup:lookupPlacement}
+    for(const query of [input,{...input,source}]){
+      const send=patch=>intentResolveRole(state,query,{...active,...patch})
+      const pending=send({})
+      assert.equal(pending.ok,true)
+      const data=resolveRole(state,query,active)
+      assert.equal(data.receipt.source,source)
+      const reply={id:73,generation:4,data:clone(data)}
+      const ack=send({previous:pending.receipt,reply})
+      assert.equal(ack.ok,true)
+      assert.equal(ack.receipt.result.source,source)
+      const retry=send({previous:clone(ack.receipt),action:'retry'})
+      assert.deepEqual(retry,ack)
+      const mixed=clone(reply)
+      mixed.data.receipt.source=other
+      const mismatch=send({previous:pending.receipt,reply:mixed})
+      assert.equal(mismatch.ok,false)
+      assert.deepEqual(mismatch.events,[])
+      const refreshed=clone(plan)
+      refreshed.bindings[1].source=other
+      const live={generatorId:world.generatorId,seed:world.seed,worldPlan:refreshed}
+      const stale=send({previous:ack.receipt,action:'retry',world:live})
+      assert.equal(stale.reason,'binding_conflict')
+      assert.equal(stale.next,state)
+      assert.deepEqual(stale.events,[])
+    }
+    const wrong=intentResolveRole(state,{...input,source:other},active)
+    assert.equal(wrong.reason,'binding_conflict')
+    assert.equal(wrong.receipt.field,'input.source')
+    const bad=clone(plan)
+    bad.bindings.at(-1).source=other
+    const conflict=intentResolveRole(state,input,{...active,plan:bad})
+    assert.equal(conflict.reason,'duplicate_binding')
+    assert.equal(conflict.receipt.field,'context.plan.bindings.middle.source')
+    assert.deepEqual(conflict.events,[])
+    assert.equal(conflict.next,state)
   }
 })

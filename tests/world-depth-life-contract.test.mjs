@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chooseRoutine } from '../src/world-depth/life/contract.js'
+import { readChooseRoutine } from '../src/world-depth/life/owner/read.js'
 import { schemaChooseRoutine } from '../src/world-depth/life/owner/schema.js'
 import fixture from '../src/world-depth/life/examples.json' with { type: 'json' }
 
@@ -193,5 +194,44 @@ test('routine schema requires each journey field before spending a detail slot',
     }
     assert.deepEqual({ state, input, context }, before)
     assert.deepEqual(schemaChooseRoutine(state, input, context), valid)
+  }
+})
+
+test('a closed workplace releases its occupied socket when the resident moves to shelter', () => {
+  for (const seed of ['0', '00']) {
+    const record = exchange(seed)
+    const { state, input, context, steps } = record
+    const far = chooseRoutine(state, input, context)
+    const near = resolve(record, far.next, steps.near)
+    const work = resolve(record, near.next, steps.work)
+    const closed = copy(work.next)
+    closed.places.find(place => place.id === input.destination).open = false
+    const seen = copy(context)
+    seen.command.id = steps.closed.id
+    seen.command.revision = closed.revision
+    seen.clock.gameMs = steps.work.gameMs + 100
+    seen.weather = steps.closed.weather
+    seen.tier = steps.closed.tier
+    const before = copy({ closed, input, seen })
+    const read = () => readChooseRoutine(closed, input, seen)
+    const selected = read()
+    assert.equal(selected.ok, true)
+    assert.equal(selected.record.activity, 'recover')
+    assert.equal(selected.record.place, input.fallback)
+    assert.equal(selected.record.resident, work.receipt.resident)
+    assert.equal(selected.record.home, work.receipt.home)
+    assert.deepEqual(selected.events, [])
+    const changed = read()
+    changed.record.route.pop()
+    changed.record.shift.start = 0
+    assert.deepEqual(read(), selected)
+    assert.deepEqual({ closed, input, seen }, before)
+    const delivered = chooseRoutine(closed, input, seen)
+    assert.equal(delivered.ok, true)
+    assert.deepEqual(delivered.next.routines, [delivered.receipt])
+    assert.notEqual(delivered.receipt.door, work.receipt.door)
+    assert.notEqual(delivered.receipt.socket, work.receipt.socket)
+    assert.deepEqual(readChooseRoutine(copy(delivered.next), input, seen), selected)
+    assert.deepEqual(chooseRoutine(copy(delivered.next), input, seen).events, [])
   }
 })

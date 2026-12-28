@@ -56,7 +56,7 @@ function inspect(plan,input,refuse) {
     for (const alias of chain) {
       const row = index[alias]
       const field = 'context.plan.bindings.' + alias
-      for (const key of ['id','siteId','level']) {
+      for (const key of ['id','siteId','level','source']) {
         if (own(row,key) && row[key] !== canonical[key]) return refuse('duplicate_binding',field + '.' + key)
       }
       if (own(row,'at') && (!point(row.at) || row.at.some((n,i) => n !== canonical.at[i])))
@@ -70,7 +70,9 @@ function inspect(plan,input,refuse) {
   if (binding.level !== input.level) return refuse('binding_conflict','input.level')
   const requested = index[input.role]
   if (requested.slot !== input.slot) return refuse('binding_conflict','input.slot')
-  if (requested.source !== input.source) return refuse('binding_conflict','input.source')
+  // The alias owns the logical slot. Its physical source belongs to the terminal.
+  if (own(input,'source') && (!own(binding,'source') || input.source !== binding.source))
+    return refuse('binding_conflict','input.source')
   return {ok:true,binding}
 }
 
@@ -142,6 +144,8 @@ export function intentResolveRole(state,input,context) {
     const original = selected.binding
     const next = current.binding
     if (original.role !== next.role || original.siteId !== next.siteId ||
+        own(original,'source') !== own(next,'source') ||
+        (own(original,'source') && original.source !== next.source) ||
         original.at.some((position,i) => position !== next.at[i]))
       return refuse('binding_conflict','context.world.worldPlan.bindings')
   }
