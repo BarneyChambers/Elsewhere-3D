@@ -17,6 +17,17 @@ import {centerBox,dist,inShape,segDist2,width,sub,add,clamp,length,tile} from '.
 const address=t=>[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
 const kind=t=>t.building||t.shop||t.amenity||t.office||t.tourism||t.highway||t.public_transport||t.railway||t.aeroway||t.man_made||t.historic||t.place||t.water||t.waterway||t.leisure||t.landuse||t.natural||t.route||t.boundary||t.barrier||'feature'
 const label=t=>t.name||address(t)||t.ref||String(kind(t)).replaceAll('_',' ')
+// Only publish a complete map point. Copy the two coordinates here so
+// malformed or inherited array entries cannot turn into a waypoint.
+function waypoint(point,label,p){
+  if(!Array.isArray(point)||point.length!==2)return
+  const x=Object.getOwnPropertyDescriptor(point,0)?.value
+  const z=Object.getOwnPropertyDescriptor(point,1)?.value
+  if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>2**39||Math.abs(z)>2**39)return
+  const at=[x,z]
+  return {p:at,label,distance:dist(at,p)}
+}
+
 function distance(f,p){
   if(f.kind==='point')return dist(p,f.p[0])
   if(f.kind==='area'&&inShape(p,f))return 0
@@ -189,9 +200,15 @@ export function inspect(world,p,land,selection){
       f.hydro?.kind==='dam'?0:f.port?.kind==='deck'?1.5:f.port&&t.name?.05:
       f.campus?.kind==='campus'?7:t.building?.1:t.shop||t.amenity?.3:t.highway||t.railway||t.aeroway?1:t.place?2:t.landuse?9:5
     const platform=f.railStop?.platforms?.[0]
-    const point=f.arrival||platform?.p||entries.get(f.underworld?.id||f.id)
-    const arrival=point&&{p:point.slice(),label:platform?'Platform '+platform.number:
-      f.arrival?'Public frontage':'Street entrance',distance:dist(point,p)}
+    // The water runway is offshore. Only the public walking approach
+    // can supply a pier marker for an active or seasonal seaplane base.
+    const air=f.aviation
+    const pier=air?.type==='seaplane'&&air.access==='public'&&
+      (air.status==='active'||air.status==='seasonal')&&air.arrival?.walk
+    const arrival=waypoint(f.arrival,'Public frontage',p)||
+      (platform?.p&&waypoint(platform.p,'Platform '+platform.number,p))||
+      waypoint(pier,'Public pier',p)||
+      waypoint(entries.get(f.underworld?.id||f.id),'Street entrance',p)
     features.push({id:f.id,name:f.mainline?'Railway switch · '+f.mainline.length+' routes':label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t,
       ...(arrival&&{arrival}),...(post&&{post})})
   }

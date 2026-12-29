@@ -536,6 +536,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth public seaplane access
+
+Game rules and checks for public seaplane access.
+
+- **Tests** [seaplane pier.test](tests/seaplane-pier.test.mjs)
 ### World depth portable save links
 
 Game rules and checks for portable save links.
