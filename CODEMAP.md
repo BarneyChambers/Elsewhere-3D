@@ -605,6 +605,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-INPUT.B03
+
+Game rules and checks for A-INPUT.B03.
+
+- **Source** [present](src/world-depth/input/client/present.js)
 ### World depth A-ARC.A09
 
 Game rules and checks for A-ARC.A09.
