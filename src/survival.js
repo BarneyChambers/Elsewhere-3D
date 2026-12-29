@@ -1,3 +1,5 @@
+import {liveSource} from './server-actions.js'
+import {prepareLocalCamp} from './world-depth/host/owner/solo-camp.js'
 import {mixExpiry,splitExpiry,spoil} from './food/freshness.js'
 import {missionRules,relayParts,relayShipment} from './mission-rules.js'
 import {dropPoint} from './stock/placing.js'
@@ -518,6 +520,15 @@ export class Survival {
     }
     if(exact&&n!==requested){this.message('Quantity changed · check the available amount');return 0}
     if(!deposit&&this.coopWorld?.requestLoot(f,id,n,exact?'exact':'take'))return 0
+    // Drag, Take all and direct pickups converge on this transfer. A
+    // network room retains its existing server-owned inventory path.
+    let camp
+    if(!deposit&&id==='wall'&&f.id==='drop/camp-kit'&&this.mode==='explore'&&this.issuedCamp&&
+       !this.roadSeat&&!this.serverReplica&&!this.coopWorld&&!this.metroParty&&!this.parcelReaders){
+      if(n!==1||liveSource(this,f)!==f)return 0
+      camp=prepareLocalCamp(this,f)
+      if(!camp)return 0
+    }
     const stored=this.storedExpiry[f.id]?.[id]
     const {taken,left}=splitExpiry(deposit?this.perishable[id]:stored,bag[id],n)
     const held=this.fabrics?.[id],fabric=deposit&&transferFabric(this,id,n)
@@ -526,6 +537,9 @@ export class Survival {
       return 0
     }
     change(container,id,deposit?n:-n)
+    // Nothing observable runs between subtracting the wall and storing
+    // its receipt. A failed exchange never publishes a decision.
+    if(camp)this.campCommand=camp
     if(!deposit&&items[id].exclusive)recoverBonus(this,f,id)
     if(deposit)stowFabric(this,f.id,id,n,fabric)
     else takeFabric(this,f.id,id,n,false,held)

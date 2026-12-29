@@ -1,3 +1,4 @@
+import {validLocalCamp} from './world-depth/host/owner/solo-camp.js'
 import {validDeposits} from './world-depth/cash/client/deposit.js'
 import {validMount} from './mount-core.js'
 import {validExpiry} from './food/freshness.js'
@@ -543,6 +544,7 @@ function validate(state,seed,cache,local=false){
   if(state.localStories!==undefined)check(state.mode!=='horde'&&validStories(state.localStories,point),'local stories')
   if(state.trailBoxes!==undefined)check(state.mode!=='horde'&&validBoxes(state.trailBoxes,point,state.mode),'trail boxes')
   check(validDeposits(state),'deposit account')
+  check(validLocalCamp(state),'local camp pickup')
   if(state.fieldNotes!==undefined)check(validNotes(state.fieldNotes,point),'field notes')
   if(state.occupationBook!==undefined)check(validOccupationBook(state.occupationBook),'infected field guide')
   if(state.occupationRewards!==undefined)check(validRecoveries(state.occupationRewards),'specialist rewards')
