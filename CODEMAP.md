@@ -636,9 +636,10 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 ### World depth A-DIRECT.K01
 
-Game rules and checks for A-DIRECT.K01.
+Resolve a contested shuttle at a real lift landing. Keep the payer and world bound through closure, cooldown and restoration.
 
 - **Source** [contract](src/world-depth/direct/contract.js)
+- **Tests** [Station and shuttle reservations](tests/world-depth-direct-contract.test.mjs)
 ### World depth A-TRIP.K01
 
 Keep the same guest, fare, cargo and locked S1 stop through two interrupted journeys.
