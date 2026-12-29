@@ -571,6 +571,25 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth recover earlier routines and reconnect the calendar after a time skip
+
+Game rules and checks for recover earlier routines and reconnect the calendar after a time skip.
+
+- **Tests** [clock native rejoin.test](tests/clock-native-rejoin.test.mjs)
+- **Tests** [exercise](tests/fixtures/life-precursor/exercise.mjs)
+- **Tests** [inputs](tests/fixtures/life-precursor/inputs.json)
+- **Tests** [observations](tests/fixtures/life-precursor/observations.json)
+- **Tests** [proposed](tests/fixtures/life-precursor/proposed.json)
+- **Tests** [writer](tests/fixtures/life-precursor/writer.mjs)
+- **Tests** [B01](tests/role-calendar/B01.json)
+- **Tests** [B02](tests/role-calendar/B02.json)
+- **Tests** [B03](tests/role-calendar/B03.json)
+- **Tests** [B04](tests/role-calendar/B04.json)
+- **Tests** [B05](tests/role-calendar/B05.json)
+- **Tests** [B06](tests/role-calendar/B06.json)
+- **Tests** [B07](tests/role-calendar/B07.json)
+- **Tests** [world depth life migrate.test](tests/world-depth-life-migrate.test.mjs)
 ### World depth A-ARC.B03
 
 Game rules and checks for A-ARC.B03.

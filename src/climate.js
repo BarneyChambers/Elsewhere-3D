@@ -1,4 +1,4 @@
-import {bindAdvanceCalendar} from './world-depth/clock/client/bind.js'
+import {seamAdvanceCalendar} from './world-depth/clock/client/index.js'
 import {advanceVitals} from './metabolism.js'
 import {projection} from './outlook/projection.js'
 import {closedRide,streetCover} from './weather-cover.js'
@@ -195,7 +195,7 @@ export function evolveClimate(g,dt){
 export const hasCalendar=g=>Object.hasOwn(g,'calendar')||Object.hasOwn(g,'calendarFrame')
 
 function calendarWeather(g,dt){
-  const step=bindAdvanceCalendar(g)
+  const step=seamAdvanceCalendar(g)
   if(!step.ok||!step.fresh)return step
   const prior=g.calendar
   const refuse=(reason,field)=>({ok:false,next:prior,events:[],reason,receipt:{field,previous:null},recovery:true})
