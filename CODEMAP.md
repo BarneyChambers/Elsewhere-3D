@@ -2132,6 +2132,8 @@ The [atlas stair rules](https://github.com/BarneyChambers/Elsewhere/blob/main/sr
 
 Choose a craft by harbour, rarity and water type. Survey its hull and boarding gate before launch. Follow the same waves as the water surface.
 
+- **Source** [Board a marked vessel or open departures](src/boats/dock-prompt.js) · [Confirm the current action binding](src/world-depth/input/client/bind.js) · [Restore the accepted edge](src/boats/dock-history.js)
+- **Tests** [Competing boats, keyboard focus and departures](tests/dock-prompt.test.mjs)
 - **Source** [catalogue and orders](src/boats/catalogue.js) · [boat plan](src/boats/plan.js) · [rider](src/boats/rig.js) · [berths](src/boat-sites.js) · [clearance](src/boat-water.js) · [hull dynamics](src/boats/motion.js) · [saved boats](src/boats/records.js)
 - **Source** [build](src/boats/build.js) · [hull](src/boats/hull.js) · [meshes](src/boats/mesh.js) · [finish](src/boats/finish.js) · [cockpit](src/boats/cockpit.js) · [fittings](src/boats/fittings.js) · [propulsion](src/boats/propulsion.js)
 - **Source** [boarding gates](src/boats/berths.js) · [at the helm](src/boats/gameplay.js) · [helm controls](src/boats/controls.js) · [fleet and cameras](src/boats/view.js) · [helm pose](src/boats/seating.js) · [Explore launch](src/boats/launch.js)

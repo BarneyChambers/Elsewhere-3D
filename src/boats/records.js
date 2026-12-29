@@ -1,3 +1,4 @@
+import {validDockInput,snapshotDockInput} from './dock-history.js'
 import {boatIndex,validBoatOrder} from './catalogue.js'
 import {makeBoat} from './motion.js'
 
@@ -16,6 +17,7 @@ export function moor(row){
 // State shared by saved games and network checkpoints. Never trust
 // imported hull geometry, transforms, propeller state or landing spots.
 export function validFleet(s){
+  if(!validDockInput(s))return false
   if(s.helmSeat!==undefined||s.helmView!==undefined||s.helmOrigin!==undefined)return false
   if(s.boats===undefined)return s.helm==null
   if(!Array.isArray(s.boats))return false
@@ -41,7 +43,9 @@ export function validFleet(s){
 export function restoreBoats(g,s){
   g.boats=new Map()
   g.helm=null
-  if(!s?.boats||!validFleet(s))return
+  if(!s||!validFleet(s))return
+  if(s.dockInput)g.dockInput=structuredClone(s.dockInput)
+  if(!s.boats)return
   for(const item of s.boats){
     const b=makeBoat(item)
     for(const k of fields)b[k]=item[k]
@@ -53,6 +57,7 @@ export function restoreBoats(g,s){
 }
 
 export function boatSnapshot(g,s){
+  snapshotDockInput(g,s)
   const boats=[]
   // A personal solo export owns at most the local pilot's helm. Other
   // vessels stay at their observed positions with no remote seat claims.

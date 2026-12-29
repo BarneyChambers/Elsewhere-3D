@@ -6,7 +6,7 @@ import {phrase} from './message-format.js'
 export const tapTimes=[192,350,600]
 export const dodgeTimes=[245,400,600,0]
 export const effortDefaults=Object.freeze({
-  aimMode:0,guardMode:0,aimTiming:0,dodgeTiming:0,dodgeMode:0,shortcutMode:0,helmMode:0,
+  aimMode:0,guardMode:0,aimTiming:0,dodgeTiming:0,dodgeMode:0,shortcutMode:0,helmMode:0,dockMode:0,dockTiming:1,
   toggleForward:false,toggleSprint:false,toggleWalk:false,toggleBreath:false,toggleBrake:false,toggleRear:false
 })
 export function loadEffort(saved){

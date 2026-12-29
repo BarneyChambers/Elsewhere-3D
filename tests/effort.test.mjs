@@ -33,7 +33,9 @@ function armed(){
 
 test('effort defaults preserve classic controls and discard malformed device choices',()=>{
   assert.deepEqual(loadEffort({aimMode:'2',guardMode:3,dodgeTiming:99,aimTiming:-1,toggleForward:'true'}),effortDefaults)
-  const choices={aimMode:3,guardMode:2,aimTiming:1,dodgeTiming:3,dodgeMode:2,shortcutMode:2,helmMode:2,...toggles}
+  const classic={aimMode:3,guardMode:2,aimTiming:1,dodgeTiming:3,dodgeMode:2,shortcutMode:2,helmMode:2,...toggles}
+  assert.deepEqual(loadEffort(classic),{...classic,dockMode:0,dockTiming:1})
+  const choices={...classic,dockMode:2,dockTiming:2}
   assert.deepEqual(loadEffort(JSON.parse(JSON.stringify(choices))),choices)
   const html=settingsContent(choices)
   for(const key of Object.keys(choices))assert.match(html,new RegExp('data-option="'+key+'"'))

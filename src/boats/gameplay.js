@@ -6,6 +6,7 @@ import {boatWater} from '../boat-water.js'
 import {vehicleContact} from '../vehicle-noise.js'
 import {advanceHull,hullVelocity,stopBoat,floatBoat} from './motion.js'
 import {boatApproach,leavePoint,passage,releaseHelm} from './berths.js'
+import {releaseDockFocus,resumeDockFocus,retainDockPress} from './dock-prompt.js'
 
 const notes={
   dry:'Shore contact',shallow:'Not enough water under the keel',drop:'Unsafe drop in water level',
@@ -46,6 +47,7 @@ function abandon(g,b){
   g.reindex()
   if(crew)setDownCompanion(g,crew)
   g.updateContext()
+  releaseDockFocus(g,b)
   g.message('The shoreline changed here. Returned to the nearest open surface.',5)
 }
 
@@ -70,6 +72,7 @@ export function resumeHelm(g){
   if(!g.helmSeat&&b.crew&&g.partner)resetCompanionMotion(g.partner)
   floatBoat(g,b,0,true)
   syncHelm(g,b)
+  resumeDockFocus(g,b)
 }
 
 export function boardBoat(g,b){
@@ -105,6 +108,7 @@ export function boardBoat(g,b){
   g.introAt=g.time-5;g.volume=0
   vehicleContact(g,b,'splash',9,b.p,b.waterY)
   g.message(b.plan.name+'  ·  '+b.plan.tier+(b.crew?'  ·  '+g.partner.name+' aboard':''))
+  retainDockPress(g,b)
   g.onSave()
   return true
 }
@@ -141,7 +145,7 @@ export function exitBoat(g){
   }else if(crew)setDownCompanion(g,crew)
   g.volume=0
   vehicleContact(g,b,spot.swim?'splash':'carClose',spot.swim?13:10,spot.p,spot.swim?b.waterY:spot.y)
-  g.updateContext();g.onSave()
+  g.updateContext();releaseDockFocus(g,b);g.onSave()
   return true
 }
 

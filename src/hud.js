@@ -9,6 +9,7 @@ import {drawRaidAlert} from './raid-alert.js'
 import {showImpacts} from './impact-view.js'
 import {bleedingHint} from './damage-guide.js'
 import {choiceCaption,offeredChoice} from './interaction-choice.js'
+import {readDockPrompt} from './boats/dock-prompt.js'
 import {atViewer} from './door-view/observe.js'
 import {viewerHint,viewerDisplay} from './door-view/hud.js'
 import {pictureHint} from './neighbourhood/stories.js'
@@ -359,6 +360,12 @@ export function drawReticle(g){
   mark.style.setProperty('--rise',Math.round(spread)+'px')
   if(g.reload)mark.style.setProperty('--sweep',String(pct(g.reload.progress*100)))
 }
+export function useHint(g,offer,settings){
+  const dock=readDockPrompt(g,offer,settings)
+  if(dock)return dock.ok?'<kbd>'+esc(dock.shortcut)+'</kbd> '+esc(dock.label):''
+  return cap('use')+' '+esc(offer.label)
+}
+
 export function drawHud(g,view,settings,metrics,activeControls=''){
   const scope=!!view.eyeView?.scoped
   $('hud').classList.toggle('scoped',scope)
@@ -479,7 +486,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     const action=waiting?waiting:g.passenger?doors||(Math.abs(g.speed)>.35?'Passenger · wait for a stop':cap('leave')+' Leave passenger seat'):
       canRide?cap('ride')+' Ride with '+esc(canRide.name)+(route?' · '+route:''):
       pump?(g.speed>.35?'Stop for service':cap('workshop')+' '+esc(pump.name)):offer&&!g.driving?
-        `${cap('use')} ${esc(offer.label)}`+(route?' · '+route:''):doors
+        useHint(g,offer,settings)+(route?' · '+route:''):doors
     const choices=g.interactionChoices
     const select=choices?.length&&!g.driving&&!g.board&&!g.interaction&&!waiting?
       choices.length>1?cap('before')+' '+cap('after')+' '+choiceCaption(g)+
