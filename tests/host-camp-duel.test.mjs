@@ -518,7 +518,8 @@ async function compare(seed,order,file){
 const clientProcess=process.argv[2]==='--private-camp'
 if(clientProcess){
   const [,,,seed,role,file,phase]=process.argv
-  await privatePickup(seed,role,file,phase==='take')
+  if(phase==='after')await afterBedroll(seed,role,file)
+  else await privatePickup(seed,role,file,phase==='take')
 }else if(workerData?.campCheck)parentPort.postMessage(await run(workerData))
 else test('the generated camp wall survives a cold room restart in both world orders at 250 ms RTT',async t=>{
   const observations=new Map()
@@ -1194,19 +1195,61 @@ async function privatePickup(seed,actor,file,first){
   assert.equal(command.type,'action')
   assert.equal(command.data.cmd,'take')
   assert.equal(command.data.k,'bedroll')
+  // Execute the real next order on the owner. This ordinary transfer
+  // changes the durable room without advancing the camp command history.
+  const guest=scene.actors[actor],prior=guest.bag.bedroll??0
+  assert.ok(action(guest,command.data))
+  room.shared.sync()
+  assert.equal(guest.bag.bedroll,prior+1)
+  assert.equal(scene.owner.cache[source].bedroll,undefined)
   assert.deepEqual(observe().host,room.state)
+  const progress={...room.shared.checkpointGroup(),host:room.state}
+  const bytes=await saveWorld(world,{progress})
+  for(const key of invites)assert.ok(!bytes.includes(key))
+  await writeFile(file+'.room',bytes,{flag:'wx'})
   close(scene)
-  const again=await open(invites)
-  assert.equal(again.clients[actor].online.commandResult,null)
-  close(again)
   db.close()
+}
+
+// Neither a new process nor an equal HOST revision permits replaying the
+// old room image over a later checkpoint that includes the same pickup.
+async function afterBedroll(seed,actor,file){
+  const {world,progress}=await restoreWorld(await readFile(file+'.room','utf8'),options)
+  assert.equal(world.seed,seed)
+  const db=new DatabaseSync(file)
+  let scene
+  try{
+    scene=arena(world,progress,false,['a'.repeat(32),'b'.repeat(32)],db)
+    const {room,actors,owner,clients}=scene
+    await Promise.all(guests.map(role=>clients[role].online.waitReady()))
+    assert.deepEqual(room.state,progress.host)
+    assert.equal(room.state.committed.length,1)
+    assert.equal(room.state.committed[0].receipt.actor,actor)
+    assert.equal(wall(actors[actor]),1)
+    assert.equal(stock(owner),0)
+    assert.equal(owner.cache[source].bedroll,undefined)
+    assert.equal(actors[actor].bag.bedroll,progress.personal[actor].bag.bedroll)
+    const group=room.shared.checkpointGroup()
+    for(const role of Object.keys(progress.personal))
+      assert.deepEqual(group.personal[role].bag,progress.personal[role].bag)
+    assert.deepEqual(group.shared.cache[source],progress.shared.cache[source])
+    assert.equal(clients[actor].online.commandResult,null)
+    assert.equal(localStorage.length,0)
+    // An untouched kit paired with a spent receipt is not a later save.
+    const split=structuredClone(progress)
+    split.shared.cache[source].wall=1
+    assert.throws(()=>arena(world,split,false,undefined,db),/Conflicting camp checkpoint/)
+  }finally{
+    if(scene)for(const {online} of Object.values(scene.clients))online.finish()
+    db.close()
+  }
 }
 
 if(!workerData?.campCheck&&!clientProcess)test('a cold co-located client restores only its own pending camp receipt',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'elsewhere-private-camp-'))
   try{
     for(const [seed,actor] of [['0','guest'],['00','guest2']]){
-      for(const phase of ['take','resume']){
+      for(const phase of ['take','resume','after']){
         const result=spawnSync(process.execPath,[
           '--experimental-webstorage','--localstorage-file='+join(dir,seed+'.db'),
           fileURLToPath(import.meta.url),'--private-camp',seed,actor,join(dir,seed+'.sqlite'),phase
