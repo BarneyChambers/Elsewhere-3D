@@ -17,7 +17,7 @@ import {action,menuAction} from '../src/server-actions.js'
 import {SharedState,restoreState,validateGroup} from '../src/shared-state.js'
 import {prepareCheckpoint} from '../tools/checkpoint-codec.mjs'
 import {roomCounterAction} from '../src/stock/room-counter.js'
-import {purchaseKey,seatCounterBook} from '../src/stock/counter-binding.js'
+import {lastCounterReceipt,purchaseKey,seatCounterBook} from '../src/stock/counter-binding.js'
 
 import {CoopSession} from '../src/coop-session.js'
 import {confirmCounter} from '../src/stock/room-receipt.js'
@@ -31,6 +31,18 @@ const atlasPin=checkBuildPin()
 const atlas=git(fileURLToPath(new URL('../Elsewhere/',import.meta.url)),'rev-parse','HEAD')
 const source=git(fileURLToPath(new URL('../',import.meta.url)),'rev-parse','HEAD')
 const files={atlasPin,release:{source,atlas,format:gameFormat,generator:GENERATOR_ID}}
+
+function approach(g,data,room){
+  const entry=data.doors.find(d=>d.id===room.id)
+  const grid=walkingGrid(room,add(room.door,entry.out,-.87))
+  assert(grid.walk(room.fittings))
+  g.p=grid.approach(room.fittings.find(f=>f.counter))
+  g.y=room.y
+  g.room=g.space.room(g.p,g.y)
+  const f=localCounter(g)
+  assert.equal(f?.id,room.id+'/shelf')
+  return f
+}
 
 // Use the same real merchant survey as the solo checkout. The server
 // binds the seat before its terrain arrives. The client gets no grant.
@@ -52,20 +64,14 @@ function visit(world,shared,role,checkpoint,files){
     const shops=rows.filter(f=>f.kind==='area'&&f.tags.building==='retail'&&open(f)&&open(door(f))&&
       door(f).tags.entrance==='main').sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)
     const shop=shops.find(f=>door(f).p[0].every((v,i)=>Math.abs(v-home.p[i])<55))||shops[0]
-    const room=data.rooms.find(r=>r.id===shop.id),entry=data.doors.find(d=>d.id===room.id)
-    const grid=walkingGrid(room,add(room.door,entry.out,-.87))
-    assert(grid.walk(room.fittings))
     g.bag={coins:40}
     g.equip={}
     g.reindex()
-    g.p=grid.approach(room.fittings.find(f=>f.counter))
-    g.y=room.y
-    g.room=g.space.room(g.p,g.y)
-    assert.equal(localCounter(g)?.id,shop.id+'/shelf')
+    approach(g,data,data.rooms.find(r=>r.id===shop.id))
   }
   const f=localCounter(g)
   assert(f)
-  return {g,f}
+  return {g,f,data}
 }
 
 function persist(shared){
@@ -74,6 +80,46 @@ function persist(shared){
  return {shared:JSON.parse(sharedText),personal:Object.fromEntries(Object.entries(rows)
   .map(([seat,row])=>[seat,JSON.parse(row.text)]))}
 }
+// The receipt books move on a return visit. Independent host commitments
+// remain in purchase order, including one commitment per mixed checkout.
+function counterReturn(world,room,g,data,files){
+ const first=g.room.id,other=data.rooms.find(r=>r.id!==first&&r.counter&&!r.level)
+ const latest=(save,receipt)=>{
+  const {personal,shared}=save,settings=room.settings
+  const cold=new SharedState(settings,shared)
+  const {g:buyer}=visit(world,cold,'host',save,files)
+  assert.deepEqual(lastCounterReceipt(buyer),receipt)
+  const changed=structuredClone(personal.host),journal=changed.roomCounter.journal
+  journal.books.reverse()
+  journal.latest=journal.books.at(-1).receipts.at(-1).request
+  assert.notEqual(journal.latest,receipt.request)
+  assert.throws(()=>validateGroup(settings,{...personal,host:changed},shared))
+  assert.throws(()=>restoreState(settings,changed,shared,'host'))
+ }
+ const second=approach(g,data,other)
+ const stock=marketDay(g,second)
+ const ids=Object.keys(stock.shelf).filter(id=>!g.bag[id]&&!quote(g,stock,id).error)
+   .sort((a,b)=>costOf(a)-costOf(b)).slice(0,2)
+ assert.equal(ids.length,2)
+ for(const id of ids)assert.ok(editList(g,'item~'+id+'~0~1'))
+ const mixed=roomCounterAction(room,'host',menuAction('buyList',counterOrder(g,second).key))
+ assert.ok(mixed.ok&&!mixed.replayed&&mixed.receipt.order.length===2)
+ latest(persist(room),mixed.receipt.order.at(-1))
+ const back=approach(g,data,data.rooms.find(r=>r.id===first))
+ const ticket=marketDay(g,back),item=Object.keys(ticket.shelf).find(k=>!quote(g,ticket,k).error)
+ const buy=menuAction('buy',item,undefined,undefined,purchaseKey(g,back,ticket,item))
+ const paid=roomCounterAction(room,'host',buy)
+ assert.ok(paid.ok&&!paid.replayed)
+ const saved=persist(room)
+ latest(saved,paid.receipt)
+ // Older hosts retained just the other counter's mixed basket.
+ const {host}=saved.personal,orders=saved.shared.roomOrders
+ orders.host=orders.host.purchases.filter(row=>row.length===4)
+ host.roomCounter.checkouts=orders.host.length
+ delete host.roomTradeSeat
+ assert.ok(restoreState(room.settings,host,saved.shared,'host'))
+}
+
 // The transport captures JSON packets only. The ordinary client owns
 // command sequencing and the actual game replica applies its frame.
 function observer(world,files,role){
@@ -140,7 +186,7 @@ function exercise(seed,files){
  const restored=new SharedState(settings,saved.shared)
  const cold=new World(seed,options)
  const {g:second}=visit(cold,restored,'guest',saved,files)
- const {g:first}=visit(cold,restored,'host',saved,files)
+ const {g:first,data}=visit(cold,restored,'host',saved,files)
  // Drop the first acknowledgement. An obsolete reply on the old socket
  // cannot clear the new read or charge the player on its behalf.
  client.active()
@@ -333,8 +379,10 @@ function exercise(seed,files){
  parts.pop()
  book.receipts[1].request=JSON.stringify(parts)
  assert.throws(()=>validateGroup(settings,damaged.personal,damaged.shared))
- return {seed,item,price,id:f.id,account:first.bag.coins,competitor,retry,remaining:first.trades[f.id].shelf[item],lost,
+ const result={seed,item,price,id:f.id,account:first.bag.coins,competitor,retry,remaining:first.trades[f.id].shelf[item],lost,
   checkout:{item:supply,n,reserve:[purse.posted,purse.available],paid:paid.receipt,coins:second.bag.coins}}
+ counterReturn(cold,restored,first,data,files)
+ return result
 }
 
 async function inRoom(seed,snapshot,body){

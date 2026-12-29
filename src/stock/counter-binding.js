@@ -208,7 +208,15 @@ export function validCounterJournal(g,role,issued){
     if(ticket.day===book.day)for(const [item,count] of left)
       if(!own(ticket.shelf,item)||ticket.shelf[item]>count)return false
   }
-  return !outstanding?.size&&journal.latest===journal.books.at(-1).receipts.at(-1).request&&
+  const last=journal.books.at(-1),receipt=last.receipts.at(-1)
+  // A return visit moves this book to the end. Only the full host ledger
+  // records every purchase. Older lists omit intervening direct buys.
+  if(issued?.purchases){
+    const key=coordinates(receipt,last.day)[5]
+    const final=key?[last.sink,last.day,last.revision,key]:single(receipt,last.day)
+    if(JSON.stringify(final)!==JSON.stringify(issued.purchases.at(-1)))return false
+  }
+  return !outstanding?.size&&journal.latest===receipt.request&&
     Number.isSafeInteger(g.stats?.traded)&&g.stats.traded>=units
 }
 
