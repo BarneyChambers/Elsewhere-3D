@@ -546,6 +546,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-SAVE.A03
+
+Game rules and checks for A-SAVE.A03.
+
+- **Source** [eligible](src/world-depth/save/owner/eligible.js)
 ### World depth resident continuity
 
 Game rules and checks for resident continuity.
