@@ -552,6 +552,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.A02
+
+Game rules and checks for A-ARC.A02.
+
+- **Source** [read](src/world-depth/arc/owner/read.js)
 ### World depth A-LIFE.B09
 
 Game rules and checks for A-LIFE.B09.
