@@ -31,6 +31,49 @@ function discard(reply){
   const sheet=reply?.data?.sheet
   if(typeof sheet?.close==='function')sheet.close()
 }
+// A worker may suggest how to recover from a refused station selection.
+// Accept only the closed failure tuples emitted by the two station workers.
+// Never keep a reference to a worker object or use a posted action as code.
+const stationActions=new Map([
+  ['version_conflict','reload_matching_world'],
+  ['invalid_pair','reload_matching_world'],
+  ['invalid_seed','reload_matching_world'],
+  ['missing_provider','reconnect_provider'],
+  ['invalid_lookup','reconnect_provider'],
+  ['missing_required_role','reload_manifest'],
+  ['duplicate_binding','reload_manifest'],
+  ['alias_cycle','reload_manifest'],
+  ['invalid_manifest','reload_manifest'],
+  ['binding_conflict','refresh_selection'],
+  ['stale_reply','request_fresh_reply'],
+  ['invalid_reply','request_fresh_reply']
+])
+const expiredTrip='This trip is no longer available. Reopen departures at the station.'
+const field=(object,name)=>Object.getOwnPropertyDescriptor(object,name)?.value
+export function worldRequestError(reply,op){
+  const error=Error(reply.error)
+  if(op!=='board'&&op!=='departures'&&op!=='details')return error
+  try{
+    const view=field(reply,'view')
+    if(!view||typeof view!=='object'||Array.isArray(view)||
+      ![Object.prototype,null].includes(Object.getPrototypeOf(view))||
+      Reflect.ownKeys(view).length!==4||field(view,'preview')!==null||
+      field(view,'locked')!==false||field(view,'success')!==false)return error
+    if(![Object.prototype,null].includes(Object.getPrototypeOf(reply))||
+      !Reflect.ownKeys(reply).every(k=>['id','error','trace','view'].includes(k))||
+      field(reply,'id')!==reply.id||field(reply,'error')!==error.message||
+      Object.hasOwn(reply,'trace')&&typeof field(reply,'trace')!=='string')return error
+    // arrival preserves the original boarding message for a moved entrance.
+    const code=op==='board'&&error.message===expiredTrip?'binding_conflict':error.message
+    const action=stationActions.get(code)
+    if(action&&field(view,'action')===action)
+      return Object.assign(error,{code,view:Object.freeze({preview:null,locked:false,success:false,action})})
+  }catch{
+    // A malformed optional view must never strand the matched request.
+  }
+  return error
+}
+
 export class Generator {
   constructor({prepare=prepareWorker,create=url=>new Worker(url),deadline=30000}={}){
     this.waiting=new Map();this.next=0;this.stopped=false
@@ -66,7 +109,10 @@ export class Generator {
       }
       clearTimeout(promise.timer)
       this.waiting.delete(q.id)
-      if(q.error){console.error(q.trace);promise.reject(Error(q.error))}
+      if(q.error){
+        promise.reject(worldRequestError(q,q.id<this.acceptedStart?undefined:promise.op))
+        if(typeof field(q,'trace')==='string')console.error(q.trace)
+      }
       else try{
         // A command may be queued just behind the first start. Bind it
         // only once the worker has acknowledged that world.

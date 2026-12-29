@@ -1,5 +1,6 @@
 import {Worker} from 'node:worker_threads'
 import {Game} from '../src/game.js'
+import {worldRequestError} from '../src/files.js'
 import {applyMountInput} from '../src/mount-wire.js'
 import {validDNA,validPublicHuman} from '../src/dna-format.mjs'
 import {validSeat} from '../src/shared-state.js'
@@ -31,7 +32,7 @@ class Terrain{
       const request=this.pending.get(id)
       if(!request)return
       this.pending.delete(id)
-      if(error)return request.reject(Error(error))
+      if(error)return request.reject(worldRequestError(reply,request.op==='board'?'board':undefined))
       try{
         const boarding=request.op==='board'?data?.trip?.boarding:undefined
         if(reply.generator!==GENERATOR_ID||reply.seed!==request.seed||reply.planKey!==request.planKey||
@@ -50,16 +51,23 @@ class Terrain{
       (args?.generator===undefined||args.generator===GENERATOR_ID)&&
       (args?.planKey===undefined||args.planKey===this.planKey)
   }
-  ask(op,args){
+  ask(op,args,signal){
     // The cache also answers hot and pending requests without a worker call.
     if(!this.matches(args))return Promise.reject(Error('Terrain world mismatch.'))
+    // Only these movement lookups have a single owner. Shared starts and
+    // sectors must remain available to other seats after one move expires.
+    if(signal&&(op==='board'||op==='start'&&args?.point))return this.request(op,args,signal)
     return this.tiles.ask(op,args)
   }
-  request(op,args){
+  request(op,args,signal){
     if(!this.matches(args))return Promise.reject(Error('Terrain world mismatch.'))
     if(this.error)return Promise.reject(this.error)
     return new Promise((resolve,reject)=>{
+      signal?.throwIfAborted()
       const id=++this.id
+      signal?.addEventListener('abort',()=>{
+        if(this.pending.delete(id))reject(signal.reason)
+      },{once:true})
       const world={seed:this.seed,planKey:this.planKey,generator:GENERATOR_ID}
       this.pending.set(id,{resolve,reject,op,i:args?.i,j:args?.j,...world})
       try{this.worker.postMessage({...args,id,op,...world})}
@@ -305,16 +313,16 @@ export class WorldEngine{
   async travel(role,point){
     if(this.settings.mode!=='explore'||!Array.isArray(point)||point.length!==2||
        !coordinate(point[0])||!coordinate(point[1]))return null
-    return this.move(role,()=>this.terrain.ask('start',{point}))
+    return this.move(role,signal=>this.terrain.ask('start',{point},signal))
   }
   async board(role,ticket){
     const g=this.games.get(role)
     if(!available(g)||!ticket||![ticket.source,ticket.id,ticket.line].every(s=>typeof s==='string'&&s.length<=256))return null
     const fixture=g.space.nearby(g.p,'fixtures',3.75,g.room).find(f=>f.id===ticket.source&&f.type==='transit')
     if(!fixture||dist2(g.p,fixture.p)>3.75**2||Math.abs(g.y+1.29-fixture.y)>2.5)return null
-    return this.move(role,()=>this.terrain.ask('board',{
+    return this.move(role,signal=>this.terrain.ask('board',{
       fixture:{id:fixture.id,p:fixture.p},ticket:{id:ticket.id,line:ticket.line}
-    }))
+    },signal))
   }
   async regroup(role){
     const other=this.games.get(otherRole(role))||[...this.games.values()].find(g=>g!==this.games.get(role)&&available(g))
@@ -327,15 +335,21 @@ export class WorldEngine{
   async move(role,start,check=()=>true){
     const g=this.games.get(role)
     if(!g?.ready||g.dead||g.driving||g.passenger||g.pilot||g.helm||g.trainTrip||this.loading.has(role))return null
-    const ticket={}
+    // One budget for lookup and the entire landing ring. Leave time for
+    // delivery before the client's 30s destination timeout. A delayed timer
+    // must never authorize a late charge, even on a busy simulation thread.
+    const budget=25000,deadline=performance.now()+budget
+    const ticket=new AbortController(),{signal}=ticket
+    const timer=setTimeout(()=>ticket.abort(),budget)
     this.loading.set(role,ticket)
     try{
       const tiles=[]
       let destination
       try{
-        destination=await start()
-        if(!destination||destination.trip&&canTravel(g,destination.trip))return null
-        await loadRing(this.terrain,g.seed,ring(destination.p),0,d=>tiles.push(d),1)
+        const expired=new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null),{once:true}))
+        destination=await Promise.race([start(signal),expired])
+        if(!destination||performance.now()>=deadline||destination.trip&&canTravel(g,destination.trip))return null
+        await loadRing(this.terrain,g.seed,ring(destination.p),0,d=>tiles.push(d),1,undefined,undefined,signal)
       }catch(error){
         // A generation failure before arrival has no world side effects.
         // A dead generator, however, cannot safely serve the next sector.
@@ -343,6 +357,7 @@ export class WorldEngine{
         return null
       }
       if(this.loading.get(role)!==ticket||!check()||g.dead||g.driving||g.passenger||g.pilot||g.helm)return null
+      if(signal.aborted||performance.now()>=deadline)return null
       if(destination.trip&&(canTravel(g,destination.trip)||!finishTrip(g,destination.trip,destination)))return null
       const peer=this.games.get(otherRole(role))
       if(peer?.streetOwner===g){
@@ -361,6 +376,7 @@ export class WorldEngine{
       if(other)this.share(other,g)
       return {p:g.p.slice(),town:g.town,centre:g.centre.slice()}
     }finally{
+      clearTimeout(timer)
       if(this.loading.get(role)===ticket)this.loading.delete(role)
     }
   }

@@ -94,12 +94,15 @@ export class CoopSession{
     let socket
     try{socket=this.ws=this.socket(url.href)}
     catch{return this.finish('Could not open a multiplayer connection.')}
-    const failed=()=>{
+    const failed=reason=>{
       if(this.ws!==socket)return
       this.ws=null
+      this.failDestination=null
       this.simReady=false
+      this.destination?.(null)
       clearTimeout(this.deadline)
-      socket.close()
+      if(reason==='destination')socket.close(4000,'Destination timeout')
+      else socket.close()
       if(!this.room)return this.finish('Could not reach the game server. Check the connection and try again.')
       this.cancelSaves('Disconnected before the server confirmed the save.')
       this.setPeer(null)
@@ -109,6 +112,7 @@ export class CoopSession{
       this.change()
       this.retry=setTimeout(()=>this.connect(),Math.min(4500,400*2**this.attempts++)+Math.random()*250)
     }
+    this.failDestination=()=>failed('destination')
     this.deadline=setTimeout(failed,10000)
     socket.onopen=()=>{
       if(this.ws!==socket)return
@@ -292,9 +296,20 @@ export class CoopSession{
   regroup(point,trip){
     if(!this.simReady||!ready(this.ws)||this.destination)return null
     return new Promise(resolve=>{
-      const timer=setTimeout(()=>this.destination?.(null),30000)
-      this.destination=p=>{this.destination=null;clearTimeout(timer);resolve(p)}
-      this.ws.send(JSON.stringify({type:'regroup',point,trip}))
+      const socket=this.ws
+      // A destination has no request ID. After a lost confirmation the
+      // old socket cannot distinguish a late answer from the next trip.
+      // Resume this seat on a fresh connection without replaying a fare.
+      const lost=()=>{
+        if(this.ws!==socket||this.destination!==finish)return
+        // A stalled close handshake must not strand the player online.
+        // Invalidate this socket and schedule recovery before onclose.
+        this.failDestination()
+      }
+      const timer=setTimeout(lost,30000)
+      const finish=this.destination=p=>{this.destination=null;clearTimeout(timer);resolve(p)}
+      try{socket.send(JSON.stringify({type:'regroup',point,trip}))}
+      catch{lost()}
     })
   }
   command(data){
@@ -537,6 +552,7 @@ export class CoopSession{
     if(ready(this.ws)&&!problem)this.ws.send(JSON.stringify({type:'leave'}))
     const socket=this.ws
     this.ws=null
+    this.failDestination=null
     socket?.close()
     this.detach()
     this.other=this.token=null

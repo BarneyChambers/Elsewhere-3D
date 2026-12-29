@@ -526,6 +526,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth station request recovery
+
+Game rules and checks for station request recovery.
+
+- **Tests** [role destination recovery.test](tests/role-destination-recovery.test.mjs)
+- **Tests** [role request recovery.test](tests/role-request-recovery.test.mjs)
 ### World depth chapter travel through a new household address
 
 Game rules and checks for chapter travel through a new household address.
