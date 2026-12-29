@@ -634,6 +634,7 @@ Game rules and checks for A-SAVE.A10.
 Game rules and checks for A-SAVE.A11.
 
 - **Source** [allocation](src/world-depth/save/owner/allocation.js)
+- **Tests** [Reopen staged changes without repeating a checkpoint receipt](tests/save-owner-lifecycle.test.mjs)
 ### World depth A-CASH.A07
 
 Game rules and checks for A-CASH.A07.
