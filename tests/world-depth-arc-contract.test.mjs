@@ -325,3 +325,31 @@ for(const seed of ['0','00'])test('a missing route can recover and publish one c
   assert.equal(loaded.history.length,1)
   retained(loaded,saved)
 })
+
+import {orderMoveChapter} from '../src/world-depth/arc/owner/order.js'
+
+for(const seed of ['0','00'])test('two competing handovers choose one home and keep its receipt on '+seed,()=>{
+  const {state,input,context}=world(seed)
+  const choices=[{id:'late',priority:4,input:clone(input)},{id:'early',priority:4,input:clone(input)}]
+  const order={priority:1,alternatives:choices}
+  const original=clone({state,input,context,order})
+  const selected=orderMoveChapter(state,input,context,order)
+  assert.equal(selected.ok,true)
+  assert.equal(selected.receipt.commandId,'early')
+  assert.equal(selected.next.history.length,1)
+  const command={...context.command,id:'early'}
+  assert.deepEqual(selected,commitMoveChapter(state,input,{...context,command}))
+  const reverse={priority:1,alternatives:choices.toReversed()}
+  assert.deepEqual(orderMoveChapter(state,input,context,reverse),selected)
+  const clash=orderMoveChapter(state,input,context,{priority:1,alternatives:[choices[0],choices[0]]})
+  assert.equal(clash.reason,'duplicate_candidate')
+  assert.equal(clash.next,state)
+  assert.deepEqual(clash.events,[])
+  const loaded=clone(selected.next)
+  const retry=orderMoveChapter(loaded,input,context,{...reverse,priority:8})
+  assert.equal(retry.next,loaded)
+  assert.deepEqual(retry.receipt,selected.receipt)
+  assert.deepEqual(retry.events,[])
+  assert.deepEqual(loaded,selected.next)
+  assert.deepEqual({state,input,context,order},original)
+})
