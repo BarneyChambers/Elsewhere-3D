@@ -497,6 +497,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth Resident refusals and return visits
+
+Game rules and checks for Resident refusals and return visits.
+
+- **Tests** [resident denials.test](tests/resident-denials.test.mjs)
 ### World depth Generated station visibility and re-entry
 
 Game rules and checks for Generated station visibility and re-entry.
