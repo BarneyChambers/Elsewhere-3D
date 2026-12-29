@@ -515,6 +515,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth station origin and saved boarding recovery
+
+Game rules and checks for station origin and saved boarding recovery.
+
+- **Tests** [role station source.test](tests/role-station-source.test.mjs)
 ### World depth host calendar admission, retries and expiry in the live weather step
 
 Game rules and checks for host calendar admission, retries and expiry in the live weather step.

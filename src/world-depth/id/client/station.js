@@ -161,6 +161,7 @@ export function stationBinding(world,entry,features,consumer,prior){
 export function saveStation(receipt){
   const {role,canonicalRole,slot,entity,siteId,at,level}=receipt
   const bindings=[{role:canonicalRole,id:entity,siteId,at,level,slot}]
+  if(own(receipt,'source'))bindings[0].source=receipt.source
   if(role!==canonicalRole)bindings.push({role,aliasOf:canonicalRole,slot})
   return {receipt,bindings}
 }
