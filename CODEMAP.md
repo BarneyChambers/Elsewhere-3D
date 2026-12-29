@@ -582,6 +582,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-REG.B01
+
+Game rules and checks for A-REG.B01.
+
+- **Source** [receive](src/world-depth/reg/client/receive.js)
 ### World depth A-SAVE.A06
 
 Game rules and checks for A-SAVE.A06.
