@@ -535,6 +535,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.A13
+
+Game rules and checks for A-LIFE.A13.
+
+- **Source** [migrate](src/world-depth/life/owner/migrate.js)
 ### World depth resident visibility and handoffs
 
 Game rules and checks for resident visibility and handoffs.
