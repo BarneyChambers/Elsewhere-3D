@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {receiveCaptureRun} from '../tools/world-depth/lab/client/receive.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {captureRun} from '../tools/world-depth/lab/contract.js'
@@ -276,5 +277,46 @@ test('changing every recorded viewport leaves an incompatible archived receipt',
     assert.equal(recaptured.ok,true)
     assert.equal(recaptured.receipt.measurementKey,first.receipt.measurementKey)
     assert.notEqual(recaptured.receipt.runKey,first.receipt.runKey)
+  }
+})
+
+test('an interrupted lab capture cannot publish forged, stale or cross-world history',()=>{
+  for(const seed of ['0','00']){
+    const sample=read().cases.find(row=>row.seed===seed)
+    const {state,input,context}=sample
+    const result=run(sample)
+    assert.equal(result.ok,true,result.reason)
+    const reply={id:17,schema:1,planKey:context.planKey,role:input.route,generation:4,data:reload(result)}
+    const request={...context,requestId:reply.id,generation:reply.generation,role:reply.role}
+    const receive=(packet,from=state)=>receiveCaptureRun(from,input,{...request,reply:packet})
+    const previous=JSON.stringify(sample)
+    const accepted=receive(reload(reply))
+    assert.deepEqual(accepted,result)
+    assert.notEqual(accepted.receipt,reply.data.receipt)
+    const saved=reload(accepted.next)
+    const retry=receive(reload(reply),saved)
+    assert.equal(retry.ok,true,retry.reason)
+    assert.equal(retry.next,saved)
+    assert.deepEqual(retry.events,[])
+    assert.deepEqual(retry.receipt,accepted.receipt)
+    const forged=reload(reply)
+    forged.data.next.runs[0].receipt.activeSeconds++
+    const trap=reload(reply)
+    Object.defineProperty(trap.data,'events',{enumerable:true,get(){throw Error('untrusted getter')}})
+    for(const [reason,packet] of [
+      ['stale_reply',{...reply,id:18}],['stale_reply',{...reply,generation:3}],
+      ['version_conflict',{...reply,schema:2}],['role_conflict',{...reply,role:'elsewhere'}],
+      ['world_conflict',{...reply,planKey:read().cases.find(row=>row.seed!==seed).state.planKey}],
+      ['invalid_reply',forged],['invalid_reply',trap]
+    ]){
+      const denied=receive(packet,saved)
+      assert.equal(denied.reason,reason)
+      assert.equal(denied.next,saved)
+      assert.equal(denied.receipt.usable,false)
+      assert.deepEqual(denied.receipt.previous,accepted.receipt)
+      assert.deepEqual(denied.events,[])
+    }
+    assert.equal(JSON.stringify(sample),previous)
+    assert.deepEqual(saved,accepted.next)
   }
 })

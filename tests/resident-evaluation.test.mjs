@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {eligibleChooseRoutine as choose} from '../src/world-depth/life/owner/eligible.js'
 import assert from 'node:assert/strict'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {evaluateChooseRoutine as evaluate} from '../src/world-depth/life/owner/evaluate.js'
@@ -82,4 +83,29 @@ test('a resident snapshot never executes resident data accessors', () => {
   assert.equal(result.next, state)
   assert.equal(result.reason, 'invalid_state')
   assert.deepEqual(result.events, [])
+})
+
+test('only a current host binding can place a resident, even after a duplicated route reply', () => {
+  for (const seed of ['0', '00']) {
+    const {state, input, context} = admitted(seed)
+    const wrong = admitted(seed === '0' ? '00' : '0').context.binding
+    const stale = {...context.binding, generation: context.generation - 1}
+    const blocked = [wrong, stale, {...context.binding, player: true}]
+    const noMatch = choose(state, input, {...context, binding: blocked})
+    assert.equal(noMatch.reason, 'no_eligible_binding')
+    assert.equal(noMatch.next, state)
+    assert.deepEqual(noMatch.events, [])
+    assert.equal(choose(state, input, {...context, authority: 'guest'}).reason, 'guest')
+    const options = {...context, binding: [...blocked, context.binding]}
+    const snapshot = JSON.stringify({state, input, options})
+    const admittedWalk = choose(state, input, options)
+    assert.equal(admittedWalk.ok, true, admittedWalk.reason)
+    assert.deepEqual(admittedWalk, schemaChooseRoutine(state, input, context))
+    assert.equal(JSON.stringify({state, input, options}), snapshot)
+    const loaded = JSON.parse(JSON.stringify(admittedWalk.next))
+    const repeated = choose(loaded, input, options)
+    assert.equal(repeated.next, loaded)
+    assert.deepEqual(repeated.events, [])
+    assert.deepEqual(repeated.receipt, admittedWalk.receipt)
+  }
 })
