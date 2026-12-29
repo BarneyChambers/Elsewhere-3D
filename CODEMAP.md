@@ -574,6 +574,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.A06
+
+Game rules and checks for A-ARC.A06.
+
+- **Source** [commit](src/world-depth/arc/owner/commit.js)
 ### World depth A-ARC.A05
 
 Game rules and checks for A-ARC.A05.
