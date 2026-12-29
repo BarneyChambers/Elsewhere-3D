@@ -636,6 +636,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.B10
+
+Game rules and checks for A-ARC.B10.
+
+- **Source** [focus](src/world-depth/arc/client/focus.js)
 ### World depth A-LAB.A03
 
 Game rules and checks for A-LAB.A03.
