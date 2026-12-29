@@ -504,6 +504,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ID.B06
+
+Game rules and checks for A-ID.B06.
+
+- **Source** [sync](src/world-depth/id/client/sync.js)
 ### World depth Verify resident order, tier budgets and contested destinations across restored worlds
 
 Game rules and checks for Verify resident order, tier budgets and contested destinations across restored worlds.
