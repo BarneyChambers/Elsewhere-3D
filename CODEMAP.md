@@ -557,6 +557,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.B14
+
+Game rules and checks for A-LIFE.B14.
+
+- **Source** [order](src/world-depth/life/client/order.js)
 ### World depth A-ARC.A04
 
 Game rules and checks for A-ARC.A04.
