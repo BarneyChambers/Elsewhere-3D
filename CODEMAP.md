@@ -572,6 +572,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.B03
+
+Game rules and checks for A-HOST.B03.
+
+- **Source** [present](src/world-depth/host/client/present.js)
 ### World depth recover earlier routines and reconnect the calendar after a time skip
 
 Game rules and checks for recover earlier routines and reconnect the calendar after a time skip.
