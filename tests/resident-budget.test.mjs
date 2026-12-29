@@ -11,6 +11,7 @@ import {advanceCalendar} from '../src/world-depth/clock/contract.js'
 import {limitsChooseRoutine as limits} from '../src/world-depth/life/owner/limits.js'
 import {resumeChooseRoutine as resume} from '../src/world-depth/life/owner/resume.js'
 import {orderChooseRoutine as order} from '../src/world-depth/life/owner/order.js'
+import {eventsChooseRoutine as publish} from '../src/world-depth/life/owner/events.js'
 import {evaluateChooseRoutine as evaluate} from '../src/world-depth/life/owner/evaluate.js'
 import {commitChooseRoutine as commit} from '../src/world-depth/life/owner/commit.js'
 import {bindChooseRoutine as bind} from '../src/world-depth/life/client/bind.js'
@@ -123,6 +124,7 @@ function refused(state,{rows,host},reason,field){
   const original=copy({state,rows,host})
   for(const input of [rows,rows.toReversed()]){
     const result=order(state,input,host)
+    assert.deepEqual(publish(state,input,host),result)
     assert.deepEqual(result,{ok:false,next:state,events:[],reason,receipt:{field}})
     assert.equal(result.next,state)
   }
@@ -141,6 +143,12 @@ function decide(street,state,{rows,host},activity){
   assert.deepEqual(commit(state,command.payload,context),result)
   assert.equal(result.events.length,1)
   assert.equal(result.events[0].cause,command.id)
+  // The event belongs to the selected occupant and actual fallback site,
+  // including after tier changes and a closed door. Publish this revision once.
+  const published=publish(state,rows.toReversed(),host)
+  assert.deepEqual(published,result)
+  assert.deepEqual(published.events[0].subjects,[result.receipt.resident,result.receipt.place])
+  assert.equal(published.events[0].detail.revision,state.revision+1)
   const next=result.next
   assert.equal(next.revision,state.revision+1)
   assert.equal(next.history.length,next.revision)
@@ -156,6 +164,7 @@ function decide(street,state,{rows,host},activity){
   assert.equal(bound.pose.visible,host.tier==='near')
   const saved=copy(next)
   const retry=order(saved,rows.toReversed(),host)
+  assert.deepEqual(publish(saved,rows,host),retry)
   assert.equal(retry.next,saved)
   assert.deepEqual(retry,{...result,next,events:[]})
   assert.deepEqual({state,rows,host},before)
@@ -170,6 +179,7 @@ function select(state,{rows,host}){
   for(const group of [[blocked,second,first],[first,blocked,second],[second,first,blocked]]){
     for(const orderOfInput of [group,group.toReversed()]){
       const chosen=order(state,orderOfInput,preview)
+      assert.deepEqual(publish(state,orderOfInput,preview),chosen)
       assert(chosen.ok,chosen.reason)
       assert.equal(chosen.receipt.commandId,first.command.id)
       assert.equal(chosen.reason,null)
@@ -567,6 +577,7 @@ async function exercise(){
     assert.deepEqual([rest.receipt.door,rest.receipt.side],[home.door,home.side])
     assert.deepEqual([rest.placement.x,rest.placement.z],home.p)
     const late=order(rest.next,depart.rows,depart.host)
+    assert.deepEqual(publish(rest.next,depart.rows.toReversed(),depart.host),late)
     assert.deepEqual(late.receipt,start)
     assert.equal(late.next,rest.next)
     assert.deepEqual(late.events,[])
