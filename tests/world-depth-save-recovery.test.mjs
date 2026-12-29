@@ -13,6 +13,7 @@ import {importOptions,readBackup,backupBody} from '../src/run-session.js'
 import {validWorldRequest} from '../src/worker-contract.js'
 import {chooseSpawn} from '../src/spawn.js'
 import {Game} from '../src/game.js'
+import {writeNote,recallNote} from '../src/field-log.js'
 import {Land} from '../src/tiles.js'
 import {tile} from '../src/geo.js'
 import {inspect} from '../src/inspection.js'
@@ -94,6 +95,32 @@ async function resume(row){
   assert.deepEqual(checked.p,saved.p)
   assert.equal(game.health,saved.health)
   assert.equal(await backupBody({game},null,active),backup,row.id+' survivor retry')
+  // Continue playing on the reopened sector. Record the original surveyed
+  // vertex, which can differ from the safe landing chosen by the game.
+  const prior=structuredClone(game.fieldNotes??[])
+  const text='Return to '+row.id
+  assert(writeNote(game,'Trail',text,undefined,objective.point),row.id)
+  const continued=await backupBody({game},null,active)
+  assert.notEqual(continued,backup)
+  const again=await readBackup(new Blob([continued]),active)
+  assert.equal(again.problem,undefined)
+  assert.equal(again.seed,seed)
+  const next=new Game(start(world,again.saved.p),{
+    mode:again.saved.mode,nonce:again.saved.nonce,saved:structuredClone(again.saved)
+  })
+  const regenerated=new Land(world)
+  const fresh=regenerated.generate(tile(next.p[0]),tile(next.p[1]),0,next.mode,'coarse',next.nonce)
+  assert.equal(fresh.key,row.sector)
+  next.integrate(fresh)
+  next.readyAtSpawn(true)
+  assert.deepEqual(next.p,saved.p)
+  assert.deepEqual(next.fieldNotes,[...prior,{kind:'Trail',text,p:objective.point}])
+  assert.equal(await backupBody({game:next},null,active),continued,row.id+' continued retry')
+  assert(recallNote(next,prior.length))
+  assert.deepEqual(next.marker,objective.point)
+  assert.notEqual(next.marker,next.fieldNotes.at(-1).p)
+  assert.deepEqual(next.p,saved.p)
+  assert.equal(JSON.stringify(row.backup),backup)
   return url
 }
 
@@ -127,7 +154,7 @@ test('the 80-unit export retains its checksum and rejects a single-unit change',
   await assert.rejects(restoreWorld(JSON.stringify(previous),options),{code:'DIFFERENT_GENERATOR'})
 })
 
-test('public links and survivor backups reopen in reverse order without any seed substitution',async t=>{
+test('public links and backups preserve each world through a reverse-order return, a new note and another reload',async t=>{
   const created=[],reopened=[]
   const {worlds}=load()
   assert.equal(worlds.length,22)
@@ -137,7 +164,7 @@ test('public links and survivor backups reopen in reverse order without any seed
   // Independent byte sequences for the first share and the reopened camera.
   assert.equal(group(created),'2ba6752223ff4addb11646f96416dbdb9b3dc44e04e61f72cc08b8b8ac1ab5b0')
   assert.equal(group(reopened),'3b24ab65698af51da16346fd69415f523432e0dfd9628adc33351f554624cd44')
-  t.diagnostic(JSON.stringify({created:created.length,reopened:reopened.length,
+  t.diagnostic(JSON.stringify({created:created.length,reopened:reopened.length,continued:reopened.length,
     firstLinks:group(created),recoveredLinks:group(reopened)}))
 })
 
