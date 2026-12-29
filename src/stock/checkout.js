@@ -5,7 +5,7 @@ import {roomFor} from '../packing.js'
 import {marketDay,localCounter,costOf,buyOrder} from '../trade.js'
 import {nearbyOffers} from './offers.js'
 import {soloCounter} from '../world-depth/cash/client/bind.js'
-import {purchaseKey,retryCounterPurchase,roomMarket} from './counter-binding.js'
+import {purchaseKey,retryCounterPurchase,roomMarket,basketKey} from './counter-binding.js'
 
 // A target for coins is a reserve. Purchases never assume the player
 // will sell something else along the way to finance the next stop.
@@ -65,12 +65,11 @@ export function counterOrder(g,counter,ticket=marketDay(g,counter)){
   if(tracked&&order.lines.length===1){
     const {id,n}=order.lines[0]
     key=purchaseKey(g,counter,ticket,id,n)
+  }else if(seat){
+    key=basketKey(g,counter,ticket,order.lines)
   }else{
     // Dropping the purchases can recreate the same list after rejoining.
-    // Bind every displayed line to its opening stock. Keep a mixed order
-    // distinct from the single-product room receipt protocol.
-    const site=seat?JSON.stringify([g.seed,g.mode,g.nonce,seat,counter.id]):counter.id
-    key=receipt(ticket.day,site,order.lines)
+    key=receipt(ticket.day,counter.id,order.lines)
     if(tracked)key+='.'+order.lines.map(({id})=>ticket.shelf[id]).join('~')
   }
   return {...order,reserve,available,change,error:roomFor(pack,change),key}
@@ -84,6 +83,7 @@ export function checkoutReceipt(g,key){
 }
 
 export function checkout(g,key){
+  if(g.serverReplica&&g.counterVersion===1)return false
   const f=localCounter(g)
   if(!f||typeof key!=='string')return false
   const ticket=marketDay(g,f),proposal=counterOrder(g,f,ticket)

@@ -11,7 +11,7 @@ import {Game,gameFormat} from '../src/game.js'
 import {add,centerBox,tile} from '../src/geo.js'
 import {Land} from '../src/tiles.js'
 import {walkingGrid} from '../src/floor-space.js'
-import {costOf,localCounter,marketDay,quote} from '../src/trade.js'
+import {buyOrder,costOf,localCounter,marketDay,quote} from '../src/trade.js'
 import {counterPanel} from '../src/trade-panel.js'
 import {action,menuAction} from '../src/server-actions.js'
 import {SharedState,restoreState,validateGroup} from '../src/shared-state.js'
@@ -25,6 +25,7 @@ import {encodeFrame,applyFrame} from '../src/server-frame.js'
 import {stageLocalPurchase} from '../src/stock/counter-binding.js'
 import {editList} from '../src/shopping.js'
 import {counterOrder} from '../src/stock/checkout.js'
+import {packing} from '../src/packing.js'
 const options={cacheScale:.06}
 const atlasPin=checkBuildPin()
 const atlas=git(fileURLToPath(new URL('../Elsewhere/',import.meta.url)),'rev-parse','HEAD')
@@ -198,8 +199,11 @@ function exercise(seed,files){
  const old=counterOrder(g,f)
  assert.equal(old.lines.length,2)
  const mixed=menuAction('buyList',old.key)
- assert.equal(roomCounterAction(shared,'host',mixed),null)
- assert.ok(action(g,mixed))
+ const batch=roomCounterAction(shared,'host',mixed)
+ assert.ok(batch.ok&&!batch.replayed)
+ assert.deepEqual(batch.receipt.order.map(r=>r.item),old.lines.map(r=>r.id))
+ assert.equal(batch.receipt.amount,old.total)
+ assert.deepEqual(roomCounterAction(shared,'host',mixed),{...batch,replayed:true})
  const shelf={...g.trades[f.id].shelf}
  for(const id of ids)assert.ok(action(g,menuAction('sell',id)))
  assert.deepEqual(g.trades[f.id].shelf,shelf)
@@ -208,8 +212,16 @@ function exercise(seed,files){
  const unchanged=persist(shared)
  assert.equal(action(g,mixed),false)
  assert.deepEqual(persist(shared),unchanged)
- assert.ok(action(g,menuAction('buyList',fresh.key)))
- assert.deepEqual(seatCounterBook(g).books[0].receipts,[once.receipt])
+ const next=roomCounterAction(shared,'host',menuAction('buyList',fresh.key))
+ assert.ok(next.ok&&!next.replayed)
+ assert.deepEqual(seatCounterBook(g).books[0].receipts,[once.receipt,...batch.receipt.order,...next.receipt.order])
+ const damaged=persist(shared)
+ const book=damaged.personal.host.roomCounter.journal.books[0]
+ // Each line must also belong to the complete original order.
+ const parts=JSON.parse(book.receipts[1].request)
+ parts.pop()
+ book.receipts[1].request=JSON.stringify(parts)
+ assert.throws(()=>validateGroup(settings,damaged.personal,damaged.shared))
  return {seed,item,price,id:f.id,account:first.bag.coins,competitor,retry,remaining:first.trades[f.id].shelf[item],lost,
   checkout:{item:supply,n,reserve:[purse.posted,purse.available],paid:paid.receipt,coins:second.bag.coins}}
 }
@@ -233,6 +245,7 @@ async function inRoom(seed,snapshot,body){
   }
   if(e.op==='frame'){
    const m=c.frame=JSON.parse(e.raw)
+   c.frames?.push(m.data)
    Object.assign(c.view,m.data)
    if(!authorised&&!snapshot.personal.host.roomCounter&&
       (m.counterReply?.ok||m.data.pack&&m.data.pack.bag.coins<40))early=true
@@ -255,8 +268,8 @@ async function inRoom(seed,snapshot,body){
    await delay(15)
   }
  }
- async function join(role){
-  const c={role,epoch:1,view:{}}
+ async function join(role,frames){
+  const c={role,epoch:1,view:{},frames}
   clients.set(role,c)
   c.post=(op,data={})=>worker.postMessage({op,role,epoch:c.epoch,...data})
   c.post('load',{personal:snapshot.personal[role],shared:snapshot.shared,profile:{name:role,outfit:'hiker'}})
@@ -267,12 +280,18 @@ async function inRoom(seed,snapshot,body){
   return c
  }
  try{
-  return await body({join,until,checkpoint:async()=>{
+  return await body({join,until,checkpoint:async(ok=true)=>{
    await until(()=>capture||clients.get('host').frame.counterReply)
    assert.ok(capture,JSON.stringify(clients.get('host').frame.counterReply))
    assert.ok(!early)
-   authorised=true
-   settle(capture.token,true)
+   authorised=ok
+   settle(capture.token,ok)
+   if(!ok){
+    await until(()=>fault)
+    assert.equal(fault.message,'Room failure')
+    assert.ok(!early)
+    return
+   }
    return capture
   }})
  }finally{writer.close();await worker.terminate()}
@@ -319,6 +338,132 @@ async function checkoutRoom(seed,files){
  })
 }
 
+async function basketRoom(seed,files){
+ const settings={seed,mode:'explore',nonce:7},room=new SharedState(settings)
+ const world=new World(seed,options),{g,f}=visit(world,room,'host',null,files)
+ const {g:guest}=visit(world,room,'guest',null,files)
+ const {client,view,packets}=observer(world,files,'host')
+ const t=marketDay(g,f)
+ const ids=Object.keys(t.shelf).filter(id=>t.shelf[id]>1)
+   .sort((a,b)=>costOf(a)-costOf(b)).slice(0,2)
+ const reserve=40-ids.reduce((sum,id)=>sum+costOf(id),0)
+ for(const who of [g,guest,view]){
+  for(const id of ids)assert.ok(editList(who,'item~'+id+'~0~1'))
+  assert.ok(editList(who,'item~coins~0~'+reserve))
+ }
+ const cart=counterOrder(g,f)
+ assert.equal(cart.lines.length,2)
+ assert.equal(cart.reserve,reserve)
+ assert.equal(cart.available,cart.total)
+ assert.deepEqual(counterOrder(view,localCounter(view)),cart)
+ const order=menuAction('buyList',cart.key)
+ assert.ok(counterPanel(view).includes('buyList:'+cart.key))
+ assert.equal(roomCounterAction(room,'guest',order).ok,false)
+ assert.equal(roomCounterAction(room,'host',{...order,k:order.k.slice(5)}).ok,false)
+ assert.equal(roomCounterAction(room,'host',{...order,source:'elsewhere'}).ok,false)
+ assert.equal(roomCounterAction(room,'host',{...order,count:-1}).ok,false)
+ assert.equal(roomCounterAction(room,'host',{...order,k:order.k+'0'}).ok,false)
+ const opening=persist(room)
+ // One free slot can fit either new stack. The group needs both.
+ for(const id of ['thread','cell','matches','soap','rag','seed','scrap','bandage','wire','cloth'])
+  assert.ok(g.give(id))
+ assert.equal(packing(g).used,11)
+ assert.match(counterOrder(g,f).error,/Pockets full/)
+ const before=persist(room)
+ assert.equal(roomCounterAction(room,'host',order).ok,false)
+ assert.deepEqual(persist(room),before)
+ assert.ok(client.command(order))
+ const sent=packets.at(-1)
+ assert.ok(client.waitingCounter)
+ assert.equal(client.command(order),false)
+ assert.equal(action(view,order),false)
+ assert.equal(buyOrder(view,localCounter(view),cart.lines),false)
+ assert.equal(view.bag.coins,40)
+ assert.equal(view.trades[f.id],undefined)
+ // Withhold the checkpoint and reject it. No success or bag can escape.
+ await inRoom(seed,opening,async({join,checkpoint})=>{
+  const a=await join('host')
+  a.post('action',{seq:sent.seq,data:sent.data})
+  await checkpoint(false)
+  assert.equal(a.view.pack.bag.coins,40)
+  assert.ok(!a.frame.counterReply)
+ })
+ const durable=await inRoom(seed,opening,async({join,checkpoint,until})=>{
+  const a=await join('host'),b=await join('guest')
+  client.active()
+  const read=packets.at(-1)
+  assert.ok(read.data.counterRead)
+  a.post('action',{seq:read.seq,data:read.data})
+  await until(()=>a.frame.counterReply)
+  assert.equal(a.frame.counterReply.reason,'unconfirmed')
+  confirmCounter(client,a.frame.counterReply)
+  assert.equal(client.waitingCounter,null)
+  assert.equal(a.view.pack.bag.coins,40)
+  a.post('counterAck',{seq:read.seq})
+  await until(()=>!a.frame.counterReply)
+  // Only a second explicit purchase can spend the still available coins.
+  assert.ok(client.command(order))
+  const paid=packets.at(-1)
+  a.post('action',{seq:paid.seq,data:paid.data})
+  b.post('action',{seq:1,data:paid.data})
+  const saved=await checkpoint()
+  await until(()=>a.frame.counterReply?.ok&&b.frame.counterReply)
+  assert.equal(b.frame.counterReply.ok,false)
+  assert.equal(b.view.pack.bag.coins,40)
+  assert.ok(!saved.personal.guest.roomCounter)
+  assert.equal(a.view.pack.bag.coins,reserve)
+  assert.equal(view.bag.coins,40)
+  const rows=saved.personal.host.roomCounter.journal.books[0].receipts
+  assert.deepEqual(rows,a.frame.counterReply.receipt.order)
+  assert.equal(rows.length,2)
+  assert.equal(saved.shared.roomTrades[f.id].float,t.float+cart.total)
+  for(const id of ids){
+   assert.equal(saved.personal.host.bag[id],1)
+   assert.equal(saved.shared.roomTrades[f.id].shelf[id],t.shelf[id]-1)
+  }
+  return saved
+ })
+ // Drop the ACK, rejoin the other guest first and restore from durable bytes.
+ return inRoom(seed,durable,async({join,until})=>{
+  const frames=[],b=await join('guest'),a=await join('host',frames)
+  client.active()
+  const read=packets.at(-1)
+  assert.ok(read.data.counterRead)
+  b.post('action',{seq:1,data:read.data})
+  a.post('action',{seq:read.seq,data:read.data})
+  await until(()=>a.frame.counterReply&&b.frame.counterReply)
+  assert.equal(b.frame.counterReply.reason,'unconfirmed')
+  assert.ok(!b.frame.counterReply.receipt)
+  assert.equal(b.view.pack.bag.coins,40)
+  const ack=a.frame.counterReply,rows=durable.personal.host.roomCounter.journal.books[0].receipts
+  assert.ok(ack.ok&&ack.replayed)
+  assert.deepEqual(ack.receipt.order,rows)
+  confirmCounter(client,ack)
+  assert.ok(client.waitingCounter)
+  for(const frame of frames)assert.ok(applyFrame(view,frame,client.replica))
+  const altered=structuredClone(ack)
+  altered.receipt.order[1].amount++
+  confirmCounter(client,altered)
+  assert.ok(client.waitingCounter)
+  const partial=structuredClone(ack)
+  partial.receipt.order.pop()
+  confirmCounter(client,partial)
+  assert.ok(client.waitingCounter)
+  confirmCounter(client,ack)
+  assert.equal(client.waitingCounter,null)
+  assert.deepEqual(client.counterReceipt,ack.receipt)
+  assert.equal(view.bag.coins,reserve)
+  for(const id of ids)assert.equal(view.bag[id],1)
+  assert.deepEqual(view.trades[f.id],durable.shared.roomTrades[f.id])
+  assert.deepEqual(packets.at(-1),{type:'counterAck',seq:read.seq})
+  a.post('counterAck',{seq:read.seq})
+  await until(()=>!a.frame.counterReply)
+  return {seed,id:f.id,amount:cart.total,reserve,coins:view.bag.coins,guest:b.view.pack.bag.coins,
+    initial:40,receipt:ack.receipt,replayed:ack.replayed,foreign:b.frame.counterReply.reason,
+    remaining:rows.map(row=>view.trades[f.id].shelf[row.item])}
+ })
+}
+
 test('a single offer has one buyer, one book and a replay after the other seat returns first',()=>{
  for(const seed of ['0','00'])exercise(seed,files)
 })
@@ -326,4 +471,9 @@ test('a single offer has one buyer, one book and a replay after the other seat r
 test('dedicated shop frames publish only after the checkpoint and reconcile after a cold restart',
  {timeout:120000},async()=>{
   for(const seed of ['00','0'])await checkoutRoom(seed,files)
+ })
+
+test('dedicated lists wait for every line, an accepted checkpoint and a matching cold receipt',
+ {timeout:120000},async()=>{
+  for(const seed of ['0','00'])await basketRoom(seed,files)
  })

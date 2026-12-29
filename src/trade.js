@@ -113,7 +113,7 @@ export function buyOrder(g,counter,lines){
 function settle(g,counter,current,delta,k,units,selling,key){
   // A sale or mixed basket must not interleave a snapshot of a solo
   // purchase with the corresponding inventory exchange.
-  if(settlingCounter(g))return false
+  if(settlingCounter(g)||!selling&&g.serverReplica&&g.counterVersion===1)return false
   // A previous day may be inspected after rewinding Exploration time.
   // Never replace a more recent ticket, including on sales and mixed orders.
   if(g.trades[counter.id]?.day>current.day){

@@ -60,9 +60,12 @@ function persist(){
     if(pendingTransfer?.purchase){
       const {role,purchase:r,after}=pendingTransfer
       const player=snapshot?.personal[role],market=snapshot?.shared.roomTrades?.[r.sink]
-      if(player?.roomCounter?.journal.latest!==r.request||player.roomCounter.seat!==role||
-        (player.bag.coins??0)!==after.coins||player.bag[r.item]!==after.quantity||
-        market?.float!==after.till||market.shelf[r.item]!==after.stock)
+      const journal=player?.roomCounter?.journal,lines=r.order??[r]
+      const saved=journal?.books.at(-1)?.receipts.slice(-lines.length)
+      if(journal?.latest!==r.request||player.roomCounter.seat!==role||
+        (player.bag.coins??0)!==after.coins||market?.float!==after.till||
+        lines.some(({item,request},i)=>saved?.[i]?.request!==request||
+          player.bag[item]!==after.items[i].quantity||market.shelf[item]!==after.items[i].stock))
         throw Error('Missing counter transfer in checkpoint.')
     }else if(pendingTransfer&&(snapshot?.shared.roomCamp?.receipt.id!==pendingTransfer.id||
        !snapshot.personal[pendingTransfer.role]?.bag.wall))throw Error('Missing camp pickup in checkpoint.')
@@ -416,7 +419,8 @@ function receive(m){
       if(sale?.ok&&!sale.replayed){
         const {receipt:r}=sale,market=c.g.trades[r.sink]
         pendingTransfer={role:c.role,purchase:r,...Promise.withResolvers(),
-          after:{coins:c.g.bag.coins??0,quantity:c.g.bag[r.item],till:market.float,stock:market.shelf[r.item]}}
+          after:{coins:c.g.bag.coins??0,till:market.float,items:(r.order??[r]).map(({item})=>
+            ({quantity:c.g.bag[item],stock:market.shelf[item]}))}}
         persist()
       }else if(camp?.decision?.result.events.length){
         pendingTransfer={role:c.role,id:camp.decision.input.id,...Promise.withResolvers()}

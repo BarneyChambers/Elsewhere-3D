@@ -39,12 +39,40 @@ function list(rows){
   }
   return true
 }
-function opening(receipt,day){
+function coordinates(receipt,day){
   let parts
   try{parts=JSON.parse(receipt.request)}catch{return}
-  const count=parts?.[4]
-  if(Number.isInteger(count)&&count>=1&&count<=4&&
-    receipt.request===JSON.stringify([receipt.source,receipt.sink,day,receipt.item,count]))return count
+  const count=parts?.[4],key=parts?.[5]
+  if(!Number.isInteger(count)||count<1||count>4)return
+  const fields=[receipt.source,receipt.sink,day,receipt.item,count]
+  if(typeof key==='string'&&key.startsWith('room.list.')&&key.length<=256)fields.push(key)
+  if(receipt.request===JSON.stringify(fields))return fields
+}
+function opening(receipt,day){
+  const parts=coordinates(receipt,day)
+  if(parts?.length===5)return parts[4]
+}
+
+// One displayed mixed order, one ordered group of ordinary CASH receipts.
+// A component is never a valid standalone buy or the remainder of a basket.
+function basketToken(source,sink,day,lines){
+  return ['room','list',day,hash(JSON.stringify([source,sink]),0).toString(36),
+    ...lines.map(({id,n,opening})=>[id,n,costOf(id),opening].join('~'))].join('.')
+}
+export function basketKey(g,counter,ticket,lines){
+  return basketToken(owner(g,roomMarket(g)),counter.id,ticket.day,
+    lines.map(({id,n})=>({id,n,opening:ticket.shelf[id]})))
+}
+function completeBasket(rows,key,day){
+  if(rows.length<2||rows.length>6||new Set(rows.map(r=>r.item)).size!==rows.length)return false
+  const lines=rows.map(r=>({id:r.item,n:r.quantity,opening:coordinates(r,day)[4]}))
+  return basketToken(rows[0].source,rows[0].sink,day,lines)===key
+}
+export function basketReceipt(book,key){
+  const order=book.receipts.filter(r=>coordinates(r,book.day)?.[5]===key)
+  if(!completeBasket(order,key,book.day))return
+  const {request,source,sink}=order.at(-1)
+  return {request,source,sink,amount:order.reduce((sum,r)=>sum+r.amount,0),order}
 }
 
 // Each day has at most six lines of four units. A restock opens a new
@@ -65,7 +93,7 @@ export function validCounterJournal(g,role){
       !list(book.pending)||book.pending.length||!list(book.receipts)||!book.receipts.length||
       book.receipts.length>24||book.revision!==2*book.receipts.length)return false
     seen.set(book.sink,book.day)
-    const ticket=g.trades[book.sink],left=new Map()
+    const ticket=g.trades[book.sink],left=new Map(),baskets=new Map()
     if(!ticket?.shelf||ticket.day<book.day)return false
     for(const [i,r] of book.receipts.entries()){
       if(!closed(r,fields)||r.wallet!=='purse'||r.source!==source||r.sink!==book.sink||
@@ -76,12 +104,20 @@ export function validCounterJournal(g,role){
         !list(r.lines)||r.lines.length!==2||!r.lines.every(line=>closed(line,['wallet','amount'])))return false
       const [debit,credit]=r.lines
       if(debit.wallet!=='purse'||debit.amount!==-r.amount||credit.wallet!=='till'||credit.amount!==r.amount)return false
-      const count=opening(r,book.day)
+      const parts=coordinates(r,book.day),count=parts?.[4],key=parts?.[5]
+      if(key){
+        if(!role)return false
+        const order=baskets.get(key)??[]
+        if(order.length&&order.at(-1).revision!==r.reservedAt)return false
+        order.push(r)
+        baskets.set(key,order)
+      }
       if(!count||count>(left.get(r.item)??4)||r.quantity>count)return false
       left.set(r.item,count-r.quantity)
       units+=r.quantity
     }
-    // A later mixed basket may have removed more, never put stock back.
+    for(const [key,rows] of baskets)if(!completeBasket(rows,key,book.day))return false
+    // A later purchase by another seat can reduce this stock further.
     if(ticket.day===book.day)for(const [item,count] of left)
       if(!own(ticket.shelf,item)||ticket.shelf[item]>count)return false
   }
@@ -141,9 +177,45 @@ export function saveCounterJournal(g,state){
   return capture
 }
 export const lastCounterReceipt=g=>ledgerBuyer(g)?journals.get(g)?.books.at(-1).receipts.at(-1):undefined
-// Native mixed orders, sales and retained counters share the snapshot
-// boundary with single purchases. They keep their mutable daily ticket
-// and must neither append a single-line receipt nor replace an older one.
+// A dedicated basket is quoted from the live seat. All lines reserve and
+// settle against one private CASH state. Publish nothing if any line fails.
+function stageBasket(g,counter,ticket,bought,delta){
+  const role=counterSeat(g),before=journals.get(g),sink=counter.id,day=ticket.day
+  if(!role||bought.length>6||roomFor(packAt(g),delta)||
+     before?.books.some(b=>b.sink===sink&&b.day>day))return
+  const order=bought.map(id=>({id,n:delta[id]}))
+  const key=basketKey(g,counter,ticket,order)
+  let state
+  for(const {id,n} of order){
+    const binding=resolvePurchase(g,counter,ticket,id,n,costOf(id)*n)
+    if(!binding.state)return
+    if(!state){
+      state=binding.state
+      const purse=state.accounts[0]
+      purse.stock=order.filter(row=>g.bag[row.id]).map(row=>({item:row.id,quantity:g.bag[row.id]}))
+      purse.capacity=order.reduce((sum,row)=>sum+(g.bag[row.id]??0)+row.n,0)
+    }
+    const input={...binding.input,request:JSON.stringify([binding.input.source,sink,day,id,ticket.shelf[id],key])}
+    for(const phase of ['reserve','commit']){
+      const result=postLedger(state,{...input,state:phase},{...binding.context,expectedRevision:state.revision})
+      if(!result.ok||!result.events.length)return
+      state=result.next
+    }
+  }
+  const {pending,receipts,revision,accounts:[purse,till]}=state
+  const posted={coins:purse.posted-g.bag.coins}
+  for(const {item,quantity} of purse.stock)posted[item]=quantity-(g.bag[item]??0)
+  if(!samePack(posted,delta))return
+  const stock=Object.fromEntries(till.stock.map(r=>[r.item,r.quantity]))
+  const books=before?.books.filter(b=>b.sink!==sink||b.day!==day)??[]
+  books.push({sink,day,revision,pending:Object.freeze(pending),receipts:Object.freeze(receipts)})
+  const journal={schema:1,kind:'counter-purchase',latest:receipts.at(-1).request,books}
+  return {journal,delta:posted,stock,float:till.posted,current:()=>counterSeat(g)===role&&
+    journals.get(g)===before&&order.every(({id,n})=>liveQuote(g,counter,ticket,id,n).ok)}
+}
+
+// Sales and solo mixed orders still use the original mutable ticket.
+// A dedicated basket publishes its entire journal with the pack and stock.
 export function publishCounterExchange(g,counter,ticket,delta,units,move,notify){
   if(settling.has(g))return false
   const {id}=counter,{trades,bag,fabrics}=g,active=trades[id]
@@ -159,6 +231,12 @@ export function publishCounterExchange(g,counter,ticket,delta,units,move,notify)
   const ready=packAt(g)
   const moved=()=>!samePack(g.bag,before)&&(ready===g||!samePack(g.bag,ready.bag))
   const bought=Object.keys(delta).filter(k=>k!=='coins'&&delta[k]>0)
+  let basket
+  if(bought.length>1&&registeredCounterSeat(g)){
+    basket=stageBasket(g,counter,ticket,bought,delta)
+    if(!basket||basket.float!==balance)return false
+    delta=basket.delta
+  }
   const expected=expectedPack(g,delta),undo=packRollback(g)
   const entry={done:false,fabrics,finish(){
     if(entry.done||!moved())return
@@ -168,13 +246,14 @@ export function publishCounterExchange(g,counter,ticket,delta,units,move,notify)
     }
     if(g.bag!==bag||g.trades!==trades||trades[id]!==active||g.day!==day||
       ticket.day!==day||ticket.float!==float||ticket.wanted!==wanted||
-      ticket.shelf!==shelf||!samePack(shelf,stock)){
+      ticket.shelf!==shelf||!samePack(shelf,stock)||basket&&!basket.current()){
       undo()
       return
     }
     entry.restore?.()
-    for(const k of bought)shelf[k]-=delta[k]
-    ticket.float=balance
+    for(const k of bought)shelf[k]=basket?(basket.stock[k]??0):shelf[k]-delta[k]
+    ticket.float=basket?basket.float:balance
+    if(basket)journals.set(g,basket.journal)
     trades[id]=ticket
     g.stats.traded=(g.stats.traded||0)+units
     entry.done=true
@@ -316,7 +395,7 @@ export function retryCounterPurchase(g,counter,ticket,key){
   if(!Number.isSafeInteger(day)||day<1||day>g.day)return
   const book=activeBook(g,counter.id,day)
   if(!book)return
-  const r=book.receipts.find(row=>intent(row.source,row.sink,book.day,row.item,row.quantity,
+  const r=book.receipts.find(row=>opening(row,book.day)&&intent(row.source,row.sink,book.day,row.item,row.quantity,
     row.amount/row.quantity,opening(row,book.day))===key)
   if(!r||r.source!==owner(g))return
   const binding=resolvePurchase(g,counter,ticket,r.item,r.quantity,r.amount,book)

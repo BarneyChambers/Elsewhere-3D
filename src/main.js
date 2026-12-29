@@ -1494,10 +1494,8 @@ class App{
       const c=countersNearby(g)[Number(k)]
       if(c){g.marker=c.p.slice();g.route=null;this.show('map')}
     }else if((cmd==='buy'||cmd==='sell'||cmd==='buyList')&&this.panelId==='exchange'){
-      // A dedicated single-line checkout has already been sent above.
-      // Only the matching server frame may change the local pack or till.
-      if(g.serverReplica&&g.counterVersion===1&&
-        (cmd==='buy'||cmd==='buyList'&&k?.startsWith('room.')))return
+      // Dedicated purchases publish only through the committed host frame.
+      if(g.serverReplica&&g.counterVersion===1&&(cmd==='buy'||cmd==='buyList'))return
       if(cmd==='buyList'?checkout(g,k):exchange(g,k,cmd==='sell',dye))this.save()
       else this.audio.play('deny')
       panel(this)
