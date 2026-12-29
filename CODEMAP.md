@@ -566,6 +566,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.A13
+
+Game rules and checks for A-LIFE.A13.
+
+- **Source** [migrate](src/world-depth/life/owner/migrate.js)
 ### World depth recover a crew, verify a shop quote and retry a pickup once
 
 Game rules and checks for recover a crew, verify a shop quote and retry a pickup once.
