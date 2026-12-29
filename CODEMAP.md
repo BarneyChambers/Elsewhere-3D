@@ -631,6 +631,7 @@ Game rules and checks for A-SAVE.A09.
 Game rules and checks for A-HOST.B06.
 
 - **Source** [sync](src/world-depth/host/client/sync.js)
+- **Tests** [Recover one dropped receipt after two guests reach a pack](tests/host-reload-session.test.mjs)
 ### World depth A-INPUT.B04
 
 Game rules and checks for A-INPUT.B04.
