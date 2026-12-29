@@ -583,6 +583,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth reopen a surveyed map point at its saved world and lake stage
+
+Game rules and checks for reopen a surveyed map point at its saved world and lake stage.
+
+- **Tests** [world depth native observed](tests/fixtures/world-depth-native-observed.json)
+- **Tests** [world depth link observations.test](tests/world-depth-link-observations.test.mjs)
 ### World depth A-REG.B01
 
 Game rules and checks for A-REG.B01.
