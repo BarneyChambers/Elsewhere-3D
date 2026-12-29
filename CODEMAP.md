@@ -717,7 +717,7 @@ Reopen the counter after a lost payment acknowledgement. Reconcile the sale with
 
 Resolve a contested shuttle at a real lift landing. Keep the payer and world bound through closure, cooldown and restoration.
 
-- **Source** [contract](src/world-depth/direct/contract.js)
+- **Source** [contract](src/world-depth/direct/contract.js) and [recorded station exchanges](src/world-depth/direct/examples.json)
 - **Tests** [Station and shuttle reservations](tests/world-depth-direct-contract.test.mjs)
 ### World depth A-TRIP.K01
 
