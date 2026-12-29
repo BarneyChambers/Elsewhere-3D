@@ -480,6 +480,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-DEF-001.04
+
+Game rules and checks for A-DEF-001.04.
+
+- **Tests** [world depth seed bridge.test](tests/world-depth-seed-bridge.test.mjs)
 ### World depth A-LIFE.B02
 
 Game rules and checks for A-LIFE.B02.
