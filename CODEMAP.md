@@ -500,6 +500,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.K02
+
+Game rules and checks for A-ARC.K02.
+
+- **Source** [examples](src/world-depth/arc/examples.json)
+- **Tests** [world depth arc contract.test](tests/world-depth-arc-contract.test.mjs)
 ### World depth Interruptions during resident promotion, animation and travel
 
 Game rules and checks for Interruptions during resident promotion, animation and travel.
