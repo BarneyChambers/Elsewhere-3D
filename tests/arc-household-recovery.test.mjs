@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {moveChapter} from '../src/world-depth/arc/contract.js'
 import {readMoveChapter} from '../src/world-depth/arc/owner/read.js'
+import {eligibleMoveChapter} from '../src/world-depth/arc/owner/eligible.js'
 import {resolveRole} from '../Elsewhere/src/world-depth/id/contract.js'
 import {resolveRole as lookup} from '../Elsewhere/src/world-depth/resolve.js'
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
@@ -207,7 +208,7 @@ function wardrobe(game){
   assert.equal(appearanceCode(readAppearance(code)),code)
   return code
 }
-function campaign(seed,site,slot){
+function campaign(seed,site,slot,neighbour){
   const env=exchange(seed,site,slot)
   const minute=env.clock.gameMs/60000
   const live=players(seed,minute)
@@ -221,6 +222,23 @@ function campaign(seed,site,slot){
   const state=opening(env,before.leads,before.storage)
   const offer=request(state,env,'home','handover')
   const start=wire({state,offer,group})
+  // Both addresses came from successful lifts, walks and role resolutions.
+  // Only this household's own plan may offer the action. Preserve the position
+  // in the original list even when an adjacent entry cannot be inspected.
+  const eligible=(snapshot,packet,choices)=>eligibleMoveChapter.candidates(
+    snapshot,packet.input,packet.context,choices)
+  const here=wire(offer.context.route.binding)
+  assert.notEqual(here.planKey,neighbour.planKey)
+  const options=[neighbour,null,here,wire(neighbour),wire(here)]
+  const prior=wire(options)
+  assert.deepEqual(eligible(state,offer,options),[2,4])
+  assert.deepEqual(eligible(state,offer,options.slice().reverse()),[0,2])
+  assert.deepEqual(options,prior)
+  const unreadable=[here,null,neighbour]
+  Object.defineProperty(unreadable,1,{get(){return assert.fail('read an offer accessor')}})
+  assert.deepEqual(eligible(state,offer,unreadable),[0])
+  assert.deepEqual({state,offer,group},start)
+  assert.deepEqual(live.checkpoint(),group)
   const missing=wire(offer)
   missing.context.route.binding=null
   const unavailable=readMoveChapter(state,missing.input,missing.context)
@@ -233,6 +251,7 @@ function campaign(seed,site,slot){
   const guest=wire(offer)
   guest.context.authority='guest'
   denied(state,guest,'guest','context.authority')
+  assert.deepEqual(eligible(state,guest,options),[])
   const preview=wire(offer)
   preview.context.phase='inspect'
   const inspection=act(state,preview)
@@ -314,6 +333,7 @@ function campaign(seed,site,slot){
   assert.deepEqual(updated.leads[1].journal,['Meet at the ferry','Back from the station'])
   const fresh={...save.arc,leads:updated.leads}
   const change=request(fresh,env,'lead','switch','guest')
+  assert.deepEqual(eligible(fresh,change,options),[2,4])
   const switching=readMoveChapter(fresh,change.input,change.context)
   assert.equal(switching.ok,true)
   assert.deepEqual(switching.input,change.input)
@@ -332,6 +352,7 @@ function campaign(seed,site,slot){
   const final=wire(switched.next)
   const retry=wire(offer)
   retry.context.command.tick++
+  assert.deepEqual(eligible(final,retry,options),[])
   const historical=readMoveChapter(final,retry.input,retry.context)
   assert.deepEqual(historical,first)
   assert.notEqual(historical.input.facts,final.history[0].input.facts)
@@ -360,9 +381,17 @@ function campaign(seed,site,slot){
     looks:looks.map(code=>code.length),replayed:replay.events.length}
 }
 
-for(const [seed,station,slot] of [['0',0,0],['00',1,65535]]){
-  test('A-ARC.A02 a generated home, two journals and one handover survive a cold return on '+JSON.stringify(seed),()=>{
-    const site=neighbourhood(seed,station)
-    return campaign(seed,site,slot)
+const worlds=[['0',0,0],['00',1,65535]]
+const homes=new Map()
+function doorway([seed,station]){
+  if(!homes.has(seed))homes.set(seed,neighbourhood(seed,station))
+  return wire(homes.get(seed))
+}
+for(const row of worlds){
+  const [seed,,slot]=row
+  test('A-ARC.A02 and A-ARC.A03 a generated home, two journals and one handover survive a cold return on '+JSON.stringify(seed),()=>{
+    const other=worlds.find(([key])=>key!==seed)
+    const neighbour=exchange(other[0],doorway(other),other[2]).route.binding
+    return campaign(seed,doorway(row),slot,neighbour)
   })
 }
