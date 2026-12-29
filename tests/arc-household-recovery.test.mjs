@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {moveChapter} from '../src/world-depth/arc/contract.js'
+import {readMoveChapter} from '../src/world-depth/arc/owner/read.js'
 import {resolveRole} from '../Elsewhere/src/world-depth/id/contract.js'
 import {resolveRole as lookup} from '../Elsewhere/src/world-depth/resolve.js'
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
@@ -222,6 +223,10 @@ function campaign(seed,site,slot){
   const start=wire({state,offer,group})
   const missing=wire(offer)
   missing.context.route.binding=null
+  const unavailable=readMoveChapter(state,missing.input,missing.context)
+  assert.equal(unavailable.reason,'missing_destination')
+  assert.equal(unavailable.next,state)
+  assert.deepEqual(unavailable.events,[])
   const refusal=denied(state,missing,'missing_destination','context.route.binding')
   assert.equal(refusal.publicReturn,state.publicReturn)
   assert(Object.isFrozen(refusal))
@@ -235,6 +240,27 @@ function campaign(seed,site,slot){
   assert.equal(inspection.next,state)
   assert.deepEqual(inspection.events,[])
   assert(Object.isFrozen(inspection.receipt.destination.at))
+
+  // The read side can inspect the original commit envelope without issuing
+  // the move or retaining any part of the party's editable display cache.
+  const first=readMoveChapter(state,offer.input,offer.context)
+  assert(first.ok)
+  assert.deepEqual(first.receipt,inspection.receipt)
+  assert.deepEqual(first.input,offer.input)
+  assert.deepEqual(first.events,[])
+  assert(!Object.hasOwn(first,'next'))
+  assert.notEqual(first.input.facts,state.facts)
+  assert.notEqual(first.input.paused,state.paused)
+  assert(Object.isFrozen(first.input.facts)&&Object.isFrozen(first.input.paused))
+  assert(Object.isFrozen(first.input)&&Object.isFrozen(first.receipt.destination.at))
+  const panel=wire(first)
+  panel.input.facts.push('display-only')
+  panel.input.paused.length=0
+  panel.receipt.destination.at[0]+=4096
+  panel.receipt.resume.available.length=0
+  assert.deepEqual(readMoveChapter(state,offer.input,offer.context),first)
+  assert.deepEqual(first.receipt.destination.at,site.at)
+  assert.deepEqual(wire(first),first)
 
   // An abandoned proposal never published anything. Retry from the original
   // save and compare all output bytes after the new calculation.
@@ -288,7 +314,12 @@ function campaign(seed,site,slot){
   assert.deepEqual(updated.leads[1].journal,['Meet at the ferry','Back from the station'])
   const fresh={...save.arc,leads:updated.leads}
   const change=request(fresh,env,'lead','switch','guest')
+  const switching=readMoveChapter(fresh,change.input,change.context)
+  assert.equal(switching.ok,true)
+  assert.deepEqual(switching.input,change.input)
+  assert.deepEqual(switching.events,[])
   const switched=act(fresh,change)
+  assert.deepEqual(switching.receipt,switched.receipt)
   assert.equal(switched.ok,true,switched.reason)
   assert.equal(switched.next.lead,'guest')
   assert.equal(switched.next.chapter,1)
@@ -301,6 +332,10 @@ function campaign(seed,site,slot){
   const final=wire(switched.next)
   const retry=wire(offer)
   retry.context.command.tick++
+  const historical=readMoveChapter(final,retry.input,retry.context)
+  assert.deepEqual(historical,first)
+  assert.notEqual(historical.input.facts,final.history[0].input.facts)
+  assert.notEqual(historical.input.paused,final.history[0].input.paused)
   const replay=act(final,retry)
   assert.equal(replay.next,final)
   assert.deepEqual(replay.receipt,accepted.receipt)
@@ -326,7 +361,7 @@ function campaign(seed,site,slot){
 }
 
 for(const [seed,station,slot] of [['0',0,0],['00',1,65535]]){
-  test('a generated home, two journals and one handover survive a cold return on '+JSON.stringify(seed),()=>{
+  test('A-ARC.A02 a generated home, two journals and one handover survive a cold return on '+JSON.stringify(seed),()=>{
     const site=neighbourhood(seed,station)
     return campaign(seed,site,slot)
   })
