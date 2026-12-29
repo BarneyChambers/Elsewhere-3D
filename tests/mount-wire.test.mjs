@@ -83,9 +83,10 @@ test('mounted controls send intentions, bound to the occupied hull with one-tick
 })
 
 test('short clicks are flushed promptly and a held gun stays on the regular input cadence',()=>{
-  const packets=[],app={game:player('driver'),dedicated:true,simReady:true,seq:0,
-    ws:{readyState:1,bufferedAmount:0},monitor:{inputs:0},sendPacket:p=>packets.push(p)}
-  const send=(i,ms,paused=false)=>CoopSession.prototype.input.call(app,i,paused,ms)
+  const packets=[],session=new CoopSession({})
+  Object.assign(session,{game:player('driver'),dedicated:true,simReady:true,
+    ws:{readyState:1,bufferedAmount:0},sendPacket:p=>packets.push(p)})
+  const send=(i,ms,paused=false)=>session.input(i,paused,ms)
   send({},0)
   send({mountFire:true},1)
   send({mountFire:true},5)
