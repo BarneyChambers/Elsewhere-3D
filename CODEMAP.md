@@ -535,6 +535,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.A02
+
+Game rules and checks for A-HOST.A02.
+
+- **Source** [read](src/world-depth/host/owner/read.js)
 ### World depth resident visibility and handoffs
 
 Game rules and checks for resident visibility and handoffs.
