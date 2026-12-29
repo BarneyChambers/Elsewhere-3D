@@ -1,3 +1,4 @@
+import {motelGuest} from './motel-guest.js'
 import {progressChooseRoutine} from './world-depth/life/client/progress.js'
 import {animateRoutine} from './human/routine.js'
 import {selectedQuality} from './display-options.js'
@@ -518,6 +519,19 @@ export class StreetActors{
       this.fittings.show(g,a,model,lod,b,i,m,visibleWardrobe(peer,profile.state),profile.traits)
     }
     n=this.encounters(view,g,n,near,mid,far)
+    const visitor=motelGuest(g)
+    if(visitor){
+      const d=dist2(g.p,visitor.p),b=this.bands[3+(d<near?0:d<mid?1:2)]
+      if(d<far&&b&&b.count<capacity){
+        const i=b.count++,frame=stride+g.time*.31%1*frames
+        m.makeRotationY(Math.PI-visitor.yaw)
+        m.setPosition(visitor.p[0]-origin[0],visitor.y,visitor.p[1]-origin[1])
+        const e=m.elements
+        e[3]=Math.floor(frame);e[7]=frame-e[3];e[11]=0;e[15]=1
+        b.setMatrixAt(i,m);b.setColorAt(i,this.colour.setRGB(1,1,1))
+        b.geometry.attributes.crossPose.setXY(i,seat,0)
+      }
+    }
     for(const b of this.bands){
       b.visible=b.count>b.fittedCount
       if(!b.count)continue

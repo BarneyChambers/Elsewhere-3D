@@ -36,7 +36,7 @@ export function parkHomeCars(tile){
 
 // Loaded saves can already have a different car, barricade or survivor in
 // the space. Test against the car footprint rather than the whole room.
-export function garageOccupied(g,v){
+export function garageOccupied(g,v,returning){
   const [length,width]=body(carSpec(v)),out=facing(v.yaw)
   const box={p:v.p,u:normal(out),out,width:2*width,d:2*length}
   // A survivor or structure in a basement should not reserve the vehicle
@@ -47,7 +47,7 @@ export function garageOccupied(g,v){
   if(!g.driving&&!g.flight&&!g.pilot&&!g.helm&&overlap(g,.7,.7))return true
   for(const fleet of [g.vehicles,g.wreckage]){
     for(const b of Object.values(fleet)){
-      if(dist2(v.p,b.p)>64)continue
+      if(b===returning||dist2(v.p,b.p)>64)continue
       const [l,r]=body(carSpec(b))
       if(overlap(b,l*2,r*2))return true
     }

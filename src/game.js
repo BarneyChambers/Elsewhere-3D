@@ -1,3 +1,4 @@
+import {attachMotel,releaseMotel,parkMotel,motelChoices,answerMotel} from './motel-guest.js'
 import {depositChoice} from './deposit-control.js'
 import {leaveMount} from './mount-aim.js'
 import {mountedStep,resupplyMount} from './mounted-weapons.js'
@@ -274,6 +275,7 @@ export class Game extends Survival{
     suppressWrecks(d,this.wreckage)
     restoreBreaks(this,d)
     this.space.add(d)
+    attachMotel(this,d)
     this.traffic.attach(d)
     this.raids.attach(d)
     // Align existing saves with regenerated geometry, including parked cars.
@@ -323,6 +325,7 @@ export class Game extends Survival{
     if(this.ready&&!this.flight&&!this.serverReplica)this.horde.seedArea(d)
   }
   unload(key,rebuild=true){
+    releaseMotel(this,key)
     this.horde.groups.delete(this.space.sectors.get(key)?.cluster?.id)
     this.traffic.detach(key)
     this.raids.detach(key)
@@ -337,6 +340,7 @@ export class Game extends Survival{
     if(rebuild)this.reindex()
   }
   reindex(changed=true){
+    parkMotel(this)
     const list=this.structures.filter(b=>b.w&&b.h>.33&&this.space.get(b.p))
     for(const v of [...Object.values(this.vehicles),...this.traffic.cars.values()])if(this.space.get(v.p)){
       list.push({...v,vehicle:v,...footprint(v)})
@@ -732,6 +736,7 @@ export class Game extends Survival{
         if(f.counter)push(f,'exchange','Trade  ·  '+f.name,2.73)
       }
     }
+    motelChoices(this,push)
     for(const f of a.nearby(p,'fixtures',3.75,this.room)){
       if(f.type==='commandLift'){
         const offer=liftOffer(this,f)
@@ -823,6 +828,7 @@ export class Game extends Survival{
     this.prompt=f;this.pinnedChoice=null;this.lastSearch=null
     const obj=f.item
     if(f.action==='deposit'){this.onPanel('deposit',obj);return true}
+    if(['quietTalk','quiet0','quiet1','quiet2','quietFit','quietLeave'].includes(f.action))return answerMotel(this,obj,f.action)
     if(f.action==='corner')return readPicture(this,obj)
     if(f.action==='letterbox')return readBox(this,obj)
     if(f.action==='post'){this.onPanel('journal',{group:'Posts'});return true}
@@ -901,7 +907,7 @@ export class Game extends Survival{
     return result
   }
   canReachCar(car){
-    if(!car||car.rolling||car.fall||this.board?.pickup||this.seat||this.vault||this.support||this.evading||this.swimming)return false
+    if(!car||car.motel||car.rolling||car.fall||this.board?.pickup||this.seat||this.vault||this.support||this.evading||this.swimming)return false
     if(this.driving)return car.id===this.driving
     const target=reachPoint(car,this.p)
     if(dist2(this.p,target)>carReach2||this.room&&!inGarage(this.room,this.p)||this.air||this.descent||

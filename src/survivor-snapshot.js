@@ -37,7 +37,7 @@ function replicaVehicles(g,state){
 }
 
 // The simulation and the checkpoint reader share the same scalar and collection fields.
-export const fields=('seed nonce mode slot runStart postcard nightfall militaryStart testKit loan loanCount lastGun issuedCamp campCommand town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder walkView crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics exchangePapers parcelOrders tradeskills trailPack finishedShelves prepared finds keepsakes localStories trailBoxes postRun shopping prints sightings livestock harvest fieldNotes depositAccount shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit floorSupply order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker roadReturn tickets vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
+export const fields=('seed nonce mode slot runStart postcard nightfall militaryStart testKit loan loanCount lastGun issuedCamp campCommand town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder walkView crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics exchangePapers parcelOrders tradeskills trailPack finishedShelves prepared finds keepsakes localStories trailBoxes postRun shopping prints sightings livestock harvest fieldNotes motelJob depositAccount shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit floorSupply order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker roadReturn tickets vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
 
 export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   if(g.trainTrip)return g.trainTrip.checkpoint
@@ -53,6 +53,8 @@ export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   if(g.occupationBook)state.occupationBook=g.occupationBook
   if(g.occupationRewards)state.occupationRewards=g.occupationRewards
   for(const k of fields)if(g[k]!==undefined)state[k]=g[k]
+  // A retained appointment must not inherit the coins from a later payout.
+  if(g.motelJob?.paid===null)state.bag={...g.bag}
   if(g.serverReplica){
     // A distant stash, or a drop outside the sender's stock budget,
     // can have a visible shell without known contents. Never generate
