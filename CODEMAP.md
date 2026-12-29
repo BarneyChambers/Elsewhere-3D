@@ -489,6 +489,14 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth Calendar, resident and household recovery
+
+Game rules and checks for Calendar, resident and household recovery.
+
+- **Tests** [arc household recovery.test](tests/arc-household-recovery.test.mjs)
+- **Tests** [routine owner.test](tests/routine-owner.test.mjs)
+- **Tests** [world depth clock presentation.test](tests/world-depth-clock-presentation.test.mjs)
 ### World depth A-ARC.K01
 
 Game rules and checks for A-ARC.K01.
