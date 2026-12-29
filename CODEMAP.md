@@ -514,6 +514,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth host calendar admission, retries and expiry in the live weather step
+
+Game rules and checks for host calendar admission, retries and expiry in the live weather step.
+
+- **Tests** [world depth clock bind.test](tests/world-depth-clock-bind.test.mjs)
 ### World depth A-CLOCK.B02
 
 Game rules and checks for A-CLOCK.B02.

@@ -1,3 +1,6 @@
+import {bindAdvanceCalendar} from './world-depth/clock/client/bind.js'
+import {advanceVitals} from './metabolism.js'
+import {projection} from './outlook/projection.js'
 import {closedRide,streetCover} from './weather-cover.js'
 import {clamp,mix,noise,roll,TAU,decay,SIZE,tileKey,prevailingWind} from './geo.js'
 import {garmentFit} from './garment-care.js'
@@ -142,6 +145,7 @@ export function seedClimate(g,relocate=true){
 }
 export function setWeather(g,{minute,sky,rate}={}){
   if(!g.photo&&g.mode!=='explore')return false
+  if(!g.photo&&hasCalendar(g)&&(Number.isFinite(minute)||Number.isFinite(rate)))return false
   const source=g.photo?.game||g
   const from=source.clock
   const prev=g.climateControl
@@ -186,7 +190,68 @@ export function evolveClimate(g,dt){
   const thaw=clamp((f.degrees+.5)*.073)
   g.packSnow=clamp(g.packSnow+dt*MINUTES_PER_SECOND*(g.snow*.0058-thaw*.012),f.frozen,1)
 }
+// Calendar ownership survives loss of either half of a delivery. A held
+// frame, local time lapse or flight must never reactivate the legacy clock.
+export const hasCalendar=g=>Object.hasOwn(g,'calendar')||Object.hasOwn(g,'calendarFrame')
+
+function calendarWeather(g,dt){
+  const step=bindAdvanceCalendar(g)
+  if(!step.ok||!step.fresh)return step
+  const prior=g.calendar
+  const refuse=(reason,field)=>({ok:false,next:prior,events:[],reason,receipt:{field,previous:null},recovery:true})
+  // Check the entire reservation before publishing even the first page.
+  const end=step.next.pending?.gameMs??step.next.gameMs
+  if(!Number.isSafeInteger(end)||end-prior.gameMs>180000)return refuse('catch_up_required','input.gameMs')
+  if(!Object.getOwnPropertyDescriptor(g,'calendar').writable)return refuse('read_only','game.calendar')
+  if(end>prior.gameMs){
+    // Two distinct safe millisecond values can map to the same minute.
+    // Decline before publishing a page that cannot advance the world.
+    if(!(end/60000>g.clock))return refuse('clock_drift','input.gameMs')
+    if(g.dead||!(g.health>0))return refuse('inactive','game.health')
+    if(g.mode!=='explore'&&!g.benchmark){
+      // A fatal Survival interval can end early. Check the existing personal
+      // forecast before touching world time, needs, shelters or inventory.
+      const {state}=projection(g,'here')
+      for(const key of ['speed','sprint','flight','trainTrip','board','rideBoard','seat','support','velocity','focus'])
+        state[key]=g[key]
+      // The last observed biome still governs exposure between loaded cells.
+      // Death at the exact endpoint consumes the full interval too.
+      state.localWeather=g.localWeather
+      const minutes=end/60000-g.clock
+      const lived=advanceVitals(state,minutes,'awake',undefined,undefined,end/60000)
+      if(!(state.health>0)||!(lived>=minutes-1e-9))return refuse('inactive','game.health')
+    }
+  }
+  if(!step.deltaMs){
+    g.calendar=step.next
+    return step
+  }
+  // A shelter warning may call out to the UI synchronously. Defer alerts
+  // until a save or retry can observe both the effects and their receipt.
+  const sound=Object.getOwnPropertyDescriptor(g,'sound')
+  if(sound&&(!sound.writable||typeof sound.value!=='function'))return refuse('read_only','game.sound')
+  const alerts=[]
+  if(sound)g.sound=(...args)=>{alerts.push(args)}
+  try{
+    const quantum=prior.policy==='exploration'?100:step.deltaMs
+    const count=step.deltaMs/quantum
+    for(let i=1;i<=count;i++){
+      // Settle supplies and timers on the absolute tick, including the last
+      // fraction of a minute, before writing the matching calendar record.
+      const until=(prior.gameMs+i*quantum)/60000
+      g.advance(until-g.clock,'awake',until)
+      advanceDrift(g,dt/count)
+    }
+    g.calendar=step.next
+  }finally{
+    if(sound)g.sound=sound.value
+  }
+  for(const args of alerts)g.sound(...args)
+  return step
+}
+
 export function tickWeather(g,dt){
+  if(hasCalendar(g))return calendarWeather(g,dt)
   const control=g.mode==='explore'&&g.climateControl
   if(!g.flight&&(!control||control.rate===1)){
     g.advance(dt*MINUTES_PER_SECOND)
@@ -197,6 +262,9 @@ export function tickWeather(g,dt){
     g.clock+=dt*MINUTES_PER_SECOND*rate
     evolveClimate(g,dt*Math.max(1,rate))
   }
+  advanceDrift(g,dt)
+}
+function advanceDrift(g,dt){
   // Near-eye particles always move in physical seconds, even in a time
   // lapse. Approach the local cloud datum gradually over uneven terrain.
   const f=climateAt(g),altitude=f.env?.elevation??0

@@ -1,7 +1,7 @@
 import {clamp,dist,dist2,HALF,SIZE,tile,tileAt} from './geo.js'
 import {fieldStep,fieldWalk} from './ground-walk.js'
 import {walkingRoute} from './walking-route.js'
-import {MINUTES_PER_SECOND} from './climate.js'
+import {MINUTES_PER_SECOND,hasCalendar} from './climate.js'
 import {items} from './items.js'
 import {packingAfter} from './packing.js'
 import {spoil} from './food/freshness.js'
@@ -41,7 +41,11 @@ function unavailable(g){
   return ''
 }
 
-const walkMinutes=(g,path)=>path.seconds*MINUTES_PER_SECOND*(g.mode==='explore'?g.climateControl?.rate??1:1)
+// An admitted exploration second is 60 ticks of 100 game milliseconds.
+// Retained worlds keep the legacy pace. Only unbound weather controls
+// can bring a walk forward or push it into tomorrow.
+const walkMinutes=(g,path)=>g.calendar?.policy==='exploration'?path.seconds/10:
+  path.seconds*MINUTES_PER_SECOND*(!hasCalendar(g)&&g.mode==='explore'?g.climateControl?.rate??1:1)
 // A dry bank can go under during the approach. Include earlier stops
 // and walks, and check for the crest even if the tide is out at arrival.
 // Cache one forecast per landing for this search only.

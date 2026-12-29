@@ -1,5 +1,5 @@
 import {decodeAppearance,validAppearance,stateDefaults,updateAppearanceState} from '../../Elsewhere/characters/appearance.js'
-import {MINUTES_PER_SECOND} from '../climate.js'
+import {MINUTES_PER_SECOND,hasCalendar} from '../climate.js'
 import {exerting,movingOnFoot} from '../condition-guide.js'
 import {showerRunning} from '../shower.js'
 import {canGrowBeard} from './wardrobe.js'
@@ -52,13 +52,15 @@ export function advanceAppearanceTime(g,minutes){
   s.infection=g.infection>0?Math.min(5,Math.floor(g.infection*.06)):-1
 }
 
-// Physical time drives rain, exertion and washing. Exploration's time
-// controls bypass Survival.advance at any speed other than normal.
-export function advanceAppearance(g,dt){
+// Physical time drives rain, exertion and washing. Only unbound exploration
+// can bypass Survival.advance for accelerated time. Calendar retries and
+// refused frames have no additional exposure to daylight.
+export function advanceAppearance(g,dt,step){
   const s=g.humanState
   if(!s||g.dead||g.serverReplica)return
-  const rate=g.mode==='explore'?g.climateControl?.rate??1:1
-  const minutes=dt*MINUTES_PER_SECOND*rate
+  const bound=hasCalendar(g)
+  const rate=!bound&&g.mode==='explore'?g.climateControl?.rate??1:1
+  const minutes=bound?(step?.fresh?step.deltaMs/60000:0):dt*MINUTES_PER_SECOND*rate
   if(rate!==1)advanceAppearanceTime(g,minutes)
   const shower=showerRunning(g),rinse=shower?dt*.4:g.swimming?dt*.06:0
   const outdoors=!g.room&&!g.flight&&!g.driving&&!g.passenger&&!g.pilot&&!g.trainTrip

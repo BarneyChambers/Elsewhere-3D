@@ -1357,14 +1357,15 @@ export class Game extends Survival{
       return
     }
     this.time+=dt;this.tick++
+    let weatherStep
     if(!this.serverReplica){
       if(!this.trafficReplica)this.traffic.update(this,dt)
       const before=this.clock
-      tickWeather(this,dt)
+      weatherStep=tickWeather(this,dt)
       if(this.nightfall)shelterBell(this,before)
     }else this.traffic.advanceReplica(dt)
     if(this.dead)return
-    if(this.human)advanceAppearance(this,dt)
+    if(this.human)advanceAppearance(this,dt,weatherStep)
     if(this.rideBoard)tickPassengerBoard(this,input,dt)
     // The seat follows its driver's chassis. Only needs and world time run
     // for this survivor until the car stops and a safe exit is available.

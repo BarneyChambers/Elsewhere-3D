@@ -698,17 +698,19 @@ export class Survival {
     if(wake)this.log(text)
     return slept
   }
-  advance(minutes,activity='awake'){
+  advance(minutes,activity='awake',target){
     if(this.dead||this.health<=0||!Number.isFinite(minutes)||minutes<=0)return false
+    // An absolute deadline preserves the original rounding of a host tick.
+    if(target!==undefined&&target-this.clock!==minutes)return false
     // A long skip can span several fronts. Stop at a fatality before
     // granting rest, a catch, or arrival at the destination.
     if(minutes>3){
-      const end=this.clock+minutes
+      const end=target??this.clock+minutes
       while(end-this.clock>3)if(!this.advance(3,activity))return false
       minutes=end-this.clock
     }
     const start=this.clock
-    minutes=advanceVitals(this,minutes,activity,worldStep)
+    minutes=advanceVitals(this,minutes,activity,worldStep,undefined,target)
     if(this.human)advanceAppearanceTime(this,minutes)
     settlePack(this)
     for(const b of this.structures){

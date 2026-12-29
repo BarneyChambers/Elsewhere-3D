@@ -250,7 +250,7 @@ export function beginFlightView(g,p,view){
   if(view.fov)f.fov=view.fov
   f.level=!!view.level
   g.y=f.y-eye
-  g.clock=view.clock??g.clock
+  if(!Object.hasOwn(g,'calendar')&&!Object.hasOwn(g,'calendarFrame'))g.clock=view.clock??g.clock
   seedClimate(g)
   if(view.sky)setWeather(g,{sky:view.sky,rate:0})
   return true

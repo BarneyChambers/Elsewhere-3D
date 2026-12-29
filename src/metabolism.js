@@ -63,26 +63,30 @@ function advanceHealth(g,start,minutes,food,water,warmth,trace){
 
 // One weather slice for both real time and a personal forecast. Only the
 // live game advances shared shelters, sends notices or spends supplies.
-export function advanceVitals(g,minutes,activity,worldStep,trace){
+export function advanceVitals(g,minutes,activity,worldStep,trace,target){
   let heated
   if(!g.room&&activity!=='travel'){
-    const end=g.clock+minutes
+    const end=target??g.clock+minutes
     const until=g.heatedUntil??campHeat(g,end)
     heated=until>=end||!!g.hob
     // Count the heat up to (and including) the last fraction of fuel.
     // Advance all other timers with the same two intervals.
     if(!heated&&until>g.clock){
-      const lived=advanceSlice(g,until-g.clock,activity,worldStep,true,trace)
+      const lived=advanceSlice(g,until-g.clock,activity,worldStep,true,trace,target===undefined?undefined:until)
       if(g.health<=0)return lived
-      return lived+advanceSlice(g,end-g.clock,activity,worldStep,false,trace)
+      return lived+advanceSlice(g,end-g.clock,activity,worldStep,false,trace,target)
     }
   }
-  return advanceSlice(g,minutes,activity,worldStep,heated,trace)
+  return advanceSlice(g,minutes,activity,worldStep,heated,trace,target)
 }
 
-function advanceSlice(g,minutes,activity,worldStep,heated,trace){
+function advanceSlice(g,minutes,activity,worldStep,heated,trace,target){
   const start=g.clock
-  g.clock+=minutes
+  // Adding a rounded interval back to its start can miss an expiry.
+  // Settle a complete step at its original deadline, never past death.
+  const end=target??start+minutes
+  const requested=minutes
+  g.clock=end
   const running=activity==='awake'&&exerting(g)
   const {warmth,thirst}=exposureRates(g,running,activity,heated)
   const rate=activity==='sleep'?0:g.rules?.needs??1
@@ -97,7 +101,7 @@ function advanceSlice(g,minutes,activity,worldStep,heated,trace){
     report('food',food);report('water',water)
     if(warmth<=0)report('warmth',-warmth)
   }
-  g.clock=start+minutes
+  g.clock=minutes===requested?end:start+minutes
   recover(g,minutes,activity)
   const smoke=worldStep?.(g,start)??0
   advanceGarments(g,start,activity,heated)
