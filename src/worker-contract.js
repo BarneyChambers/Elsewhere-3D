@@ -1,3 +1,4 @@
+import {districtReply,validDistrictStops,footPosition,validDistrictBarriers,validDistrictAccess} from './world-depth/id/client/visited.js'
 import {GRID,SIZE,tileKey} from './geo.js'
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
@@ -36,6 +37,8 @@ export function validWorldRequest(q,terrain=false){
   if(q.seed!==undefined&&!seed(q.seed))return false
   if((q.planKey!==undefined||q.op==='start'&&q.seed!==undefined)&&!sameWorld(q.seed,q))return false
   if(terrain)switch(q.op){
+    case 'districts':return seed(q.seed)&&validDistrictStops(q.stops,q.seed)&&(q.foot===null||footPosition(q.foot))&&
+      validDistrictBarriers(q.barriers)&&(!q.barriers?.length||validDistrictAccess(q.access,q.stops.planKey))
     case 'start':return q.point==null||point(q.point)
     case 'board':return fixture(q.fixture)&&record(q.ticket)&&word(q.ticket.id)&&word(q.ticket.line)
     case 'tile':case 'sector':return tile(q)
@@ -66,6 +69,8 @@ export function validWorldRequest(q,terrain=false){
     case 'garage':return point(q.p)&&(q.excluded===undefined||Array.isArray(q.excluded)&&
       q.excluded.length<=128&&q.excluded.every(id=>word(id)&&id.length<=256))
     case 'gathering':return seed(q.seed)&&natural(q.nonce)&&natural(q.number)&&q.number<16
+    case 'districts':return seed(q.seed)&&validDistrictStops(q.stops,q.seed)&&(q.foot===null||footPosition(q.foot))&&
+      validDistrictBarriers(q.barriers)&&(!q.barriers?.length||validDistrictAccess(q.access,q.stops.planKey))
     case 'details':case 'classifieds':case 'directory':case 'commands':return point(q.p)
     case 'save':{
       // The full restore checks run in the game. Here check what the file
@@ -175,6 +180,7 @@ export function validWorldResult(task,d,terrain=false){
     case 'garage':case 'airport':return d===null||fixture(d)
     case 'gathering':return d===null||fixture(d)&&d.seed===task.seed&&natural(d.number)&&d.number<16&&
       point(d.approach)&&Math.abs(Math.hypot(d.approach[0]-d.p[0],d.approach[1]-d.p[1])-1.39)<1e-6
+    case 'districts':return d===null||districtReply(task,d)
     case 'commands':return Array.isArray(d)&&d.length<=12&&point(task.p)&&d.every(site=>
       fixture(site)&&word(site.name)&&site.name.length<=512&&site.p.every(n=>n%SIZE===0)&&roadSpan(site.p,task.p)<=80000)
     case 'classifieds':case 'directory':return Array.isArray(d)&&d.every(fixture)

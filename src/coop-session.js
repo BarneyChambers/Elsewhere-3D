@@ -1,4 +1,5 @@
 import {suppressMotel} from './motel-guest.js'
+import {clearDistrictVisits} from './world-depth/id/client/district-walk.js'
 import {clearGuide} from './world-depth/arc/client/places.js'
 import {CoopWorld} from './coop-world.js'
 import {checkpoint,restoreCheckpoint,applyShared} from './coop-save.js'
@@ -188,6 +189,8 @@ export class CoopSession{
         this.roomRecovery={request,pending,actor,world,nonce,owner,invites}
       }
       this.ws=null
+      this.resetDistricts()
+      this.districtVersion=0
       this.resolveCommand(null,true)
       this.campDelivery=null
       this.failDestination=null
@@ -295,6 +298,7 @@ export class CoopSession{
         }
         this.change()
       }else if(m.type==='ready'&&this.dedicated){
+        this.districtVersion=m.districtVersion
         this.remoteCamp=!this.camp&&m.campVersion===1&&this.settings?.mode==='explore'
         this.simReady=true
         this.loaded?.(true)
@@ -319,6 +323,12 @@ export class CoopSession{
           }
         }
         catch{return this.finish('Could not apply the server update. Reopen the world.')}
+      }else if(m.type==='districtOffer'||m.type==='districts'){
+        const request=this.districtRequest
+        if(request&&m.seq===request.seq){
+          if(m.type==='districtOffer')request.confirm()
+          else request.finish(m)
+        }
       }else if(m.type==='destination'){
         this.destination?.(m.point)
       }else if(m.type==='leader'){
@@ -921,7 +931,17 @@ export class CoopSession{
     }})
     this.lastPose=null;this.nextPose=0
   }
+  watchDistricts(onLost){
+    this.districtLost=onLost
+    return ()=>{if(this.districtLost===onLost)this.districtLost=null}
+  }
+  resetDistricts(){
+    this.districtRequest?.finish(null)
+    clearDistrictVisits(this.game)
+    this.districtLost?.()
+  }
   suspend(){
+    this.resetDistricts()
     this.roomRecovery=null
     clearGuide(this.game)
     this.resolveCommand(null,true)
@@ -931,6 +951,7 @@ export class CoopSession{
     this.lastPose=null;this.nextPose=0
   }
   detach(){
+    this.resetDistricts()
     this.roomRecovery=null
     clearGuide(this.game)
     this.resolveCommand(null,true)

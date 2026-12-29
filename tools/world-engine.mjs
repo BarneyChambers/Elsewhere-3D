@@ -69,7 +69,8 @@ class Terrain{
         if(this.pending.delete(id))reject(signal.reason)
       },{once:true})
       const world={seed:this.seed,planKey:this.planKey,generator:GENERATOR_ID}
-      this.pending.set(id,{resolve,reject,op,i:args?.i,j:args?.j,...world})
+      this.pending.set(id,{resolve,reject,op,i:args?.i,j:args?.j,...world,
+        ...op==='districts'&&{stops:structuredClone(args.stops),foot:args.foot?.slice()??null}})
       try{this.worker.postMessage({...args,id,op,...world})}
       catch(error){this.pending.delete(id);reject(error)}
     })

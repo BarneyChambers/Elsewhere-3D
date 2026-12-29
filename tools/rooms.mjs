@@ -348,6 +348,16 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
       ws.saved=m.seq
       return room.sim.post(ws,'save',{seq:m.seq})
     }
+    if(m.type==='districts'||m.type==='districtCommit'){
+      const commit=m.type==='districtCommit'
+      if(!integer(m.seq)||m.seq<=0||room.game.mode!=='explore'||
+         Object.keys(m).length!==(commit?2:3)||!commit&&typeof m.remember!=='boolean'||
+         (commit?m.seq!==ws.districtOpen:m.seq<=ws.districtSeq||!ws.visits(0)))
+        return send(ws,{type:'districts',seq:integer(m.seq)?m.seq:0,book:null})
+      ws.districtSeq=m.seq
+      ws.districtOpen=commit?0:m.seq
+      return room.sim.post(ws,m.type,{seq:m.seq,...!commit&&{remember:m.remember}})
+    }
     if(m.type==='regroup'){
       if(m.point!=null&&(room.game.mode!=='explore'||!Array.isArray(m.point)||m.point.length!==2||!m.point.every(n=>near(n,2**39))))
         return send(ws,{type:'destination',point:null})
@@ -393,6 +403,8 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
     ws.saved=-1
     if(dedicated){
       ws.command=0
+      ws.visits=allowance(3,1)
+      ws.districtSeq=ws.districtOpen=0
       ws.regroups=allowance(1,1/3)
       ws.activations=allowance(3,.5)
       ws.saves=allowance(3,1)

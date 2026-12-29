@@ -1,5 +1,7 @@
 import {attachGathering,detachGathering,leaveGathering,updateGathering,gatheringSeat,gatheringChoices,answerGathering} from './courtyard-meeting.js'
 import {attachMotel,releaseMotel,parkMotel,motelChoices,answerMotel} from './motel-guest.js'
+import {viewWorldKey} from '../Elsewhere/app/view-link.js'
+import {checkDistrictGround} from './world-depth/id/client/district-walk.js'
 import {depositChoice} from './deposit-control.js'
 import {leaveMount} from './mount-aim.js'
 import {mountedStep,resupplyMount} from './mounted-weapons.js'
@@ -342,6 +344,25 @@ export class Game extends Survival{
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified&&id!==this.driving&&(v.owner??tileAt(v.p))===key)delete this.vehicles[id]
     if(rebuild)this.reindex()
   }
+  // Both the solo simulation and the room own their own current terrain.
+  // A Field Map query or a receipt cannot issue its own access decision.
+  districtAccess(){
+    const {seed,mode,navVersion:revision}=this
+    if(!this.ready||this.dead||this.benchmark||this.replica||this.serverReplica||this.arrivalPending||
+      mode!=='explore'||!Number.isSafeInteger(revision)||revision<1)return null
+    const planKey=viewWorldKey(seed)
+    let settlement
+    for(const d of this.space.slots.values()){
+      if(d.seed!==this.seedInt)return null
+      if(d.districtRoot===undefined)continue
+      if(settlement&&settlement!==d.districtRoot)return null
+      settlement=d.districtRoot
+    }
+    if(typeof settlement!=='string'||!settlement)return null
+    const state={planKey,mode,revision}
+    const eligibility={mode,permissions:[settlement],candidates:[{...state,settlement,permitted:true}]}
+    return {state,eligibility}
+  }
   reindex(changed=true){
     parkMotel(this)
     const list=this.structures.filter(b=>b.w&&b.h>.33&&this.space.get(b.p))
@@ -353,7 +374,11 @@ export class Game extends Survival{
     if(this.mission?.tower&&this.space.get(this.mission.tower))list.push({id:'relay',p:this.mission.tower,y:this.mission.y,u:[1,0],w:2.07,d:1.71,h:1.45})
     parkedPlanes(this,list)
     parkedBoats(this,list)
-    this.space.setDynamic(list);if(changed)this.navVersion++
+    this.space.setDynamic(list)
+    if(changed){
+      this.navVersion++
+      checkDistrictGround(this)
+    }
   }
   readyAtSpawn(resuming=false,travelling=false,initial=!resuming&&!travelling){
     const a=this.space
@@ -1494,6 +1519,7 @@ export class Game extends Survival{
     if(atDestination(this)){
       const site=this.routePlan?.p===this.route&&this.routePlan?.ground
       if(site==='road')this.message(roadArrival(this,this.routePlan),5.5,'road')
+      else if(site==='district')this.message('Visited district · reserved ground')
       else if(site==='gather')this.message(gatherArrival(this,keyName('journal')),5.5)
       else this.message(site?'Check the ground · '+keyName('journal')+' → '+(site==='post'?'Posts':'Camp workbench'):'Waypoint reached')
       this.marker=null;this.route=this.directions=null

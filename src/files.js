@@ -180,7 +180,8 @@ export class Generator {
         this.disconnect(timeout(op))
       },this.deadline)
       const p=op==='commands'&&Array.isArray(params.p)?params.p.slice(0,2):undefined
-      this.waiting.set(id,{resolve,reject,timer,op,requireKey,i:params.i,j:params.j,p,seed:params.seed,planKey:params.planKey,mode:params.mode,sent:performance.now()})
+      const district=op==='districts'?{stops:params.stops,foot:params.foot}:{}
+      this.waiting.set(id,{resolve,reject,timer,op,requireKey,...district,i:params.i,j:params.j,p,seed:params.seed,planKey:params.planKey,mode:params.mode,sent:performance.now()})
       try{this.worker.postMessage({...params,op,id})}
       catch(err){clearTimeout(timer);this.waiting.delete(id);reject(err)}
     })

@@ -37,7 +37,7 @@ function replicaVehicles(g,state){
 }
 
 // The simulation and the checkpoint reader share the same scalar and collection fields.
-export const fields=('seed nonce mode slot runStart postcard nightfall militaryStart testKit loan loanCount lastGun issuedCamp campCommand town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder walkView crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics exchangePapers parcelOrders tradeskills trailPack finishedShelves prepared finds keepsakes localStories trailBoxes postRun shopping prints sightings livestock harvest fieldNotes gathering motelJob depositAccount shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit floorSupply order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker roadReturn tickets vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
+export const fields=('seed nonce mode slot runStart postcard nightfall militaryStart testKit loan loanCount lastGun issuedCamp campCommand town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder walkView crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics exchangePapers parcelOrders tradeskills trailPack finishedShelves prepared finds keepsakes localStories trailBoxes postRun shopping prints sightings livestock harvest fieldNotes districtStops gathering motelJob depositAccount shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit floorSupply order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker roadReturn tickets vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
 
 export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   if(g.trainTrip)return g.trainTrip.checkpoint
@@ -69,9 +69,9 @@ export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   const trip=currentJourney(g)
   if(trip&&(trip.mode==='indoor'||trip.cursor<trip.legs.length-1))delete state.route
   const intent=routeIntent(g)
-  // A gathering walk keeps its ordinary waypoint only. The chosen pick
-  // and approach must be checked against the new day, pack and terrain.
-  if(intent?.ground||intent?.meeting||g.routePlan?.ground==='gather'&&g.routePlan.p===g.route)delete state.route
+  // Keep an ordinary waypoint for a gathering or local district walk.
+  // Recheck the chosen approach against the current terrain after loading.
+  if(intent?.ground||intent?.meeting||['gather','district'].includes(g.routePlan?.ground)&&g.routePlan.p===g.route)delete state.route
   if(intent)state.navigation=intent
   if(g.rules)state.rules={...g.rules}
   if(state.round?.travellers)state.round={...state.round,travellers:state.round.travellers.map(infectedSnapshot)}
