@@ -455,6 +455,7 @@ async function recover(t,record,other){
   assert.deepEqual(reverse.next.title,state.title)
   assert.deepEqual(reverse.next.receipts,[paid.receipt,reverse.receipt])
   assert.deepEqual(readShop(reopened,item),after)
+  await walletDisplay(t,record,reopened,final.world,reverse)
   const summary=({coins,units,goal,need,stock,float,traded})=>({coins,units,goal,need,stock,float,traded})
   t.diagnostic('CASH_NATIVE '+JSON.stringify({seed,plan:shop.planKey,buyer:buyer.entity,seller:seller.entity,
     stand,item,quantity,tradable:before.tradable,nearby:before.nearby,validList:before.validList,day:before.day,
@@ -470,3 +471,104 @@ test('two generated shops retain legacy saves and charge one twelve-credit order
   assert.notEqual(records[0].seller.entity,records[1].seller.entity)
   for(const record of records.toReversed())await recover(t,record,records.find(other=>other.seed!==record.seed))
 })
+
+// A-CASH.B03. Feed actual owner replies through the wire decoder. This
+// comparison journal must never issue a second checkout against the game.
+async function walletDisplay(t,record,shop,world,reverse){
+  const {commitPostLedger}=await import('../src/world-depth/cash/owner/commit.js')
+  const {presentPostLedger}=await import('../src/world-depth/cash/client/present.js')
+  const {seed,quantity,original:{context},pending:{lock,authority}}=record
+  const {g,counter,seller,planKey}=shop
+  const before=copy(g.snapshot())
+  function display(state,input,host){
+    const untouched=copy({state,input,host})
+    const result=commitPostLedger(state,input,host)
+    assert.ok(result.ok,result.reason)
+    const {schema,role,entity,slot}=host.identity
+    const packet=copy({pair:host.pair,identity:{planKey,schema,role,entity,slot},result})
+    const shown=presentPostLedger(state,input,host,packet)
+    assert.ok(shown.ok,shown.reason)
+    assert.deepEqual(shown.events,[])
+    assert.deepEqual(shown.receipt,result.receipt)
+    assert.equal(Object.hasOwn(shown,'next'),false)
+    assert.deepEqual({state,input,host},untouched)
+    return {result,packet,...shown}
+  }
+  const preview=display(record.pending.state,lock,{...authority,phase:'inspect'})
+  assert.equal(preview.result.next,record.pending.state)
+  assert.deepEqual([preview.view.status,preview.view.recorded,preview.view.payer.available],['pending',false,28])
+  const paid=display(record.pending.state,lock,authority)
+  assert.equal(paid.view.status,'settled')
+  assert.equal(paid.view.payer.posted,g.bag.coins)
+  assert.equal(paid.view.payer.ownedUnits,g.bag[record.item])
+  assert.equal(paid.view.counterparty.posted,marketDay(g,counter).float)
+
+  // Both accessible counters physically stock the same line. Use the
+  // second door's own walkable approach, resolved identity and daily float.
+  const here=marketDay(g,counter)
+  const other=countersNearby(g).find(f=>f.id!==counter.id&&
+    Object.keys(marketDay(g,f).shelf).some(k=>here.shelf[k]&&tradable(k)))
+  assert(other)
+  const ticket=marketDay(g,other)
+  const item=Object.keys(ticket.shelf).find(k=>here.shelf[k]&&tradable(k))
+  const room=g.space.room(other.p),door=g.space.get(other.p).doors.find(d=>d.id===room.id)
+  const grid=walkingGrid(room,add(room.door,door.out,-.87))
+  assert(grid.walk(room.fittings))
+  const p=grid.approach(room.fittings.find(f=>f.counter))
+  assert.equal(localCounter({p,room,space:g.space,y:room.y})?.id,other.id)
+  const {role,schema}=seller,slot=1,source=room.id,[x,z]=door.p
+  const binding={role,id:other.id,level:0,slot,source,siteId:source+'/door',at:[x,world.groundAt(x,z),z]}
+  const plan={key:planKey,seed,version:1,bindings:[binding]}
+  const resolved=resolveRole({planKey},{planKey,schema,role,entity:other.id,slot,source,level:0},
+    {plan,lookup,pair:context.pair})
+  assert.ok(resolved.ok,resolved.reason)
+  const stock=Object.entries(ticket.shelf).map(([item,quantity])=>({item,quantity}))
+  const reopened=copy(reverse.next)
+  reopened.accounts.unshift({id:other.id,owner:other.id,posted:ticket.float,available:ticket.float,
+    capacity:stock.reduce((n,s)=>n+s.quantity,0),stock})
+  function hold(state,identity,market){
+    const {amount,error}=quote(g,market,item)
+    assert.equal(error,'')
+    const sink=identity.entity,request=JSON.stringify([sink,market.day,item])
+    const input={...lock,request,sink,item,quantity:1,amount,state:'reserve'}
+    const host={...context,target:sink,identity,price:amount,expectedRevision:state.revision}
+    return {input,host,...display(state,input,host)}
+  }
+  const a=hold(reopened,seller,here),b=hold(a.result.next,resolved.receipt,ticket)
+  const held=copy(b.result.next),again=display(held,a.input,a.host)
+  for(const [shown,id,market] of [[again,counter.id,here],[b,other.id,ticket]]){
+    const {status,payer,counterparty}=shown.view
+    assert.equal(status,'pending')
+    assert.equal(counterparty.owner,id)
+    assert.deepEqual([counterparty.ownedUnits,counterparty.availableUnits],[market.shelf[item],market.shelf[item]-1])
+    assert.deepEqual([payer.posted,payer.available,payer.freeSpace],[40,40-2*costOf(item),quantity-2])
+  }
+  // A historical commit still names the original sale after compensation.
+  // Its display uses today's wallet and all pending holds, without replay.
+  const retry=display(held,lock,authority)
+  assert.equal(retry.result.next,held)
+  assert.deepEqual(retry.result.events,[])
+  assert.deepEqual(retry.receipt,record.expected.receipt)
+  assert.equal(retry.view.revision,held.revision)
+  assert.equal(retry.view.recorded,true)
+  assert.equal(retry.view.status,'reversed')
+  assert.equal(retry.view.payer.available,again.view.payer.available)
+  assert.equal(retry.view.counterparty.owner,counter.id)
+  assert.equal(retry.view.counterparty.posted,record.before.float)
+  const changed=copy(retry.packet),swapped=copy(retry.packet)
+  changed.result.receipt.lines[0].amount++
+  swapped.identity.entity=other.id
+  const refused=[]
+  for(const [packet,reason] of [[paid.packet,'result_conflict'],[changed,'result_conflict'],[swapped,'version_conflict']]){
+    const denied=presentPostLedger(held,lock,authority,packet)
+    assert.equal(denied.reason,reason)
+    assert.equal(denied.next,held)
+    assert.equal(denied.view,undefined)
+    assert.deepEqual(denied.events,[])
+    refused.push(denied.receipt.field)
+  }
+  assert.deepEqual(held,b.result.next)
+  assert.deepEqual(copy(g.snapshot()),before)
+  t.diagnostic('CASH_DISPLAY '+JSON.stringify({seed,item,shops:[counter.id,other.id],status:retry.view.status,
+    receipt:retry.receipt.revision,current:retry.view.revision,wallet:retry.view.payer,refused}))
+}

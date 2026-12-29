@@ -287,3 +287,120 @@ test('check the whole UTF-8 envelope on both sides of the native file limit',asy
     assert.deepEqual(reopened.progress.cache[boot],state.cache[boot])
   }
 })
+
+import {limitsRestoreLedger} from '../src/world-depth/save/owner/limits.js'
+
+async function testSaveLimits(seed) {
+  const {file,state,context} = await nativeBase(seed)
+  // Use an actual deposit and its backup as the independent cargo observation.
+  // The recovery owner must never perform this transfer on a replay.
+  const game = await restoreGame(file,state)
+  const wagon = game.bootSource()
+  assert.equal(wagon.id,context.binding.entity)
+  assert.equal(game.transfer(wagon,'beans',1,true,true),1)
+  const installed = validateSurvivor(structuredClone(game.snapshot()),seed)
+  const saved = await backupBody({game},null,current)
+  assert.equal(saved,await exportRun(installed))
+  assert.deepEqual(installed.cache[boot],{water:2,beans:7})
+  assert.equal(installed.bag.beans,undefined)
+  const {world} = await restoreWorld(file,{cacheScale:.05})
+
+  function refused(prior,request,ctx,reason,field,recovery='preserve_original') {
+    const before = structuredClone({prior,request})
+    const result = limitsRestoreLedger(prior,request,ctx)
+    assert.equal(result.next,prior)
+    assert.deepEqual(result,{ok:false,next:prior,events:[],reason,receipt:{field,recovery}})
+    assert(Object.isFrozen(result.receipt))
+    assert.deepEqual({prior,request},before)
+  }
+
+  // Adjacent sequence IDs in each pair collapse to the same binary64 number.
+  for (const [base,first,last] of [
+    [Number.MAX_SAFE_INTEGER,'9007199254740992','9007199254740993'],
+    ['18446744073709551613','18446744073709551614','18446744073709551615']
+  ]) {
+    const ctx = {...context,base:{...context.base,seq:base}}
+    const start = checkpoint(ctx)
+    const cargo = change(ctx,first),visit = change(ctx,last,'lead.visit')
+    const one = envelope(ctx,first,cargo),both = envelope(ctx,last,cargo,visit)
+    const before = structuredClone({start,ctx,both})
+    const receipt = {world:ctx.binding.planKey,schema:1,baseDigest:digest(file),lead:runId(state)}
+    const early = {...receipt,seq:first,last:cargo.id,count:1}
+    const final = {...receipt,seq:last,last:visit.id,count:2}
+    const full = {...ctx,available:0}
+    for (const available of [-1,.5,'1',undefined,NaN,Infinity,4294967296])
+      refused(start,one,{...ctx,available},'invalid_context','context.available')
+    const accessor = Object.defineProperty({...ctx},'available',{get(){return assert.fail('capacity getter read')}})
+    refused(start,one,accessor,'invalid_context','context')
+    const absent = {...ctx}
+    delete absent.available
+    refused(start,one,absent,'invalid_context','context')
+    refused(start,{...one,seq:Number(first)},ctx,'invalid_sequence','input.seq')
+    refused(start,{...one,seq:'18446744073709551616'},ctx,'invalid_sequence','input.seq')
+    refused(start,envelope(ctx,first,{...cargo,amount:4294967295}),ctx,
+      'count_overflow','input.changes.0.amount')
+    refused(start,both,{...ctx,available:1},'storage_full','context.available','retry_original')
+
+    const a = limitsRestoreLedger(start,one,{...ctx,available:4294967295})
+    assert.equal(a.ok,true,a.reason)
+    assert.deepEqual(a.events,[])
+    assert.deepEqual(a.receipt,early)
+    assert.equal(a.next.active,1)
+    assert.deepEqual(a.next.slots[0],start.slots[0])
+    assert.deepEqual(slot(a.next),{...one,shared:{...ctx.base.shared,count:installed.cache[boot].beans},
+      progress:ctx.base.progress})
+    // Only the new visit consumes capacity, even when the cargo is resent.
+    const room = {...ctx,available:1}
+    const gap = limitsRestoreLedger(a.next,envelope(ctx,last),room)
+    assert.equal(gap.next,a.next)
+    assert.deepEqual(gap,{ok:false,next:a.next,events:[],reason:'sequence_gap',receipt:{
+      field:'input.seq',recovery:'open_pinned_version',alternative:'migrate_explicit_copy',
+      resume:'resume_from_checkpoint',accepted:first}})
+    const b = limitsRestoreLedger(a.next,both,room)
+    assert.equal(b.ok,true,b.reason)
+    assert.deepEqual(b.receipt,final)
+    assert.equal(b.next.active,0)
+    assert.deepEqual(slot(b.next),{...both,shared:slot(a.next).shared,
+      progress:{lead:ctx.lead,companion:installed.partner.id,visits:1}})
+
+    // Power cut after the inactive write, before publishing the new marker.
+    const cut = {...b.next,active:a.next.active}
+    const bytes = await saveWorld(world,{progress:{cut,pending:both}})
+    const restored = await restoreWorld(bytes,{cacheScale:.05})
+    const {cut:stalled,pending} = restored.progress
+    assert.equal(restored.world.seed,seed)
+    assert.deepEqual(stalled,cut)
+    const inspect = limitsRestoreLedger(stalled,envelope(ctx,first),full)
+    assert.equal(inspect.next,stalled)
+    assert.deepEqual(inspect.receipt,early)
+    refused(stalled,pending,full,'storage_full','context.available','retry_original')
+    refused(stalled,envelope(ctx,last,{...visit,amount:2}),room,
+      'slot_conflict','state.slots.0','inspect_retained_copy')
+    const resumed = limitsRestoreLedger(stalled,pending,room)
+    assert.deepEqual(resumed,b)
+    assert.deepEqual(resumed.events,[])
+    assert(Object.isFrozen(resumed.receipt))
+    assert.equal(await saveWorld(restored.world,restored),bytes)
+
+    const published = await saveWorld(world,{progress:resumed.next})
+    const {progress} = await restoreWorld(published,{cacheScale:.05})
+    assert.deepEqual(progress,b.next)
+    for (const [request,expected] of [[one,early],[both,final],[envelope(ctx,last),final]]) {
+      const again = limitsRestoreLedger(progress,request,full)
+      assert.equal(again.next,progress)
+      assert.deepEqual(again,{ok:true,next:progress,events:[],reason:null,receipt:expected})
+      assert.equal(slot(again.next).seq,last)
+    }
+    assert.equal(await saveWorld(world,{progress}),published)
+    assert.deepEqual({start,ctx,both},before)
+  }
+  const after = await restoreGame(saved,installed)
+  assert.equal(after.bag.beans,undefined)
+  assert.deepEqual(after.cache[boot],{water:2,beans:7})
+  assert.deepEqual((await restoreGame(file,state)).cache[boot],{water:2,beans:6})
+  assert.equal(digest(file),context.baseDigest)
+}
+
+test('A-SAVE.A08 resumes a stalled visit at exact u64 sequence IDs without another wagon deposit',async () => {
+  for (const seed of seeds) await testSaveLimits(seed)
+})
