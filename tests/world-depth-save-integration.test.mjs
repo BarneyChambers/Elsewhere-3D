@@ -12,6 +12,7 @@ import {World} from '../Elsewhere/src/world.js'
 import {MAX_SAVE_BYTES,MAX_CAMPAIGN_BYTES,readWorldSave,restoreWorld,saveWorld} from '../Elsewhere/src/saves.js'
 import {resolveRole} from '../Elsewhere/src/world-depth/id/contract.js'
 import {restoreLedger} from '../src/world-depth/save/contract.js'
+import {orderRestoreLedger} from '../src/world-depth/save/owner/order.js'
 
 const digest = data => createHash('sha256').update(data).digest('hex')
 const reopen = value => JSON.parse(JSON.stringify(value))
@@ -403,4 +404,56 @@ async function testSaveLimits(seed) {
 
 test('A-SAVE.A08 resumes a stalled visit at exact u64 sequence IDs without another wagon deposit',async () => {
   for (const seed of seeds) await testSaveLimits(seed)
+})
+
+test('a cold wagon keeps one winning visit and refuses a swapped delivery before the marker moves',async () => {
+  for (const seed of seeds) {
+    const {file,state,context:ctx} = await nativeBase(seed)
+    const original = checkpoint(ctx)
+    const rows = [
+      {id:'wagon',priority:7,input:envelope(ctx,7,change(ctx,7))},
+      {id:'companion',priority:7,input:envelope(ctx,7,change(ctx,7,'lead.visit'))}
+    ]
+    const visit = orderRestoreLedger(original,rows,ctx)
+    assert.ok(visit.ok,visit.reason)
+    assert.equal(visit.selected,'companion')
+    assert.deepEqual(orderRestoreLedger(original,rows.slice().reverse(),ctx),visit)
+    assert.equal(slot(visit.next).progress.visits,1)
+    assert.equal(slot(visit.next).shared.count,6)
+
+    const delivery = envelope(ctx,8,change(ctx,8))
+    const written = orderRestoreLedger(visit.next,delivery,ctx)
+    assert.ok(written.ok,written.reason)
+    const cut = reopen({...written.next,active:visit.next.active})
+    const savedCut = reopen(cut)
+    for (const altered of [{amount:2},{id:'replacement/8'}]) {
+      const replacement = envelope(ctx,8,{...change(ctx,8),...altered})
+      const refused = orderRestoreLedger(cut,replacement,ctx)
+      assert.equal(refused.ok,false)
+      assert.equal(refused.next,cut)
+      assert.deepEqual(refused.events,[])
+      assert.deepEqual(cut,savedCut)
+    }
+    const retry = orderRestoreLedger(cut,reopen(delivery),ctx)
+    assert.deepEqual(retry,written)
+    const cold = reopen(retry.next)
+    const duplicate = orderRestoreLedger(cold,reopen(rows).reverse(),{...ctx,available:0})
+    assert.ok(duplicate.ok,duplicate.reason)
+    assert.equal(duplicate.next,cold)
+    assert.equal(duplicate.selected,'companion')
+    assert.deepEqual(duplicate.receipt,visit.receipt)
+    const currentSlot = slot(cold)
+    assert.deepEqual(currentSlot.receipts,['event/7','event/8'])
+    assert.equal(currentSlot.progress.visits,1)
+    assert.equal(currentSlot.decisions.length,1)
+    assert.equal(currentSlot.shared.count,7)
+
+    const game = await restoreGame(file,state)
+    game.cache[boot].beans = currentSlot.shared.count
+    const saved = await backupBody({game},null,current)
+    const reopened = await restoreGame(saved,validateSurvivor(structuredClone(game.snapshot()),seed))
+    assert.deepEqual(reopened.cache[boot],{water:2,beans:7})
+    assert.equal(reopened.partner.id,ctx.base.progress.companion)
+    assert.deepEqual((await restoreGame(file,state)).cache[boot],{water:2,beans:6})
+  }
 })
