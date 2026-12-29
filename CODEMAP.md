@@ -577,6 +577,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.B14
+
+Game rules and checks for A-LIFE.B14.
+
+- **Source** [order](src/world-depth/life/client/order.js)
 ### World depth restore a closed shift and retry a household move without paying twice
 
 Game rules and checks for restore a closed shift and retry a household move without paying twice.
