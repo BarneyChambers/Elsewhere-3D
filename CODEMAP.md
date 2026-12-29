@@ -483,6 +483,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ID.B08
+
+Game rules and checks for A-ID.B08.
+
+- **Source** [visibility](src/world-depth/id/client/visibility.js)
 ### World depth A-ID.B05
 
 Game rules and checks for A-ID.B05.
