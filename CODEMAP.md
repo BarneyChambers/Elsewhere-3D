@@ -471,6 +471,18 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+
+### World depth A-LIFE.B02
+
+Game rules and checks for A-LIFE.B02.
+
+- **Source** [bind](src/world-depth/life/client/bind.js)
+### World depth A-LIFE.B01
+
+Game rules and checks for A-LIFE.B01.
+
+- **Source** [receive](src/world-depth/life/client/receive.js)
 ### World depth A-SAVE.K02
 
 Game rules and checks for A-SAVE.K02.
