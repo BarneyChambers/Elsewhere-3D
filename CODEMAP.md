@@ -536,6 +536,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CASH.A03
+
+Game rules and checks for A-CASH.A03.
+
+- **Source** [eligible](src/world-depth/cash/owner/eligible.js)
 ### World depth A-CASH.A01
 
 Game rules and checks for A-CASH.A01.
