@@ -57,7 +57,7 @@ export function routineRequests(state,people,inputs,digest){
       assert.deepEqual(owner.events,[])
       row.reused++
     }
-    return ready.presentation
+    return ready
   }
   function observe(i,frame,decision,person,ctx){
     const row=rows[i]

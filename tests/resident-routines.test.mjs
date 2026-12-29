@@ -22,6 +22,8 @@ import {resolveRole as lookup} from '../Elsewhere/src/world-depth/resolve.js'
 import {routinePresentation} from './helpers/resident-pose.mjs'
 import {routineRequests,continuity} from './helpers/resident-intent.mjs'
 import {routineRecovery} from './helpers/resident-sync.mjs'
+import {residentVisibility} from './helpers/resident-visibility.mjs'
+import {residentReferral} from './helpers/resident-secondary.mjs'
 
 const read=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'))
 const {cases}=read('../src/world-depth/clock/examples.json')
@@ -450,6 +452,8 @@ async function cohort(seed,fit,savedDay){
     const intents=routineRequests(state,people,inputs,digest)
     const local=i=>({entry:people[i].entry,world,network,features})
     const recovery=routineRecovery(street,local,i=>frame(people[i]),digest)
+    const visibility=residentVisibility(local,people,fresh,digest)
+    const referral=residentReferral(street,local,frame,people,digest)
     const frames=()=>people.map(p=>[frame(p),p.entry.routine])
     const snapshot=()=>digest(frames())
     const bodySeal=()=>digest(frames().map(([{points,skin,...f},r])=>[f,r]))
@@ -467,8 +471,10 @@ async function cohort(seed,fit,savedDay){
         assert.equal(owner.events[0].cause,ctx.command.id)
         assert.equal(owner.events[0].subjects[0],payload.resident)
       }
-      const ready=intents.deliver(i,state,ctx,owner,issued)
+      const primary=intents.deliver(i,state,ctx,owner,issued)
+      const ready=primary.presentation
       const synchronized=recovery.mount(i,state,ready,owner,duplicate)
+      const forwarded=referral.deliver(i,state,owner,primary)
       const decision=display(local(i),state,owner,ready)
       assert(decision.ok,[ctx.command.id,decision.reason,decision.receipt?.field].join(' '))
       assert.deepEqual(decision.receipt,owner.receipt)
@@ -479,7 +485,11 @@ async function cohort(seed,fit,savedDay){
       assert.equal(decision.receipt.activity,expected)
       stable(decision.receipt,state.residents[i])
       const observed=frame(people[i])
+      assert.deepEqual(forwarded.observed,observed)
+      assert.deepEqual(forwarded.received.receipt,decision.receipt)
+      for(const [field,value] of Object.entries(forwarded.received.pose))assert.deepEqual(decision.pose[field],value)
       checkPosition(decision,observed,local(i),selected[i])
+      visibility.observe(i,state,owner,ready,decision,observed)
       intents.observe(i,observed,decision,state.residents[i],ctx)
       state=owner.next
       last[i]=ctx
@@ -627,6 +637,8 @@ async function cohort(seed,fit,savedDay){
     clock=advance(clock,base+9*HOUR)
     const forbidden={...inputs[19],purpose:'work'}
     const forced=request(state,clock,19,forbidden,'forced')
+    visibility.denied(19,state,chooseRoutine(state,forbidden,forced),forced)
+    referral.refused(19,state,chooseRoutine(state,forbidden,forced),forced)
     recovery.refuse(19,state,forbidden,forced,'incompatible_role','input.purpose')
     reject(19,forced,chooseRoutine(state,forbidden,forced),'incompatible_role','input.purpose')
     const arrival=request(state,clock,0,inputs[0],day+'-arrival')
@@ -672,6 +684,7 @@ async function cohort(seed,fit,savedDay){
       const current=snapshot()
       const proposal=chooseRoutine(state,inputs[0],pending)
       recovery.pending(0,state,pending,proposal)
+      referral.interrupt(state,proposal,pending)
       assert(proposal.ok)
       const preview=receiveChooseRoutine(state,proposal,pending)
       assert(preview.ok)
@@ -694,6 +707,7 @@ async function cohort(seed,fit,savedDay){
     report.commands=state.revision-before
     report.history=state.history.length
     intents.finish(report,state)
+    visibility.finish(report)
     report.clock={start:fresh.clock.gameMs,gameMs:clock.gameMs,tick:clock.tick}
     assert.equal(report.commands,reopen?182:160)
     assert.equal(report.history,reopen?342:160)
@@ -730,6 +744,11 @@ async function cohort(seed,fit,savedDay){
     }
     otherMount.removeFromParent()
     original.mount.removeFromParent()
+    const replacement=fit(state,0,view.scene)
+    try{
+      const replaced=referral.remount(state,duplicate,latest,replacement)
+      referral.finish(report,replaced)
+    }finally{replacement.close()}
     street.reset()
     assert.equal(street.routines.size,0)
     assert.equal(view.scene.children.length,0)
@@ -759,8 +778,31 @@ async function residentDay(previous){
         assert.notEqual(a.order,b.order)
         assert.equal(a.cut.save,b.previous)
         assert.equal(a.cut.calculated,b.recovered)
+        assert.equal(a.referral.cut.id,b.referral.resumed.id)
+        assert.equal(a.referral.cut.result,b.referral.resumed.result)
+        assert.equal(a.referral.cut.retained,b.referral.resumed.retained)
+        assert.equal(a.referral.cut.revision+1,b.referral.resumed.revision)
+        assert.equal(b.referral.resumed.events,0)
         assert.equal(a.stages.sleep.actors,b.stages.restored.actors)
         assert.equal(a.sync.population,b.sync.population)
+        let maxHeadingDrift=0
+        for(const [i,person] of a.visibility.people.entries()){
+          const next=b.visibility.people[i]
+          assert.equal(person.identity,next.identity)
+          const asleep=person.frames.at(-1),restored=next.frames[0]
+          assert.equal(restored.published,0)
+          assert.equal(asleep.receipt,restored.receipt)
+          // Clipping the opposite tile order may change the last bits of the
+          // pavement endpoint. Check the angle separately and retain both raw poses.
+          const old=structuredClone(asleep.views)
+          const heading=restored.views.local.placement.heading
+          const drift=Math.abs(old.local.placement.heading-heading)
+          assert(drift<=1e-12,'changed heading after clipping the opposite tile order')
+          maxHeadingDrift=Math.max(maxHeadingDrift,drift)
+          old.local.placement.heading=heading
+          assert.deepEqual(old,restored.views)
+        }
+        b.visibility.summary.maxHeadingDrift=maxHeadingDrift
         assert.deepEqual(b.stages.diverted.activity,{work:17,visit:1,recover:2})
         b.continuity=continuity(a,b)
       }
@@ -780,6 +822,8 @@ test('twenty fitted residents keep their identities across two days, closure and
   for(const {report:r} of second){
     t.diagnostic(JSON.stringify({seed:r.seed,history:r.history,redirected:r.stages.diverted.activity,
       synchronization:[first.find(row=>row.report.seed===r.seed).report.sync,r.sync],
+      visibility:[first.find(row=>row.report.seed===r.seed).report.visibility.summary,r.visibility.summary],
+      referral:[first.find(row=>row.report.seed===r.seed).report.referral.summary,r.referral.summary],
       residents:r.continuity.map(([id,identity,sleep,reopened,day1,day2,resumed,reused,retries])=>
         [id,identity.slice(0,12),sleep===reopened,day1,day2,resumed,reused,retries])}))
   }

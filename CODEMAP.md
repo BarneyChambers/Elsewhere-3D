@@ -534,6 +534,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth resident visibility and handoffs
+
+Game rules and checks for resident visibility and handoffs.
+
+- **Tests** [resident secondary](tests/helpers/resident-secondary.mjs)
+- **Tests** [resident visibility](tests/helpers/resident-visibility.mjs)
 ### World depth A-LIFE.B08
 
 Game rules and checks for A-LIFE.B08.
