@@ -542,6 +542,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.A11
+
+Game rules and checks for A-LIFE.A11.
+
+- **Source** [allocation](src/world-depth/life/owner/allocation.js)
 ### World depth transaction recovery
 
 Game rules and checks for transaction recovery.
