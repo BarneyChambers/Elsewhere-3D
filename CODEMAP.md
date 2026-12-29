@@ -551,6 +551,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.B09
+
+Game rules and checks for A-LIFE.B09.
+
+- **Source** [release](src/world-depth/life/client/release.js)
 ### World depth A-LIFE.B11
 
 Game rules and checks for A-LIFE.B11.
