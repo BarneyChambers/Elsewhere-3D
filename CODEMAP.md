@@ -516,6 +516,14 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CLOCK.A08
+
+Game rules and checks for A-CLOCK.A08.
+
+- **Source** [index](src/world-depth/clock/owner/index.js)
+- **Source** [public](src/world-depth/clock/owner/public.js)
+- **Tests** [world depth clock owner.test](tests/world-depth-clock-owner.test.mjs)
 ### World depth station origin and saved boarding recovery
 
 Game rules and checks for station origin and saved boarding recovery.
