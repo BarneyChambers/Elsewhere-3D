@@ -565,6 +565,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth recover a crew, verify a shop quote and retry a pickup once
+
+Game rules and checks for recover a crew, verify a shop quote and retry a pickup once.
+
+- **Tests** [host command read.test](tests/host-command-read.test.mjs)
+- **Tests** [save crew authority.test](tests/save-crew-authority.test.mjs)
 ### World depth A-SAVE.A05
 
 Game rules and checks for A-SAVE.A05.
