@@ -618,11 +618,29 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 ### World depth A-LIFE.A17
 
-Game rules and checks for A-LIFE.A17.
+Follow a resident between home and work, including detail changes, closures and interrupted journeys.
 
-- **Source** [index](src/world-depth/life/owner/index.js)
-- **Source** [public](src/world-depth/life/owner/public.js)
-- **Tests** [world depth life owner.test](tests/world-depth-life-owner.test.mjs)
+- **Source** [Choose a routine](src/world-depth/life/owner/index.js)
+- **Source** [Validate an incoming routine and restore pending journeys](src/world-depth/life/owner/public.js)
+- **Tests** [Public routines and generated commutes](tests/world-depth-life-owner.test.mjs)
+
+- **Tests** [Routine A01](tests/role-life/A01.json)
+- **Tests** [Routine A02](tests/role-life/A02.json)
+- **Tests** [Routine A03](tests/role-life/A03.json)
+- **Tests** [Routine A04](tests/role-life/A04.json)
+- **Tests** [Routine A05](tests/role-life/A05.json)
+- **Tests** [Routine A06](tests/role-life/A06.json)
+- **Tests** [Routine A07](tests/role-life/A07.json)
+- **Tests** [Routine A08](tests/role-life/A08.json)
+- **Tests** [Routine A09](tests/role-life/A09.json)
+- **Tests** [Routine A10](tests/role-life/A10.json)
+- **Tests** [Routine A11](tests/role-life/A11.json)
+- **Tests** [Routine A12](tests/role-life/A12.json)
+- **Tests** [Routine A13](tests/role-life/A13.json)
+- **Tests** [Routine A14](tests/role-life/A14.json)
+- **Tests** [Routine A15](tests/role-life/A15.json)
+- **Tests** [Routine A16](tests/role-life/A16.json)
+
 ### World depth A-HOST.A10
 
 Game rules and checks for A-HOST.A10.
@@ -645,9 +663,11 @@ Game rules and checks for A-ARC.A08.
 - **Source** [limits](src/world-depth/arc/owner/limits.js)
 ### World depth A-SAVE.B06
 
-Game rules and checks for A-SAVE.B06.
+Recover a crew checkpoint in a separate profile and reconcile the current host.
 
-- **Source** [sync](src/world-depth/save/client/sync.js)
+- **Source** [Restore a published change](src/world-depth/save/client/sync.js)
+- **Tests** [Cold profiles and room checkpoints](tests/crew-consumer.test.mjs)
+
 ### World depth A-CASH.A08
 
 Game rules and checks for A-CASH.A08.
