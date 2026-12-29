@@ -104,8 +104,19 @@ export function depositPanel(g,site,notice=''){
     <div>${icon('coins')}Protected <b>${coins(b.protected)}</b></div>
     ${b.pending?`<div>${icon('clock')}On hold <b>${coins(b.pending.amount)}</b></div>`:''}
   </div>`:''
-  const alert=notice?`<p class="note" role="alert">${esc(notice)}</p>`:''
-  return `<section style="display:grid;gap:16px;overflow-wrap:anywhere">${heading}${balances}${alert}${content}</section>`
+  const remember=!offline&&(b.ok||b.reason==='missing_account')?
+    actions(button('deposit:remember','Save approach in Field notes','book')):''
+  const alert=notice?`<p class="note" data-deposit-notice role="alert">${esc(notice)}</p>`:''
+  return `<section style="display:grid;gap:16px;overflow-wrap:anywhere">${heading}${balances}${alert}${content}${remember}</section>`
+}
+
+// Preserve keyboard focus and any newer command while the write settles.
+export function approachNotice(app,previous,saved){
+  if(app.depositNotice!==previous)return
+  app.depositNotice=saved?'Saved in Field notes. Choose Map to mark this spot.':
+    'Could not confirm this save. Try saving the approach again or export a backup before leaving.'
+  const notice=globalThis.document?.querySelector?.('[data-deposit-notice]')
+  if(notice?.textContent===previous)notice.textContent=app.depositNotice
 }
 
 // The local host supplies the current physical site and fresh permission on

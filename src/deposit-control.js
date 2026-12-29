@@ -1,8 +1,10 @@
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {gameFormat} from './saves.js'
 import {interactionView,objectTarget} from './targeting.js'
-import {depositAction} from './deposit-panel.js'
-import {depositBalance,soloDeposits} from './world-depth/cash/client/deposit.js'
+import {depositAction,approachNotice} from './deposit-panel.js'
+import {writeNote} from './field-log.js'
+import {publicLevel} from './itinerary.js'
+import {depositBalance,inspectTerminal,soloDeposits} from './world-depth/cash/client/deposit.js'
 
 const pair=Object.freeze({game:gameFormat,atlas:GENERATOR_ID,pin:GENERATOR_ID,generator:GENERATOR_ID})
 
@@ -27,6 +29,47 @@ export function depositChoice(g,view){
   }
 }
 
+// Save the public approach, never a machine centre inside its casing.
+// Field notes are personal directions. They confer no account access,
+// discovery, completion, equipment or reward by themselves.
+const unconfirmed=new WeakMap()
+function remember(app,item,context){
+  const g=app.game
+  const {site,p,stand,id}=item
+  const error=(reason,message)=>({ok:false,reason,message,changed:false,events:[]})
+  const check=inspectTerminal(g,site,context)
+  if(!check.ok||check.identity.entity!==id||g.space.get(p)?.depositMachine!==item||
+    g.space.get(stand)?.depositMachine!==item||publicLevel(g)!==site.level||
+    p[0]!==site.at[0]||p[1]!==site.at[2]||stand[0]!==site.mount.stand[0]||stand[1]!==site.mount.stand[1])
+    return error('access_denied','Check this terminal from its public approach.')
+  const title=('Terminal · '+site.branch).trim()
+  const text=title.length<=60?title:'Deposit terminal'
+  const known=g.fieldNotes?.find(n=>n.kind==='Trail'&&n.text===text&&n.p[0]===stand[0]&&n.p[1]===stand[1])
+  if(!known&&!writeNote(g,'Trail',text,undefined,stand))
+    return error('journal_full','Make space in Field notes to save this approach.')
+  const note=known??g.fieldNotes.at(-1)
+  const result={ok:true,reason:null,changed:!known,events:[],
+    message:'Approach in Field notes. Choose Map to mark this spot.'}
+  if(known&&!unconfirmed.has(note)&&!app.saveWarning)return result
+  // A second press shares the in-flight checkpoint. A failed write leaves
+  // the same editable note in memory for an explicit retry.
+  let checkpoint=unconfirmed.get(note)
+  if(!checkpoint){
+    let saving
+    try{saving=app.save()}catch{/* A synchronous storage failure can also be retried. */}
+    const write=app.lastWrite
+    checkpoint=Promise.resolve(saving).then(value=>value===true,()=>false).then(saved=>{
+      if(saved)unconfirmed.delete(note)
+      else unconfirmed.set(note,null)
+      if(app.game===g&&app.data===item&&app.panelId==='deposit'&&app.lastWrite===write)
+        approachNotice(app,result.message,saved)
+      return saved
+    })
+    unconfirmed.set(note,checkpoint)
+  }
+  return {...result,checkpoint}
+}
+
 // Only the loaded machine may serve a request. A sector replacement, mode
 // change or departure invalidates the open panel, even at the same address.
 export function operateDeposit(app,key){
@@ -35,7 +78,9 @@ export function operateDeposit(app,key){
     present(g,item)&&depositChoice(g,interactionView(g))?.item===item
   if(!access)return {ok:false,changed:false,reason:'access_denied',events:[],
     message:'Return to the front of the terminal in solo Exploration.'}
-  const result=depositAction(g,item.site,key,{authority:'host',member:g,pair,access:true})
+  const context={authority:'host',member:g,pair,access:true}
+  if(key==='remember')return remember(app,item,context)
+  const result=depositAction(g,item.site,key,context)
   if(result.changed)app.save()
   return result
 }
