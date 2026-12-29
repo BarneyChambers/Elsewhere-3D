@@ -7,6 +7,22 @@ import {saveWorld,restoreWorld} from '../Elsewhere/src/saves.js'
 import {arrival,departures} from '../src/transit.js'
 import {validWorldRequest,validWorldReply,validWorldResult} from '../src/worker-contract.js'
 import {digest,receiptOf} from './station-observer.mjs'
+import history from '../Elsewhere/tests/role-identity/observations.json' with {type:'json'}
+
+function recorded(seed,route){
+  const consumer=route==='embedded'?'atlas':route
+  const rows=history.observations.filter(item=>item.consumer===consumer&&item.seed===seed)
+  assert.equal(rows.length,1)
+  return rows[0]
+}
+
+import {resolveRole as lookup} from '../Elsewhere/src/world-depth/resolve.js'
+import {publicResolveRole} from '../Elsewhere/src/world-depth/id/owner/index.js'
+import {resolveRole} from '../Elsewhere/src/world-depth/id/contract.js'
+import {gameFormat} from '../src/saves.js'
+import {intentResolveRole} from '../src/world-depth/id/client/intent.js'
+import {secondaryResolveRole,roleViews} from '../src/world-depth/id/client/secondary.js'
+import {syncResolveRole} from '../src/world-depth/id/client/sync.js'
 
 const copy=value=>JSON.parse(JSON.stringify(value))
 const key=seed=>JSON.stringify([GENERATOR_ID,seed,'world',1])
@@ -168,9 +184,77 @@ async function observe(t,seed,route,fixture,board,saved){
     audit.barrier={request,stage:gate.stage,unpublished:gate.result,receipt:gate.receipt,repliesBeforeRestart,
       saved:digest(saved),reopened:digest(reopened),resumed:digest(resumed),repeat:digest(repeated),
       published:published.slice(beforeRetry)}
+    // Compare each interrupted endpoint to its own measured envelope.
+    const previousResult=recorded(seed,route)
+    assert.deepEqual(audit.receipt,history.receipts[seed])
+    for(const field of ['request','saved','reopened','resumed','repeat','receipt']){
+      assert.equal(audit.barrier[field],previousResult[field],route+' '+seed+' '+field)
+    }
     t.diagnostic(JSON.stringify(audit))
     return resumed
   }finally{await stop()}
+}
+
+// Compare the actual restarted endpoint with the atlas owner's public lookup.
+// The owner also returns its private index. It never crosses the game wire.
+function compareOwner(t,world,route,claim,observed){
+  const consumer=route==='embedded'?'atlas':route
+  const {schema,role,planKey,entity,slot,level}=claim.receipt
+  const input={schema,role,planKey,entity,slot,level}
+  const state={planKey,revision:7,lastReceipt:{role:'prior'}}
+  const plan={seed:world.seed,version:1,key:planKey,bindings:copy(claim.bindings)}
+  const pair={game:gameFormat,atlas:GENERATOR_ID,pin:GENERATOR_ID,generator:GENERATOR_ID}
+  const env={world,plan,pair,lookup,resolveRole}
+  const before=copy({state,input,plan})
+  const answer=publicResolveRole(state,input,env)
+  assert(answer.ok,answer.reason)
+  assert.equal(answer.next,state)
+  assert.deepEqual(answer.events,[])
+  const {index,...receipt}=answer.receipt
+  assert.equal(index[role],index[receipt.canonicalRole])
+  assert.deepEqual(receipt,observed)
+  const featureId=receipt.siteId
+  const entry={id:featureId,worldRole:role}
+  const context={...env,requestId:52,generation:3,entry,featureId,consumer}
+  const pending=intentResolveRole(state,input,context)
+  assert.equal(pending.receipt.phase,'pending')
+  const data=copy({...answer,receipt:observed})
+  const reply={id:52,generation:3,data}
+  const next=secondaryResolveRole(state,input,{...context,previous:pending.receipt,reply})
+  assert(next.ok,next.reason)
+  const views=roleViews(undefined,next,{resolveRole,lookup})
+  const source=views.roleSource
+  assert.deepEqual(views.host,receipt)
+  assert.equal(source.prepare(featureId).request,source.read(featureId))
+  const active=Object.assign(Object.create(world),{worldPlan:copy(plan),roleSource:source})
+  const checkpoint={revision:7,requestId:52,generation:3,input,receipt:copy(receipt)}
+  const synced=syncResolveRole(state,input,{...context,world:active,checkpoint,reply})
+  assert(synced.ok,synced.reason)
+  assert.deepEqual(synced.receipt,receipt)
+  assert.deepEqual(synced.events,[])
+  const prior=copy(views)
+  const failures=[]
+  for(const reason of ['missing_required_role','duplicate_binding']){
+    const bad=copy(plan)
+    if(reason==='missing_required_role')bad.bindings.shift()
+    else bad.bindings.push({...bad.bindings[0],role:'duplicate'})
+    const denied=publicResolveRole(state,input,{...env,plan:bad})
+    assert.equal(denied.reason,reason)
+    assert.equal(denied.next,state)
+    assert.deepEqual(denied.events,[])
+    assert.equal(roleViews(views,denied,{resolveRole,lookup}),views)
+    assert.deepEqual(copy(views),prior)
+    assert.equal(source.prepare(featureId).request,source.read(featureId))
+    failures.push([reason,denied.receipt.field,digest(views.host)])
+  }
+  assert.deepEqual({state,input,plan},before)
+  const saved=recorded(world.seed,route)
+  assert.deepEqual(receipt,history.receipts[world.seed])
+  assert.equal(digest(observed),saved.receipt)
+  assert.equal(digest(synced.receipt),saved.replay)
+  assert.deepEqual(failures,saved.failures)
+  t.diagnostic(JSON.stringify({consumer,seed:world.seed,owner:digest(receipt),observed:digest(observed),
+    replay:digest(synced.receipt),placement:receipt.at,progress:receipt.progressKey,failures}))
 }
 
 export async function verifyStations(t,routes){
@@ -210,6 +294,7 @@ export async function verifyStations(t,routes){
     const saved=await saveWorld(world,{progress})
     for(const route of routes){
       const data=await observe(t,seed,route,fixture,board,saved)
+      compareOwner(t,world,route,ticket.boarding.roleClaim,receiptOf(route,data))
       if(route==='host')assert.deepEqual(data.p,arrival(world,ticket))
       if(route==='worker')assert.equal(data.trips.length,board.trips.length)
     }
