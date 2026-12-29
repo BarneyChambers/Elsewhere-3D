@@ -501,6 +501,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-PACK.K02
+
+Game rules and checks for A-PACK.K02.
+
+- **Tests** [world depth pack contract.test](tests/world-depth-pack-contract.test.mjs)
+- **Tools** [examples](tools/world-depth/pack/examples.json)
 ### World depth A-PACK.K01
 
 Game rules and checks for A-PACK.K01.
