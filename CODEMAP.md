@@ -636,6 +636,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+### World depth A-SAVE.B08
+
+Game rules and checks for A-SAVE.B08.
+
+- **Source** [visibility](src/world-depth/save/client/visibility.js)
+
 ### World depth A-LAB.A02
 
 Game rules and checks for A-LAB.A02.
