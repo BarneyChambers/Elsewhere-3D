@@ -598,6 +598,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.A09
+
+Game rules and checks for A-ARC.A09.
+
+- **Source** [resume](src/world-depth/arc/owner/resume.js)
 ### World depth A-ARC.B05
 
 Game rules and checks for A-ARC.B05.
