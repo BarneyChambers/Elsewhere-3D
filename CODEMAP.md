@@ -546,6 +546,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.A04
+
+Game rules and checks for A-HOST.A04.
+
+- **Source** [evaluate](src/world-depth/host/owner/evaluate.js)
 ### World depth resident continuity
 
 Game rules and checks for resident continuity.
