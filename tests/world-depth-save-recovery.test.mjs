@@ -1,0 +1,148 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {createWorld} from '../Elsewhere/src/world.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {saveWorld,restoreWorld,readWorldSave} from '../Elsewhere/src/saves.js'
+import {shareViewLink,readViewSeed,viewWorldKey} from '../Elsewhere/app/view-link.js'
+import {fromSeedToken} from '../Elsewhere/src/world-depth/seed.js'
+import {readLocation} from '../src/location.js'
+import {requireGameWorld,exportRun} from '../src/saves.js'
+import {importOptions,readBackup,backupBody} from '../src/run-session.js'
+import {validWorldRequest} from '../src/worker-contract.js'
+import {chooseSpawn} from '../src/spawn.js'
+import {Game} from '../src/game.js'
+import {Land} from '../src/tiles.js'
+import {tile} from '../src/geo.js'
+import {inspect} from '../src/inspection.js'
+
+const fixture=new URL('./fixtures/world-depth-roundtrip.json',import.meta.url)
+const load=()=>JSON.parse(readFileSync(fixture,'utf8'))
+const digest=text=>createHash('sha256').update(text).digest('hex')
+const group=values=>digest(values.join('\n'))
+const active=()=>true
+const options={cacheScale:.05}
+
+// Each pin and playable backup is an original native save. Check the source
+// vertex independently of the safe survivor position the game selected.
+function point(world,row){
+  const chunk=world.chunk(-1,0,16)
+  const feature=chunk.features.find(item=>item.id===row.feature)
+  assert.ok(feature,row.id)
+  const p=feature.p[row.vertex].slice(0,2)
+  assert.equal(fromSeedToken(chunk.id.split('/')[2]),world.seed)
+  return {id:chunk.id,point:p}
+}
+function share(seed,camera){
+  const key=viewWorldKey(seed,GENERATOR_ID)
+  const url=shareViewLink('',{seed,...camera})
+  assert.equal(readViewSeed(url.slice(1),key),seed)
+  const parsed=readLocation(url)
+  assert.deepEqual(parsed,{seed,point:[camera.x,camera.y]})
+  return {url,parsed}
+}
+function start(world,p){
+  const seed=world.seed,generator=world.generatorId,planKey=viewWorldKey(seed,generator)
+  assert.equal(validWorldRequest({id:1,op:'start',seed,point:p,planKey,generator,nonce:0}),true)
+  return {...chooseSpawn(world,0,p),seed,generator,planKey}
+}
+
+async function create(row){
+  const seed=String.fromCharCode(...row.units)
+  const world=createWorld(seed,options)
+  const objective=point(world,row)
+  const [x,y]=objective.point
+  const {url,parsed}=share(world.seed,{x,y,z:16})
+  const spawn=start(world,parsed.point)
+  assert.deepEqual(spawn.p,objective.point)
+  const game=new Game(spawn,{mode:'explore',nonce:0})
+  const snapshot=JSON.parse(JSON.stringify(game.snapshot()))
+  const fresh=await exportRun({...snapshot,planKey:spawn.planKey,objective})
+  assert.equal(fresh,JSON.stringify(row.pin),row.id+' map export')
+  return url
+}
+
+async function resume(row){
+  const seed=String.fromCharCode(...row.units)
+  const archive=JSON.stringify(row.pin),backup=JSON.stringify(row.backup)
+  const opened=await restoreWorld(archive,options)
+  const {world,camera,progress}=opened
+  assert.equal(world.generatorId,GENERATOR_ID)
+  assert.equal(world.seed,seed)
+  assert.equal(progress.planKey,viewWorldKey(seed,GENERATOR_ID))
+  assert.equal(importOptions(await readWorldSave(archive)).saved.seed,seed)
+  assert.equal(await saveWorld(world,opened),archive)
+  const objective=point(world,row)
+  assert.deepEqual(objective,progress.objective)
+  const {url,parsed}=share(seed,camera)
+  assert.deepEqual(start(world,parsed.point).p,objective.point)
+  const restored=await readBackup(new Blob([backup]),active)
+  assert.equal(restored.problem,undefined)
+  assert.equal(restored.seed,seed)
+  assert.equal(await readBackup(new Blob([backup]),()=>false),undefined)
+  const {saved}=restored
+  assert.equal(saved.seed,seed)
+  const game=new Game(start(world,saved.p),{mode:saved.mode,nonce:saved.nonce,saved:structuredClone(saved)})
+  const land=new Land(world)
+  const sector=land.generate(tile(saved.p[0]),tile(saved.p[1]),0,saved.mode,'coarse',saved.nonce)
+  assert.equal(sector.key,row.sector)
+  game.integrate(sector)
+  game.readyAtSpawn(true)
+  const checked=inspect(world,game.p,land)
+  assert.equal(checked.seed,seed)
+  assert.deepEqual(checked.p,saved.p)
+  assert.equal(game.health,saved.health)
+  assert.equal(await backupBody({game},null,active),backup,row.id+' survivor retry')
+  return url
+}
+
+async function rejectStage(document){
+  const raw=JSON.stringify(document)
+  const restored=await restoreWorld(raw,options)
+  const {world,progress}=restored
+  assert.equal(world.seed,document.world.seed)
+  assert.equal(world.lakeStage,document.world.lakeStage)
+  assert.equal(world.chunk(-1,0,16).id,progress.objective)
+  assert.equal(await saveWorld(world,restored),raw)
+  const decoded=await readWorldSave(raw)
+  const reason={message:'Open this lake stage in Elsewhere. The 3D game requires the current water level.'}
+  assert.throws(()=>requireGameWorld(decoded),reason)
+  assert.throws(()=>importOptions(decoded),reason)
+  await assert.rejects(readBackup(new Blob([raw]),active),reason)
+}
+
+test('the 80-unit export retains its checksum and rejects a single-unit change',async()=>{
+  const {worlds,stages,previous}=load()
+  const documents=[...worlds.flatMap(row=>[row.pin,row.backup]),...stages,previous]
+  assert.equal(group(documents.map(doc=>JSON.stringify(doc))),
+    '5b5b14d6fa940d02d8a7f6048ecf0aa4c861e685090080b7ff3b5477335f3f02')
+  const {pin}=worlds.find(row=>row.id==='CP13')
+  const raw=JSON.stringify(pin)
+  assert.equal(Buffer.byteLength(raw),3114)
+  assert.equal(digest(raw),'4b8226a90a16103d53e8df4b133b15d57a4dcf271b7f27a8f15e0ea23b49ad0c')
+  assert.equal((await readWorldSave(raw)).seed,'A'.repeat(80))
+  pin.world.seed='A'.repeat(79)+'B'
+  await assert.rejects(restoreWorld(JSON.stringify(pin),options),{code:'DAMAGED_SAVE'})
+  await assert.rejects(restoreWorld(JSON.stringify(previous),options),{code:'DIFFERENT_GENERATOR'})
+})
+
+test('public links and survivor backups reopen in reverse order without any seed substitution',async t=>{
+  const created=[],reopened=[]
+  const {worlds}=load()
+  assert.equal(worlds.length,22)
+  assert.equal(new Set(worlds.map(row=>String.fromCharCode(...row.units))).size,22)
+  for(const row of worlds)created.push(await create(row))
+  for(const row of load().worlds.reverse())reopened.push(await resume(row))
+  // Independent byte sequences for the first share and the reopened camera.
+  assert.equal(group(created),'2ba6752223ff4addb11646f96416dbdb9b3dc44e04e61f72cc08b8b8ac1ab5b0')
+  assert.equal(group(reopened),'3b24ab65698af51da16346fd69415f523432e0dfd9628adc33351f554624cd44')
+  t.diagnostic(JSON.stringify({created:created.length,reopened:reopened.length,
+    firstLinks:group(created),recoveredLinks:group(reopened)}))
+})
+
+test('six checksummed alternate lake stages reopen in the atlas and refuse game import',async()=>{
+  const {stages}=load()
+  assert.equal(stages.length,6)
+  for(const document of stages.reverse())await rejectStage(document)
+})

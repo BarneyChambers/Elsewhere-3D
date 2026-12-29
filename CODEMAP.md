@@ -535,6 +535,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth portable save links
+
+Game rules and checks for portable save links.
+
+- **Tests** [world depth roundtrip](tests/fixtures/world-depth-roundtrip.json)
+- **Tests** [world depth save recovery.test](tests/world-depth-save-recovery.test.mjs)
 ### World depth resident visibility and handoffs
 
 Game rules and checks for resident visibility and handoffs.
