@@ -101,13 +101,16 @@ export async function checkFootprints(g,world,remember,current){
   const stops=previous??{planKey:viewWorldKey(seed),rows:[]}
   const foot=remember?districtFoot(g):null
   if(remember&&!foot)return 'Stand on clear public ground on foot to check your position.'
-  const barriers=districtBarriers(g),access=barriers.length?g.districtAccess():null
+  // Empty ground has no access grant. A wall can appear and disappear
+  // before the worker replies, leaving exactly the old list of barriers.
+  const revision=g.navVersion,barriers=districtBarriers(g),access=barriers.length?g.districtAccess():null
   if(barriers.length&&!access)return 'Could not verify the current district entrance. Try again.'
   const task={seed,stops,foot,...access&&{barriers,access}}
   let answer
   try{answer=await world.ask('districts',task)}catch{answer=null}
   if(!current())return
-  if(seed!==g.seed||previous!==g.districtStops||!local(g)||!sameDistrictBarriers(g,barriers)||
+  if(seed!==g.seed||previous!==g.districtStops||!local(g)||revision!==g.navVersion||
+    !sameDistrictBarriers(g,barriers)||
     access&&!sameDistrictAccess(g,access)||!districtReply(task,answer)){
     clearDistrictVisits(g)
     return 'Could not verify visited districts. Try again.'

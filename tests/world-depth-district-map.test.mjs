@@ -338,9 +338,24 @@ async function crossing(world,r,sectors,worker,db){
   assert.deepEqual(g.p,start.p)
   g.updateContext()
   assert.ok(g.give('wall'))
+  assert.deepEqual(districtBarriers(g),[])
+  const emptyGround=controls.findDistrict(false)
+  assert.ok(controls.request)
   g.camYaw=heading(sub(r.access.path[1],g.p))
   assert.ok(g.use('wall'))
   assert.deepEqual(g.structures.at(-1),next.wall)
+  // The old reply describes clear land again, but missed a real change.
+  const raised=g.structures.pop()
+  g.reindex()
+  assert.deepEqual(districtBarriers(g),[])
+  await emptyGround
+  assert.match(nodes.mapUpdates.textContent,/Could not verify visited districts/)
+  assert.deepEqual(districtPlaces(g),[])
+  assert.deepEqual(g.districtStops,recorded.districtStops)
+  await controls.findDistrict(false)
+  assert.equal(districtPlaces(g).length,1)
+  g.structures.push(raised)
+  g.reindex()
   // A previously selected row can still be held by the map. Neither it
   // nor the list may turn a stale reservation into a fresh route.
   assert.match(districtWalk(g,oldPlace).error,/Check your visited districts/)

@@ -20,6 +20,9 @@ function returnHint({cells,access},route){
 
 // Only the atlas can reserve a district. A connected reservation does not
 // certify that a player can walk the approach, enter a building or return.
+// Bind a plot reservation, never approval for a walk. The Field Map
+// compares the navigation revision at dispatch and reply even on an
+// empty approach. A later visit must establish its own clear route.
 export function bindCompileRegions(state,input,context){
   const refuse=(reason,field)=>({ok:false,next:state,events:[],reason,receipt:Object.freeze({field})})
   if(context?.pair?.generator!==GENERATOR_ID)return refuse('version_conflict','context.pair.generator')
