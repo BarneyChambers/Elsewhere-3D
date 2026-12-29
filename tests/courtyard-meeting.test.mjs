@@ -129,7 +129,7 @@ async function visit(seed,world,nodes){
 }
 
 async function tour(){
-  const old=['document','self'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)])
+  const old=['document','self','OffscreenCanvas'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)])
   const nodes={courtFind:{focus(){document.activeElement=this}},courtVisit:{},courtHint:{}}
   const transport={postMessage:data=>self.onmessage({data}),terminate(){}}
   const world=new Generator({prepare:()=>null,create:()=>transport})
@@ -138,6 +138,11 @@ async function tour(){
     globalThis.self={postMessage:(reply,files)=>transport.onmessage({data:structuredClone(reply,{transfer:files})})}
     await import('../src/worker.js')
     await world.init()
+    // Like a browser worker, expose a canvas. Neither the map query nor
+    // any of these detail-zero sector reads should attempt to paint.
+    globalThis.OffscreenCanvas=class{
+      constructor(){assert.fail('A physical survey tried to paint a sector')}
+    }
     assert.match(mapControls(),/Find a courtyard gathering/)
     const a=await visit('0',world,nodes),b=await visit('00',world,nodes)
     assert.notEqual(a.site.id,b.site.id)

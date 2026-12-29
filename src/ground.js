@@ -845,7 +845,9 @@ export function groundMask(ctx,res,walk=false){
 // transfer buffer, and the next sector fully repaints this canvas.
 let brush
 export function paint(tile,res=1024) {
-  if(typeof OffscreenCanvas==='undefined')return null
+  // A walking survey needs the physical sector without a ground texture.
+  // Browser workers expose a canvas, but cannot read zero pixels.
+  if(res===0||typeof OffscreenCanvas==='undefined')return null
   const span=res+2
   const ctx=brush?.canvas.width===span?brush:new OffscreenCanvas(span,span).getContext('2d',{alpha:false,willReadFrequently:true})
   brush=null
