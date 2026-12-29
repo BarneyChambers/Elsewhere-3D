@@ -4,12 +4,17 @@ import {evaluateDescribeAction} from '../owner/evaluate.js'
 import {readDescribeAction} from '../owner/read.js'
 import {receiveDescribeAction} from './receive.js'
 
+// Use the same local scene boundary on a new press and after loading a
+// boat. An open helm owns the returning focus, never another use press.
+export function localBoardingRun(g){
+  return g?.mode==='explore'&&!g.serverReplica&&!g.trafficReplica&&!g.metroParty&&!g.coopWorld
+}
+
 // Route by the offered action first. Missing scene data is a refusal
 // within this route, never permission to interact through another one.
 // A late input can outlive the game on return to the title screen.
 export function ownsBoardingInput(g,offer){
-  return (offer?.action==='transit'||offer?.action==='helm')&&g?.mode==='explore'&&!g.helm&&
-    !g.serverReplica&&!g.trafficReplica&&!g.metroParty&&!g.coopWorld
+  return (offer?.action==='transit'||offer?.action==='helm')&&localBoardingRun(g)&&!g.helm
 }
 
 // A local owner answers the same request as a remote one. Only omission

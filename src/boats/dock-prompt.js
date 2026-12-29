@@ -1,4 +1,4 @@
-import {ownsBoardingInput} from '../world-depth/input/client/bind.js'
+import {localBoardingRun,ownsBoardingInput} from '../world-depth/input/client/bind.js'
 import {bindings,shortcutLabel,shortcutOf} from '../key-bindings.js'
 import {playContext} from '../input-keys.js'
 import {tapTimes} from '../effort.js'
@@ -150,9 +150,9 @@ export function retainDockPress(g,boat){
 // A saved ID is never a selector. Rebind only the world canvas belonging
 // to this page and an accepted press on the actual restored hull.
 export function resumeDockFocus(g,boat){
+  if(!localBoardingRun(g)||g.dead||!boat||g.helm!==boat||g.boats.get(boat.id)!==boat)return
   const row=g.dockInput
-  if(g.mode!=='explore'||g.serverReplica||g.coopWorld||g.trafficReplica||g.metroParty||
-    g.helm!==boat||g.boats.get(boat.id)!==boat||row?.state.activePrompt?.actor!==boat.id||
+  if(row?.state.activePrompt?.actor!==boat.id||
     row.state.returnFocus!=='game'||row.input.hint!=='helm'||!replayDockInput(g))return
   const doc=globalThis.document,node=doc?.getElementById?.('game')
   if(node?.tagName==='CANVAS'&&node.isConnected&&node.ownerDocument===doc)
@@ -247,8 +247,14 @@ export function releaseDockFocus(g,boat){
   aboard.delete(g)
   const {node,prior,context,doc}=previous
   if(g.dockInput?.context!==context||g.dockInput.state.focus!==prior||
-    !ownsBoardingInput(g,{action:'helm'})||!replayDockInput(g))return
-  if(doc&&(doc!==globalThis.document||doc.getElementById('game')!==node||
-    node.ownerDocument!==doc||node.hidden||node.inert||doc.hidden||doc.hasFocus?.()===false))return
+    !localBoardingRun(g)||g.dead||!replayDockInput(g))return
+  if(doc){
+    // Leaving a restored hull must not steal focus from a dialog or a
+    // control the player moved to after opening the save.
+    const active=doc.activeElement
+    if(doc!==globalThis.document||doc.getElementById('game')!==node||node.ownerDocument!==doc||
+       node.hidden||node.inert||doc.hidden||doc.hasFocus?.()===false||
+       active&&active!==node&&active!==doc.body&&active!==doc.documentElement)return
+  }
   restore(node,prior)
 }

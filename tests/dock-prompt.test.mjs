@@ -316,6 +316,12 @@ function reloadAtHelm(g,saved,tiles){
     assert.ok(!cold.helm)
     assert.equal(doc.activeElement,canvas)
     assert.deepEqual(calls,[{preventScroll:true}])
+    const interrupted=reopen(),control={id:'settings',ownerDocument:doc}
+    doc.activeElement=control
+    helmKey(interrupted,'KeyE')
+    assert.ok(!interrupted.helm)
+    assert.equal(doc.activeElement,control)
+    assert.equal(calls.length,1)
     const stale=reopen()
     doc.activeElement=null
     doc.getElementById=()=>({...canvas})
