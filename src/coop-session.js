@@ -785,7 +785,7 @@ export class CoopSession{
     }
   }
   restore(){
-    if(this.dedicated)return restoreState(this.settings,this.personal,this.shared)
+    if(this.dedicated)return restoreState(this.settings,this.personal,this.shared,this.role)
     return this.durable?restoreCheckpoint(this.settings,this.personal,this.shared):null
   }
   prepare(g){

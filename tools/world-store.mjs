@@ -238,7 +238,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
       // Check the game from this same row before either first-guest write.
       // Callers loading an already admitted seat need no extra handshake.
       if(acceptGame&&!acceptGame(game))return {worldMismatch:true}
-      if(dedicated)restoreState(game,personal,shared)
+      if(dedicated)restoreState(game,personal,shared,role)
       else validateCheckpoint(game,personal,shared??undefined)
       // Returning players keep the name and appearance normally shown in
       // their lobby. Only a guest joining for the first time fills a profile.

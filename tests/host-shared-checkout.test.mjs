@@ -36,7 +36,7 @@ const files={atlasPin,release:{source,atlas,format:gameFormat,generator:GENERATO
 // binds the seat before its terrain arrives. The client gets no grant.
 function visit(world,shared,role,checkpoint,files){
   const {seed,home}=world
-  const saved=checkpoint&&restoreState(shared.settings,checkpoint.personal[role],checkpoint.shared)
+  const saved=checkpoint&&restoreState(shared.settings,checkpoint.personal[role],checkpoint.shared,role)
   const data=new Land(world).generate(...home.p.map(tile),0)
   const generator=world.generatorId,planKey=viewWorldKey(seed,generator)
   const g=new Game({seed,generator,planKey,p:home.p,centre:home.p,town:home.name,yaw:0},
@@ -131,7 +131,11 @@ function exercise(seed,files){
  delete lostSingle.personal.host.roomCounter
  refused(lostSingle,'host')
  delete lostSingle.personal.host.roomTradeSeat
- assert.throws(()=>validateGroup(settings,lostSingle.personal,lostSingle.shared))
+ refused(lostSingle,'host')
+ const rejoin=(role,personal,shared)=>Object.assign(new CoopSession({}),
+  {dedicated:true,role,personal,shared,settings}).restore()
+ assert.throws(()=>rejoin('host',lostSingle.personal.host,lostSingle.shared))
+ assert.throws(()=>rejoin('guest',saved.personal.host,saved.shared))
  assert.throws(()=>restoreState(settings,lostSingle.personal.host,lostSingle.shared,'host'))
  const restored=new SharedState(settings,saved.shared)
  const cold=new World(seed,options)
@@ -267,9 +271,19 @@ function exercise(seed,files){
  }
  earlier.personal.host.roomCounter.checkouts=2
  validateGroup(settings,earlier.personal,earlier.shared)
+ const noLists=structuredClone(earlier)
+ delete noLists.personal.host.roomCounter
+ refused(noLists,'host')
  const mixedOnly=new SharedState(settings,earlier.shared)
  visit(cold,mixedOnly,'host',earlier,files)
- assert.deepEqual(persist(mixedOnly).shared.roomOrders.host,history)
+ const upgraded=persist(mixedOnly)
+ assert.deepEqual(upgraded.shared.roomOrders.host,history)
+ // The absent guest still has its original, unmarked personal row.
+ const absentGuest=earlier.personal.guest
+ assert.ok(!absentGuest.roomCounter&&!absentGuest.roomTradeSeat)
+ assert.deepEqual(rejoin('guest',absentGuest,upgraded.shared).bag,absentGuest.bag)
+ assert.throws(()=>rejoin('host',absentGuest,upgraded.shared))
+ assert.equal(rejoin('guest2',null,upgraded.shared),null)
  const absent=structuredClone(damaged)
  delete absent.shared.roomOrders
  assert.throws(()=>restoreState(settings,absent.personal.host,absent.shared))

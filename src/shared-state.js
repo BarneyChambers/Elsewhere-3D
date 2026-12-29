@@ -409,6 +409,12 @@ export function restoreState(game,personal,shared,role){
   }
   const roomCamp=verifyShared(game,shared)
   if(personal===null)return null
+  // Older seats can be offline when a paid member upgrades. A profile
+  // without either counter field cannot identify its own seat in that room.
+  // The caller must use the seat it loaded, never infer it from the pack.
+  if(role===undefined&&personal.worldFormat===2&&!Object.hasOwn(personal,'roomTradeSeat')&&
+    !Object.hasOwn(personal,'roomCounter'))
+    check(!Object.values(shared.roomOrders??{}).some(row=>(row.purchases??row).length))
   if(personal.worldFormat!==2){
     const old=normalize(restoreCheckpoint(game,personal))
     adoptRoomClock(old,shared.clock)
@@ -494,7 +500,7 @@ export function validateGroup(game,personal,shared){
     if(p===null)continue
     check(p.worldFormat===2&&validStores(p,id=>crew(id)&&id.endsWith('/'+role)))
     if(p.driving||p.pilot||p.vehicles){
-      restoreState(game,p,shared)
+      restoreState(game,p,shared,role)
       continue
     }
     const saved=combine(game,p,shared)
