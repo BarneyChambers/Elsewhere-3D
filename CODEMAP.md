@@ -637,7 +637,7 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 ### World depth A-CASH.B06
 
-Game rules and checks for A-CASH.B06.
+Reopen the counter after a lost payment acknowledgement. Reconcile the sale without another charge.
 
 - **Source** [sync](src/world-depth/cash/client/sync.js)
 ### World depth A-DIRECT.K01
