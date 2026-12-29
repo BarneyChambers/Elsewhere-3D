@@ -560,6 +560,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CASH.A02
+
+Game rules and checks for A-CASH.A02.
+
+- **Source** [read](src/world-depth/cash/owner/read.js)
 ### World depth A-HOST.A04
 
 Game rules and checks for A-HOST.A04.
