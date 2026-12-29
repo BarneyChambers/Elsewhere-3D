@@ -393,3 +393,46 @@ for(const seed of ['0','00'])test('a pending household handover survives a bad r
   assert.equal(Object.hasOwn(delayed,'pending'),false)
   assert.deepEqual({state,input,context},before)
 })
+
+test('reopening after a lead switch retires a pending chapter view and delivers the new journal once',async()=>{
+  const {releaseMoveChapter}=await import('../src/world-depth/arc/client/release.js')
+  for(const seed of ['0','00']){
+    const {state,input,context}=world(seed)
+    const household=invoke(state,input,context)
+    assert.equal(household.ok,true)
+    const seat=releaseMoveChapter()
+    const delivered=[],waiting=[],closed=[],cancelled=[]
+    const connect=save=>{
+      const index=waiting.length
+      const onWake=notify=>{
+        waiting.push(notify)
+        return ()=>closed.push(index)
+      }
+      const resume=clone(archive.resume)
+      resume.input.lead=save.lead
+      return seat.attach(save,resume.input,command(save,resume,context),
+        onWake,view=>delivered.push(view),()=>cancelled.push(index))
+    }
+    const previous=connect(clone(household.next))
+    assert.equal(previous.ok,true,previous.reason)
+    const switched=act(clone(household.next),archive.switch,context)
+    assert.equal(switched.ok,true,switched.reason)
+    const saved=clone(switched.next)
+    const current=connect(saved)
+    assert.equal(current.ok,true,current.reason)
+    assert.notEqual(previous.view.lead,current.view.lead)
+    assert.equal(waiting[0](),false)
+    assert.deepEqual(delivered,[])
+    assert.equal(waiting[1](),true)
+    assert.equal(waiting[1](),false)
+    assert.equal(seat.exit(),false)
+    assert.deepEqual(delivered,[current.view])
+    assert.deepEqual(current.view.leads,saved.leads)
+    assert.equal(current.view.resume.freeRoam,saved.publicReturn)
+    assert.deepEqual(closed,[0,1])
+    assert.deepEqual(cancelled,[0,1])
+    assert.deepEqual(current.events,[])
+    assert.deepEqual(saved,switched.next)
+    retained(saved,state)
+  }
+})

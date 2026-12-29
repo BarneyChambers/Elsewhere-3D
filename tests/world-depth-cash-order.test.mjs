@@ -18,8 +18,10 @@ import {postLedger} from '../src/world-depth/cash/contract.js'
 import example from '../src/world-depth/cash/examples.json' with {type:'json'}
 
 import {orderPostLedger} from '../src/world-depth/cash/owner/order.js'
+import {resumePostLedger} from '../src/world-depth/cash/owner/resume.js'
 
-const owners=[{ticket:'A-CASH.A07',run:orderPostLedger,ordered:true}]
+const owners=[{ticket:'A-CASH.A07',run:orderPostLedger,ordered:true},
+  {ticket:'A-CASH.A09',run:resumePostLedger,ordered:false}]
 const copy=value=>JSON.parse(JSON.stringify(value))
 const options={cacheScale:.10}
 const same=assert.deepEqual
@@ -367,11 +369,22 @@ export async function nativeCompatibility(pair,seeds=['0','00']){
 export const runtime={game:gameFormat,atlas:GENERATOR_ID,pin:GENERATOR_ID,generator:GENERATOR_ID}
 
 
-test('generated shop checkout retains native save, trade and shopping behavior across a cold ledger retry',async t=>{
-  const records=await nativeCompatibility(runtime)
-  for(const {ticket,inputs,created,rows} of records)for(const row of rows){
-    const {seed,readings,wrongShape,buyer,seller,walk,item,quantity,tie,ledger,checkout}=row
-    t.diagnostic('CASH_COMPAT '+JSON.stringify({ticket,seed,created,inputs,readings,wrongShape,
-      buyer:buyer.entity,seller:seller.entity,distance:walk.distance,item,quantity,tie,ledger,checkout}))
+test('two independently created shop orders retain the same walk, purchase and reopened receipt',async t=>{
+  const reference=new Map()
+  for(const seeds of [['0','00'],['00','0']]){
+    const records=await nativeCompatibility(runtime,seeds)
+    for(const {ticket,inputs,created,rows} of records){
+      same(created,seeds)
+      same(rows.map(r=>r.seed),seeds.toReversed())
+      for(const row of rows){
+        const {seed,readings,wrongShape,buyer,seller,walk,item,quantity,tie,ledger,checkout}=row
+        const key=JSON.stringify([ticket,seed])
+        if(reference.has(key))same(row,reference.get(key))
+        else reference.set(key,copy(row))
+        t.diagnostic('CASH_COMPAT '+JSON.stringify({ticket,seed,created,inputs,readings,wrongShape,
+          buyer:buyer.entity,seller:seller.entity,distance:walk.distance,item,quantity,tie,ledger,checkout}))
+      }
+    }
   }
+  assert.equal(reference.size,owners.length*2)
 })
