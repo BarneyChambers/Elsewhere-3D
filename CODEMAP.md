@@ -525,6 +525,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth chapter travel through a new household address
+
+Game rules and checks for chapter travel through a new household address.
+
+- **Tests** [world depth arc schema.test](tests/world-depth-arc-schema.test.mjs)
 ### World depth A-ARC.A01
 
 Game rules and checks for A-ARC.A01.
