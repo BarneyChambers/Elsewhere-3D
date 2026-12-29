@@ -471,6 +471,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.A03
+
+Game rules and checks for A-LIFE.A03.
+
+- **Source** [eligible](src/world-depth/life/owner/eligible.js)
 ### World depth A-SAVE.K02
 
 Game rules and checks for A-SAVE.K02.
