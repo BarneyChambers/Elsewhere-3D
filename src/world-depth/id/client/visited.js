@@ -33,10 +33,13 @@ export function validDistrictAccess(grant,planKey){
     row.mode===state.mode&&row.planKey===planKey&&row.revision===state.revision&&row.permitted===true
 }
 
-export function sameDistrictAccess(g,grant){
+// In-flight results belong to one navigation revision. A confirmed
+// entrance survives routine sector streaming under the same authority.
+export function sameDistrictAccess(g,grant,{settled=false}={}){
   const current=g.districtAccess()
-  return !!(current&&grant)&&current.state.revision===grant.state.revision&&
-    current.state.planKey===grant.state.planKey&&current.eligibility.permissions[0]===grant.eligibility.permissions[0]
+  return !!(current&&grant)&&validDistrictAccess(current,grant.state.planKey)&&
+    (settled||current.state.revision===grant.state.revision)&&
+    current.eligibility.permissions[0]===grant.eligibility.permissions[0]
 }
 
 export function validDistrictBarriers(rows){
@@ -48,7 +51,21 @@ export function validDistrictBarriers(rows){
 
 export function sameDistrictBarriers(game,rows){
   const live=districtBarriers(game)
-  return live.length===rows.length&&live.every((row,i)=>row.every((v,j)=>v===rows[i][j]))
+  if(live.length!==rows.length)return false
+  if(live.every((row,i)=>row.every((v,j)=>v===rows[i][j])))return true
+  // A room frame keeps distant walls first. Compare reordered footprints
+  // once each without rounding coordinates or dropping duplicate walls.
+  const remaining=new Map()
+  for(const row of rows){
+    const key=row.join(',')
+    remaining.set(key,(remaining.get(key)??0)+1)
+  }
+  for(const row of live){
+    const key=row.join(','),count=remaining.get(key)
+    if(!count)return false
+    remaining.set(key,count-1)
+  }
+  return true
 }
 
 export function validDistrictStops(book,seed){

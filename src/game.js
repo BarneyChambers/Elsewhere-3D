@@ -1,4 +1,5 @@
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
+import {checkDistrictGround} from './world-depth/id/client/district-walk.js'
 import {depositChoice} from './deposit-control.js'
 import {leaveMount} from './mount-aim.js'
 import {mountedStep,resupplyMount} from './mounted-weapons.js'
@@ -366,7 +367,11 @@ export class Game extends Survival{
     if(this.mission?.tower&&this.space.get(this.mission.tower))list.push({id:'relay',p:this.mission.tower,y:this.mission.y,u:[1,0],w:2.07,d:1.71,h:1.45})
     parkedPlanes(this,list)
     parkedBoats(this,list)
-    this.space.setDynamic(list);if(changed)this.navVersion++
+    this.space.setDynamic(list)
+    if(changed){
+      this.navVersion++
+      checkDistrictGround(this)
+    }
   }
   readyAtSpawn(resuming=false,travelling=false,initial=!resuming&&!travelling){
     const a=this.space

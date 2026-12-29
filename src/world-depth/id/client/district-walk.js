@@ -26,7 +26,21 @@ export function districtFoot(g){
   return clear(g.space,foot)?foot:null
 }
 
-export function clearDistrictVisits(g){checked.delete(g)}
+export function clearDistrictVisits(g){
+  checked.delete(g)
+  // Keep the marker and the saved book, but never keep walking on a
+  // withdrawn survey. Personal pins and unrelated walks have no such owner.
+  if(g?.routePlan?.ground==='district'&&g.routePlan.p===g.route)applyRoute(g,null)
+}
+
+// Reindexing can happen while the map is closed. Discard a changed
+// approval even if the old wall later returns to the same position.
+export function checkDistrictGround(g){
+  const entry=checked.get(g)
+  if(!entry)return
+  if(!sameDistrictBarriers(g,entry.barriers)||entry.access&&!sameDistrictAccess(g,entry.access,{settled:true}))
+    clearDistrictVisits(g)
+}
 
 function marked(g,rows){
   return g.marker&&rows.find(row=>dist(point(row.at),g.marker)<.01)
@@ -49,6 +63,7 @@ function showVisits(g,entry){
 }
 
 export function districtPlaces(g){
+  checkDistrictGround(g)
   const entry=checked.get(g)
   if(!entry||g.mode!=='explore'||g.dead||!validDistrictStops(entry.book,g.seed))return []
   if(entry.online?local(g):!local(g)||entry.book!==g.districtStops)return []
@@ -59,11 +74,7 @@ export function districtPlaces(g){
 // moves the marker or overrides the live, short-distance collision check.
 export function districtNote(g,place){
   if(!place||!districtPlaces(g).some(v=>v.name===place.name&&dist(v.p,place.p)<.001))return ''
-  // A saved footprint can still be walked to if the local route is clear.
-  // Suppress obsolete public directions until the next checked survey.
-  const entry=checked.get(g)
-  if(!entry.online&&!sameDistrictBarriers(g,entry.barriers))return ''
-  const guide=entry.guide
+  const guide=checked.get(g).guide
   const row=guide?.rows.find(r=>name(r.role)===place.name)
   if(!row)return ''
   const to=row.road?'road':'entrance'
@@ -77,7 +88,7 @@ export function publishDistrictVisits(g,book,current,guide){
   if(!current()||local(g)||g.mode!=='explore'||g.dead||!validDistrictStops(book,g.seed))return false
   if(!districtGuide(guide,book.planKey,book.rows.map(row=>row.role)))return false
   const copy=structuredClone(book)
-  showVisits(g,{online:true,book:copy,rows:copy.rows,guide:structuredClone(guide)})
+  showVisits(g,{online:true,book:copy,barriers:districtBarriers(g),rows:copy.rows,guide:structuredClone(guide)})
   return true
 }
 
@@ -98,7 +109,7 @@ export async function checkFootprints(g,world,remember,current){
   if(!current())return
   if(seed!==g.seed||previous!==g.districtStops||!local(g)||!sameDistrictBarriers(g,barriers)||
     access&&!sameDistrictAccess(g,access)||!districtReply(task,answer)){
-    checked.delete(g)
+    clearDistrictVisits(g)
     return 'Could not verify visited districts. Try again.'
   }
   const rows=stops.rows.filter(row=>answer.known.includes(row.role))
@@ -117,7 +128,7 @@ export async function checkFootprints(g,world,remember,current){
   if(rows.length<stops.rows.length&&!answer.here)
     note+=' Some sites no longer match. Your saved visits are unchanged.'
   const book=g.districtStops
-  if(book)showVisits(g,{book,barriers,rows:structuredClone(rows),guide:structuredClone(answer.guide)})
+  if(book)showVisits(g,{book,barriers,access,rows:structuredClone(rows),guide:structuredClone(answer.guide)})
   if(remember&&book&&unsaved.has(book)){
     // Preserve the visit in memory if a checkpoint is interrupted. Retry
     // from the same immutable book without appending a duplicate stop.
@@ -129,7 +140,7 @@ export async function checkFootprints(g,world,remember,current){
 
 export function districtWalk(g,place){
   if(!districtPlaces(g).some(v=>v.name===place.name&&dist(v.p,place.p)<.001))
-    return {error:'Visit this district on foot and check your position first.'}
+    return {error:'Check your visited districts again before walking. Waypoint unchanged.'}
   if(!onFoot(g))return {error:'Return to the ground on foot first.'}
   const {at,role}=checked.get(g).rows.find(row=>name(row.role)===place.name)
   const p=point(at),metres=dist(g.p,p)

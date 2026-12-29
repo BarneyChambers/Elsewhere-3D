@@ -23,10 +23,12 @@ import {FieldMap} from '../src/map.js'
 import {readCheckpoint,saveLocal} from '../src/run-session.js'
 import {Generator} from '../src/files.js'
 import {validateSurvivor} from '../src/survivor-save.js'
-import {districtPlaces} from '../src/world-depth/id/client/district-walk.js'
+import {districtPlaces,districtNote,districtWalk} from '../src/world-depth/id/client/district-walk.js'
 import approaches from './fixtures/district-stops.json' with {type:'json'}
 import {commitPublicAccess} from '../src/world-depth/reg/client/access.js'
-import {districtBarriers} from '../src/world-depth/id/client/visited.js'
+import {CoopSession} from '../src/coop-session.js'
+import {checkRoomVisits} from '../src/world-depth/id/client/room-map.js'
+import {districtBarriers,sameDistrictBarriers,sameDistrictAccess} from '../src/world-depth/id/client/visited.js'
 import {MessageChannel,Worker} from 'node:worker_threads'
 import {setTimeout as delay} from 'node:timers/promises'
 import {SharedState} from '../src/shared-state.js'
@@ -266,6 +268,37 @@ function profile(db){
   }}
 }
 
+async function refreshRoomWalk(g,book,guide){
+  const session=new CoopSession({})
+  session.dedicated=true
+  session.attach(g)
+  session.simReady=true
+  session.districtVersion=1
+  g.coopLive=true
+  const wall=g.structures.at(-1),other={...wall,y:wall.y+.01}
+  const scene={structures:[wall,other,wall]},before=districtBarriers(scene)
+  scene.structures=[other,wall,wall]
+  assert.equal(sameDistrictBarriers(scene,before),true)
+  scene.structures=[other,wall,other]
+  assert.equal(sameDistrictBarriers(scene,before),false)
+  const answer={here:null,book,guide}
+  const refresh=async message=>{
+    const request=checkRoomVisits(session,g,false,()=>true)
+    session.districtRequest.finish(message)
+    return request
+  }
+  session.ws={readyState:1,send(){}}
+  const active=g.routePlan,pin=g.marker
+  assert.match(await refresh(answer),/Checked/)
+  assert.equal(g.routePlan,active)
+  assert.equal(districtPlaces(g).length,1)
+  assert.match(await refresh(null),/Could not confirm/)
+  assert.equal(g.routePlan,null)
+  assert.equal(g.marker,pin)
+  assert.deepEqual(districtPlaces(g),[])
+  session.detach()
+}
+
 async function changedEntrance(world,r,sectors,worker){
   const db=new DatabaseSync(':memory:')
   try{return await crossing(world,r,sectors,worker,db)}
@@ -298,6 +331,7 @@ async function crossing(world,r,sectors,worker,db){
   assert.deepEqual(recorded.districtStops,g.districtStops)
   assert.equal(recorded.districtStops.rows[0].role,first.destination.role)
   assert.equal(districtPlaces(g).length,1)
+  const oldPlace=districtPlaces(g)[0]
   for(const p of route.slice().reverse().slice(1))go(g,p)
   // Finish the sub-step at the precise approach used for the archived wall.
   g.p=g.space.move(g.p,sub(start.p,g.p),g.y,.33,1.74)
@@ -307,6 +341,12 @@ async function crossing(world,r,sectors,worker,db){
   g.camYaw=heading(sub(r.access.path[1],g.p))
   assert.ok(g.use('wall'))
   assert.deepEqual(g.structures.at(-1),next.wall)
+  // A previously selected row can still be held by the map. Neither it
+  // nor the list may turn a stale reservation into a fresh route.
+  assert.match(districtWalk(g,oldPlace).error,/Check your visited districts/)
+  assert.deepEqual(districtPlaces(g),[])
+  assert.equal(districtNote(g,oldPlace),'')
+  assert.deepEqual(g.districtStops,recorded.districtStops)
   const barriers=districtBarriers(g),request=homeRegionRequest(world)
   const live=g.districtAccess()
   assert.equal(live.state.revision,g.navVersion)
@@ -426,8 +466,33 @@ async function crossing(world,r,sectors,worker,db){
   assert.equal(reopened.controls.places.length,1)
   await reopened.m.navigate()
   assert.equal(again.routePlan?.districtRole,rows[0].role)
+  const destination=reopened.controls.selectedPlace(),kept=again.marker,visits=again.districtStops
+  const permit=again.districtAccess(),approved=again.routePlan
+  again.reindex()
+  assert.equal(sameDistrictAccess(again,permit),false)
+  assert.equal(again.routePlan,approved)
+  assert.ok(districtNote(again,destination))
+  // A changed collision snapshot retires a walk even with the map closed.
+  const wall=again.structures.pop()
+  assert.deepEqual(wall,next.wall)
+  again.reindex()
+  assert.deepEqual([again.route,again.routePlan,again.directions],[null,null,null])
+  assert.equal(again.marker,kept)
+  assert.equal(again.districtStops,visits)
+  again.structures.push(wall)
+  again.reindex()
+  assert.equal(districtNote(again,destination),'')
+  assert.match(districtWalk(again,destination).error,/Check your visited districts/)
+  await reopened.m.navigate()
+  assert.equal(again.routePlan,null)
+  assert.equal(again.marker,kept)
+  await reopened.controls.findDistrict(false)
+  await reopened.m.navigate()
+  assert.equal(again.routePlan?.districtRole,rows[0].role)
+  assert.equal(again.districtStops,visits)
   const snap=again.snapshot()
   assert.ok(snap.marker&&!snap.route&&!snap.navigation)
+  await refreshRoomWalk(again,visits,asked.guide)
   const text=await worker.ask('save',{progress:snap})
   const restored=validateSurvivor((await restoreWorld(text,options)).progress,seed)
   const walker=new Game({...start,p:restored.p},{mode:'explore',nonce:0,testKit:false,saved:restored})
@@ -448,8 +513,39 @@ async function crossing(world,r,sectors,worker,db){
   player.readyAtSpawn(true)
   const cold=await roomMarker(player,asked.guide)
   assert.equal(cold.role,rows[0].role)
-  return {actual,rows,record:progress.districtStops,guide:asked.guide,attempts:writes,cold,
+  return {actual,adjusted,rows,record:progress.districtStops,guide:asked.guide,attempts:writes,cold,
     walked,detour:detour.points.length,miss:dist(g.p,[rows[0].at[0],rows[0].at[2]])}
+}
+
+// Start from a different native World and Land for each order. Replay
+// the actual obstruction on the fresh terrain before comparing the two
+// complete surveys, including every path, elevation and public return.
+function oppositeOrder(seed,reverse,original,sectors,book,reopened){
+  const world=createWorld(seed,options)
+  const request=homeRegionRequest(world),base={planKey:viewWorldKey(seed),revision:0}
+  const other=survey(world,base,request,!reverse)
+  assert.deepEqual(other.sectors.map(s=>s.key),sectors.map(s=>s.key).reverse())
+  assert.deepEqual(other.r,original)
+  const old=homeRegions(world,'host')
+  assert.deepEqual(old.reservations,book.reservations)
+  const g=new Game({seed,p:other.r.access.path[0].slice(),centre:world.home.p,town:world.home.name,yaw:0},
+    {mode:'explore',nonce:0,testKit:false})
+  g.integrateRing(other.sectors)
+  g.readyAtSpawn(true)
+  g.updateContext()
+  assert.ok(g.give('wall'))
+  g.camYaw=heading(sub(other.r.access.path[1],g.p))
+  assert.ok(g.use('wall'))
+  assert.deepEqual(g.structures.at(-1),approaches[seed].wall)
+  const grant=g.districtAccess()
+  const actual=commitPublicAccess(grant.state,request,
+    {world,seed,pair,resolveRole,coastalCeiling,eligibility:grant.eligibility},()=>g)
+  assert.ok(actual.ok,actual.reason)
+  assert.deepEqual(actual.receipt,reopened.actual)
+  const moved=homeRegions(world,'host',districtBarriers(g),grant)
+  assert.ok(moved.ok,moved.reason)
+  assert.equal(moved.reservations.length,requiredRoles.length)
+  assert.deepEqual(moved.reservations,reopened.adjusted.reservations)
 }
 
 async function play(seed,reverse){
@@ -494,6 +590,7 @@ async function play(seed,reverse){
   const worker=await openWorker()
   try{
     const reopened=await changedEntrance(world,r,sectors,worker)
+    oppositeOrder(seed,reverse,r,sectors,book,reopened)
     return {seed,reverse,...reopened}
   }finally{worker.close()}
 }
