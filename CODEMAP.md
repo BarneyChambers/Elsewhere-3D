@@ -526,6 +526,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CASH.B01
+
+Game rules and checks for A-CASH.B01.
+
+- **Source** [receive](src/world-depth/cash/client/receive.js)
 ### World depth chapter travel through a new household address
 
 Game rules and checks for chapter travel through a new household address.
