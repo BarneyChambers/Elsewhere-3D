@@ -578,6 +578,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.A16
+
+Game rules and checks for A-LIFE.A16.
+
+- **Source** [diagnostics](src/world-depth/life/owner/diagnostics.js)
 ### World depth A-LIFE.B14
 
 Game rules and checks for A-LIFE.B14.
