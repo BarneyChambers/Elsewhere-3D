@@ -623,6 +623,7 @@ Each file has one home below. A link to a folder includes its supporting files. 
 Game rules and checks for A-STREAM.K01.
 
 - **Source** [contract](src/world-depth/stream/contract.js)
+- **Tests** [Sector residency, journal validation and two observers](tests/world-depth-stream-occupancy.test.mjs)
 ### World depth A-HOST.B07
 
 Game rules and checks for A-HOST.B07.
