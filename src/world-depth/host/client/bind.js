@@ -40,6 +40,17 @@ export function bindApplyCommand(game,state,packet,context){
   return {...result,pending:result.ui==='keep'}
 }
 
+// A new co-located pickup has to match the single stored room event. A
+// read-only retry is still authenticated separately by receiveApplyCommand.
+export function committedCampReply(packet,posted){
+  const result=packet?.result
+  if(!result?.ok||result.events.length!==1||!posted)return false
+  const receipt=result.receipt
+  return posted.receipt.id===packet.id&&posted.receipt.worldRevision===result.next.worldRevision&&
+    JSON.stringify(receipt)===JSON.stringify(posted.receipt)&&
+    JSON.stringify(result.events[0])===JSON.stringify(posted.event)
+}
+
 // A new guest, invitation, world or hosting epoch gets a different
 // local key. Keep the public room identity out of the storage key.
 export function campClaimScope(session,seat,world){

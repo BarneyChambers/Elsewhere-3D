@@ -844,7 +844,9 @@ Game rules and checks for A-HOST.B02.
 
 - **Source** [bind](src/world-depth/host/client/bind.js)
 - **Source** [camp](src/world-depth/host/owner/camp.js)
+- **Source** [Host checkpoint and pickup receipts](src/world-depth/host/owner/camp-journal.js)
 - **Source** [solo camp](src/world-depth/host/owner/solo-camp.js)
+- **Source** [Search controls and menu activation](src/panel-command.js)
 - **Tests** [camp controls](tests/camp-controls.mjs)
 - **Tests** [host camp duel.test](tests/host-camp-duel.test.mjs)
 - **Tests** [Dedicated pickup and retry after a storage interruption](tests/host-camp-cold.test.mjs)

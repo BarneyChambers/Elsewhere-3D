@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import {dist,heading,sub} from '../src/geo.js'
-import {inventory,requestCampTake} from '../src/inventory.js'
+import {inventory} from '../src/inventory.js'
+import {installPanelClicks} from '../src/panel-command.js'
 import {panel} from '../src/panels.js'
 import {interactionStep} from '../src/interaction.js'
-import {keyAction,action,liveSource,menuAction,openSource,pendingPanel} from '../src/server-actions.js'
-import {moveAmount} from '../src/transfer-plan.js'
+import {keyAction,action,openSource,pendingPanel} from '../src/server-actions.js'
 import {vicinity} from '../src/vicinity.js'
 import {input} from './fixture.mjs'
 
@@ -29,28 +29,50 @@ export function searchCamp(g){
   return data
 }
 
+// Register the same delegated listener as App. Only the document and focus
+// target are local adapters, built from the button the real panel rendered.
+function clickSearch(app,markup,route){
+  const tag=markup.match(/<button\b[^>]*>/g).find(t=>t.includes('data-do="'+route+'"'))
+  assert.ok(tag,route)
+  assert.doesNotMatch(tag,/\sdisabled\b/)
+  const b={
+    dataset:{do:tag.match(/data-do="([^"]+)"/)[1]},
+    getAttribute(name){return tag.split(name+'="')[1]?.split('"')[0]??null},
+    closest(selector){if(selector==='[data-do]')return this},
+    focus(){document.activeElement=this}
+  }
+  class Tap extends Event{get target(){return b}}
+  installPanelClicks(app)
+  const event=Object.assign(new Tap('click',{cancelable:true,bubbles:true}),{detail:1,clientX:30,clientY:50})
+  assert.equal(document.dispatchEvent(event),false)
+  assert.equal(document.activeElement,b)
+}
+
 export function pickup(g,route,online,data){
   const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
-  const app={game:g,panelId:'pack',online},note={}
+  const app={game:g,panelId:'pack',online,audio:{unlock(){}},error(e){throw e},
+    resume(){this.panelId=null}},note={},messages={}
   let root
   const host={querySelector:()=>root,set innerHTML(html){
     root={html,addEventListener(){},querySelector:()=>({dataset:{}}),querySelectorAll:()=>[],append(){}}
   }}
   try{
-    globalThis.document={getElementById:id=>id==='panel'?host:id==='packNote'?note:{}}
+    globalThis.document=Object.assign(new EventTarget(),{
+      getElementById:id=>id==='panel'?host:id==='packNote'?note:id==='messages'?messages:{}
+    })
     if(data){
       app.panelId='loot'
       app.data=data
       panel(app)
-      assert.ok(root.html.includes('data-source-id="'+source+'"'))
-      assert.ok(root.html.includes('data-do="'+route+'"'))
-      const [cmd,k]=route.split(':')
-      assert.equal(requestCampTake(app,menuAction(cmd,k,data),text=>{note.textContent=text}),true)
-      return note.textContent
+      assert.ok(root.html.includes('data-source-id="'+data.id+'"'))
+      const prior=g.messages.at(-1)
+      clickSearch(app,root.html,route)
+      const last=g.messages.at(-1)
+      if(last===prior)return
+      assert.ok(messages.innerHTML.includes(last.text))
+      return last.text
     }
     if(route==='search'){
-      // Search has a separate panel. Use the same source recheck and exact
-      // transfer as its Take action, without loading the browser entry point.
       g.onPanel=(id,f)=>{app.panelId=id;app.data=f}
       const target=kit(g)
       g.camYaw=heading(sub(target.p,g.p))
@@ -65,10 +87,7 @@ export function pickup(g,route,online,data){
       panel(app)
       assert.match(root.html,/data-do="take:wall"/)
       assert.doesNotMatch(root.html,/data-do="take:wall"[^>]+disabled/)
-      const live=liveSource(g,app.data)
-      assert.equal(live,kit(g))
-      assert.equal(moveAmount(g,live,'wall',1),1)
-      panel(app)
+      clickSearch(app,root.html,'take:wall')
       assert.doesNotMatch(root.html,/data-do="take:wall"/)
       return
     }
@@ -108,6 +127,7 @@ export function pickup(g,route,online,data){
     assert.ok(root.html.includes('data-held="wall"'))
     assert.ok(!root.html.includes('data-loot="'+loot+'"'))
   }finally{
+    clearTimeout(app.menuNotice)
     if(prior)Object.defineProperty(globalThis,'document',prior)
     else delete globalThis.document
   }

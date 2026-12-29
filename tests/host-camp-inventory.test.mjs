@@ -124,3 +124,25 @@ function checkCommand({seed,route,original,command,again}){
 test('Explore camping supplies use one local wall command across inventory controls, Search and Continue',async()=>{
   for(const seed of ['0','00'])for(const row of await observe(seed))checkCommand(row)
 })
+
+// A normal source keeps the local transfer rules even beside a camp kit.
+function ordinarySearch(seed){
+  const g=start(new World(seed,options))
+  const stock=structuredClone(g.cache[source]),prior=g.bag.bandage
+  for(const route of ['take:bandage','all']){
+    assert.ok(g.drop('bandage'))
+    const item=g.drops.at(-1)
+    assert.notEqual(item.id,source)
+    assert.equal(liveSource(g,item),item)
+    assert.equal(g.cache[item.id].bandage,1)
+    pickup(g,route,null,item)
+    assert.equal(g.bag.bandage,prior)
+    assert.ok(!g.drops.includes(item))
+    assert.deepEqual(g.cache[source],stock)
+    assert.equal(Object.keys(g.campCommand?.committed??{}).length,0)
+  }
+}
+
+test('ordinary Search clicks keep their own source and stock',()=>{
+  for(const seed of ['0','00'])ordinarySearch(seed)
+})

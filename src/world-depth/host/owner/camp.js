@@ -2,12 +2,58 @@ import {GENERATOR_ID} from '../../../../Elsewhere/src/revision.js'
 import {action,menuAction,packAction} from '../../../server-actions.js'
 import {makeFrame} from '../../../server-frame.js'
 import {applyCommand} from '../contract.js'
+import {campJournal} from './camp-journal.js'
 import {actionKeys,bindable} from '../../../action-bar.js'
 import {vicinity} from '../../../vicinity.js'
 import {inScope,neededItems,validScope} from '../../../transfer-plan.js'
 
 const source='drop/camp-kit'
 const taking=new WeakSet()
+// The native action uses the same live inventory objects as the simulation.
+// Keep every affected container reversible and withhold sounds and messages
+// until the single synchronous database write returns. Never yield mid-take.
+function stagePickup(g){
+  const fields=['bag','perishable','fabrics','stats','actionBar','cache','storedExpiry',
+    'storedFabrics','drops','equip','loaded','messages','skills','shopping','deck','mission',
+    'keepsakes','bonus','letters','loan','loanCount']
+  // A still-open Search and nearby players retain references to entries
+  // inside the shared drops and caches. Restore those exact objects too.
+  const contents=new Map()
+  function remember(value){
+    if(!value||typeof value!=='object'||contents.has(value)||Object.isFrozen(value))return
+    const type=Object.getPrototypeOf(value)
+    if(type!==Object.prototype&&type!==null&&!Array.isArray(value))return
+    const before=new Map(Object.entries(value))
+    if(Array.isArray(value))before.set('length',value.length)
+    contents.set(value,before)
+    for(const child of before.values())remember(child)
+  }
+  const values=fields.map(key=>[key,Object.hasOwn(g,key),g[key]])
+  for(const [,,value]of values)remember(value)
+  const effects=[]
+  const hooks=['sound','message'].map(key=>[key,Object.hasOwn(g,key),g[key]])
+  for(const [key] of hooks)g[key]=(...args)=>effects.push([key,args])
+  return committed=>{
+    for(const [key,own,method]of hooks){
+      if(own)g[key]=method
+      else delete g[key]
+    }
+    if(committed){
+      for(const [key,args]of effects)g[key](...args)
+      return
+    }
+    for(const [key,own,value]of values){
+      if(!own)delete g[key]
+      else if(g[key]!==value)g[key]=value
+    }
+    for(const [value,before]of contents){
+      for(const key of Object.keys(value))if(!before.has(key))delete value[key]
+      for(const [key,old]of before)
+        if(!Object.hasOwn(value,key)||!Object.is(value[key],old))value[key]=old
+    }
+  }
+}
+
 
 function includesWall(game,scope,panel=false){
   return !!game&&validScope(scope)&&inScope('wall',scope,scope==='needed'?neededItems(game):null)&&
@@ -28,7 +74,8 @@ export function campTake(data,game){
 // binding, its live clock and the existing SharedState. Never create a grant
 // from a pickup or infer an actor from the contents of the replica's pack.
 export function campSeat({room,connection},canRead){
-  const {shared,state:initial,id}=room
+  const {shared,state:initial,id,database}=room
+  const journal=database&&campJournal(database,shared.settings,initial)
   const {world,owner,epoch,target}=initial
   const grant=initial.grants.find(g=>g.connection===connection)
   const actor=grant?.actor,payer=grant?.payer,game=shared.games.get(actor)
@@ -68,7 +115,7 @@ export function campSeat({room,connection},canRead){
     const authority={mode:state.mode,owner,epoch,actor,payer,connection,binding,
       generator:GENERATOR_ID,tick,gameMs}
     const pending={generation:session.commandGeneration,connection,invite:session.invites?.[0]??id}
-    let checkpoint
+    let checkpoint,posted
     function commit(){
       if(retry!==undefined&&!canRead?.(session,retry,data,pending))return
       if(!current(session)||taking.has(shared)||room.tick!==tick||room.gameMs!==gameMs||
@@ -89,7 +136,9 @@ export function campSeat({room,connection},canRead){
         const {cargo,count}=result.events[0].detail
         // Recheck reach, load and stock in the host action without yielding.
         if(game.cache[source]?.[cargo]!==state.target.stock||!Object.getOwnPropertyDescriptor(room,'state')?.writable)return
+        if(!journal||room.database!==database)return
         taking.add(shared)
+        let finish
         try{
           // Bind through the normal action bar to preserve its layout.
           if(bulk&&!includesWall(game,scope,panel))return
@@ -97,18 +146,29 @@ export function campSeat({room,connection},canRead){
           const message=panel?menuAction('take',cargo,{id:source},count):
             shortcut?packAction('bind',cargo,{id:source},true,undefined,index):
             packAction('take',cargo,{id:source},false,count)
+          const prior=game.bag.wall??0
+          finish=stagePickup(game)
           if(!action(game,message))return
-          room.state=result.next
           // Only a new commitment can collect other stacks.
           if(bulk)action(game,panel?menuAction('all',scope,{id:source}):packAction('all',scope))
-        }finally{taking.delete(shared)}
+          if(room.state!==before||room.database!==database||!current(session))return
+          const progress={...shared.checkpointGroup(),host:result.next}
+          posted=journal.commit(before,input,authority,progress,prior)
+          if(!posted)return
+          // Only the successful synchronous room transaction can notify a seat.
+          room.state=result.next
+        }catch{return}
+        finally{
+          taking.delete(shared)
+          finish?.(!!posted)
+        }
       }
       return {id:input.id,version:1,session:pending,result}
     }
     function frame(last){
       return structuredClone(makeFrame(game,{seq:last||0}))
     }
-    return {state,request:{input,authority,pending},commit,frame,get checkpoint(){return checkpoint}}
+    return {state,request:{input,authority,pending},commit,frame,get checkpoint(){return checkpoint},get posted(){return posted}}
   }
   return {current,prepare,owns:data=>campTake(data,game),observed(){revision=room.state.target.revision}}
 }

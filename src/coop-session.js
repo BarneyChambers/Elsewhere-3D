@@ -17,7 +17,7 @@ import {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {NetworkMonitor} from './network-monitor.js'
-import {bindApplyCommand,bindRoomCamp,sameCampSeat,retainCampTake,sameCampTake,campClaimScope} from './world-depth/host/client/bind.js'
+import {bindApplyCommand,committedCampReply,bindRoomCamp,sameCampSeat,retainCampTake,sameCampTake,campClaimScope} from './world-depth/host/client/bind.js'
 import {runId} from './saves.js'
 import {campSeat,campTake} from './world-depth/host/owner/camp.js'
 import {MovementHistory} from './prediction.js'
@@ -470,6 +470,8 @@ export class CoopSession{
     let result=bindApplyCommand(game,state,reply?.packet,{...request,session})
     if(camp&&!replaced&&!offline){
       if(!reply.packet)result={ok:false,ui:'reset',reason:'pickup_unavailable'}
+      else if(result.ok&&result.events.length&&!committedCampReply(reply.packet,local.posted))
+        result={ok:false,ui:'reset',reason:'refresh_required'}
       else if(result.ui==='clear'){
         // Publish the real actor's inventory, never a predicted bag delta.
         if(!applyFrame(game,local.frame(this.replica.last),this.replica))

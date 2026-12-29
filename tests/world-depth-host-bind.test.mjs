@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {DatabaseSync} from 'node:sqlite'
+import {campJournal} from '../src/world-depth/host/owner/camp-journal.js'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {saveWorld,restoreWorld} from '../Elsewhere/src/saves.js'
@@ -290,7 +292,7 @@ for(const fixture of examples.cases){
 
 // No hand-built reply or direct calls to the command receiver. Exercise the
 // same take that the pack click and exact-quantity drag submit in game.
-async function campDispatch(fixture){
+async function campDispatch(fixture,t){
   const {seed}=fixture,world=new World(seed,options),home=world.home
   const settings={seed,mode:'explore',nonce:0},shared=new SharedState(settings)
   const land=new Land(world).generate(...home.p.map(tile),0)
@@ -308,7 +310,9 @@ async function campDispatch(fixture){
   const host=player('host'),owner=player('guest'),viewer=player()
   const kit=owner.drops.find(d=>d.id==='drop/camp-kit')
   const {state,context}=request(owner,kit,fixture)
-  const room={id:'camp',state,shared,binding:context.binding,tick:20,gameMs:2000}
+  const database=new DatabaseSync(':memory:')
+  t.after(()=>database.close())
+  const room={id:'camp',state,shared,binding:context.binding,tick:20,gameMs:2000,database}
   const camp={room,connection:context.connection}
   const changes=[]
   function join(g){
@@ -370,8 +374,10 @@ async function campDispatch(fixture){
   online.suspend()
   assert.equal(online.monitor.pending.size,0)
   assert.equal(online.commandResult.reason,'not_connected')
-  const save=await saveWorld(world,{progress:{host:room.state}})
-  room.state=(await restoreWorld(save,options)).progress.host
+  const saved=campJournal(database,settings,state).read()
+  assert.equal(saved.personal.guest.bag.wall,1)
+  assert.equal(saved.shared.cache[kit.id].wall,undefined)
+  room.state=saved.host
   assert.deepEqual(room.state.committed[0],accepted)
   assert.equal(viewer.bag.wall,undefined)
   room.tick=26
@@ -445,5 +451,5 @@ async function campDispatch(fixture){
 }
 
 for(const fixture of examples.cases){
-  test('camp inventory dispatch, rejoin and seat changes on '+fixture.seed,()=>campDispatch(fixture))
+  test('camp inventory dispatch, rejoin and seat changes on '+fixture.seed,t=>campDispatch(fixture,t))
 }

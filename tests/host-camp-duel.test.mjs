@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {DatabaseSync} from 'node:sqlite'
+import {campJournal} from '../src/world-depth/host/owner/camp-journal.js'
 import {setTimeout as delay} from 'node:timers/promises'
 import {Worker,workerData,parentPort} from 'node:worker_threads'
 import {mkdtemp,readFile,writeFile,rm,rmdir} from 'node:fs/promises'
@@ -59,7 +61,7 @@ function grantsFor(world,owner,binding){
   return state
 }
 
-function arena(world,checkpoint,dedicated=false,invites){
+function arena(world,checkpoint,dedicated=false,invites,database){
   const {seed,home}=world,settings={seed,mode:'explore',nonce:0}
   const shared=new SharedState(settings,checkpoint?.shared)
   const land=new Land(world).generate(...home.p.map(tile),0)
@@ -82,6 +84,7 @@ function arena(world,checkpoint,dedicated=false,invites){
   assert.equal(state.target.id,binding.entity)
   assert.equal(state.target.siteId,binding.siteId)
   const room={id:'a'.repeat(32),shared,state,binding,tick:checkpoint?26:20,gameMs:checkpoint?2600:2000}
+  if(!dedicated)room.database=database??new DatabaseSync(':memory:')
   function connect(actor){
     const game=player(),notices=[],sent=[]
     const connection=room.state.grants.find(g=>g.actor===actor).connection
@@ -969,16 +972,26 @@ if(!workerData?.campCheck&&!clientProcess)test('a dedicated survivor recovers a 
   }
 })
 
-// The browser's private storage follows the seat, not the world save. The
-// second process gets only the public save and a fresh welcome.
+// Open a fresh world from the seed in each process. The host owns a
+// separate durable room, while the client carries only its private claim.
 async function privatePickup(seed,actor,file,first){
-  const saved=first?null:await readFile(file,'utf8')
-  const {world,progress}=first?{world:new World(seed,options)}:await restoreWorld(saved,options)
-  if(!first)validateGroup({seed,nonce:0,mode:'explore'},progress.personal,progress.shared)
+  const world=new World(seed,options)
+  const start=arena(world,null,true)
+  for(const client of Object.values(start.clients))client.online.finish()
+  const db=new DatabaseSync(file)
+  const ledger=campJournal(db,{seed,nonce:0,mode:'explore'},start.room.state)
+  const progress=ledger.read()
+  assert.equal(!progress,first)
+  if(!first){
+    validateGroup({seed,nonce:0,mode:'explore'},progress.personal,progress.shared)
+    assert.equal(progress.host.committed.length,1)
+    assert.equal(progress.personal[actor].bag.wall,1)
+    assert.equal(progress.host.target.stock,0)
+  }
   const invites=['a'.repeat(32),'b'.repeat(32)]
   const other=guests.find(candidate=>candidate!==actor)
   const open=async codes=>{
-    const scene=arena(world,progress,false,codes)
+    const scene=arena(world,progress,false,codes,db)
     scene.before=scene.room.shared.checkpointGroup()
     await Promise.all(guests.map(role=>scene.clients[role].online.waitReady()))
     return scene
@@ -988,6 +1001,10 @@ async function privatePickup(seed,actor,file,first){
     const scene=await open(invites)
     const {clients,actors,room,owner}=scene,{game,online}=clients[actor]
     assert.equal(localStorage.length,0)
+    const data=searchCamp(actors[actor])
+    const click=()=>pickup(game,'take:wall',online,data)
+    const view=()=>structuredClone([game.bag,game.cache[source],game.actionBar])
+    const initial=view()
     const settle=async()=>{
       for(let n=0;online.awaitingCommand&&n<200;n++)await delay(5)
       assert.equal(online.monitor.pending.size,0)
@@ -996,13 +1013,30 @@ async function privatePickup(seed,actor,file,first){
     const proto=Object.getPrototypeOf(localStorage),write=proto.setItem
     try{
       proto.setItem=()=>{throw Error('No storage')}
-      assert.equal(pickup(game,'pack',online),'Waiting for supplies')
+      assert.equal(click(),'Waiting for supplies')
       await settle()
       assert.equal(online.commandResult.reason,'pickup_unavailable')
       assert.equal(stock(owner),1)
       assert.equal(room.state.committed.length,0)
       assert.equal(localStorage.length,0)
     }finally{proto.setItem=write}
+
+    // Refuse a host write after the pack action has staged. Neither a
+    // receipt nor a bag change may escape, and the next click can retry.
+    const pristine=structuredClone(room.shared.checkpointGroup())
+    for(const [hold,release]of [['PRAGMA query_only=ON','PRAGMA query_only=OFF'],['BEGIN','ROLLBACK']]){
+      db.exec(hold)
+      try{
+        assert.equal(click(),'Waiting for supplies')
+        await settle()
+        assert.equal(online.commandResult.reason,'pickup_unavailable')
+        assert.equal(room.state.worldRevision,0)
+        assert.equal(localStorage.length,0)
+        assert.deepEqual(room.shared.checkpointGroup(),pristine)
+        assert.deepEqual(view(),initial)
+      }finally{db.exec(release)}
+      assert.equal(ledger.read(),undefined)
+    }
 
     // Lose the socket as soon as the host commits, before the reply.
     let storedAtCommit=false
@@ -1012,7 +1046,7 @@ async function privatePickup(seed,actor,file,first){
       if(stock(owner)===1&&localStorage.length===1)storedAtCommit=true
       return 1
     }})
-    assert.equal(pickup(game,'pack',online),'Waiting for supplies')
+    assert.equal(click(),'Waiting for supplies')
     assert.equal(stock(owner),1)
     await settle()
     assert.ok(storedAtCommit)
@@ -1020,11 +1054,28 @@ async function privatePickup(seed,actor,file,first){
     assert.equal(room.state.committed.length,1)
     assert.equal(wall(actors[actor]),1)
     assert.equal(wall(game),0)
-    const bytes=await saveWorld(world,{progress:{...room.shared.checkpointGroup(),host:room.state}})
+    assert.deepEqual(view(),initial)
+    assert.equal(click(),'Pickup unavailable')
+    assert.deepEqual(view(),initial)
+    const saved=ledger.read()
+    assert.equal(saved.host.worldRevision,1)
+    assert.deepEqual(saved.host.committed,room.state.committed)
+    assert.equal(saved.personal[actor].bag.wall,1)
+    assert.equal(saved.shared.cache[source]?.wall,undefined)
+    const bytes=JSON.stringify(saved)
+    // Another process that retained revision zero cannot replace this winner.
+    const stale=new DatabaseSync(file)
+    try{
+      const prior=campJournal(stale,{seed,nonce:0,mode:'explore'},start.room.state)
+      const {before,input,authority,progress,prior:count}=JSON.parse(
+        stale.prepare('SELECT record FROM camp_postings').get().record)
+      assert.equal(prior.commit(before,input,authority,progress,count),undefined)
+      assert.equal(JSON.stringify(prior.read()),bytes)
+    }finally{stale.close()}
     const key=localStorage.key(0)
     for(const value of [bytes,key,localStorage.getItem(key)])for(const code of invites)
       assert.ok(!value.includes(code))
-    await writeFile(file,bytes,{flag:'wx'})
+    db.close()
     Object.defineProperty(ws,'readyState',{value:3,writable:true})
     close(scene)
     assert.equal(localStorage.length,1)
@@ -1048,10 +1099,22 @@ async function privatePickup(seed,actor,file,first){
   assert.deepEqual(room.state,progress.host)
   assert.deepEqual(room.shared.checkpointGroup(),scene.before)
   assert.equal(localStorage.length,0)
+  const next=searchCamp(scene.actors[actor])
+  assert.equal(game.cache[source].wall,undefined)
+  assert.equal(game.cache[source].bedroll,1)
+  const sent=clients[actor].sent.length
+  pickup(game,'take:bedroll',online,next)
+  assert.equal(clients[actor].sent.length,sent+1)
+  const command=clients[actor].sent.at(-1)
+  assert.equal(command.type,'action')
+  assert.equal(command.data.cmd,'take')
+  assert.equal(command.data.k,'bedroll')
+  assert.deepEqual(ledger.read().host,room.state)
   close(scene)
   const again=await open(invites)
   assert.equal(again.clients[actor].online.commandResult,null)
   close(again)
+  db.close()
 }
 
 if(!workerData?.campCheck&&!clientProcess)test('a cold co-located client restores only its own pending camp receipt',async()=>{
@@ -1061,7 +1124,7 @@ if(!workerData?.campCheck&&!clientProcess)test('a cold co-located client restore
       for(const phase of ['take','resume']){
         const result=spawnSync(process.execPath,[
           '--experimental-webstorage','--localstorage-file='+join(dir,seed+'.db'),
-          fileURLToPath(import.meta.url),'--private-camp',seed,actor,join(dir,seed+'.json'),phase
+          fileURLToPath(import.meta.url),'--private-camp',seed,actor,join(dir,seed+'.sqlite'),phase
         ],{encoding:'utf8',windowsHide:true})
         assert.equal(result.status,0,result.error?.message||result.stderr)
       }
