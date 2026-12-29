@@ -120,6 +120,19 @@ async function resume(row){
   assert.deepEqual(next.marker,objective.point)
   assert.notEqual(next.marker,next.fieldNotes.at(-1).p)
   assert.deepEqual(next.p,saved.p)
+  // Import the player's own new checkpoint and open the map from its
+  // actual saved pin. This must survive UTF-16 isolation and flight-safe
+  // spawn adjustments without subtly changing the original survey target.
+  const selected=await backupBody({game:next},null,active)
+  const pinned=await readBackup(new Blob([selected]),active)
+  assert.equal(pinned.seed,seed)
+  assert.deepEqual(pinned.saved.marker,objective.point)
+  assert.deepEqual(pinned.saved.p,saved.p)
+  const [x,y]=pinned.saved.marker
+  const shared=share(pinned.saved.seed,{x,y,z:16})
+  assert.deepEqual(shared.parsed.point,objective.point)
+  assert.equal(shared.url,share(seed,{x:objective.point[0],y:objective.point[1],z:16}).url)
+  assert.deepEqual(pinned.saved.fieldNotes,next.fieldNotes)
   assert.equal(JSON.stringify(row.backup),backup)
   return url
 }

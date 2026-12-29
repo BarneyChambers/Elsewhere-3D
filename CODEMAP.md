@@ -572,6 +572,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth reopen a surveyed map point at its saved world and lake stage
+
+Game rules and checks for reopen a surveyed map point at its saved world and lake stage.
+
+- **Tests** [world depth native observed](tests/fixtures/world-depth-native-observed.json)
+- **Tests** [world depth link observations.test](tests/world-depth-link-observations.test.mjs)
 ### World depth recover earlier routines and reconnect the calendar after a time skip
 
 Game rules and checks for recover earlier routines and reconnect the calendar after a time skip.
