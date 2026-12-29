@@ -599,6 +599,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-INPUT.A03
+
+Game rules and checks for A-INPUT.A03.
+
+- **Source** [eligible](src/world-depth/input/owner/eligible.js)
 ### World depth A-INPUT.A02
 
 Game rules and checks for A-INPUT.A02.
