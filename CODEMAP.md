@@ -536,6 +536,14 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CLOCK.B08
+
+Game rules and checks for A-CLOCK.B08.
+
+- **Source** [index](src/world-depth/clock/client/index.js)
+- **Source** [seam](src/world-depth/clock/client/seam.js)
+- **Tests** [world depth clock client.test](tests/world-depth-clock-client.test.mjs)
 ### World depth A-CLOCK.B05
 
 Game rules and checks for A-CLOCK.B05.
