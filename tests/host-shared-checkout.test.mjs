@@ -235,6 +235,47 @@ function exercise(seed,files){
  const split=structuredClone(damaged)
  split.personal.host.roomCounter.journal.books[0].orders=[1,1,1,1,1]
  assert.throws(()=>validateGroup(settings,split.personal,split.shared))
+ // Reclassifying each component as a standalone sale changes both
+ // the request labels and every count. The host quoted two real lists.
+ const combined=structuredClone(stripped)
+ combined.personal.host.roomCounter.journal.books[0].orders=book.receipts.map(()=>1)
+ assert.throws(()=>validateGroup(settings,combined.personal,combined.shared))
+ assert.throws(()=>restoreState(settings,combined.personal.host,combined.shared))
+ assert.deepEqual(damaged.shared.roomOrders.host.map(row=>row[3]),[old.key,fresh.key])
+ const absent=structuredClone(damaged)
+ delete absent.shared.roomOrders
+ assert.throws(()=>restoreState(settings,absent.personal.host,absent.shared))
+ // Seats saved before the host retained list quotes still restore.
+ delete absent.personal.host.roomCounter.checkouts
+ const oldRoom=new SharedState(settings,absent.shared)
+ visit(cold,oldRoom,'host',absent,files)
+ assert.deepEqual(persist(oldRoom).shared.roomOrders.host,damaged.shared.roomOrders.host)
+ const back=new SharedState(settings,damaged.shared)
+ const {g:customer}=visit(cold,back,'host',damaged,files)
+ const readOrder=data=>roomCounterAction(back,'host',{...data,counterRead:true})
+ assert.deepEqual(readOrder(host).receipt,once.receipt)
+ assert.deepEqual(readOrder(mixed).receipt,batch.receipt)
+ assert.deepEqual(readOrder(menuAction('buyList',fresh.key)).receipt,next.receipt)
+ assert.deepEqual(customer.bag,g.bag)
+ assert.deepEqual(customer.trades,g.trades)
+ assert.deepEqual(persist(back).shared.roomOrders.host,damaged.shared.roomOrders.host)
+ // Buying the same two items separately is legitimate. The host
+ // has no list quote for this branch and each individual key replays.
+ const singles=new SharedState(settings,saved.shared)
+ const separate=visit(cold,singles,'host',saved,files)
+ for(const id of ids){
+  const ticket=marketDay(separate.g,separate.f)
+  const key=purchaseKey(separate.g,separate.f,ticket,id)
+  const direct=menuAction('buy',id,undefined,undefined,key)
+  const paid=roomCounterAction(singles,'host',direct)
+  assert.ok(paid.ok&&!paid.replayed)
+  assert.deepEqual(roomCounterAction(singles,'host',{...direct,counterRead:true}).receipt,paid.receipt)
+  assert.equal(readOrder(direct).reason,'unconfirmed')
+ }
+ const separateSave=persist(singles)
+ assert.deepEqual(separateSave.personal.host.roomCounter.journal.books[0].orders,[1,1,1])
+ assert.deepEqual(separateSave.shared.roomOrders.host,[])
+ assert.ok(restoreState(settings,separateSave.personal.host,separateSave.shared))
  // Each line must also belong to the complete original order.
  const parts=JSON.parse(book.receipts[1].request)
  parts.pop()

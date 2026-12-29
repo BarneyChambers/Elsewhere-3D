@@ -12,6 +12,9 @@ import {postLedger} from '../world-depth/cash/contract.js'
 // daily ticket owns current stock. Eating, selling and banking can all change
 // those values between two purchases. Never restore them from old receipts.
 const journals=new WeakMap()
+// The dedicated host retains each native list quote independently of
+// the personal CASH rows. Neither the pack nor the public shelf carries it.
+const roomOrders=new WeakMap()
 const settling=new WeakMap()
 const approved=new WeakMap()
 export const boundCounter=g=>!retainedMarket(g)||journals.has(g)
@@ -89,6 +92,36 @@ function orderSizes(book){
   return sizes
 }
 
+export function validRoomOrders(orders,trades,validSeat){
+  if(!orders||!trades||!closed(orders,Object.keys(orders)))return false
+  return Object.entries(orders).every(([role,rows])=>validSeat(role)&&list(rows)&&rows.every(row=>{
+    if(!list(row)||row.length!==4)return false
+    const [sink,day,end,key]=row
+    return typeof sink==='string'&&own(trades,sink)&&Number.isSafeInteger(day)&&day>=1&&
+      day<=trades[sink]?.day&&Number.isInteger(end)&&end>=4&&end<=48&&end%2===0&&
+      typeof key==='string'&&key.startsWith('room.list.')&&key.length<=256
+  }))
+}
+
+export function attachRoomOrders(g,orders,role){
+  if(counterSeat(g)!==role)throw Error('Missing counter seat')
+  const books=journals.get(g)?.books
+  if(!own(orders,role)){
+    // Older rooms have no checkout record for this seat. Import only
+    // complete, already validated groups on its first return.
+    const rows=[]
+    for(const book of books??[]){
+      for(const [i,r] of book.receipts.entries()){
+        const key=coordinates(r,book.day)[5],next=book.receipts[i+1]
+        if(key&&(!next||coordinates(next,book.day)[5]!==key))rows.push([book.sink,book.day,r.revision,key])
+      }
+    }
+    orders[role]=rows
+  }
+  if(!books&&orders[role].length)throw Error('Missing survivor purchases')
+  roomOrders.set(g,orders[role])
+}
+
 function appendOrder(before,book,size){
   const books=[]
   let prior=[]
@@ -104,7 +137,7 @@ function appendOrder(before,book,size){
 
 // Each day has at most six lines of four units. A restock opens a new
 // book. Earlier receipts remain read-only, including after a cold load.
-export function validCounterJournal(g,role){
+export function validCounterJournal(g,role,issued){
   if(!own(g,'counterJournal'))return !('counterJournal' in g)
   const descriptor=Object.getOwnPropertyDescriptor(g,'counterJournal')
   const journal=descriptor?.value
@@ -113,6 +146,8 @@ export function validCounterJournal(g,role){
   if(!grouped&&journal.schema!==1||journal.kind!=='counter-purchase'||!list(journal.books)||!journal.books.length||
     !['explore','survival'].includes(g.mode)||!g.trades)return false
   const source=owner(g,role),seen=new Map()
+  const outstanding=issued&&new Set(issued.map(row=>JSON.stringify(row)))
+  if(issued&&outstanding.size!==issued.length)return false
   const keys=['sink','day','revision','pending','receipts']
   if(grouped)keys.push('orders')
   let units=0
@@ -146,7 +181,10 @@ export function validCounterJournal(g,role){
       left.set(r.item,count-r.quantity)
       units+=r.quantity
     }
-    for(const [key,rows] of baskets)if(!completeBasket(rows,key,book.day))return false
+    for(const [key,rows] of baskets){
+      if(!completeBasket(rows,key,book.day))return false
+      if(outstanding&&!outstanding.delete(JSON.stringify([book.sink,book.day,rows.at(-1).revision,key])))return false
+    }
     if(grouped){
       const sizes=orderSizes(book)
       if(!list(book.orders)||book.orders.length!==sizes.length||sizes.some((n,i)=>book.orders[i]!==n))return false
@@ -155,13 +193,13 @@ export function validCounterJournal(g,role){
     if(ticket.day===book.day)for(const [item,count] of left)
       if(!own(ticket.shelf,item)||ticket.shelf[item]>count)return false
   }
-  return journal.latest===journal.books.at(-1).receipts.at(-1).request&&
+  return !outstanding?.size&&journal.latest===journal.books.at(-1).receipts.at(-1).request&&
     Number.isSafeInteger(g.stats?.traded)&&g.stats.traded>=units
 }
 
-export function restoreCounterJournal(g,saved,role){
+export function restoreCounterJournal(g,saved,role,issued){
   if(!own(saved,'counterJournal'))return
-  if(!validCounterJournal(saved,role))throw Error('Invalid survivor data for counter purchases')
+  if(!validCounterJournal(saved,role,issued))throw Error('Invalid survivor data for counter purchases')
   const journal=structuredClone(saved.counterJournal)
   for(const book of journal.books){
     if(journal.schema===2)Object.freeze(book.orders)
@@ -216,7 +254,8 @@ export const lastCounterReceipt=g=>ledgerBuyer(g)?journals.get(g)?.books.at(-1).
 // settle against one private CASH state. Publish nothing if any line fails.
 function stageBasket(g,counter,ticket,bought,delta){
   const role=counterSeat(g),before=journals.get(g),sink=counter.id,day=ticket.day
-  if(!role||bought.length>6||roomFor(packAt(g),delta)||
+  const issued=roomOrders.get(g)
+  if(!role||!issued||bought.length>6||roomFor(packAt(g),delta)||
      before?.books.some(b=>b.sink===sink&&b.day>day))return
   const order=bought.map(id=>({id,n:delta[id]}))
   const key=basketKey(g,counter,ticket,order)
@@ -244,7 +283,12 @@ function stageBasket(g,counter,ticket,bought,delta){
   const stock=Object.fromEntries(till.stock.map(r=>[r.item,r.quantity]))
   const journal=appendOrder(before,{sink,day,revision,
     pending:Object.freeze(pending),receipts:Object.freeze(receipts)},order.length)
-  return {journal,delta:posted,stock,float:till.posted,current:()=>counterSeat(g)===role&&
+  // The key is the live host quote, before postLedger adds component
+  // labels. Record it only when the entire exchange has succeeded.
+  return {post(){
+    issued.push([sink,day,revision,key])
+    journals.set(g,journal)
+  },delta:posted,stock,float:till.posted,current:()=>counterSeat(g)===role&&
     journals.get(g)===before&&order.every(({id,n})=>liveQuote(g,counter,ticket,id,n).ok)}
 }
 
@@ -287,7 +331,7 @@ export function publishCounterExchange(g,counter,ticket,delta,units,move,notify)
     entry.restore?.()
     for(const k of bought)shelf[k]=basket?(basket.stock[k]??0):shelf[k]-delta[k]
     ticket.float=basket?basket.float:balance
-    if(basket)journals.set(g,basket.journal)
+    basket?.post()
     trades[id]=ticket
     g.stats.traded=(g.stats.traded||0)+units
     entry.done=true
