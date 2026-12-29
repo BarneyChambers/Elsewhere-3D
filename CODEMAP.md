@@ -543,6 +543,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.B10
+
+Game rules and checks for A-LIFE.B10.
+
+- **Source** [focus](src/world-depth/life/client/focus.js)
 ### World depth A-LIFE.A11
 
 Game rules and checks for A-LIFE.A11.
