@@ -16,6 +16,25 @@ import {Grid} from './population-grid.mjs'
 // bind a connection to a seat. Nothing received over the wire sets time,
 // position, inventory, entities, ownership or a saved revision.
 const {settings,shared,saves}=workerData
+// Only a private dedicated checkpoint port receives the measured changes.
+// Read both ends of the synchronous action. Neither its requested quantity
+// nor intervening finds, purchases or meals attest to a transfer.
+let stows=workerData.crewStows
+function perform(c,data){
+  const g=c.g,id=g.partner?.id,key=data?.k
+  if(!stows||c.role!=='host'||!g.partner?.joined||id!==data?.source||typeof key!=='string'||
+    !(data.cmd==='stow'||data.cmd==='pack'&&data.kind==='deposit'))return action(g,data)
+  const held=g.bag[key]??0,from=g.cache[id]?.[key]??0
+  const ok=action(g,data)
+  const left=g.bag[key]??0,to=g.cache[id]?.[key]??0
+  if(ok&&to>from&&held-left===to-from){
+    // A withdrawal and a new stow replace the overlapping tail. Bound
+    // each history by the number of units still present in the pack.
+    stows=stows.filter(r=>r.entity===id&&(r.cargo!==key||r.to<=from))
+    stows.push({entity:id,cargo:key,from,to,held,left})
+  }
+  return ok
+}
 const state=new SharedState(settings,shared)
 if(workerData.household)state.restoreHousehold(workerData.household)
 const engine=new WorldEngine(settings,{bind:(role,g)=>state.bind(role,g)})
@@ -57,7 +76,7 @@ function persist(){
        !snapshot.personal[campCommit.role]?.bag.wall))throw Error('Missing camp pickup in checkpoint.')
     if(!snapshot)return
     const token=++checkpointId
-    saves.postMessage({token,...snapshot,requests})
+    saves.postMessage({token,...snapshot,requests,...stows&&{stows}})
     preparing={token,began,campCommit,...snapshot,...Promise.withResolvers()}
     lastCommit=performance.now()
     preparing.captureMs=+(lastCommit-began).toFixed(2)
@@ -379,7 +398,7 @@ function receive(m){
       // frame or later checkpoint can publish an incomplete transfer.
       const camp=roomCampAction(state,c.role,m.data,tick,Math.round(c.g.clock*60000))
       try{
-        const ok=camp?camp.ok:!marked&&!!action(c.g,m.data)
+        const ok=camp?camp.ok:!marked&&!!perform(c,m.data)
         if(marked)c.campReply=roomCampReply(c.role,m.seq,camp?.decision,camp?.supplies)
         trackPeer(c.g)
         c.actionAck=m.seq

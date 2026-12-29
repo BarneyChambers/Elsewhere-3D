@@ -152,13 +152,18 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
   // Opt-in dedicated profiles are local server custody. The public room
   // row contains neither a second profile nor an approval or journal.
   const crew=dedicated&&typeof crewProfile==='function'
-  let getCrew,putCrew,replaceCrew,getRetry,putRetry,clearRetry
+  let getCrew,putCrew,replaceCrew,getRetry,putRetry,clearRetry,getStows,putStows
   if(crew){
     db.exec(`CREATE TABLE IF NOT EXISTS crew_copies (
       room TEXT PRIMARY KEY NOT NULL REFERENCES worlds(room),
       profile TEXT NOT NULL, revision INTEGER NOT NULL, approval TEXT NOT NULL, journal TEXT NOT NULL)`)
     db.exec(`CREATE TABLE IF NOT EXISTS crew_retries (
       room TEXT PRIMARY KEY NOT NULL REFERENCES worlds(room),capture TEXT NOT NULL)`)
+    // An autosave may precede a host's explicit copy or a process loss.
+    // Keep that exact private movement history with the same room commit.
+    db.exec('CREATE TABLE IF NOT EXISTS crew_stows (room TEXT PRIMARY KEY NOT NULL REFERENCES worlds(room),entries TEXT NOT NULL)')
+    getStows=db.prepare('SELECT entries FROM crew_stows WHERE room=?')
+    putStows=db.prepare('INSERT INTO crew_stows(room,entries) VALUES(?,?) ON CONFLICT(room) DO UPDATE SET entries=excluded.entries')
     getRetry=db.prepare('SELECT capture FROM crew_retries WHERE room=?')
     putRetry=db.prepare('INSERT INTO crew_retries(room,capture) VALUES(?,?)')
     clearRetry=db.prepare(`DELETE FROM crew_retries WHERE room=? AND capture=?
@@ -220,7 +225,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
     const checked=copy.secondary?.next??journal
     if(retained('read')?.journal!==JSON.stringify(checked))return
     return {saved:copy.saved,receipt:copy.ledger.receipt,context:frame.context,copies,baseFile,
-      journal:checked,accepted:row.accepted}
+      journal:checked,accepted:row.accepted,digest:published.digest}
   }
   // The room's authoritative capture can outlive its connection. Keep one
   // exact, unpublished host operation until the original owner can verify
@@ -234,7 +239,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
     const previous=row.approval?await resumeCrew(room,revision,live):null
     if(row.approval&&!previous||!live())return
     const {prepareCrewCopy}=await import('../src/room-ledger.js')
-    const candidate=await prepareCrewCopy(game,JSON.parse(op.host),JSON.parse(op.shared),cargo,previous)
+    const candidate=await prepareCrewCopy(game,JSON.parse(op.host),JSON.parse(op.shared),cargo,previous,op.stows)
     if(!candidate||!live())return
     const before=previous?JSON.stringify(previous.journal):null
     return ()=>{
@@ -272,9 +277,9 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
       return change.put?settleCrew(room,revision,live):change.status
     }catch{return 'incomplete'}
   }
-  async function stageCrew(room,revision,prepared,live){
+  async function stageCrew(room,revision,prepared,live,stows){
     const blocked=await retryCrew(room,revision,live)
-    if(blocked)return ()=>({status:blocked})
+    if(blocked&&blocked!=='unsupported')return ()=>({status:blocked})
     if(!live())return
     const row=getCrew.get(room)
     if(row?.revision!==revision)throw Error('Stale dedicated checkpoint.')
@@ -285,7 +290,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
     const selected=row.approval?JSON.parse(row.approval).frame.context.base.shared:grant
     if(!selected)return selected===null?undefined:()=>({status:'unavailable'})
     const op={room,game:row.game,profile:row.profile??selected.profile,cargo:selected.cargo,
-      prior:row.accepted,revision:revision+1,host:prepared.rows.host.text,shared:prepared.sharedText}
+      prior:row.accepted,revision:revision+1,host:prepared.rows.host.text,shared:prepared.sharedText,stows}
     let approve
     try{if(grant)approve=await prepareCrew(room,revision,op,live,grant)}
     catch{/* Keep the exact checked capture with this room save below. */}
@@ -315,7 +320,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
   }
   // Private to this writer. Only the validated codec above or its worker
   // can supply rows. Check live membership and revision at commit time.
-  function write(roomId,revision,record,{rows,sharedText},change){
+  function write(roomId,revision,record,{rows,sharedText},change,stows){
     const args=[],extra=[]
     for(const [role,row] of Object.entries(rows)){
       const index=Number(role.slice(5))
@@ -331,6 +336,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
         throw Error('Stale dedicated checkpoint.')
       for(const row of extra)if(!memberSave.run(...row).changes)throw Error('Unknown survivor.')
       if(proposed)writeChapter.run(roomId,proposed)
+      if(crew&&stows&&Object.hasOwn(rows,'host'))putStows.run(roomId,JSON.stringify(rows.host?stows:[]))
       if(change?.retry)putRetry.run(...change.retry)
       publishCrew(change)
     })
@@ -422,7 +428,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
           if(status&&live())warn?.(status)
         })()
       }
-      const session=service.connect(game,async({token,requests,prepared,prepareMs})=>{
+      const session=service.connect(game,async({token,requests,prepared,prepareMs,stows})=>{
         if(warming)await warming
         if(!open)return
         const host=crew&&prepared?.rows.host&&requests.find(r=>r.role==='host')
@@ -430,10 +436,10 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
         const began=performance.now()
         let ok=false,crewStatus
         if(prepared)try{
-          const approve=live()?await stageCrew(roomId,revision,prepared,live):null
+          const approve=live()?await stageCrew(roomId,revision,prepared,live,stows):null
           if(!open)return
           const change=approve?.()
-          revision=write(roomId,revision,forCheckpoint(roomId,revision),prepared,change)
+          revision=write(roomId,revision,forCheckpoint(roomId,revision),prepared,change,stows)
           ok=true
           crewStatus=change?.put?await settleCrew(roomId,revision,live):change?.status
           if(!open)return
@@ -444,7 +450,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
         notify({token,requests,ok,revision,...(crewStatus&&{crewStatus}),wal:wal.latest(),sharedText:ok?prepared.sharedText:undefined,
           seats:Object.keys(prepared?.rows||{}).length,prepareMs,writeMs:+(performance.now()-began).toFixed(2)})
       },fail)
-      return {port:session.port,rejoin,close(){open=false;session.close()}}
+      return {port:session.port,...crew&&{crewStows:JSON.parse(getStows.get(roomId)?.entries??'[]')},rejoin,close(){open=false;session.close()}}
     },
     save(room,slot,{personal,shared,revision}){
       if(dedicated)return {message:'This world only accepts server checkpoints.'}

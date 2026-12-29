@@ -89,13 +89,13 @@ function fresh(saved,cargo,baseDigest){
 // Private server checkpoint input only. The gateway supplies the validated
 // split capture, never a document, command or count from a connected client.
 // Only a real net transfer or appended Trail note can advance this journal.
-export async function prepareCrewCopy(game,personal,shared,cargo,previous){
+export async function prepareCrewCopy(game,personal,shared,cargo,previous,stows){
   const saved=restoreState(game,personal,shared)
   if(!saved?.partner?.joined&&!previous)return {unchanged:true}
   if(!saved?.partner?.joined||saved.health<=0||saved.trainTrip||saved.slot||!saved.partner.id.endsWith('/host'))
     return {unsupported:true}
   const pack=saved.cache[saved.partner.id]
-  if(!pack)return
+  if(!pack)return {unsupported:true}
   const text=await exportRun(saved),copy=await readNativeCopy(text,game.seed)
   if(!copy)return
   const prior=previous||fresh(saved,cargo,copy.digest)
@@ -115,6 +115,9 @@ export async function prepareCrewCopy(game,personal,shared,cargo,previous){
     // contract. A removal or rewrite is not a transient storage failure.
     if(!sameProgress(notes.slice(0,old.length),old)||notes.slice(old.length).some(n=>n.kind!=='Trail')||
        (pack[cargo]??0)<slot.shared.count)return {unsupported:true}
+    const priorPack={...previous.saved.cache[saved.partner.id]}
+    if((pack[cargo]??0)>slot.shared.count)priorPack[cargo]=pack[cargo]
+    if(!sameProgress(priorPack,pack))return {unsupported:true}
     add('cargo.add',cargo,(pack[cargo]??0)-slot.shared.count)
     add('lead.visit',saved.partner.id,notes.length-old.length)
     if(!changes.length)return {unchanged:true}
@@ -129,11 +132,21 @@ export async function prepareCrewCopy(game,personal,shared,cargo,previous){
   const copies=previous?previous.copies.slice():[null,null]
   copies[active]=text
   const published={active,slot:slots[active],digest:result.nativeDigest,migrations}
+  if(previous&&stows){
+    const {entity,count}=slot.shared
+    // Retain only this committed interval. The previous file was reopened
+    // by the store, and the other slot still owns those exact native bytes.
+    published.inventory={prior:previous.digest,rows:stows.filter(r=>
+      r.entity===entity&&r.cargo===cargo&&r.to>count)}
+  }
   const frame={mode:'host',input,context,result}
   const approval={baseFile:previous?.baseFile??text,frame,published,copies,id:receipts[0]??null}
   // Reopen the native base, both projections and exact selected bytes
   // before the SQLite owner can advance the marker.
   const check=await openCrewCopy(approval)
+  // Replaying a fixed capture cannot repair an unsupported transition.
+  // A missing provider or storage failure still retains the exact capture.
+  if(check?.unsupportedTransfer)return {unsupported:true}
   if(!check?.saved||!sameProgress(check.saved,saved))return
   if(!previous)return {approval,journal}
   const queued=secondaryRestoreLedger(journal,{id:approval.id,input},context)

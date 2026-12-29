@@ -763,11 +763,12 @@ test('A prior crew checkpoint only resumes through an explicit new slot on this 
 
 // Deliberately interrupt the isolated writer after the host's room save.
 // The next process must use only the previously committed private records.
-async function coldCrew(seed,hold=false){
+async function coldCrew(seed,hold=false,acquire=false){
   const dir=mkdtempSync(join(tmpdir(),'crew-publication-'))
   try{
     const world=new World(seed,options)
     const live=openRoom(world)
+    if(acquire)assert.ok(action(live.guest,{cmd:'drop',k:'beans'}))
     const initial=checkpoint(dir,live.room,0)
     const legacy=openWorldStore(dir,1,true)
     try{assert.equal(await legacy.readCrew('crew',initial),null)}
@@ -776,7 +777,7 @@ async function coldCrew(seed,hold=false){
     function child(phase){
       const processResult=spawnSync(process.execPath,[source,dir,phase],
         {encoding:'utf8',timeout:120000,windowsHide:true})
-      assert.equal(processResult.status,phase==='publish'?73:0,
+      assert.equal(processResult.status,phase==='publish'||phase==='acquire'?73:0,
         processResult.error?.message||processResult.stderr)
       const out=JSON.parse(processResult.stdout)
       assert.equal(out.phase,phase)
@@ -796,17 +797,17 @@ async function coldCrew(seed,hold=false){
       assert.equal(again.pack,failed.pack)
       return {...again,failed}
     }
-    const first=child('publish')
+    const first=child(acquire?'acquire':'publish')
     assert.equal(first.prior,0)
     assert.equal(first.seq,1)
-    const again=child('recover')
+    const again=child(acquire?'fresh':'recover')
     assert.equal(again.seed,seed)
     assert.equal(again.crew,live.host.partner.id)
     assert.equal(again.digest,first.digest)
     assert.equal(again.revision,first.revision)
     assert.equal(again.rejoined,true)
-    assert.equal(again.events,3)
-    assert.equal(again.writes,1)
+    assert.equal(again.events,acquire?4:3)
+    assert.equal(again.writes,acquire?2:1)
     assert.equal(again.beans,2)
     return again
   }finally{rmSync(dir,{recursive:true,force:true})}
@@ -822,4 +823,12 @@ test('A failed crew preparation retains the exact split capture across a cold re
   const a=await coldCrew('0',true),b=await coldCrew('00',true)
   assert.notEqual(a.crew,b.crew)
   assert.notEqual(a.digest,b.digest)
+})
+
+test('A newly acquired bean can enter the private crew pack and reopen without a second transfer',async()=>{
+  for(const seed of ['0','00']){
+    const next=await coldCrew(seed,false,true)
+    assert.equal(next.pack,1)
+    assert.deepEqual(next.next,{seq:2,beans:3,pack:0})
+  }
 })

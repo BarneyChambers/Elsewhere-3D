@@ -6,10 +6,11 @@ import {writeSync} from 'node:fs'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {openWorldStore} from '../../../tools/world-store.mjs'
+import {openCrewCopy} from '../../../src/room-ledger.js'
 import {startRoom} from '../../../tools/dedicated-room.mjs'
 
 const [dir,phase]=process.argv.slice(2)
-assert.ok(dir&&['publish','recover','hold','restore'].includes(phase))
+assert.ok(dir&&['publish','recover','hold','restore','acquire','fresh'].includes(phase))
 function row(){
   const db=new DatabaseSync(join(dir,'worlds.sqlite'),{readOnly:true})
   try{
@@ -49,7 +50,7 @@ function profile({operation,room,revision}){
 const store=openWorldStore(dir,1,true,undefined,profile)
 const saved=store.load('crew','host')
 const {game,personal,shared,revision}=saved
-const id=personal.partner.id,first=phase==='publish'||phase==='hold'
+const id=personal.partner.id,first=phase==='publish'||phase==='hold'||phase==='acquire'
 assert.equal(personal.partner.joined,true)
 const slot={role:'host',profile:saved.profile}
 const room={id:'crew',game,slots:new Map([['host',slot]]),revision,sharedText:JSON.stringify(shared)}
@@ -78,7 +79,7 @@ function send(ws,packet){
     assert.equal(packet.crewStatus,undefined)
     assert.equal(packet.worldSaved,undefined)
   }
-  if(packet.type==='saveError')assert.ok(phase==='hold'&&cut&&ws===host)
+  if(packet.type==='saveError')assert.ok((phase==='hold'&&cut||phase==='fresh'&&packet.crewStatus==='unsupported')&&ws===host)
   assert.notEqual(packet.type,'error')
   if(packet.type==='saved')events++
   inbox.push({ws,...packet})
@@ -106,8 +107,14 @@ try{
     const prior=await store.readCrew('crew',room.revision)
     assert.equal(prior.receipt.seq,0)
     assert.equal(prior.saved.cache[id].beans,1)
-    sim.post(host,'action',{seq:1,data:{cmd:'contactAction',k:'packs',source:id}})
-    sim.post(host,'action',{seq:2,data:{cmd:'stow',k:'beans',source:id,count:1}})
+    let seq=0
+    if(phase==='acquire'){
+      const source=shared.drops.find(d=>d.id!=='drop/camp-kit'&&shared.cache[d.id]?.beans)?.id
+      assert.ok(source)
+      sim.post(host,'action',{seq:++seq,data:{cmd:'pack',kind:'take',source,k:'beans',one:true}})
+    }
+    sim.post(host,'action',{seq:++seq,data:{cmd:'contactAction',k:'packs',source:id}})
+    sim.post(host,'action',{seq:++seq,data:{cmd:'stow',k:'beans',source:id,count:1}})
     cut=true
     if(phase==='hold'){
       const reply=await save(host,2,'saveError')
@@ -182,6 +189,11 @@ try{
   assert.equal(restored.saved.partner.id,id)
   assert.deepEqual(restored.saved.cache[id],{beans:2,bandage:1})
   assert.deepEqual(restored.saved.partner.passbook.watch,personal.partner.passbook.watch)
+  if(phase==='fresh'){
+    assert.equal(restored.saved.bag.beans,1)
+    assert.equal(personal.bag.beans,1)
+    assert.equal(retained(),undefined)
+  }
   const after=row()
   if(op){
     assert.equal(after.accepted,op.revision)
@@ -204,7 +216,41 @@ try{
   assert.deepEqual(row(),after)
   assert.equal(writes,1)
   assert.equal(store.load('crew','host').personal.cache[id].beans,2)
-  writeSync(1,JSON.stringify({phase,seed:game.seed,revision,seq:confirmed.receipt.seq,writes,events,rejoined:true,
+  let next
+  if(phase==='fresh'){
+    // The authenticated transfer saw the acquisition, even though total
+    // bag change since the base is zero. Neither an edited transition nor
+    // removing it from that publication can validate the saved copy.
+    const proof=after.approval.published.inventory
+    assert.deepEqual(proof.rows,[{entity:id,cargo:'beans',from:1,to:2,held:2,left:1}])
+    for(const alter of [m=>m.inventory.rows[0].left++,m=>{delete m.inventory},m=>{m.inventory.prior='wrong'}]){
+      const bad=structuredClone(after.approval)
+      alter(bad.published)
+      const denied=await openCrewCopy(bad)
+      assert.ok(!denied.saved&&denied.ledger.reason==='native_conflict')
+    }
+    // An unsupported removal saves the primary world only, with no
+    // permanent retry. A later supported addition still publishes once.
+    const move=(seq,cmd,k)=>sim.post(host,'action',{seq,data:{cmd,k,source:id}})
+    move(1,'contactAction','packs')
+    move(2,'take','beans')
+    const unsupported=await save(host,2,'saveError')
+    assert.equal(unsupported.crewStatus,'unsupported')
+    assert.equal(retained(),undefined)
+    assert.deepEqual(row(),after)
+    assert.equal(store.load('crew','host').personal.cache[id].beans,1)
+    move(3,'stow','beans')
+    move(4,'stow','beans')
+    await save(host,3)
+    const latest=await store.readCrew('crew',room.revision)
+    assert.equal(latest.receipt.seq,2)
+    assert.equal(latest.saved.cache[id].beans,3)
+    assert.equal(latest.saved.bag.beans??0,0)
+    assert.equal(writes,2)
+    assert.equal(row().journal.completed.length,2)
+    next={seq:latest.receipt.seq,beans:latest.saved.cache[id].beans,pack:latest.saved.bag.beans??0}
+  }
+  writeSync(1,JSON.stringify({phase,seed:game.seed,revision,seq:confirmed.receipt.seq,writes,events,rejoined:true,next,
     digest:after.approval.published.digest,crew:id,beans:confirmed.saved.cache[id].beans,
     accepted:after.accepted,pack:confirmed.saved.bag.beans??0,
     count:confirmed.receipt.count,applied:after.approval.frame.result.events.length}))

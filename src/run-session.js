@@ -265,8 +265,33 @@ async function readLedgerBackup(data,source,current){
     const moved=count-frame.context.base.shared.count
     const pack={...before.cache[entity]}
     if(moved)pack[cargo]=count
-    if((before.bag[cargo]??0)-(after.bag[cargo]??0)!==moved||!sameProgress(pack,after.cache[entity]))
-      return problem('native_conflict','progress.copies.'+index)
+    const conflict=()=>problem('native_conflict','progress.copies.'+index)
+    const unsupported=()=>({...conflict(),unsupportedTransfer:true})
+    if(!sameProgress(pack,after.cache[entity]))return conflict()
+    const inventory=value(published,'inventory')
+    if(inventory===undefined){
+      // Legacy copies have no independent action record. Never relax the
+      // original conservative check for those files or a portable import.
+      if((before.bag[cargo]??0)-(after.bag[cargo]??0)!==moved)return unsupported()
+    }else{
+      // Only the host's retained publication supplies this interval. A bag
+      // can change before, between or after stows. The companion count must
+      // still follow exactly from the last accepted native checkpoint.
+      const prior=state.slots[1-index],rows=value(inventory,'rows')
+      if(frame.mode!=='host'||ledger.nativeDigest!==selected.digest||!prior||
+        prior.seq>=slot.seq||!Array.isArray(rows))return conflict()
+      const old=await readNativeCopy(progress.copies[1-index],seed).catch(()=>null)
+      if(!old||old.digest!==value(inventory,'prior')||!matches(old.candidate.saved,prior))return conflict()
+      let total=prior.shared.count
+      for(const row of rows){
+        if(value(row,'entity')!==entity||value(row,'cargo')!==cargo)return conflict()
+        const from=value(row,'from'),to=value(row,'to'),held=value(row,'held'),left=value(row,'left')
+        if(![from,to,held,left].every(n=>Number.isSafeInteger(n)&&n>=0)||
+          from!==total||to<=from||held-left!==to-from)return unsupported()
+        total=to
+      }
+      if(total!==count)return unsupported()
+    }
     const added=slot.progress.visits-frame.context.base.progress.visits
     if(notes.length!==previous.length+added||!sameProgress(previous,notes.slice(0,previous.length))||
       notes.slice(previous.length).some(note=>note.kind!=='Trail'))
