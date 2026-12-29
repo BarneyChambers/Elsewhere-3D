@@ -6,6 +6,8 @@ import {describeAction} from '../src/world-depth/input/contract.js'
 import {schemaDescribeAction} from '../src/world-depth/input/owner/schema.js'
 import {receiveDescribeAction} from '../src/world-depth/input/client/receive.js'
 import {readDescribeAction} from '../src/world-depth/input/owner/read.js'
+import {refuseDescribeAction} from '../src/world-depth/input/owner/refuse.js'
+import {orderDescribeAction} from '../src/world-depth/input/owner/order.js'
 import {commitDescribeAction} from '../src/world-depth/input/owner/commit.js'
 import {eligibleDescribeAction} from '../src/world-depth/input/owner/eligible.js'
 import {World} from '../Elsewhere/src/world.js'
@@ -299,6 +301,19 @@ function boardWithRemap(){
     inspectCurrentOffers(state,preview.record,scoped,here,ref,reply)
     const commit=(s,c)=>commitDescribeAction(s,preview.record,c)
     const press={...scoped,expectedRevision:state.revision}
+    const captured=refuseDescribeAction(state,preview.record,{...press,capture:true})
+    assert.equal(captured.reason,'captured_input')
+    assert.equal(captured.receipt.recovery,'release_capture')
+    assert.ok(captured.next===state&&!captured.events.length)
+    // Tie a second local offer with the tender. Enumeration cannot authorise
+    // a different hull, and an ineligible offer cannot take the prompt.
+    const rival={...here,actor:actor+'/other',role:'0/'+role}
+    for(const candidates of [[here,rival],[rival,here]]){
+      const order=list=>orderDescribeAction(state,preview.record,{...request,candidates:list})
+      const stale=order(candidates)
+      assert.ok(!stale.ok&&stale.reason==='focus_changed'&&!stale.events.length)
+      assert.deepEqual(order(candidates.map(x=>x===rival?{...rival,eligible:false}:x)).events,accepted.events)
+    }
     const written=commit(state,press)
     assert.deepEqual(written.events,accepted.events)
     assert.equal(written.receipt.audio,null)
