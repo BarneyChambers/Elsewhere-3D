@@ -9,6 +9,7 @@ import identities from '../Elsewhere/src/world-depth/id/examples.json' with {typ
 import calendars from '../src/world-depth/clock/examples.json' with {type:'json'}
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
 import {orderChooseRoutine as order} from '../src/world-depth/life/owner/order.js'
+import {evaluateChooseRoutine as evaluate} from '../src/world-depth/life/owner/evaluate.js'
 import {commitChooseRoutine as commit} from '../src/world-depth/life/owner/commit.js'
 import {bindChooseRoutine as bind} from '../src/world-depth/life/client/bind.js'
 
@@ -188,6 +189,98 @@ function select(state,{rows,host}){
   refused(state,{host:{...host,command:first.command},rows},'ambiguous_command','context.command')
 }
 
+
+// A03 admits one current binding before an A07 host decision. A06 must
+// observe the same decision, including inspection and command replay.
+function bindingDecisions(state,{host,rows}){
+  const command=rows[1].command
+  const compare=(prior,scope,allowed)=>{
+    const before=copy({prior,scope,rows})
+    const context={...scope,command}
+    const published=commit(prior,command.payload,context)
+    assert.equal(published.ok,allowed)
+    if(!allowed){
+      assert.equal(published.reason,'no_eligible_binding')
+      assert.equal(published.receipt.field,'context.binding')
+    }
+    const choices=[order(prior,rows,scope),order(prior,rows.toReversed(),scope),
+      order(prior,command.payload,context)]
+    for(const proposal of choices){
+      assert.deepEqual(proposal,published)
+      if(!allowed){
+        assert.equal(proposal.next,prior)
+        assert.deepEqual(proposal.events,[])
+      }
+    }
+    const preview=order(prior,rows,{...scope,phase:'inspect'})
+    assert.equal(preview.next,prior)
+    assert.deepEqual(preview.events,[])
+    assert.equal(preview.reason,published.reason)
+    assert.deepEqual(preview.receipt,published.receipt)
+    if(allowed){
+      assert.equal(published.events.length,1)
+      const reopened=copy(published.next)
+      const retry=order(reopened,rows.toReversed(),scope)
+      assert.equal(retry.next,reopened)
+      assert.deepEqual(retry.events,[])
+      assert.deepEqual(retry.receipt,published.receipt)
+      assert.deepEqual(retry,commit(reopened,command.payload,context))
+    }
+    assert.deepEqual({prior,scope,rows},before)
+    return published
+  }
+
+  const legacy=copy(state),plain=copy(host)
+  delete legacy.generation
+  delete plain.generation
+  delete plain.binding.generation
+  const old=compare(legacy,plain,true)
+  assert.deepEqual(old,evaluate(legacy,command.payload,{...plain,command}))
+  // Keep schema-1 refusal details for retained single bindings. A newly
+  // denied field must still prevent promotion, even on an untagged save.
+  for(const change of [{role:'different'},{planKey:'other'},{player:true}]){
+    const scope={...plain,binding:{...plain.binding,...change}}
+    const context={...scope,command}
+    const canonical=commit(legacy,command.payload,context)
+    const resolved=evaluate(legacy,command.payload,context)
+    assert.equal(canonical.ok,false)
+    assert.equal(canonical.reason,'no_eligible_binding')
+    const expected=Object.hasOwn(change,'player')?canonical:resolved
+    assert.equal(expected.reason,Object.hasOwn(change,'player')?'no_eligible_binding':'invalid_binding')
+    for(const refused of [order(legacy,rows,scope),order(legacy,rows.toReversed(),scope),
+      order(legacy,command.payload,context)]){
+      assert.deepEqual(refused,expected)
+      assert.equal(refused.next,legacy)
+      assert.deepEqual(refused.events,[])
+    }
+  }
+  for(const generation of [0,state.generation]){
+    const prior={...state,generation},current={...host.binding,generation}
+    const scope={...host,generation,binding:current}
+    const expected=compare(prior,scope,true)
+    const untagged={...scope,binding:plain.binding}
+    const denied=[plain.binding,{...current,generation:generation+1},{...current,player:true},
+      {...current,planKey:JSON.stringify([GENERATOR_ID,'other','world',1])},{...current,role:'different'}]
+    for(const binding of denied)compare(prior,{...scope,binding},false)
+    compare(prior,{...scope,binding:denied},false)
+    for(const binding of [[current],[current,...denied],[...denied,current]]){
+      assert.deepEqual(compare(prior,{...scope,binding},true),expected)
+    }
+    // A04's resolved single-input API still accepts schema-1 bindings.
+    // Only the host ordering path selects among generation-tagged rows.
+    const standalone=evaluate(prior,command.payload,{...untagged,command})
+    assert(standalone.ok,standalone.reason)
+  }
+  let reads=0
+  const trap={...host.binding}
+  Object.defineProperty(trap,'generation',{enumerable:true,get(){reads++;return host.generation}})
+  const blocked=order(state,rows,{...host,binding:[trap,host.binding]})
+  assert.equal(reads,0)
+  assert.equal(blocked.next,state)
+  assert.equal(blocked.reason,'invalid_context')
+  assert.deepEqual(blocked.events,[])
+}
+
 // Keep both waves separate so that the second pass cannot reuse a World,
 // traffic cache, owner decision, or already materialised resident.
 async function exercise(){
@@ -198,6 +291,7 @@ async function exercise(){
     const {state,request,departure,mid}=household(street)
     const depart=request(state,0,'depart',departure,'far')
     select(state,depart)
+    bindingDecisions(state,depart)
     const start=decide(street,state,depart,'travel')
     const far=decide(street,start.next,request(start.next,0,'mid',mid,'far'),'travel')
     const promote=request(far.next,0,'promote',mid)

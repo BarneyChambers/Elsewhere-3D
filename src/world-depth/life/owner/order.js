@@ -18,7 +18,7 @@ function compare(a, b) {
 }
 
 export function orderChooseRoutine(state, input, context) {
-  if (!Array.isArray(input)) return evaluateChooseRoutine(state, input, context)
+  if (!Array.isArray(input)) return evaluateChooseRoutine(state, input, context, 'order')
   const refuse = (reason, field) => ({ ok: false, next: state, events: [], reason, receipt: { field } })
   if (!record(context)) return refuse('guest', 'context.authority')
   if (Object.hasOwn(context, 'command')) return refuse('ambiguous_command', 'context.command')
@@ -63,7 +63,7 @@ export function orderChooseRoutine(state, input, context) {
   // A replay is eligible even if the original site has since closed.
   let rejection
   for (const { command } of rows) {
-    const result = evaluateChooseRoutine(state, data(command, 'payload'), { ...host, command })
+    const result = evaluateChooseRoutine(state, data(command, 'payload'), { ...host, command }, 'order')
     if (result.ok) return result
     if (!rejection) rejection = result
   }

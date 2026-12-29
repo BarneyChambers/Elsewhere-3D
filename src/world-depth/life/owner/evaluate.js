@@ -1,4 +1,5 @@
 import { GENERATOR_ID } from '../../../../Elsewhere/src/revision.js'
+import { eligibleChooseRoutine } from './eligible.js'
 import { schemaChooseRoutine } from './schema.js'
 
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -28,12 +29,23 @@ function snapshot(value, stack = new Set()) {
 // A commit-phase response is a candidate delta. Only the host may publish
 // its next revision, reservations and event together. Inspection and retries
 // keep the exact caller state and do not propose another event.
-export function evaluateChooseRoutine(state, input, context) {
+export function evaluateChooseRoutine(state, input, context, stage = 'resolved') {
   const refuse = (reason, field) => ({ ok: false, next: state, events: [], reason, receipt: { field } })
   let prior, request, host
   try { prior = snapshot(state) } catch { return refuse('invalid_state', 'state') }
   try { request = snapshot(input) } catch { return refuse('invalid_input', 'input') }
   try { host = snapshot(context) } catch { return refuse('invalid_context', 'context') }
+  // A ranked host command must pass the same binding selection as commit.
+  // Run it only on the frozen data above. Direct evaluation still receives a
+  // resolved binding and keeps its original schema-1 checks and field paths.
+  const restore = result => result.next === prior ? { ...result, next: state } : result
+  const ranked = stage === 'order' ? eligibleChooseRoutine(prior, request, host) : null
+  if (ranked && (ranked.ok || Array.isArray(host?.binding) ||
+      [prior, host, host?.binding].some(row => record(row) && Object.hasOwn(row, 'generation')))) {
+    return restore(ranked)
+  }
+  // Retained, untagged single bindings have their own refusal details.
+  // Recover those details on failure without overriding a host rejection.
   if (!record(prior)) return refuse('invalid_state', 'state')
   if (!record(host) || host.authority !== 'host') return refuse('guest', 'context.authority')
   for (const name of ['actor', 'payer', 'owner']) {
@@ -58,6 +70,6 @@ export function evaluateChooseRoutine(state, input, context) {
       (prior.generation === undefined || host.binding.generation !== prior.generation)) {
     return refuse('stale_generation', 'context.binding.generation')
   }
-  const result = schemaChooseRoutine(prior, request, host)
-  return result.next === prior ? { ...result, next: state } : result
+  const resolved = schemaChooseRoutine(prior, request, host)
+  return restore(ranked && resolved.ok ? ranked : resolved)
 }
