@@ -2,6 +2,7 @@ import test from 'node:test'
 import {receiveCaptureRun} from '../tools/world-depth/lab/client/receive.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {readCaptureRun} from '../tools/world-depth/lab/owner/read.js'
 import {captureRun} from '../tools/world-depth/lab/contract.js'
 
 // Each endpoint decodes the same immutable source. The fixture's 20 deliberately
@@ -49,6 +50,10 @@ function exercise(record){
   assert.equal(input.samples[0].firstFrame,0)
   assert.equal(input.settings.trace[0].tick,0)
   const preview=run({...record,context:{...context,phase:'inspect'}})
+  const inspection=readCaptureRun(state,input,context)
+  assert.deepEqual(inspection,{ok:true,input,events:[],reason:null,receipt:e.receipt})
+  assert.notEqual(inspection.input.samples,input.samples)
+  assert.ok(Object.isFrozen(inspection.input.samples[0]))
   assert.deepEqual(preview,{ok:true,next:state,events:[],reason:null,receipt:e.receipt})
 
   // Lose the calculation before publication and resume from the unchanged snapshot.
