@@ -292,3 +292,36 @@ test('exact UTF-16 units and unsigned chapter bounds survive JSON exchange',()=>
     denied(invoke(state,input,context),chapter===255?'invalid_transition':'invalid_chapter','input.chapter')
   }
 })
+
+import {commitMoveChapter} from '../src/world-depth/arc/owner/commit.js'
+import {refuseMoveChapter} from '../src/world-depth/arc/owner/refuse.js'
+
+for(const seed of ['0','00'])test('a missing route can recover and publish one chapter on '+seed,()=>{
+  const {state,input,context,invalid,expected}=world(seed)
+  const saved=clone(state)
+  const denied=refuseMoveChapter(state,input,invalid.context)
+  assert.equal(denied.next,state)
+  assert.equal(denied.reason,'missing_destination')
+  assert.equal(denied.category,'denied')
+  assert.equal(denied.recovery,'restore_binding_and_retry')
+  assert.equal(denied.receipt.publicReturn,state.publicReturn)
+  assert.deepEqual(denied.events,[])
+  assert.equal(refuseMoveChapter(state,undefined,context).category,'absent')
+  const proposal=refuseMoveChapter(state,input,context)
+  assert.deepEqual(proposal.receipt,expected.receipt)
+  assert.deepEqual(proposal.events,[])
+  assert.deepEqual(state,saved)
+  const preview=commitMoveChapter(state,input,{...context,phase:'inspect'})
+  assert.equal(preview.next,state)
+  assert.deepEqual(preview.events,[])
+  const accepted=commitMoveChapter(state,input,context)
+  assert.deepEqual(accepted,expected)
+  assert.deepEqual(state,saved)
+  const loaded=clone(accepted.next)
+  const retry=commitMoveChapter(loaded,input,invalid.context)
+  assert.equal(retry.next,loaded)
+  assert.deepEqual(retry.events,[])
+  assert.deepEqual(retry.receipt,accepted.receipt)
+  assert.equal(loaded.history.length,1)
+  retained(loaded,saved)
+})

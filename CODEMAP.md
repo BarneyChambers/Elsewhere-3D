@@ -576,6 +576,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth restore a closed shift and retry a household move without paying twice
+
+Game rules and checks for restore a closed shift and retry a household move without paying twice.
+
+- **Tests** [resident range.test](tests/resident-range.test.mjs)
+- **Tests** [resident repair.test](tests/resident-repair.test.mjs)
 ### World depth A-LIFE.A14
 
 Game rules and checks for A-LIFE.A14.
