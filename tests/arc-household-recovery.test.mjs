@@ -825,19 +825,25 @@ function campaignParty(seed){
   const env=exchange(seed,site,seed==='0'?0:65535)
   const {leads,storage}=possessions(players(seed,481).checkpoint())
   const initial=opening(env,leads,storage)
-  let switched=false
+  // The room can autosave before a slow second player arrives. The
+  // household makes its offer only when the players begin the handover.
+  let offered=false,switched=false,leader
   function supply({operation,game,arc}){
     assert.equal(game.seed,seed)
     let packet
-    if(operation==='resume')packet=request(arc,env,'read')
-    else if(!arc){
+    if(operation==='resume'){
+      leader=arc.lead
+      packet=request(arc,env,'read')
+    }else if(!arc){
+      if(!offered)return
       arc=initial
       packet=request(arc,env,'handover','handover')
     }else if(switched&&arc.lead==='host')packet=request(arc,env,'switch','switch','guest')
     else return
     return wire({household:'shared',arc,arcFrame:{...packet,result:act(arc,packet)}})
   }
-  return {supply,change(){switched=true},expected:[[site.at[0],site.at[2]]]}
+  return {supply,offer(){offered=true},change(){switched=true},get lead(){return leader},
+    expected:[[site.at[0],site.at[2]]]}
 }
 
 async function waitForGame(s,condition){
@@ -892,10 +898,10 @@ for(const seed of ['0','00'])test('both players recover only the committed house
   t.after(()=>rmSync(path,{recursive:true,force:true,maxRetries:3}))
   const fx=campaignParty(seed)
   let room
-  async function check({s,g}){
+  async function check({s,g},visible=true){
     const start=s.replica.last
-    await waitForGame(s,()=>s.replica.last>=start+2)
-    assert.deepEqual(homePins(g),fx.expected)
+    await waitForGame(s,()=>s.replica.last>=start+2&&(!visible||homePins(g).length>0))
+    assert.deepEqual(homePins(g),visible?fx.expected:[])
     assert.equal(g.householdResume,undefined)
     assert.equal(g.arc,undefined)
   }
@@ -903,14 +909,23 @@ for(const seed of ['0','00'])test('both players recover only the committed house
     const host=await play('host')
     room=host.s.room
     const guest=await play('guest',room)
-    assert.deepEqual(homePins(host.g),[])
-    assert.deepEqual(homePins(guest.g),[])
-    assert(await host.s.save())
-    await waitForGame(guest.s,()=>guest.s.revision>=1)
-    const before=host.s.revision
+    async function publish(writer,peer){
+      const before=writer.s.revision
+      assert(await writer.s.save())
+      const saved=writer.s.revision
+      assert.ok(saved>before)
+      await waitForGame(peer.s,()=>peer.s.revision>=saved)
+    }
+    // Exercise a real checkpoint before the offer even on fast machines.
+    await publish(host,guest)
+    assert.equal(fx.lead,undefined)
+    await Promise.all([check(host,false),check(guest,false)])
+    fx.offer()
+    await publish(host,guest)
+    assert.equal(fx.lead,'host')
     fx.change()
-    assert(await guest.s.save())
-    await waitForGame(host.s,()=>host.s.revision>before)
+    await publish(guest,host)
+    assert.equal(fx.lead,'guest')
     await Promise.all([check(host),check(guest)])
   })
   await playHousehold(path,fx,seed,async play=>{
