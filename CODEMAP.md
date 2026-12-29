@@ -502,6 +502,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ID.B07
+
+Game rules and checks for A-ID.B07.
+
+- **Source** [secondary](src/world-depth/id/client/secondary.js)
 ### World depth A-LIFE.A07
 
 Game rules and checks for A-LIFE.A07.
