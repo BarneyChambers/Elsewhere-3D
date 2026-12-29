@@ -477,6 +477,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CLOCK.A05
+
+Game rules and checks for A-CLOCK.A05.
+
+- **Source** [refuse](src/world-depth/clock/owner/refuse.js)
 ### World depth A-LIFE.B01.playback
 
 Game rules and checks for A-LIFE.B01.playback.
