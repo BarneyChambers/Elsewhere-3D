@@ -550,6 +550,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.B11
+
+Game rules and checks for A-LIFE.B11.
+
+- **Source** [progress](src/world-depth/life/client/progress.js)
 ### World depth calendar owner
 
 Game rules and checks for calendar owner.
