@@ -495,6 +495,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth Household transaction recovery
+
+Game rules and checks for Household transaction recovery.
+
+- **Tests** [household market.test](tests/household-market.test.mjs)
 ### World depth A-ID.B08
 
 Game rules and checks for A-ID.B08.
