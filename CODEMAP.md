@@ -618,6 +618,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-INPUT.B04
+
+Game rules and checks for A-INPUT.B04.
+
+- **Source** [intent](src/world-depth/input/client/intent.js)
 ### World depth A-STREAM.K01
 
 Game rules and checks for A-STREAM.K01.
