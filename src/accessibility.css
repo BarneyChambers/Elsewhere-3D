@@ -3,8 +3,10 @@
 :root{--menu-scale:1;--hud-scale:1}
 :root[data-text="125"]{--menu-scale:1.25}
 :root[data-text="150"]{--menu-scale:1.5}
+:root[data-text="200"]{--menu-scale:2}
 :root[data-hud="125"]{--hud-scale:1.25}
 :root[data-hud="150"]{--hud-scale:1.5}
+:root[data-hud="200"]{--hud-scale:2}
 .sheet .settingTitle{font-size:23px;color:var(--warm);margin-top:23px}
 .sheet header+.settingTitle,#settingsStatus:empty+.settingTitle{margin-top:0}
 .sheet.settingsReset header{flex-wrap:wrap}

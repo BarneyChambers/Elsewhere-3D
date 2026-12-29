@@ -8,7 +8,7 @@ export const gameCanvasOptions=Object.freeze({
 // Modes are device preferences. The live renderer, sound and menus keep the
 // same settings object across media changes, reset and survivor switches.
 export const displayDefaults=Object.freeze({motionMode:0,flashMode:0,textScale:100,hudScale:100,highContrast:false,captionMode:0,captionDirection:0,impactMode:0})
-export const displayScales=Object.freeze([100,125,150])
+export const displayScales=Object.freeze([100,125,150,200])
 export const qualityNames=Object.freeze(['Performance','Balanced','High'])
 
 // Combat visibility, hit poses and warning budgets follow the player's

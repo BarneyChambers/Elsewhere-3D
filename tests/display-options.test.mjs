@@ -47,7 +47,7 @@ test('motion follows the operating system until explicitly set, with independent
 
 test('menus and HUD scale independently and invalid values cannot obscure the settings panel',()=>{
   const root={dataset:{},querySelector:()=>null}
-  for(const textScale of [100,125,150])for(const hudScale of [100,125,150]){
+  for(const textScale of [100,125,150,200])for(const hudScale of [100,125,150,200]){
     const s=loadDisplay({textScale,hudScale,highContrast:true})
     applyDisplay(s,false,root)
     assert.equal(root.dataset.text,''+textScale)
@@ -60,6 +60,12 @@ test('menus and HUD scale independently and invalid values cannot obscure the se
     }
     assert.match(html,/data-option="highContrast" checked/)
   }
+  const css=readFileSync(new URL('../src/accessibility.css',import.meta.url),'utf8')
+  assert(css.includes(':root[data-text="200"]{--menu-scale:2}'))
+  assert(css.includes(':root[data-hud="200"]{--hud-scale:2}'))
+  const prior={textScale:200,hudScale:125,quality:1}
+  assert.deepEqual(loadDisplay(JSON.parse(JSON.stringify(prior))),{...displayDefaults,...prior})
+  assert.equal(loadDisplay({...prior,textScale:175}).textScale,100)
   const invalid=loadDisplay({textScale:'150',hudScale:0,highContrast:'true'})
   assert.deepEqual(invalid,displayDefaults)
 })
