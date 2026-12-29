@@ -477,6 +477,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-PACK.K01
+
+Game rules and checks for A-PACK.K01.
+
+- **Tools** [contract](tools/world-depth/pack/contract.js)
 ### World depth A-LIFE.B01.playback
 
 Game rules and checks for A-LIFE.B01.playback.
