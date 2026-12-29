@@ -1,3 +1,4 @@
+import {gatheringSite} from './world-depth/activities/episodes/courtyard.js'
 import {add,at,basis,dir,dist,hash,lerp,normal,random,rect,scale,TAU} from './geo.js'
 import {tree} from './flora.js'
 import {bench} from './streets.js'
@@ -56,6 +57,7 @@ function lantern(tile,node){
 }
 export function furnishCourts(tile){
   for(const plan of tile.courts){
+    const gathering=tile.explore&&gatheringSite(tile.world,plan)
     const {nodes,theme}=plan,colors=palettes[theme]
     const city=cityAt(tile.world,plan.id,plan.p)
     const medina=medinaAt(city,plan.p)
@@ -77,7 +79,7 @@ export function furnishCourts(tile){
         if(type==='garden'&&r()<.54)lantern(tile,o)
       }
       if(type==='pergola')pergola(tile,o,r,style.pergola)
-      if(type==='cafe')parasol(tile,o,r,c,style.parasol)
+      if(type==='cafe')parasol(tile,o,r,c,style.parasol,gathering)
       if(type==='stall'){
         stall(tile,o,r,c,style,theme+i)
         if(style.shade)style.shade(tile,plan,o,gates,previous)
@@ -233,7 +235,7 @@ function pergola(tile,{p,u,id},r,cover){
   tile.shadows.push([p,3.69,2.55,Math.atan2(u[1],u[0])])
 }
 
-function parasol(tile,{p,u,id},r,c,cover){
+function parasol(tile,{p,u,id},r,c,cover,gathering){
   const m=tile.base,n=tile.near,y=tile.h(p)
   m.pole(p,y-.18,3.61,.067,wood,T.wood,7,.048)
   m.pole(p,y+.017,.143,.46,iron,T.metal,9,.26)
@@ -264,14 +266,27 @@ function parasol(tile,{p,u,id},r,c,cover){
     m.box(k,y+.386,.487,.086,.476,c,T.wood,axis,true)
     const back=add(k,vector,.204)
     m.box(back,y+.68,.47,.226,.045,c,T.wood,axis,true)
-    for(const leg of rect(k,axis,.39,.393)){
+    const folding=gathering&&i<3&&gathering.cafes.some(t=>t.id===id&&dist(t.p,p)<.001)
+    if(folding){
+      for(const side of [-1,1]){
+        const mid=add(k,axis,.193*side)
+        for(const hand of [-1,1]){
+          const foot=add(mid,vector,.204*hand),top=add(mid,vector,-.204*hand)
+          n.beam(at(foot,Math.min(y-.04,tile.h(foot)-.018)),at(top,y+.4),.031,iron,T.metal,5)
+        }
+        n.beam(at(add(mid,vector,.2),y+.397),at(add(mid,vector,.2),y+.889),.031,iron,T.metal,5)
+      }
+    }else for(const leg of rect(k,axis,.39,.393)){
       const height=(leg[0]-k[0])*vector[0]+(leg[1]-k[1])*vector[1]>.1?.891:.39
       const foot=Math.min(y-.111,tile.h(leg)-.018)
       n.pole(leg,foot,y+height-foot,.033,iron,T.metal,4)
     }
     tile.obstacle(k,axis,.487,.476,y-.111,.583)
     tile.solid(add(back,axis,-.235),add(back,axis,.235),y+.472,.434,null,.024)
-    tile.fixtures.push({id:id+'/chair/'+i,p:k,y:y+.475,floor:y,type:'seat',name:'Sit under parasol',front:rev(vector),depth:.55,span:.27})
+    const chair=id+'/chair/'+i
+    const meeting=folding?{site:gathering.site,table:id,number:gathering.chairs.indexOf(chair)}:null
+    tile.fixtures.push({id:chair,p:k,y:y+.475,floor:y,type:'seat',name:'Sit under parasol',
+      front:rev(vector),depth:.55,span:.27,...meeting&&{meeting}})
   }
   if(r()<.34)tile.loot(id+'/lunch',add(p,u,.56),y+.909,'food','Café table',null,{place:'coffee',fitting:'market'})
 }

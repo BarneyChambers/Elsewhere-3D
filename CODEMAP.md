@@ -77,6 +77,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Walk to parts, a donor and back | [storage](src/road-recovery-panel.js) → [inventory](src/road-needs.js) → [select stops](src/road-rescue.js) → [physical reach](src/road-trail.js) → [orders](src/road-counter.js) → [map](src/road-sketch.js) → [controls](src/road-rescue-panel.js) → [restore](src/itinerary.js) → [commit](src/road-recovery.js) | [reach and return](tests/road-walk.test.mjs) · [field work](tests/road-recovery.test.mjs) |
 | Wheel a fallen bike to a safe spot | [vehicle interaction](src/game.js) → [approach and grip](src/cycles/lifting.js) → [weight and steering](src/cycles/hand.js) → [seats](src/passenger-motion.js) → [handlebar transitions](src/boarding.js) → [framing](src/renderer.js) | [lift and wheel](tests/hand-bike.test.mjs) · [impacts](tests/shunt.test.mjs) |
 | Take a seat and stand up | [transition](src/seating.js) → [feet](src/seat-contact.js) → [seated actor](src/survivor.js) → [camera](src/renderer.js) | [clearance and boots](tests/seat-contact.test.mjs) |
+| Find a courtyard gathering in Explore | [field map](src/map-controls.js) → [worker survey](src/world-depth/activities/episodes/courtyard.js) → [folding chairs](src/market.js) → [join, watch or leave](src/courtyard-meeting.js) → [neighbours](src/street-actors.js) | [map search, travel, keyboard choices and save recovery](tests/courtyard-meeting.test.mjs) |
 | Review an incoming hit | [direction and amount](src/incoming-hit.js) → [HUD](src/impact-view.js) → [Condition](src/impact-review.js) → [pack and recipe](src/main.js) | [receipt](tests/incoming-hit.test.mjs) · [journal](tests/impact-review.test.mjs) |
 | Bake and display a loaf | [work areas](src/bakery/fit.js) → [prices](src/bakery/ticket.js) → [known stores](src/bakery/pantry.js) → [bake or stock](src/bakery/panel.js) → [display](src/bakery/counter.js) | [kitchen, storage and handover](tests/bakery.test.mjs) |
 | Find a site on steep ground | [candidate](src/ground-search.js) → [dry approach](src/ground-walk.js) → [preview](src/ground-sketch.js) → [destination](src/relief/survey.js) → [recheck on load](src/itinerary.js) | [real shoulder](tests/ground-contour.test.mjs) · [permissions](tests/post-survey.test.mjs) · [placement](tests/camp-survey.test.mjs) |
@@ -1996,6 +1997,8 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Source** [outdoor court measurements and markings](src/pitch-layout.js) · [net, goals and backboards](src/pitch-equipment.js)
 - **Tests** [court alignment, slope, sector ownership and access](tests/pitch-layout.test.mjs)
 - **Source** [fountains](src/fountains.js) · [landmarks](src/landmarks.js) · [harbour light](src/harbour-light.js) · [sites](src/sites.js) · [worksite](src/worksite.js) · [market](src/market.js) · [market styles](src/market-style.js) · [courtyards](src/courtyards.js) · [grounds](src/grounds.js) · [signals](src/signals.js)
+- **Source** [courtyard seats and neighbours](src/courtyard-meeting.js) · [courtyard arrivals from the Field Map](src/world-depth/activities/episodes/courtyard.js)
+- **Tests** [courtyard directions, joining and coming back](tests/courtyard-meeting.test.mjs)
 - **Tests** [market square paving](tests/square-paving.test.mjs) · [market furniture on slopes](tests/market-footings.test.mjs)
 - **Tests** [plots](tests/plots.test.mjs) · [urban roundabouts](tests/urban-roundabout.test.mjs) · [approach paving](tests/roundabout-paving.test.mjs) · [junctions](tests/junctions.test.mjs) · [streetlights](tests/streetlights.test.mjs) · [landmarks](tests/landmarks.test.mjs) · [harbour light](tests/harbour-light.test.mjs) · [courtyards](tests/courtyards.test.mjs) · [specials](tests/specials.test.mjs) · [works](tests/works.test.mjs) · [signals](tests/signals.test.mjs)
 
@@ -2669,6 +2672,9 @@ Choose tenants and stock. Connect household items, deliveries, shop and yard dis
 - **Tests** [loot tables and drafts](tests/stock-studio.test.mjs)
 - **Tests** [salvage](tests/salvage.test.mjs) · [parcel routes](tests/parcels.test.mjs) · [paper sources and parcels](tests/papers.test.mjs) · [parked vehicle leads](tests/road-guide.test.mjs) · [vehicle stock and capacities](tests/transport-stock.test.mjs) · [personal collection records](tests/keepsakes.test.mjs) · [keepsakes](tests/souvenirs.test.mjs) · [worktop displays](tests/table-displays.test.mjs) · [weighted stock](tests/drop-tables.test.mjs)
 - **Tests** [source and reachability contracts](tests/stock-sources.test.mjs)
+- **Source** [Motel bay](src/world-depth/activities/episodes/quiet-hours.js) · [Guest, tuning and payment](src/motel-guest.js) · [Guest and approach identities](src/world-depth/id/client/motel-guest.js)
+- **Tests** [Tune the guest’s car and return for one payment](tests/role-quiet-hours.test.mjs)
+
 - **Source** [Private postal survey and searched rack contact](src/world-depth/id/client/parcel.js) · [Searched sorting office label](src/parcel-label.js)
 - **Tests** [Two postal searches, Atlas travel and cold retries](tests/role-postal-journey.test.mjs)
 - **Tools** [district stock audit](tools/stock-audit.mjs) · [acquisition paths](tools/stock-paths.mjs) · [encounters and transactions](tools/stock-actions.mjs)

@@ -1,3 +1,4 @@
+import {postMotel} from './world-depth/activities/episodes/quiet-hours.js'
 import {addDepositMachine} from './deposit-machine.js'
 import {militaryFoundations} from './military-ground.js'
 import {militaryPost} from './military-plan.js'
@@ -608,6 +609,7 @@ class Sector {
     if(this.metroDoors)out.doors.push(...this.metroDoors)
     if(this.garages.size)out.drives=Array.from(this.garages.values(),job=>job.path).filter(f=>hits(f.box,pad(this.box,2)))
     attachBoatSites(this,out)
+    if(this.explore)postMotel(this,out)
     return out
   }
 }

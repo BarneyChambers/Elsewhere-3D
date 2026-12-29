@@ -1,3 +1,4 @@
+import {suppressMotel} from './motel-guest.js'
 import {clearGuide} from './world-depth/arc/client/places.js'
 import {CoopWorld} from './coop-world.js'
 import {checkpoint,restoreCheckpoint,applyShared} from './coop-save.js'
@@ -782,6 +783,8 @@ export class CoopSession{
     return this.durable?restoreCheckpoint(this.settings,this.personal,this.shared):null
   }
   prepare(g){
+    // A local room builds terrain before attaching its co-op world.
+    suppressMotel(g)
     // A saved survivor may predate the seat's appearance code or vice versa.
     if(validDNA(this.profile?.dna))g.dna=this.profile.dna
     if(this.profile?.human&&g.human!==this.profile.human)equipHuman(g,this.profile.human)

@@ -1,3 +1,4 @@
+import {meetingVisit} from './world-depth/activities/episodes/courtyard.js'
 import {createWorld} from '../Elsewhere/src/world.js'
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
@@ -99,6 +100,8 @@ self.onmessage=async ({data:q})=>{
       data=lookUpShops(world,q.p)
     }else if(op==='airport'){
       data=findAirfield(world,q.p,q.terminal,q.departed)??null
+    }else if(op==='gathering'){
+      data=meetingVisit(land,q.number,q.nonce)
     }else if(op==='commands'){
       data=searchCommands(land,q.p)
     }else if(op==='garage'){

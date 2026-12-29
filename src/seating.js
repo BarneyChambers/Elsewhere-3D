@@ -40,36 +40,42 @@ function seatView(g,p,yaw,seat,depth){
   }
   return {...view,to,down}
 }
-export function sit(g,f){
-  if(g.air||g.swimming||g.evading||g.vault||g.driving||g.attack>0||g.cooldown>0)return false
-  const front=f.front,space=g.space
+// A public gathering needs to know whether the actual sit can finish
+// before accepting the seat. Keep one collision and diagonal policy.
+export function seatApproach(space,p,y,room,f){
+  const front=f.front
   const side=normal(front)
   let depth=f.stand?dot(front,sub(f.stand,f.p)):f.depth*.5+.438
   let across=f.stand?dot(side,sub(f.stand,f.p)):0
-  const shift=clamp(dot(side,sub(g.p,f.p)),-f.span,f.span)
+  const shift=clamp(dot(side,sub(p,f.p)),-f.span,f.span)
   const middle=add(f.p,front,depth)
   let spot
   for(const lane of f.stand?[across]:[shift,0,-f.span,f.span]){
     const q=add(middle,side,lane)
-    const floor=space.ground(q,g.y)
+    const floor=space.ground(q,y)
     if(space.solid(q,floor,.334)||space.water(q,floor)||Math.abs(floor-f.floor)>.24)continue
-    if(space.cast(g.p,g.y+.32,q,floor+.32,.278)<.998)continue
-    if(dist2(space.move(g.p,sub(q,g.p),g.y,.33),q)<.004){spot=q;break}
+    if(space.cast(p,y+.32,q,floor+.32,.278)<.998)continue
+    if(dist2(space.move(p,sub(q,p),y,.33),q)<.004){spot=q;break}
   }
   // A return, floor lamp or coffee table can rule out the straight
   // approach. Allow a short diagonal sit from the occupied aisle if
   // the survivor can step directly to the cushion on this floor.
-  if(!spot&&!f.stand&&f.room&&g.room?.id===f.room&&Math.abs(g.y-f.floor)<.12){
-    const target=add(f.p,side,shift),delta=sub(g.p,target)
+  if(!spot&&!f.stand&&f.room&&room?.id===f.room&&Math.abs(y-f.floor)<.12){
+    const target=add(f.p,side,shift),delta=sub(p,target)
     const ahead=dot(front,delta),lane=dot(side,delta)
     if(ahead>f.depth/2+.334&&ahead<f.depth/2+1.07&&Math.abs(lane)<.735&&
-      !space.solid(g.p,g.y,.334)&&!space.water(g.p,g.y)&&
-      space.cast(g.p,g.y+.43,target,f.y,.109,f.id)>=.998){
-      spot=g.p.slice()
+      !space.solid(p,y,.334)&&!space.water(p,y)&&
+      space.cast(p,y+.43,target,f.y,.109,f.id)>=.998){
+      spot=p.slice()
       depth=ahead
       across=lane
     }
   }
+  return {front,spot,depth,across}
+}
+export function sit(g,f){
+  if(g.air||g.swimming||g.evading||g.vault||g.driving||g.attack>0||g.cooldown>0)return false
+  const {front,spot,depth,across}=seatApproach(g.space,g.p,g.y,g.room,f)
   if(!spot){g.message(f.stand?'Come around behind the chair':'Come around to the front of the seat');return false}
   const distance=dist(g.p,spot),yaw=heading(front)
   const step=distance>.16?heading(sub(spot,g.p)):g.yaw
