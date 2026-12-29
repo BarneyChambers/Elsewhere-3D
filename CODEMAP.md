@@ -636,6 +636,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.B05
+
+Game rules and checks for A-HOST.B05.
+
+- **Source** [unavailable](src/world-depth/host/client/unavailable.js)
 ### World depth A-LAB.A03
 
 Game rules and checks for A-LAB.A03.
