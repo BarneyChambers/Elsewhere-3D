@@ -531,6 +531,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth save ledger reader
+
+Game rules and checks for save ledger reader.
+
+- **Tests** [world depth save reader.test](tests/world-depth-save-reader.test.mjs)
 ### World depth A-SAVE.A02
 
 Game rules and checks for A-SAVE.A02.

@@ -35,7 +35,9 @@ const shape = (value, keys) => value !== null && typeof value === 'object' &&
   Reflect.ownKeys(value).length === keys.length && keys.every(k => field(value,k))
 
 function list(value) {
-  if (!Array.isArray(value) || Reflect.ownKeys(value).length !== value.length + 1) return false
+  // Only native lists from this realm may supply iteration and copy methods.
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype ||
+      Reflect.ownKeys(value).length !== value.length + 1) return false
   for (let i = 0; i < value.length; i++) if (!field(value,i)) return false
   return true
 }
