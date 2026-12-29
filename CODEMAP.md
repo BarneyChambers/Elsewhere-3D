@@ -600,6 +600,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-INPUT.A04
+
+Game rules and checks for A-INPUT.A04.
+
+- **Source** [evaluate](src/world-depth/input/owner/evaluate.js)
 ### World depth A-INPUT.A03
 
 Game rules and checks for A-INPUT.A03.
