@@ -922,3 +922,11 @@ test('twenty fitted residents keep their identities across two days, closure and
         [id,identity.slice(0,12),sleep===reopened,day1,day2,resumed,reused,retries])}))
   }
 })
+
+import {orderedResidents} from './helpers/resident-order.mjs'
+
+test('reordered resident updates recover in a fitted crowd and survive a cold reload',async t=>{
+  const report=await orderedResidents({models,assignments,register,advance,request,cast,frame,checkPosition,
+    stable,compareMovement,expectClip,digest,options,DEPART,HOUR,END})
+  t.diagnostic(JSON.stringify(report))
+})

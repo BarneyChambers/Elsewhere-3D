@@ -579,6 +579,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth resume a fitted commuter after a lost reply or a neighbouring shift
+
+Game rules and checks for resume a fitted commuter after a lost reply or a neighbouring shift.
+
+- **Tests** [resident order](tests/helpers/resident-order.mjs)
 ### World depth A-LIFE.A16
 
 Game rules and checks for A-LIFE.A16.

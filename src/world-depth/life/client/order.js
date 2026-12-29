@@ -6,23 +6,28 @@ const record = x => x !== null && typeof x === 'object' && !Array.isArray(x)
 const copy = x => JSON.parse(JSON.stringify(x))
 
 // A pending reply is private transport data. Check descriptors before copying it.
-function data(x, path = []) {
+// A corrupt stored payload can be discarded when the envelope is intact.
+// Still require an enumerable own data property before touching its value.
+function data(x, path = [], envelope = false) {
   if (x === null || typeof x === 'string' || typeof x === 'boolean') return true
   if (typeof x === 'number') return Number.isSafeInteger(x)
   if (typeof x !== 'object' || path.length >= 64 || path.includes(x)) return false
-  const keys = Object.keys(x)
   const array = Array.isArray(x)
+  const prototype = Object.getPrototypeOf(x)
+  if (array ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null) return false
+  const keys = Object.keys(x)
   if (Reflect.ownKeys(x).length !== keys.length + (array ? 1 : 0)) return false
   if (array && x.length !== keys.length) return false
   const parents = [...path, x]
   return keys.every((key, i) => {
     const d = Object.getOwnPropertyDescriptor(x, key)
-    return (!array || key === String(i)) && d && Object.hasOwn(d, 'value') && data(d.value, parents)
+    return (!array || key === String(i)) && d && Object.hasOwn(d, 'value') &&
+      ((envelope && key === 'pending') || data(d.value, parents))
   })
 }
 
 function validCursor(cursor) {
-  return record(cursor) && data(cursor) && integer(cursor.revision) && integer(cursor.generation) &&
+  return record(cursor) && data(cursor, [], true) && integer(cursor.revision) && integer(cursor.generation) &&
     typeof cursor.planKey === 'string' && typeof cursor.resident === 'string' &&
     typeof cursor.requested === 'boolean' && Object.hasOwn(cursor, 'pending')
 }
@@ -57,7 +62,9 @@ function belongs(reply, cursor) {
 
 function validPending(cursor) {
   const reply = cursor.pending
-  return reply === null || (belongs(reply, cursor) && reply.result.ok && reply.result.events.length === 1 &&
+  // Count the envelope level both when first queuing and on recovery.
+  return reply === null || (data(reply, [cursor]) && belongs(reply, cursor) &&
+    reply.result.ok && reply.result.events.length === 1 &&
     reply.context.command.revision === cursor.revision + 1)
 }
 
@@ -88,8 +95,18 @@ export function orderChooseRoutine(human, state, cursor, reply, reader, paint) {
     if (reason) return { ...refuse(reason, field), next, status: 'checkpoint', request }
     return accept('checkpoint', next, [], request)
   }
-  if (cursor.requested) return accept('checkpoint', cursor)
   if (!validPending(cursor)) return checkpoint('invalid_cursor', 'cursor.pending')
+  if (cursor.requested) return accept('checkpoint', cursor)
+
+  // The owner numbers the whole district. A resident cannot consume a
+  // neighbour's delta. Use this hint only to ask the host for a snapshot,
+  // never to install history, advance revisions or modify another actor.
+  function needsSnapshot(packet) {
+    const prior = packet.result.next.history?.[cursor.revision]?.receipt
+    return prior?.revision === cursor.revision + 1 && prior.planKey === cursor.planKey &&
+      typeof prior.resident === 'string' && prior.resident !== cursor.resident
+  }
+  if (cursor.pending !== null && needsSnapshot(cursor.pending)) return checkpoint()
   const { command } = reply.context
   const predecessor = command.revision
   if (predecessor < cursor.revision) {
@@ -108,6 +125,7 @@ export function orderChooseRoutine(human, state, cursor, reply, reader, paint) {
   if (predecessor > cursor.revision) {
     if (!reply.result.ok || reply.result.events.length !== 1) return refuse('invalid_delta', 'reply.result')
     if (predecessor === cursor.revision + 1) {
+      if (needsSnapshot(reply)) return checkpoint()
       if (cursor.pending !== null) {
         if (!same(cursor.pending, reply)) return checkpoint('conflicting_delta', 'reply')
         return accept('duplicate', cursor)
