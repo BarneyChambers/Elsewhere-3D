@@ -1197,7 +1197,7 @@ Build the cliff stair, cloister, hermitage and public interiors. Follow old road
 Handle station departures and arrival points. Move between timed fast travel and continuous journeys on S1 and W1, including boarding and camera changes.
 
 - **Source** [needs and earlier services](src/passenger/check.js) · [companion clearance](src/passenger/landing.js) · [departure advice](src/passenger/panel.js) · [saved stops and parking](src/passenger/stubs.js)
-- **Tests** [costs, risk, stubs and replication](tests/passenger-tickets.test.mjs) · [crews on lifts and island platforms](tests/crew-platform.test.mjs)
+- **Tests** [costs, risk, stubs and replication](tests/passenger-tickets.test.mjs) · [ticket and station coordinate isolation](tests/role-destination-identity.test.mjs) · [crews on lifts and island platforms](tests/crew-platform.test.mjs)
 - **Source** [Russian stair portals](src/russian-metro.js) · [Russian platform roofs and signs](src/russian-rail.js)
 - **Tests** [Russian metro and rail stations](tests/russian-stations.test.mjs)
 - **Source** [Arabic platform fittings](src/arabian-rail.js) · [rail shelters](src/arabian-rail-roofs.js)

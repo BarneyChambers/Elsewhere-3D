@@ -80,6 +80,9 @@ export function departures(w,fixture,consumer='atlas'){
   // printed departure name for a real return to an earlier stop, including
   // a same-town change and journeys that bypass the street map.
   for(const t of board.trips){
+    // A passenger can edit a ticket without moving the surveyed stop used
+    // by arrival and by the next departure board.
+    t.p=t.p.slice()
     if(board.name)t.from=board.name
     if(board.id)t.origin=board.id
     // The fixture may be an entrance or a particular platform. Preserve
