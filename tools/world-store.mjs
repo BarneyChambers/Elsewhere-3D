@@ -236,8 +236,8 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
     if(op.room!==room||op.game!==row.game||op.profile!==profile||op.cargo!==cargo||
        op.prior!==row.accepted||!Number.isSafeInteger(op.revision)||op.revision<=row.accepted||
        op.revision>revision+1)return
-    const previous=row.approval?await resumeCrew(room,revision,live):null
-    if(row.approval&&!previous||!live())return
+    const previous=row.approval!==null?await resumeCrew(room,revision,live):null
+    if(row.approval!==null&&!previous||!live())return
     const {prepareCrewCopy}=await import('../src/room-ledger.js')
     const candidate=await prepareCrewCopy(game,JSON.parse(op.host),JSON.parse(op.shared),cargo,previous,op.stows)
     if(!candidate||!live())return
@@ -287,7 +287,16 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
     // copy use its private binding even if the provider is offline. It still
     // needs a fresh grant before *any* part can reach the secondary profile.
     const grant=accessCrew(room,revision,'checkpoint')
-    const selected=row.approval?JSON.parse(row.approval).frame.context.base.shared:grant
+    let selected=grant
+    if(row.approval!==null){
+      // Damaged secondary data must not cancel the primary room save.
+      // A fresh grant can identify the retry, never replace the prior copy.
+      let cargo
+      try{cargo=JSON.parse(row.approval)?.frame?.context?.base?.shared?.cargo}
+      catch{/* Keep the private row untouched until it can be reopened. */}
+      if(typeof cargo==='string'&&cargo)selected={cargo}
+      else if(!grant)return ()=>({status:'incomplete'})
+    }
     if(!selected)return selected===null?undefined:()=>({status:'unavailable'})
     const op={room,game:row.game,profile:row.profile??selected.profile,cargo:selected.cargo,
       prior:row.accepted,revision:revision+1,host:prepared.rows.host.text,shared:prepared.sharedText,stows}
