@@ -25,7 +25,7 @@ export function routineRecovery(street,local,frame,digest){
     assert(!state.history.some(row=>row.receipt.commandId===ctx.command.id))
     previews.push(ctx.command.id)
   }
-  function mount(i,state,ctx,owner,reused){
+  function mount(i,state,ctx,owner,reused,beforeFit){
     const tag=ctx.command.id.split('/')[0]
     const cold=!street.routines.has(ctx.binding.entity)
     // Each identity mounts on both days. Follow the worker and visitor
@@ -36,6 +36,7 @@ export function routineRecovery(street,local,frame,digest){
     const human=local(i)
     const {entry}=human
     const count=street.routines.size
+    beforeFit?.()
     const recover=reopen(ctx,owner.receipt)
     const restored=syncChooseRoutine(saved,null,recover,street,human)
     assert.equal(restored.ok,true,[tag,restored.reason,restored.receipt.field].join(' '))

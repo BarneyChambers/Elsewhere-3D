@@ -957,7 +957,7 @@ Game rules and checks for A-LIFE.A03.
 Game rules and checks for A-LIFE.B01.playback.
 
 - **Source** [routine](src/human/routine.js)
-- **Tests** [resident routines.test](tests/resident-routines.test.mjs)
+- **Tests** [resident routines.test](tests/resident-routines.test.mjs) · [delivery before and after save](tests/helpers/resident-ack.mjs) · [late routine replies](tests/helpers/resident-progress.mjs) · [session retirement](tests/helpers/resident-release.mjs)
 ### World depth A-LIFE.B01
 
 Game rules and checks for A-LIFE.B01.

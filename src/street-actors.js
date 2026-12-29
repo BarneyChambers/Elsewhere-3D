@@ -1,3 +1,4 @@
+import {progressChooseRoutine} from './world-depth/life/client/progress.js'
 import {animateRoutine} from './human/routine.js'
 import {selectedQuality} from './display-options.js'
 import {survivorIdentity,visibleWardrobe} from './wardrobe/gameplay.js'
@@ -194,6 +195,8 @@ export class StreetActors{
     this.bands=this.models.flatMap(({rig,poses},model)=>rig.meshes.map((mesh,j)=>citizens(view,mesh,poses,j,model)))
     this.actors=new Map()
     this.routines=new Map()
+    this.routineFits=new Map()
+    this.routineOwners=new WeakMap()
     this.retiredRigs=new WeakSet()
     this.routineView=view
     this.drivers=new WeakMap()
@@ -209,23 +212,70 @@ export class StreetActors{
     this.props.release(e)
     this.actors.delete(e.key)
   }
+  routineConflict(entry){
+    if(this.retiredRigs.has(entry)||this.retiredRigs.has(entry?.mount)||this.retiredRigs.has(entry?.avatar))
+      return 'stale_rig'
+    const fit=this.routineFits.get(entry?.id)
+    if(fit&&fit.entry!==entry)return 'duplicate_resident'
+    if(!entry||entry.mount?.parent!==this.routineView.scene)return 'stale_rig'
+    if(this.routineFits.size&&(entry.planKey!==this.routineWorld||entry.generation!==this.routineGeneration))
+      return 'stale_rig'
+    if(fit&&(fit.mount!==entry.mount||fit.avatar!==entry.avatar))return 'stale_rig'
+    for(const part of [entry,entry.mount,entry.avatar]){
+      if(this.routineOwners.get(part)!==fit)return 'stale_rig'
+    }
+    return null
+  }
+  // Pending and visible residents share the same fitted-body reservation.
+  // Camera updates only iterate the visible or acknowledged records.
+  reserveRoutine(entry){
+    const {id,mount,avatar}=entry
+    let fit=this.routineFits.get(id)
+    if(!fit){
+      fit={entry,id,mount,avatar}
+      this.routineWorld=entry.planKey
+      this.routineGeneration=entry.generation
+      this.routineFits.set(id,fit)
+      for(const part of [entry,mount,avatar])this.routineOwners.set(part,fit)
+    }
+    return fit
+  }
+  requestRoutine(human,state,context){
+    const entry=human?.entry
+    if(this.routineConflict(entry)||!entry.avatar?.person||entry.avatar.root?.parent!==entry.mount)return false
+    const previous=this.routineFits.get(entry.id)?.request
+    if(!context||previous&&previous.command.revision>context.command?.revision)return false
+    const request=structuredClone(context)
+    if(progressChooseRoutine(human,state,request,null).status!=='pending')return false
+    const fit=this.reserveRoutine(entry)
+    fit.request=request
+    fit.access=human.access
+    fit.waiting=true
+    return true
+  }
+  routineProgress(human,state,reply,reader,paint){
+    const entry=human?.entry
+    const fit=this.routineFits.get(entry?.id)
+    // A late notification from a discarded panel cannot cancel its successor.
+    const request=fit&&fit.access===human?.access&&!this.routineConflict(entry)?fit.request:null
+    return progressChooseRoutine(human,state,request??null,reply,reader,paint)
+  }
   // A fitted resident belongs to one world and loader generation. Apply a
   // receipt once. Camera rebasing below must never advance the animation.
   presentRoutine(human,state,result,context){
     const entry=human?.entry
-    const refuse=reason=>({ok:false,next:state,events:[],reason,receipt:{field:'context.human.entry'}})
-    if(this.retiredRigs.has(entry)||this.retiredRigs.has(entry?.mount)||this.retiredRigs.has(entry?.avatar))
-      return refuse('stale_rig')
-    const slot=this.routines.get(entry?.id)
-    if(slot&&slot.entry!==entry)return refuse('duplicate_resident')
-    if(entry&&this.routines.size&&(entry.planKey!==this.routineWorld||entry.generation!==this.routineGeneration))
-      return refuse('stale_rig')
-    if(entry?.mount?.parent!==this.routineView.scene)return refuse('stale_rig')
+    const refuse=(reason,field)=>({ok:false,next:state,events:[],reason,receipt:{field}})
+    const reason=this.routineConflict(entry)
+    if(reason)return refuse(reason,'context.human.entry')
+    const fit=this.routineFits.get(entry.id)
+    if(fit?.waiting){
+      const delivery=progressChooseRoutine(human,state,fit.request,{context,result})
+      if(delivery.status==='superseded')return refuse('superseded','request')
+    }
     const decision=animateRoutine(human,state,result,context)
     if(!decision.ok)return decision
     const record={entry,at:decision.pose.at.slice()}
-    this.routineWorld=entry.planKey
-    this.routineGeneration=entry.generation
+    this.reserveRoutine(entry).waiting=false
     this.routines.set(entry.id,record)
     this.placeRoutine(record,this.routineView.origin)
     return decision
@@ -241,19 +291,21 @@ export class StreetActors{
     entry.avatar.pose.skeleton.update()
   }
   releaseRoutine(entry){
-    if(!entry||this.routines.get(entry.id)?.entry!==entry)return false
-    this.routines.delete(entry.id)
-    // A caller can reconstruct an entry around the same fitted body.
-    // Retire its actual scene resources as well as the original record.
-    this.retiredRigs.add(entry)
-    this.retiredRigs.add(entry.mount)
-    this.retiredRigs.add(entry.avatar)
-    entry.mount.visible=false
-    entry.mount.removeFromParent()
+    const fit=this.routineOwners.get(entry)
+    if(!fit||fit.entry!==entry)return false
+    this.routines.delete(fit.id)
+    this.routineFits.delete(fit.id)
+    // Retire the actual fitted body, even if a caller replaced its handles.
+    for(const part of [entry,fit.mount,fit.avatar]){
+      this.routineOwners.delete(part)
+      this.retiredRigs.add(part)
+    }
+    fit.mount.visible=false
+    fit.mount.removeFromParent()
     return true
   }
   reset(){
-    for(const {entry} of this.routines.values())this.releaseRoutine(entry)
+    for(const {entry} of this.routineFits.values())this.releaseRoutine(entry)
     this.order.length=0
     for(const e of this.actors.values())this.retire(e)
     this.props.begin();this.props.end()

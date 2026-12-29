@@ -1,3 +1,4 @@
+import {residentAck} from './helpers/resident-ack.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -23,6 +24,8 @@ import {routinePresentation} from './helpers/resident-pose.mjs'
 import {routineRequests,continuity} from './helpers/resident-intent.mjs'
 import {routineRecovery} from './helpers/resident-sync.mjs'
 import {residentVisibility} from './helpers/resident-visibility.mjs'
+import {residentRelease} from './helpers/resident-release.mjs'
+import {residentProgress} from './helpers/resident-progress.mjs'
 import {residentReferral} from './helpers/resident-secondary.mjs'
 
 const read=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'))
@@ -283,6 +286,63 @@ async function models(){
   }catch(error){dispose();throw error}
 }
 
+// Exercise a fitted body before its first acknowledged frame. The foreground
+// scene and its twenty people stay untouched during this worker handoff.
+function pendingFits(state,fit,ctx,result,local){
+  const scene=new Scene()
+  const street=new StreetActors({quality:2,origin:[0,0],scene},[])
+  const fitted=[]
+  function attach(){
+    const actor=fit(state,0,scene)
+    fitted.push(actor)
+    const {entry}=actor
+    const access={planKey:entry.planKey,resident:entry.id,generation:entry.generation,
+      ownerId:state.owner,local:{},owner:{}}
+    return {...local(0),entry,access}
+  }
+  try{
+    const first=attach(),duplicate=attach()
+    const before=structuredClone(ctx)
+    before.command.id+='/earlier'
+    const old=chooseRoutine(state,before.command.payload,before)
+    assert(old.ok&&result.ok)
+    assert.equal(old.receipt.revision,result.receipt.revision)
+    const streetReply=(human,context,response)=>
+      street.routineProgress(human,state,{context,result:response},human.access.owner)
+    assert(street.requestRoutine(first,state,before))
+    assert.equal(street.requestRoutine(duplicate,state,ctx),false)
+    assert.equal(street.presentRoutine(duplicate,state,result,ctx).reason,'duplicate_resident')
+    const fresh={...first,access:{...first.access,owner:{},local:{}}}
+    assert(street.requestRoutine(fresh,state,ctx))
+    assert.equal(streetReply(first,before,old).status,'superseded')
+    assert.equal(street.presentRoutine(first,state,old,before).reason,'superseded')
+    assert.equal(first.entry.routine,undefined)
+    assert.equal(street.routines.size,0)
+    const invalid=structuredClone(ctx)
+    invalid.generation++
+    assert.equal(street.requestRoutine(first,state,invalid),false)
+    assert.equal(streetReply(fresh,ctx,result).status,'resolved')
+    assert.equal(street.releaseRoutine(first.entry),true)
+    scene.add(first.entry.mount)
+    assert.equal(street.presentRoutine(first,state,result,ctx).reason,'stale_rig')
+    first.entry.mount.removeFromParent()
+    assert(street.requestRoutine(duplicate,state,ctx))
+    assert.equal(street.routines.size,0)
+    street.reset()
+    assert.equal(duplicate.entry.mount.parent,null)
+    assert.equal(streetReply(duplicate,ctx,result).status,'superseded')
+    scene.add(duplicate.entry.mount)
+    assert.equal(street.requestRoutine(duplicate,state,ctx),false)
+    assert.equal(street.presentRoutine(duplicate,state,result,ctx).reason,'stale_rig')
+    assert.equal(duplicate.entry.routine,undefined)
+    assert.equal(street.routines.size,0)
+  }finally{
+    street.reset()
+    for(const actor of fitted)actor.close()
+    assert.equal(scene.children.length,0)
+  }
+}
+
 function cast(state,fit){
   const stage=new Scene(),bodies=[]
   const view={quality:2,origin:[0,0],scene:stage}
@@ -441,6 +501,7 @@ async function cohort(seed,fit,savedDay){
     assert.equal(await saveWorld(world,{progress}),previous)
   }
   const rig=cast(state,fit),{street,view}=rig
+  let sessions
   try{
     const people=rig.bodies
     const stages={},refusals=[],motion={}
@@ -451,6 +512,8 @@ async function cohort(seed,fit,savedDay){
     const {display,finish}=routinePresentation(street)
     const intents=routineRequests(state,people,inputs,digest)
     const local=i=>({entry:people[i].entry,world,network,features})
+    sessions=residentRelease(street,local,i=>frame(people[i]),people,digest,progress)
+    const monitor=residentProgress(street,local,i=>frame(people[i]),people,digest,progress)
     const recovery=routineRecovery(street,local,i=>frame(people[i]),digest)
     const visibility=residentVisibility(local,people,fresh,digest)
     const referral=residentReferral(street,local,frame,people,digest)
@@ -473,8 +536,16 @@ async function cohort(seed,fit,savedDay){
       }
       const primary=intents.deliver(i,state,ctx,owner,issued)
       const ready=primary.presentation
-      const synchronized=recovery.mount(i,state,ready,owner,duplicate)
+      if(!reopen&&i===0&&ctx.command.id.endsWith('-near/0'))pendingFits(state,fit,ready,owner,local)
+      const status=monitor.preview(i,state,ready,owner,clock)
+      // Observe the first fitted delivery before the regular presenter. Reserve
+      // one resident for the secondary reader's independent warm-path checks.
+      let publication
+      const publish=()=>{publication=sessions.publish(i,state,ready,owner,true)}
+      const synchronized=recovery.mount(i,state,ready,owner,duplicate,publish)
+      if(!publication&&i!==1)publish()
       const forwarded=referral.deliver(i,state,owner,primary)
+      if(!publication)publication=sessions.publish(i,state,ready,owner,false)
       const decision=display(local(i),state,owner,ready)
       assert(decision.ok,[ctx.command.id,decision.reason,decision.receipt?.field].join(' '))
       assert.deepEqual(decision.receipt,owner.receipt)
@@ -485,9 +556,12 @@ async function cohort(seed,fit,savedDay){
       assert.equal(decision.receipt.activity,expected)
       stable(decision.receipt,state.residents[i])
       const observed=frame(people[i])
+      assert.deepEqual(publication.observed,observed)
+      assert.deepEqual(publication.message.pose,decision.pose)
       assert.deepEqual(forwarded.observed,observed)
       assert.deepEqual(forwarded.received.receipt,decision.receipt)
       for(const [field,value] of Object.entries(forwarded.received.pose))assert.deepEqual(decision.pose[field],value)
+      monitor.installed(i,status,observed)
       checkPosition(decision,observed,local(i),selected[i])
       visibility.observe(i,state,owner,ready,decision,observed)
       intents.observe(i,observed,decision,state.residents[i],ctx)
@@ -536,6 +610,7 @@ async function cohort(seed,fit,savedDay){
         return run(i,ctx,action==='occupation'?input.purpose:action)
       })
       audit(name,tier==='near'?20:0)
+      monitor.replay(state)
       return rows
     }
     if(reopen){
@@ -637,6 +712,7 @@ async function cohort(seed,fit,savedDay){
     clock=advance(clock,base+9*HOUR)
     const forbidden={...inputs[19],purpose:'work'}
     const forced=request(state,clock,19,forbidden,'forced')
+    monitor.denial(19,state,forced,chooseRoutine(state,forbidden,forced))
     visibility.denied(19,state,chooseRoutine(state,forbidden,forced),forced)
     referral.refused(19,state,chooseRoutine(state,forbidden,forced),forced)
     recovery.refuse(19,state,forbidden,forced,'incompatible_role','input.purpose')
@@ -685,6 +761,9 @@ async function cohort(seed,fit,savedDay){
       const proposal=chooseRoutine(state,inputs[0],pending)
       recovery.pending(0,state,pending,proposal)
       referral.interrupt(state,proposal,pending)
+      sessions.interrupt(state,pending,proposal)
+      monitor.interrupt(state,clock,pending,proposal)
+      report.ack=await residentAck({world,state,clock,proposal,pending,fit,local,digest})
       assert(proposal.ok)
       const preview=receiveChooseRoutine(state,proposal,pending)
       assert(preview.ok)
@@ -716,6 +795,7 @@ async function cohort(seed,fit,savedDay){
     assert(duplicate.ok)
     assert.equal(duplicate.next,state)
     assert.deepEqual(duplicate.events,[])
+    sessions.finish(state,report)
     assert.equal(street.releaseRoutine(original),true)
     assert.equal(street.releaseRoutine(original),false)
     assert.equal(street.routines.size,19)
@@ -723,6 +803,7 @@ async function cohort(seed,fit,savedDay){
     assert.equal(original.mount.parent,null)
     // Even temporarily reattaching the retired mount cannot resurrect it.
     view.scene.add(original.mount)
+    monitor.retired(0,state)
     recovery.refuse(0,state,latest.command.payload,latest,'stale_rig','context.human.entry')
     const stale=display(local(0),state,duplicate,latest)
     assert.equal(stale.reason,'stale_rig')
@@ -757,11 +838,12 @@ async function cohort(seed,fit,savedDay){
       assert.equal(entry.mount.parent,null)
       assert.equal(street.releaseRoutine(entry),false)
     }
+    monitor.finish(state,report)
     report.unloaded=people.length
     report.sync=recovery.summary()
     finish(report,digest)
     return {report,checkpoint}
-  }finally{rig.close()}
+  }finally{try{sessions?.close()}finally{rig.close()}}
 }
 
 async function residentDay(previous){
@@ -776,8 +858,13 @@ async function residentDay(previous){
         for(const field of ['seed','assignments','identities','looks','tiles','pairs','scene'])
           assert.deepEqual(a[field],b[field])
         assert.notEqual(a.order,b.order)
+        assert.equal(a.ack.previous,a.release.cut.last)
+        assert.equal(a.ack.revision,b.release.resumed.revision)
+        assert.equal(a.ack.id,b.release.resumed.id)
         assert.equal(a.cut.save,b.previous)
         assert.equal(a.cut.calculated,b.recovered)
+        assert.deepEqual(b.release.resumed,{...a.release.cut,revision:a.release.cut.revision+1})
+        assert.deepEqual(a.progressProof.cut,b.progressProof.resumed)
         assert.equal(a.referral.cut.id,b.referral.resumed.id)
         assert.equal(a.referral.cut.result,b.referral.resumed.result)
         assert.equal(a.referral.cut.retained,b.referral.resumed.retained)
@@ -821,6 +908,13 @@ test('twenty fitted residents keep their identities across two days, closure and
   assert.deepEqual([...first,...second].map(r=>r.report.seed),['0','00','00','0'])
   for(const {report:r} of second){
     t.diagnostic(JSON.stringify({seed:r.seed,history:r.history,redirected:r.stages.diverted.activity,
+      ack:first.find(row=>row.report.seed===r.seed).report.ack,
+      release:[first.find(row=>row.report.seed===r.seed).report.release,r.release],
+      separation:r.stages.diverted.visible,projectionError:r.maxReloadProjectionMetres,
+      clean:[first.find(row=>row.report.seed===r.seed).report.unloaded,r.unloaded],
+      progressProof:[first.find(row=>row.report.seed===r.seed).report.progressProof,r.progressProof],
+      visibleAfterDiversion:r.stages.diverted.visible,
+      clock:r.clock,movement:r.motion,
       synchronization:[first.find(row=>row.report.seed===r.seed).report.sync,r.sync],
       visibility:[first.find(row=>row.report.seed===r.seed).report.visibility.summary,r.visibility.summary],
       referral:[first.find(row=>row.report.seed===r.seed).report.referral.summary,r.referral.summary],
