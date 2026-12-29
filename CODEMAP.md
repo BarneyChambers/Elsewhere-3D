@@ -590,6 +590,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CASH.A04
+
+Game rules and checks for A-CASH.A04.
+
+- **Source** [evaluate](src/world-depth/cash/owner/evaluate.js)
 ### World depth A-ARC.B02
 
 Game rules and checks for A-ARC.B02.
