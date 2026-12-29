@@ -513,6 +513,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CLOCK.B02
+
+Game rules and checks for A-CLOCK.B02.
+
+- **Source** [bind](src/world-depth/clock/client/bind.js)
 ### World depth calendar requests across a save and a lost acknowledgment
 
 Game rules and checks for calendar requests across a save and a lost acknowledgment.
