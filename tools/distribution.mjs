@@ -33,9 +33,15 @@ export function studioNotices(product){
 export const licenceStyle='.licences pre{display:block;user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;font:13px/1.5 monospace;margin:10px 0}.licences summary{cursor:pointer;padding:8px 0}#studio-notices{max-width:min(720px,92vw);max-height:90vh;overflow:auto}#studio-notices form{float:right}'
 
 const payloads='build release art trips formations buildings districts images rigs townspeople crowd human gear animals scenery audio raster tailor worker atlas'.split(' ')
-const allowed=new Set('capture profile siege visit postcard survival formation motor motorSeed boat benchmark interior'.split(' '))
+const allowed=new Set('capture profile visit postcard survival formation motor motorSeed boat benchmark interior'.split(' '))
 
-export function checkEntrypoints(source){
+export function checkEntrypoints(source,links){
+  // The siege seed needs strict, single-pass decoding. A direct params.get
+  // would replace malformed UTF-8 before the link reader could reject it.
+  if(!/import\s*\{[^}]*\breadSiege\b[^}]*\}\s*from\s*['"]\.\/location\.js['"]/.test(source)||
+    !/\breadSiege\(\s*location\.search\s*\)/.test(source)||
+    !/export function readSiege\(search\)\s*\{[^]*?decodeURIComponent\(name\)\s*!==\s*['"]siege['"]/.test(links))
+    throw Error('Stale launch control siege')
   const seen=new Set()
   for(const match of source.matchAll(/\bparams\.(?:get|has)\(([^)]*)\)/g)){
     const key=/^['"](\w+)['"]$/.exec(match[1])?.[1]
@@ -58,7 +64,7 @@ export function checkBundle(html){
 }
 
 export function verifyDistribution(){
-  checkEntrypoints(read('src/main.js'))
+  checkEntrypoints(read('src/main.js'),read('src/location.js'))
   for(const [product,file] of [['game','Elsewhere 3D'],['motors','Motor Pool'],['boats','Boat Yard'],['wardrobe','Wardrobe']]){
     const html=readFileSync(join(root,'dist',file+'.html'))
     verifyNotices(html,distributionNotices(product))

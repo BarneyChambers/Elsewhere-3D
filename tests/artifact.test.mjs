@@ -95,9 +95,13 @@ test('offline credits cover all six game font families, libraries, recordings an
 
 test('unreviewed launch options, capture hooks, diagnostic output and executable blocks fail release',()=>{
   const source=bytes('src/main.js').toString()
-  checkEntrypoints(source)
-  assert.throws(()=>checkEntrypoints(source+"\nparams.get('new-debug-flag')"),/Unreviewed/)
-  assert.throws(()=>checkEntrypoints(source+'\nparams.has(dynamic)'),/Unreviewed/)
+  const links=bytes('src/location.js').toString()
+  checkEntrypoints(source,links)
+  assert.throws(()=>checkEntrypoints(source.replace('readSiege(location.search)','null'),links),/Stale launch control siege/)
+  assert.throws(()=>checkEntrypoints(source,links.replace("'siege'","'other'")),/Stale launch control siege/)
+  assert.throws(()=>checkEntrypoints(source+"\nparams.get('siege')",links),/Unreviewed/)
+  assert.throws(()=>checkEntrypoints(source+"\nparams.get('new-debug-flag')",links),/Unreviewed/)
+  assert.throws(()=>checkEntrypoints(source+'\nparams.has(dynamic)',links),/Unreviewed/)
   const names='build release art trips formations buildings districts images rigs townspeople crowd human gear animals scenery audio raster tailor worker atlas'
   const prefix=names.split(' ').map(n=>'<script type="application/json" data-payload="'+n+'">{}</script>').join('')
   const html=prefix+'<script>window.__THREE__=1</script>'
