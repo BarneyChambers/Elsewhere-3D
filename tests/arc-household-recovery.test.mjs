@@ -1,5 +1,10 @@
+import {encodeFrame,makeFrame,applyFrame} from '../src/server-frame.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {openWorldStore} from '../tools/world-store.mjs'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {moveChapter} from '../src/world-depth/arc/contract.js'
 import {readMoveChapter} from '../src/world-depth/arc/owner/read.js'
@@ -16,6 +21,15 @@ import {SharedState,validateGroup,restoreState} from '../src/shared-state.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {writeNote} from '../src/field-log.js'
 import {setHome} from '../src/finds.js'
+import {mapPlaces} from '../src/map-places.js'
+import {speak} from '../src/company.js'
+import {relayStages} from '../src/mission-rules.js'
+import {siteRelay} from '../src/relay.js'
+import {postAction,postDesk} from '../src/relief/work.js'
+import {offerPost} from '../src/relief/posts.js'
+import {logDrive} from '../src/motor-record.js'
+import {parkCar} from '../src/vehicle-release.js'
+import {parkWalk} from '../src/road-trail.js'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {chooseSpawn} from '../src/spawn.js'
@@ -76,13 +90,153 @@ function neighbourhood(seed,index){
   const board=departures(world,landing)
   assert.equal(board.id,station.id)
   assert(board.trips.length>0)
-  return {id:door.id,at:[door.p[0],door.y,door.p[1]],name:door.name,
+  const site={id:door.id,at:[door.p[0],door.y,door.p[1]],name:door.name,
     terminal:lift.id,out:found.out,back:found.back,departures:board.trips.length}
+  householdDestinations(seed,site,start,land)
+  return site
 }
+
+// Resolve the opaque owner links against existing gameplay. Use real
+// dispatch work, a recruited companion and a recorded vehicle. A post's
+// number alone cannot select between two personal dispatch books.
+function householdDestinations(seed,site,start,land){
+  const settings={seed,mode:'survival',nonce:4,testKit:false}
+  const places=g=>mapPlaces(g,g.p,{},[],null,'camp')
+  const named=(g,prefix)=>places(g).filter(place=>place.name.startsWith(prefix))
+  const linked=g=>places(g).filter(place=>/^(Household |Free-roam return )/.test(place.name))
+  const source=new SharedState(settings)
+  const enter=(room,role,saved)=>{
+    const g=new Game(start,{...settings,saved})
+    room.bind(role,g)
+    g.integrate(land.generate(...start.p.map(tile),0))
+    g.readyAtSpawn(!!saved,!saved)
+    return g
+  }
+  function open(g){
+    const choice=postDesk(g).offers.find(row=>row.action==='start'&&!row.reason)
+    assert(choice)
+    g.clock=calendar.cases.find(row=>row.seed===seed).input.gameMs/60000-choice.minutes
+    assert(postAction(g,choice.key))
+    let board
+    offerPost(g,item=>{board=item})
+    assert(board)
+    return board
+  }
+  const host=enter(source,'host')
+  const stop=host.prompt.item
+  assert.equal(stop.id,site.terminal)
+  assert.equal(stop.level,0)
+  const board=open(host)
+  // Stage the relay unlock, then let the game select a real contact.
+  const yaw=host.camYaw
+  for(const turn of [Math.PI,Math.PI/2,-Math.PI/2]){
+    if(host.mission)break
+    host.camYaw=yaw+turn
+    siteRelay(host)
+  }
+  host.camYaw=yaw
+  host.mission.phase=relayStages.complete
+  host.readyAtSpawn(true)
+  const contact=host.partner
+  host.p=contact.p.slice()
+  host.y=contact.y
+  if(!host.bag.water)assert(host.give('water'))
+  assert(speak(host,'join'))
+  const car=Object.values(host.vehicles).find(v=>v.type==='car'&&!v.tow&&v.id.includes('/kerb/'))
+  logDrive(host,car)
+  parkCar(car)
+  const guest=enter(source,'guest')
+  assert.equal(open(guest).id,board.id)
+  assert.deepEqual(linked(host),[])
+  const group=wire(source.checkpointGroup(seats))
+  const leads=seats.map(id=>({id,money:group.personal[id].bag.coins||0,perceptions:[],journal:[]}))
+  const env=exchange(seed,site,0,host)
+  const first=opening(env,leads,[])
+  first.contacts=[contact.id]
+  first.paused=[]
+  first.links={vehicle:car.id,companion:contact.id,jobBoard:board.id}
+  function resume(initial){
+    const gift=act(initial,request(initial,env,'home','handover'))
+    assert.equal(gift.ok,true,gift.reason)
+    const change=act(gift.next,request(gift.next,env,'lead','switch','guest'))
+    assert.equal(change.ok,true,change.reason)
+    const saved=wire(change.next)
+    const read=request(saved,env,'room-read')
+    const room=new SharedState({...settings,household:first.household,generator:GENERATOR_ID},
+      group.shared,saved,wire({...read,result:act(saved,read)}))
+    assert.equal(room.chapter.ok,true,room.chapter.reason)
+    assert.deepEqual(room.chapter.events,[])
+    return room
+  }
+  function restore(room,role){
+    const saved=restoreState(settings,group.personal[role],group.shared)
+    validateSurvivor(saved,seed)
+    return enter(room,role,saved)
+  }
+  const room=resume(first)
+  const other=restore(room,'guest')
+  const g=restore(room,'host')
+  const before=wire(g.snapshot())
+  const target=prefix=>{
+    const matches=named(g,prefix)
+    assert.equal(matches.length,1,prefix)
+    return matches[0]
+  }
+  assert.equal(linked(g).length,5)
+  assert.deepEqual(target('Household home').p,[site.at[0],site.at[2]])
+  const home=g.space.get([site.at[0],site.at[2]])
+  const doors=home.doors
+  for(const replacement of [[],doors.map(d=>d.id===site.id?{...d,y:d.y+1}:d)]){
+    home.doors=replacement
+    assert.equal(named(g,'Household home').length,0)
+  }
+  home.doors=doors
+  assert.deepEqual(target('Household home').p,[site.at[0],site.at[2]])
+  assert.deepEqual(target('Household companion').p,g.partner.p)
+  assert.deepEqual(target('Household jobs').p,board.p)
+  assert.deepEqual(target('Free-roam return').p,stop.p)
+  const vehicle=target('Household vehicle')
+  assert.deepEqual(vehicle.p,g.vehicles[car.id].p)
+  assert.equal(vehicle.trip.parked,car.id)
+  assert.equal(vehicle.trip.mode,'walk')
+  assert(parkWalk(g,vehicle.trip.parked,vehicle.trip.p)?.metres>0)
+  assert.deepEqual(g.p,group.personal.host.p)
+  assert.deepEqual(wire(g.snapshot()),before)
+  assert.equal(named(other,'Household jobs').length,0)
+  assert.equal(named(other,'Household companion').length,0)
+  assert.equal(named(other,'Household vehicle').length,1)
+  assert.equal(named(other,'Home post').length,1)
+  const check=wire(room.checkpointGroup(seats))
+  for(const saved of [check.shared,...Object.values(check.personal)])
+    for(const key of ['householdResume','householdDispatch'])assert(!Object.hasOwn(saved,key))
+  const recorded=g.vehicles[car.id]
+  recorded.rolling=true
+  assert.equal(named(g,'Household vehicle').length,0)
+  delete recorded.rolling
+  const sector=g.space.get(stop.p)
+  const fixtures=sector.fixtures
+  sector.fixtures=fixtures.filter(f=>f.id!==stop.id||f.level!==0)
+  assert(sector.fixtures.some(f=>f.id===stop.id&&f.level===1))
+  assert.equal(named(g,'Free-roam return').length,0)
+  sector.fixtures=fixtures
+  // An existing home is neither a vehicle nor a job site. Never guess
+  // either destination when the host refers to a different kind of site.
+  const paused=resume({...first,paused:[contact.id],links:{...first.links,jobBoard:site.id,vehicle:site.id}})
+  const waiting=restore(paused,'host')
+  assert.equal(named(waiting,'Household companion').length,0)
+  assert.equal(named(waiting,'Household jobs').length,0)
+  assert.equal(named(waiting,'Household vehicle').length,0)
+  assert.equal(named(waiting,'Home post').length,1)
+  assert.equal(named(waiting,waiting.partner.name).length,1)
+  room.unbind('host')
+  assert.equal(g.householdDispatch,undefined)
+  assert.deepEqual(linked(g),[])
+}
+
 
 // Retain the exchange identities. A historic plan cannot stand in for a
 // current placement. Materialise the new binding from this generated door.
-function exchange(seed,site,slot){
+function exchange(seed,site,slot,survivor){
   const record=wire(identity.records.find(x=>x.context.plan.seed===seed))
   const {plan,pair}=record.context
   const {role}=record.input
@@ -107,6 +261,12 @@ function exchange(seed,site,slot){
   target.planKey=row.state.planKey=command.world=key
   target.entity=row.state.target=command.target=binding.entity
   assert.equal(binding.role,row.state.role)
+  if(survivor){
+    row.input.mode=row.state.mode=command.payload.mode=survivor.mode
+    command.actor=row.context.actor=row.state.actor=survivor.roadSeat
+    row.state.policy='retained'
+    row.context.retainedMs=Math.round(survivor.clock*60000)
+  }
   const settled=advanceCalendar(row.state,row.input,row.context)
   assert.equal(settled.ok,true,settled.reason)
   const {tick,gameMs,revision,mode,planKey}=settled.next
@@ -147,10 +307,10 @@ function act(state,{input,context}){
 // Preserve a normal SharedState save. ARC is an opt-in companion snapshot,
 // outside the legacy wire format. The room uses the campaign fixture floor.
 const seats=['host','guest']
-function players(seed,minute,save){
+function players(seed,minute,save,room){
   const settings={seed,mode:'explore',nonce:42,testKit:false}
   if(save)validateGroup(settings,save.personal,save.shared)
-  const state=new SharedState(settings,save?.shared)
+  const state=room??new SharedState(settings,save?.shared)
   const party={}
   for(const id of save?[...seats].reverse():seats){
     const saved=save&&restoreState(settings,save.personal[id],save.shared)
@@ -332,10 +492,81 @@ function campaign(seed,site,slot,neighbour){
 
   // Resume the actual game with the guest joining first. Private home pins
   // and outfits remain owned by their original journals across the handoff.
-  const save=wire({room:group,arc:accepted.next})
-  const resumed=players(seed,minute,save.room)
+  const settings={seed,mode:'explore',nonce:42,generator:GENERATOR_ID,household:'shared'}
+  const frame=(arc,packet)=>wire({...packet,result:act(arc,packet)})
+  const address=g=>mapPlaces(g,g.p,{},[],null,'camp').filter(p=>p.name==='Household home').map(p=>p.p)
+  assert.deepEqual(address(live.host),[])
+  function join(party,role,properties={}){
+    const game=new Game({seed,town:'Field',p:[0,0],centre:[0,0],yaw:0},settings)
+    Object.assign(game,properties)
+    party.bind(role,game)
+    return game
+  }
+  const openingRoom=new SharedState(settings,group.shared,state,frame(state,request(state,env,'before')))
+  assert.equal(openingRoom.chapter.ok,true)
+  assert.equal(openingRoom.chapter.publicReturn,state.publicReturn)
+  const newcomer=join(openingRoom,'host')
+  assert.equal(newcomer.householdResume,undefined)
+  assert.deepEqual(address(newcomer),[])
+  const noHome=wire(state)
+  delete noHome.home
+  assert.equal(new SharedState(settings,group.shared,noHome,frame(state,offer)).chapter.reason,'invalid_state')
+  const staged=new SharedState(settings,group.shared,state,wire({...offer,result:accepted}))
+  assert.deepEqual(address(join(staged,'host')),[])
+  const delivery=staged.chapter
+  assert.equal(delivery.fresh,true)
+  assert.deepEqual(delivery.events,accepted.events)
+  const save=wire({room:group,arc:delivery.next})
+  const read=frame(save.arc,request(save.arc,env,'room-read'))
+  const room=new SharedState(settings,save.room.shared,save.arc,read)
+  read.result.receipt.destination.at[0]+=512
+  const resumed=players(seed,minute,save.room,room)
+  assert.equal(room.chapter.next,save.arc)
+  assert.deepEqual(room.chapter.events,[])
+  for(const id of seats){
+    const g=resumed[id]
+    assert.deepEqual(g.householdResume,{...accepted.receipt.resume,destination:place})
+    assert(Object.isFrozen(g.householdResume))
+    assert.deepEqual(address(g),[[site.at[0],site.at[2]]])
+    assert.deepEqual(g.p,save.room.personal[id].p)
+// Frame-by-frame travel on the player's own map
+    const client=new Game({seed,town:'Field',p:[0,0],centre:[0,0],yaw:0},settings)
+    client.serverReplica=true
+    client.roadSeat=id
+    const send={},receive={}
+    const first=JSON.parse(encodeFrame(g,send).raw)
+    assert.deepEqual(first.campGuide.at,site.at)
+    assert.equal(first.campGuide.seat,id)
+    for(const k of ['arc','profile','rights','journal','available','household','actor','account'])
+      assert.equal(Object.hasOwn(first.campGuide,k),false)
+    assert(applyFrame(client,first,receive))
+    first.campGuide.at[0]+=100
+    assert.deepEqual(address(client),[[site.at[0],site.at[2]]])
+    assert.equal(client.householdResume,undefined)
+    assert(!Object.hasOwn(client.snapshot(),'campGuide'))
+    const other=makeFrame(g,send)
+    other.campGuide.seat=id==='guest'?'host':'guest'
+    assert(applyFrame(client,other,receive))
+    assert.deepEqual(address(client),[])
+    const stable=makeFrame(g,send)
+    assert(applyFrame(client,stable,receive))
+    assert.deepEqual(address(client),[[site.at[0],site.at[2]]])
+    const expired=makeFrame(g,send)
+    delete expired.campGuide
+    assert(applyFrame(client,expired,receive))
+    assert(!applyFrame(client,stable,receive))
+    assert.deepEqual(address(client),[])
+    assert(applyFrame(client,makeFrame(g,send),receive))
+    client.nonce++
+    assert.deepEqual(address(client),[])
+    client.nonce--
+    assert.deepEqual(address(client),[])
+  }
   assert.deepEqual(seats.map(id=>wardrobe(resumed[id])),looks)
   const checkpoint=resumed.checkpoint()
+  for(const saved of [checkpoint.shared,...Object.values(checkpoint.personal)])
+    for(const key of ['householdResume','arc','arcFrame'])assert(!Object.hasOwn(saved,key))
+  validateGroup(settings,checkpoint.personal,checkpoint.shared)
   for(const id of seats){
     assert.deepEqual(checkpoint.personal[id].fieldNotes,group.personal[id].fieldNotes)
     assert.deepEqual(checkpoint.personal[id].homePin,group.personal[id].homePin)
@@ -366,7 +597,10 @@ function campaign(seed,site,slot,neighbour){
   assert.deepEqual(switched.receipt.resume,{...state.links,home:env.route.base,
     freeRoam:site.terminal,available:['guide']})
 
-  const final=wire(switched.next)
+  const lead=new SharedState(settings,current.shared,fresh,wire({...change,result:switched})).chapter
+  assert.equal(lead.fresh,true)
+  assert.deepEqual(lead.next,switched.next)
+  const final=wire(lead.next)
   const retry=wire(offer)
   retry.context.command.tick++
   assert.deepEqual(eligible(final,retry,options),[])
@@ -392,6 +626,61 @@ function campaign(seed,site,slot,neighbour){
   const conflict=denied(final,swapped,'binding_conflict','context.route.binding')
   assert.deepEqual(conflict.previous,switched.receipt)
   assert(Object.isFrozen(conflict.previous.destination.at))
+
+  // A delayed receipt after the switch is not a request to restore links.
+  const old=new SharedState(settings,current.shared,final,frame(final,retry)).chapter
+  assert.equal(old.ok,true)
+  assert.equal(old.next,final)
+  assert.deepEqual(old.events,[])
+  assert.equal(old.resume,null)
+  const valid=frame(final,again)
+  const visitors=new SharedState(settings,current.shared,final,valid)
+  assert.equal(visitors.chapter.ok,true)
+  assert.equal(join(visitors,'guest2').householdResume,undefined)
+  assert.equal(join(visitors,'guest',{serverReplica:true}).householdResume,undefined)
+  assert.equal(join(visitors,'host',{nonce:43}).householdResume,undefined)
+  const free=new SharedState(settings,current.shared,final,valid)
+  assert.deepEqual(address(join(free,'guest')),[[site.at[0],site.at[2]]])
+  function refused(reply,reason,overrides={},fallback=site.terminal){
+    const blocked=new SharedState({...settings,...overrides},current.shared,final,reply)
+    assert.equal(blocked.chapter.reason,reason)
+    assert.equal(blocked.chapter.next,final)
+    assert.equal(blocked.chapter.resume,null)
+    assert.equal(blocked.chapter.publicReturn,fallback)
+    assert.deepEqual(blocked.chapter.events,[])
+    return blocked
+  }
+  refused(undefined,'missing_provider')
+  const edited=wire(final)
+  edited.publicReturn='not-an-accepted-return'
+  const missingProvider=new SharedState(settings,current.shared,edited).chapter
+  assert.equal(missingProvider.publicReturn,null)
+  assert.equal(missingProvider.receipt.publicReturn,null)
+  assert.equal(missingProvider.resume,null)
+  refused(valid,'wrong_household',{household:'other'},null)
+  refused(valid,'wrong_household',{household:undefined},null)
+  refused(valid,'wrong_world',{seed:seed+'-other'},null)
+  const foreign=wire(again)
+  foreign.context.route.binding.planKey=JSON.stringify([GENERATOR_ID,seed+'-other','world',1])
+  refused(frame(final,foreign),'wrong_world')
+  const forged=wire(valid)
+  forged.result.receipt.resume.vehicle='unearned'
+  refused(forged,'resume_conflict')
+  const closed=wire(again)
+  closed.context.route.accessible=false
+  refused(frame(final,closed),'inaccessible_destination')
+  const lost=wire(again)
+  lost.context.route.binding=null
+  const blocked=refused(frame(final,lost),'missing_destination')
+  const retained=players(seed,minute,current,blocked)
+  assert.deepEqual(possessions(retained.checkpoint()),updated)
+  for(const id of seats){
+    assert.deepEqual(address(retained[id]),[])
+    assert.deepEqual(retained[id].homePin,current.personal[id].homePin)
+    assert.deepEqual(retained[id].p,current.personal[id].p)
+    room.unbind(id)
+    assert.equal(resumed[id].householdResume,undefined)
+  }
   return {seed,slot,door:site.id,out:site.out,back:site.back,departures:site.departures,
     inventory:final.home.storage,balances:final.leads.map(x=>x.money),
     journalSizes:final.leads.map(x=>x.journal.length),active:final.lead,
@@ -404,6 +693,113 @@ function doorway([seed,station]){
   if(!homes.has(seed))homes.set(seed,neighbourhood(seed,station))
   return wire(homes.get(seed))
 }
+
+// Round-trip the same validated capture that the live simulation submits.
+// Only the local host decides whether a selected household can be resumed.
+async function storedCampaign(row){
+  const [seed,,slot]=row,site=doorway(row),env=exchange(seed,site,slot)
+  const settings={seed,mode:'explore',nonce:42},id='household-world'
+  const live=new SharedState(settings)
+  const native=players(seed,481,undefined,live)
+  const group=native.checkpoint()
+  const {leads,storage}=possessions(group)
+  const initial=opening(env,leads,storage)
+  const offer=request(initial,env,'store-offer','handover')
+  const accepted=act(initial,offer)
+  const home=g=>mapPlaces(g,g.p,{},[],null,'camp').filter(p=>p.name==='Household home').map(p=>p.p)
+  const expected=[[site.at[0],site.at[2]]]
+  const profile=role=>({name:role,outfit:group.personal[role].outfit})
+  let access=true,change=false
+  function provider({operation,room,arc}){
+    if(room!==id)return
+    if(!access)throw Error('Household temporarily unavailable')
+    const household='shared'
+    if(operation==='checkpoint'){
+      if(!arc)return {household,arc:initial,arcFrame:wire({...offer,result:accepted})}
+      if(!change||arc.lead!=='host')return
+      const step=request(arc,env,'stored-lead','switch','guest')
+      return {household,arcFrame:wire({...step,result:act(arc,step)})}
+    }
+    const read=request(arc,env,'read-after-commit')
+    return {household,arcFrame:wire({...read,result:act(arc,read)})}
+  }
+  const path=mkdtempSync(join(tmpdir(),'elsewhere-arc-'))
+  let store,writer
+  try{
+    store=openWorldStore(path,1,true,provider)
+    assert(store.create(id,settings,profile('host')))
+    store.load(id,'guest',profile('guest'))
+    assert.equal(store.readHousehold(id,0),null)
+    assert.deepEqual(home(native.host),[])
+    const first=await new Promise((resolve,reject)=>{
+      writer=store.openCheckpoints(id,0,resolve,reject)
+      writer.port.postMessage({token:1,requests:[],...group})
+    })
+    writer.close()
+    writer=null
+    assert.equal(first.ok,true)
+    assert.equal(first.revision,1)
+    const committed=store.readHousehold(id,1)
+    assert.deepEqual(committed.arc,accepted.next)
+    assert.deepEqual(committed.arcFrame.result.events,[])
+    assert.equal(store.readHousehold(id,0),null)
+    const absent=wire(committed)
+    delete absent.household
+    live.restoreHousehold(absent)
+    assert.deepEqual(home(native.host),[])
+    live.restoreHousehold({...committed,nonce:43})
+    assert.deepEqual(home(native.host),[])
+    live.restoreHousehold(committed)
+    assert.deepEqual(home(native.host),expected)
+    assert.deepEqual(home(native.guest),expected)
+    // A failed transaction cannot install the proposed lead or its reward.
+    change=true
+    assert.throws(()=>store.commitWorld(id,0,group.personal,group.shared))
+    assert.equal(store.readHousehold(id,1).arc.lead,'host')
+    assert.equal(store.commitWorld(id,1,group.personal,group.shared),2)
+    store.close()
+    store=null
+    store=openWorldStore(path,1,true)
+    const host=store.load(id,'host'),guest=store.load(id,'guest')
+    assert.equal(store.readHousehold(id,2),null)
+    const saved={personal:{host:host.personal,guest:guest.personal},shared:host.shared}
+    for(const record of [host,guest,host.game,guest.game,host.shared,...Object.values(saved.personal)])
+      for(const key of ['arc','arcFrame','household','householdResume','householdDispatch'])
+        assert(!Object.hasOwn(record,key))
+    assert.deepEqual(possessions(saved),{leads,storage})
+    const restored=new SharedState(settings,saved.shared)
+    const party=players(seed,481,saved,restored)
+    assert.deepEqual(home(party.host),[])
+    store.close()
+    store=null
+    store=openWorldStore(path,1,true,provider)
+    restored.restoreHousehold(store.readHousehold(id,2))
+    assert.deepEqual(home(party.host),expected)
+    assert.deepEqual(home(party.guest),expected)
+    assert.equal(restored.chapter.next.lead,'guest')
+    assert.equal(restored.chapter.next.history.length,2)
+    assert.deepEqual(restored.chapter.events,[])
+    access=false
+    restored.restoreHousehold(store.readHousehold(id,2))
+    assert.deepEqual(home(party.host),[])
+    assert.deepEqual(home(party.guest),[])
+    assert.deepEqual(possessions(party.checkpoint()),{leads,storage})
+    assert.equal(store.commitWorld(id,2,saved.personal,saved.shared),3)
+    assert.equal(store.readHousehold(id,3),null)
+    access=true
+    const recovered=store.readHousehold(id,3)
+    assert.equal(recovered.arc.history.length,2)
+    assert.deepEqual(recovered.arcFrame.result.events,[])
+  }finally{
+    writer?.close()
+    store?.close()
+    rmSync(path,{recursive:true,force:true})
+  }
+}
+
+test('A-ARC.B02 publishes the room and selected chapter together and requires a fresh host read after restart',async()=>{
+  for(const row of worlds)await storedCampaign(row)
+})
 for(const row of worlds){
   const [seed,,slot]=row
   test('A-ARC.A02 through A-ARC.A04 a generated home, two journals and one handover survive a cold return on '+JSON.stringify(seed),()=>{
@@ -412,3 +808,290 @@ for(const row of worlds){
     return campaign(seed,doorway(row),slot,neighbour)
   })
 }
+// Exercise the actual room and both live maps, then reconnect in reverse order.
+import {once} from 'node:events'
+import {setTimeout as pause} from 'node:timers/promises'
+import {WebSocket} from 'ws'
+import {createGameServer} from '../tools/serve.mjs'
+import {CoopSession} from '../src/coop-session.js'
+import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+
+const roomSettings=seed=>({seed,mode:'explore',nonce:42})
+const homePins=g=>mapPlaces(g,g.p,{},[],null,'camp').filter(p=>p.name==='Household home').map(p=>p.p)
+
+function campaignParty(seed){
+  const site=neighbourhood(seed,seed==='0'?0:1)
+  const env=exchange(seed,site,seed==='0'?0:65535)
+  const {leads,storage}=possessions(players(seed,481).checkpoint())
+  const initial=opening(env,leads,storage)
+  let switched=false
+  function supply({operation,game,arc}){
+    assert.equal(game.seed,seed)
+    let packet
+    if(operation==='resume')packet=request(arc,env,'read')
+    else if(!arc){
+      arc=initial
+      packet=request(arc,env,'handover','handover')
+    }else if(switched&&arc.lead==='host')packet=request(arc,env,'switch','switch','guest')
+    else return
+    return wire({household:'shared',arc,arcFrame:{...packet,result:act(arc,packet)}})
+  }
+  return {supply,change(){switched=true},expected:[[site.at[0],site.at[2]]]}
+}
+
+async function waitForGame(s,condition){
+  const limit=performance.now()+30000
+  while(!condition()){
+    if(s.state==='closed'||performance.now()>limit)throw Error(s.problem||'Household map was not ready')
+    await pause(25)
+  }
+}
+
+async function playHousehold(path,fx,seed,visit){
+  const build=createHash('sha256').update(readFileSync(new URL('../tools/simulation.mjs',import.meta.url))).digest('hex')
+  const service=createGameServer({worldDir:path,dedicated:true,serverBuild:build,
+    maxRooms:1,maxWorlds:1,maxPlayers:2,hz:20,snapHz:5,heapMb:768,householdProvider:fx.supply})
+  const sessions=[]
+  service.server.listen(0,'127.0.0.1')
+  await once(service.server,'listening')
+  const origin='http://127.0.0.1:'+service.server.address().port
+  async function play(role,room){
+    const hello={build,type:role==='host'?'host':'join',name:role,outfit:'hiker',
+      ...(room?{room}:roomSettings(seed))}
+    const s=new CoopSession({hello,origin,change(){},socket:url=>new WebSocket(url,{origin})})
+    sessions.push(s)
+    s.connect()
+    await waitForGame(s,()=>s.state==='online')
+    assert(s.dedicated)
+    const world=new World(seed,{cacheScale:.05})
+    const saved=s.restore()
+    const start={seed,...chooseSpawn(world,s.settings.nonce,saved?.p)}
+    const g=new Game(start,{...s.settings,saved})
+    s.prepare(g)
+    g.integrate(new Land(world).generate(...start.p.map(tile),0,'explore','full',s.settings.nonce))
+    g.readyAtSpawn(!!saved)
+    s.load()
+    await s.waitReady()
+    s.attach(g)
+    await waitForGame(s,()=>s.replica?.last>0)
+    assert(g.serverReplica)
+    return {s,g}
+  }
+  try{await visit(play)}
+  finally{
+    for(const s of sessions)s.finish()
+    const stop=once(service.server,'close')
+    await service.stop()
+    await stop
+  }
+}
+
+for(const seed of ['0','00'])test('both players recover only the committed household map on '+seed,async t=>{
+  const path=mkdtempSync(join(tmpdir(),'elsewhere-house-'))
+  t.after(()=>rmSync(path,{recursive:true,force:true,maxRetries:3}))
+  const fx=campaignParty(seed)
+  let room
+  async function check({s,g}){
+    const start=s.replica.last
+    await waitForGame(s,()=>s.replica.last>=start+2)
+    assert.deepEqual(homePins(g),fx.expected)
+    assert.equal(g.householdResume,undefined)
+    assert.equal(g.arc,undefined)
+  }
+  await playHousehold(path,fx,seed,async play=>{
+    const host=await play('host')
+    room=host.s.room
+    const guest=await play('guest',room)
+    assert.deepEqual(homePins(host.g),[])
+    assert.deepEqual(homePins(guest.g),[])
+    assert(await host.s.save())
+    await waitForGame(guest.s,()=>guest.s.revision>=1)
+    const before=host.s.revision
+    fx.change()
+    assert(await guest.s.save())
+    await waitForGame(host.s,()=>host.s.revision>before)
+    await Promise.all([check(host),check(guest)])
+  })
+  await playHousehold(path,fx,seed,async play=>{
+    const guest=await play('guest',room)
+    const host=await play('host',room)
+    await Promise.all([check(guest),check(host)])
+    assert(await guest.s.save())
+    host.s.suspend()
+    assert.deepEqual(homePins(host.g),[])
+    guest.s.detach()
+    assert.deepEqual(homePins(guest.g),[])
+  })
+})
+
+// A missing door must preserve the original return and both player saves. The
+// provider can answer a fresh read without approving the paused action.
+async function pausedCampaign(row){
+  const [seed,,slot]=row,site=doorway(row),env=exchange(seed,site,slot)
+  const settings={seed,mode:'explore',nonce:42},id='paused-campaign'
+  const party=players(seed,481)
+  party.host.cache['crew/pet/host']={wood:2}
+  party.guest.cache['crew/pet/guest']={water:1}
+  const group=party.checkpoint(),{leads,storage}=possessions(group)
+  assert.deepEqual(group.personal.host.cache,{'crew/pet/host':{wood:2}})
+  assert.deepEqual(group.personal.guest.cache,{'crew/pet/guest':{water:1}})
+  assert.deepEqual(leads.map(p=>p.journal),[['New house'],['Meet at the ferry']])
+  const initial=opening(env,leads,storage)
+  const profile=role=>({name:role,outfit:group.personal[role].outfit})
+  const path=mkdtempSync(join(tmpdir(),'elsewhere-paused-'))
+  const effects=[],attempts=[],refusedReplacements=[]
+  let store,writer,access=true,missing=true,revision=0
+  let command=request(initial,env,'move-home','handover')
+  function provider({room,operation,arc,refusal}){
+    if(room!==id||!access)return
+    const prior=arc??initial
+    const packet=operation==='resume'?request(prior,env,'read-home'):wire(command)
+    if(operation==='checkpoint'&&missing)packet.context.route.binding=null
+    const result=act(prior,packet)
+    if(operation==='checkpoint'){
+      attempts.push(wire({arc,refusal,reason:result.reason,proposal:result.events,
+        commandId:packet.context.command.id}))
+    }
+    return wire({household:initial.household,...(!arc?{arc:initial}:{}),arcFrame:{...packet,result}})
+  }
+  function reopen(){
+    store?.close()
+    store=openWorldStore(path,1,true,provider)
+  }
+  function check(expected,blocked){
+    const selected=store.readHousehold(id,revision)
+    assert(selected,'the saved household and refusal must survive a fresh read')
+    assert.deepEqual(selected.arc,expected)
+    assert.deepEqual(selected.refusal??null,blocked??null)
+    assert.deepEqual(selected.arcFrame.result.events,[])
+    const host=store.load(id,'host'),guest=store.load(id,'guest')
+    const saved={personal:{host:host.personal,guest:guest.personal},shared:host.shared}
+    assert.deepEqual(saved,group)
+    const room=new SharedState(settings,saved.shared)
+    const restored=players(seed,481,saved,room)
+    room.restoreHousehold(selected)
+    const {chapter}=room
+    assert.equal(chapter.ok,!blocked)
+    assert.equal(chapter.publicReturn,expected.publicReturn)
+    assert.deepEqual(chapter.next,expected)
+    assert.deepEqual(chapter.events,[])
+    if(blocked){
+      assert.equal(chapter.reason,'missing_destination')
+      assert.equal(chapter.resume,null)
+    }
+    const pins=blocked?[]:[[site.at[0],site.at[2]]]
+    assert.deepEqual(homePins(restored.host),pins)
+    assert.deepEqual(homePins(restored.guest),pins)
+    assert.deepEqual(restored.checkpoint(),group)
+  }
+  function save(){
+    const next=store.commitWorld(id,revision,wire(group.personal),wire(group.shared))
+    assert.equal(next,revision+1)
+    revision=next
+    if(access){
+      // Providers calculate a proposal even for a substituted request.
+      // Count it only when its receipt appears in the saved history.
+      const selected=store.readHousehold(id,revision),last=attempts.at(-1)
+      if(selected&&!selected.refusal&&selected.arc.revision===(last.arc?.revision??0)+1&&
+        selected.arc.history.at(-1).id===last.commandId)effects.push(...last.proposal)
+    }
+  }
+  function retry(prior,kinds){
+    const blocked={commandId:command.context.command.id,reason:'missing_destination',
+      field:'context.route.binding',publicReturn:prior.publicReturn}
+    assert.equal(attempts.at(-1).reason,blocked.reason)
+    check(prior,blocked)
+    reopen()
+    access=false
+    assert.equal(store.readHousehold(id,revision),null)
+    save()
+    assert.equal(store.readHousehold(id,revision),null)
+    reopen()
+    access=true
+    const older=players(seed,481,wire(group))
+    assert(writeNote(older.guest,'Trail','An earlier visit'))
+    const stale=older.checkpoint()
+    validateGroup(settings,stale.personal,stale.shared)
+    assert.throws(()=>store.commitWorld(id,revision-1,stale.personal,stale.shared))
+    check(prior,blocked)
+    missing=false
+    const original=command
+    const substitute=wire(command)
+    substitute.context.command.id+='-other'
+    const alternatives=[substitute]
+    if(prior.revision===0){
+      // Same ID but a different, independently valid, non-moving action.
+      alternatives.push(request(prior,env,command.context.command.id,'visit'))
+    }
+    for(const alternative of alternatives){
+      reopen()
+      command=alternative
+      const valid=act(prior,command)
+      assert.equal(valid.ok,true,valid.reason)
+      assert.equal(valid.next.history.length,prior.history.length+1)
+      const count=effects.length
+      save()
+      reopen()
+      check(prior,blocked)
+      assert.deepEqual(store.readHousehold(id,revision).arcFrame.context.command,original.context.command)
+      assert.equal(effects.length,count)
+      refusedReplacements.push([command.context.command.id,command.input.next])
+    }
+    command=original
+    command.context.command.tick++
+    const expected=act(prior,command)
+    assert(expected.ok,expected.reason)
+    assert.equal(expected.next.history.length,prior.history.length+1)
+    save()
+    const retry=attempts.at(-1)
+    assert.deepEqual(retry.arc,prior)
+    assert.deepEqual(retry.refusal,blocked)
+    check(expected.next)
+    // Resend the same command id and original revision after a cold reopen.
+    reopen()
+    save()
+    assert.deepEqual(attempts.at(-1).arc,expected.next)
+    assert.equal(attempts.at(-1).refusal??null,null)
+    assert.equal(attempts.at(-1).reason,null)
+    assert.equal(store.readHousehold(id,revision-1),null)
+    check(expected.next)
+    assert.deepEqual(effects.map(e=>e.kind),kinds)
+    assert.equal(new Set(effects.map(e=>e.id)).size,effects.length)
+    return expected.next
+  }
+  try{
+    reopen()
+    assert(store.create(id,settings,profile('host')))
+    store.load(id,'guest',profile('guest'))
+    const first=await new Promise((resolve,reject)=>{
+      writer=store.openCheckpoints(id,0,resolve,reject)
+      writer.port.postMessage({token:1,requests:[],...group})
+    })
+    writer.close()
+    writer=null
+    assert.equal(first.ok,true)
+    assert.equal(first.revision,1)
+    revision=first.revision
+    const moved=retry(initial,['handover','reward','scene'])
+    assert.deepEqual(moved.changes,['home-transferred'])
+    assert.equal(moved.publicReturn,site.terminal)
+    missing=true
+    command=request(moved,env,'switch-home','switch','guest')
+    save()
+    const final=retry(moved,['handover','reward','scene','switch'])
+    assert.equal(final.lead,'guest')
+    assert.deepEqual(final.history.map(row=>row.id),['move-home','switch-home'])
+    assert.equal(refusedReplacements.length,3)
+    return {seed,revision,home:site.id,refusedReplacements,events:effects.map(e=>e.kind),
+      returns:attempts.filter(a=>a.refusal).map(a=>a.refusal.publicReturn)}
+  }finally{
+    writer?.close()
+    store?.close()
+    rmSync(path,{recursive:true,force:true,maxRetries:3})
+  }
+}
+
+test('a missing household door keeps the old return through save, reopen and one retry',async t=>{
+  for(const row of worlds)t.diagnostic(JSON.stringify(await pausedCampaign(row)))
+})

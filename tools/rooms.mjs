@@ -136,7 +136,7 @@ function seat(role,member){
 // Only the private token can replace a still-connected player.
 export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=45000,heartbeatMs=15000,helloMs=8000,
   worldDir,maxWorlds=128,dedicated=false,serverBuild,maxPlayers=50,hz=30,snapHz=10,metrics=false,heapMb=2048,
-  seatBudget=maxPlayers*maxRooms}={}){
+  seatBudget=maxPlayers*maxRooms,householdProvider}={}){
   if(hostKey&&!/^[0-9a-f]{64}$/.test(hostKey))throw Error('HOST_KEY must be 64 lowercase hex characters.')
   if(origin){
     const url=new URL(origin)
@@ -153,7 +153,7 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
   if(!integer(heapMb,8192)||heapMb<512)throw Error('ROOM_HEAP_MB must be an integer from 512 to 8192.')
   if(!Number.isSafeInteger(seatBudget)||seatBudget<2)throw Error('Invalid server seat budget.')
   const storage=worldDir&&createRequire(import.meta.url)('./world-store.mjs')
-  const store=storage&&storage.openWorldStore(worldDir,maxWorlds,dedicated)
+  const store=storage&&storage.openWorldStore(worldDir,maxWorlds,dedicated,householdProvider)
   const rooms=new Map()
   const sockets=new WebSocketServer({noServer:true,perMessageDeflate:false,maxPayload:store&&!dedicated?checkpointLimit:packetLimit,
     maxFragments:store?128:32,maxBufferedChunks:512,closeTimeout:3000})

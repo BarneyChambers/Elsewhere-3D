@@ -1,3 +1,4 @@
+import {guideFrame,receiveGuide} from './world-depth/arc/client/places.js'
 import {dist2,facing} from './geo.js'
 import {MovementHistory} from './prediction.js'
 import {boatChannel,readBoatChannel} from './boats/channel.js'
@@ -285,6 +286,8 @@ function buildFrame(g,context,batch,channels){
     else frame[key]=batch?data:JSON.parse(value)
     return true
   }
+  const guide=guideFrame(g)
+  if(guide)channel('campGuide',guide,4096,true)
   // Prioritise the response to an explicit companion order over scenery
   // in busy rooms. In all other frames retain the ordinary actor cadence.
   const priorityCrew=context.crewPending&&(full||seq%2===0)
@@ -664,6 +667,7 @@ export function applyFrame(g,f,context={}){
   if(g.driving||g.helm)prediction.reconcile(g,f,context.ack??0,context.held,reset)
   if(f.call)hearCall(g,f.call)
   if(f.notice&&g.messages.at(-1)?.text!==f.notice)g.message(f.notice)
+  receiveGuide(g,f.campGuide)
   if(stationUpdate)context.refresh?.('forecourts')
   if(f.panel)context.panel?.(f.panel.id,f.panel.data)
   else if(storiesChanged)context.refresh?.('localStories')

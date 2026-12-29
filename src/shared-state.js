@@ -1,3 +1,4 @@
+import {clearGuide,publishGuide} from './world-depth/arc/client/places.js'
 import {cancelLift,parkPickup} from './cycles/mount.js'
 import {alignPosts} from './relief/book.js'
 import {isBike,hasSidecar} from './cycles/catalogue.js'
@@ -28,6 +29,7 @@ import {inPassage} from './pocket-doors.js'
 import {roadSpeed} from './chassis.js'
 import {cancelField} from './field-state.js'
 import {careHistory} from './livestock.js'
+import {bindMoveChapter} from './world-depth/arc/client/bind.js'
 import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 
 // One worker owns all actors. The original game mutates objects in place
@@ -526,13 +528,53 @@ function companion(g,role){
   }
 }
 export class SharedState{
-  constructor(settings,shared){
+  #household
+  constructor(settings,shared,arc,arcFrame){
     this.settings=identity(settings)
     this.initial=shared
     this.games=new Map()
     this.boatParty=new BoatParty(this.games)
     this.indexes=new Map()
     this.pending=new Set()
+    // The host selects the household and supplies a separate chapter reply.
+    // Resolve once per room, even if a guest is the first seat to reconnect.
+    if(arc!==undefined||arcFrame!==undefined||Object.hasOwn(settings,'household')){
+      const household=Object.getOwnPropertyDescriptor(settings,'household')?.value
+      const savedGenerator=Object.getOwnPropertyDescriptor(settings,'generator')?.value
+      this.restoreHousehold({household,savedGenerator,arc,arcFrame,nonce:this.settings.nonce})
+    }
+  }
+  // On cold load and after a successful checkpoint the dedicated writer
+  // supplies a read of the published state. Never show a pending proposal,
+  // an old handover acknowledgement or a selection without a fresh read.
+  restoreHousehold(selection){
+    const {seed,mode,nonce}=this.settings
+    this.#household=undefined
+    this.chapter=undefined
+    const value=key=>Object.getOwnPropertyDescriptor(selection,key)?.value
+    if(selection&&value('nonce')===nonce)this.chapter=bindMoveChapter({seed,mode,
+      household:value('household'),savedGenerator:value('savedGenerator'),
+      arc:value('arc'),arcFrame:value('arcFrame'),refusal:value('refusal')})
+    const {resume,receipt,next}=this.chapter||{}
+    if(resume&&receipt.action==='resume'&&next.chapter>0&&receipt.destination?.at){
+      const links=Object.freeze({...resume,destination:receipt.destination})
+      this.#household={rights:new Set(next.home.rights),actor:next.actor,links}
+    }
+    for(const [role,g] of this.games)this.#applyHousehold(role,g)
+  }
+  #applyHousehold(role,g){
+    delete g.householdResume
+    delete g.householdDispatch
+    clearGuide(g)
+    if(this.#household?.rights.has(role)&&!g.serverReplica&&!g.replica&&g.seed===this.settings.seed&&
+      g.mode===this.settings.mode&&g.nonce===this.settings.nonce){
+      publishGuide(g,role)
+      Object.defineProperty(g,'householdResume',{value:this.#household.links,configurable:true})
+      // Post numbers are local to one dispatch book. Another lead can
+      // have the same post number without sharing the actor's job.
+      if(g.mode==='survival'&&role===this.#household.actor)
+        Object.defineProperty(g,'householdDispatch',{value:true,configurable:true})
+    }
   }
   driverOf(id){
     if(!id)return null
@@ -607,6 +649,9 @@ export class SharedState{
     g.closingPanels=b.closingPanels
     g.indexBarricades()
     this.games.set(role,g)
+    // Only current links belong to a player. Keep journals, history and
+    // handover events on the host, out of personal and shared checkpoints.
+    this.#applyHousehold(role,g)
     // Import old private leads only when their reader joins. A shelf
     // opened in the meantime has already been settled for the room.
     g.parcelReaders=this.games
@@ -837,6 +882,9 @@ export class SharedState{
       break
     }
     this.games.delete(role)
+    delete g.householdResume
+    delete g.householdDispatch
+    clearGuide(g)
     g.metroParty=null
     g.parcelReaders=null
     g.roomLures=null

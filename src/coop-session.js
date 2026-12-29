@@ -1,3 +1,4 @@
+import {clearGuide} from './world-depth/arc/client/places.js'
 import {CoopWorld} from './coop-world.js'
 import {checkpoint,restoreCheckpoint,applyShared} from './coop-save.js'
 import {restoreState,applyState} from './shared-state.js'
@@ -135,6 +136,7 @@ export class CoopSession{
     catch{return this.finish('Could not open a multiplayer connection.')}
     const failed=reason=>{
       if(this.ws!==socket)return
+      clearGuide(this.game)
       this.ws=null
       this.failDestination=null
       this.simReady=false
@@ -532,12 +534,14 @@ export class CoopSession{
     this.lastPose=null;this.nextPose=0
   }
   suspend(){
+    clearGuide(this.game)
     this.suspended=true
     if(this.game){this.game.ridePeer=this.game.peer=null;this.game.peers=[]}
     this.world?.stale()
     this.lastPose=null;this.nextPose=0
   }
   detach(){
+    clearGuide(this.game)
     this.unconfirmedArrival=null
     this.world?.dispose()
     this.monitor.hide()
