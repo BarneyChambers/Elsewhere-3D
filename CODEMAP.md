@@ -629,6 +629,20 @@ Game rules and checks for A-INPUT.A03.
 Game rules and checks for A-INPUT.A02.
 
 - **Source** [read](src/world-depth/input/owner/read.js)
+
+### World depth A-SAVE.B02
+
+Game rules and checks for A-SAVE.B02.
+
+- **Source** [room ledger](src/room-ledger.js)
+- **Source** [bind](src/world-depth/save/client/bind.js)
+- **Tests** [crew restore room.test](tests/crew-restore-room.test.mjs)
+- **Tests** [isolated](tests/fixtures/save-boundaries/isolated.mjs)
+- **Tests** [legacy](tests/fixtures/save-boundaries/legacy.json)
+- **Tests** [operations](tests/fixtures/save-boundaries/operations.mjs)
+- **Tests** [web store](tests/fixtures/save-boundaries/web-store.mjs)
+- **Tests** [writer](tests/fixtures/save-boundaries/writer.mjs)
+- **Tests** [save ledger backup.test](tests/save-ledger-backup.test.mjs)
 ### World depth A-ARC.B05
 
 Game rules and checks for A-ARC.B05.
