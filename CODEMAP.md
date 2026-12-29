@@ -541,6 +541,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth transaction recovery
+
+Game rules and checks for transaction recovery.
+
+- **Tests** [world depth consumer recovery.test](tests/world-depth-consumer-recovery.test.mjs)
 ### World depth A-SAVE.B01
 
 Game rules and checks for A-SAVE.B01.
