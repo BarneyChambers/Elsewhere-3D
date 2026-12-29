@@ -462,30 +462,53 @@ function expectStale(g,f,purchase,label){
   assert.deepEqual(copy(g.snapshot()),before)
 }
 
-function mixedRace(seed){
+async function mixedRace(seed){
   const {g,f}=visit(new World(seed,options))
   const lines=Object.keys(marketDay(g,f).shelf).map(id=>({id,n:1,price:costOf(id)}))
     .sort((a,b)=>a.price-b.price)
   // Open the real ticket first. A mixed order then edits that same object
   // without replacing the previous single-product purchase journal.
   assert.ok(exchange(g,lines[2].id))
-  const paid=lastCounterReceipt(g),ticket=marketDay(g,f),opening=copy(ticket)
+  const paid=lastCounterReceipt(g),ticket=marketDay(g,f)
   const {id,price}=lines[0],other=lines[1].id,coins=g.bag.coins
+  const basket=lines.slice(0,2),total=price+lines[1].price,limit=2147483647
+  // Neither a full till nor one that can only take the first line may
+  // touch the pack. A refusal must survive closing the shop and reloading.
+  const exchangeBag=g.exchange
+  let moves=0
+  g.exchange=delta=>{moves++;return exchangeBag.call(g,delta)}
+  for(const remaining of [0,total-1]){
+    ticket.float=limit-remaining
+    const before=accounting(g),snapshot=copy(g.snapshot())
+    assert.equal(buyOrder(g,f,basket),false)
+    assert.equal(moves,0)
+    assert.deepEqual(accounting(g),before)
+    assert.equal(lastCounterReceipt(g),paid)
+    assert.deepEqual(copy(g.snapshot()),snapshot)
+  }
+  const refused=await reopen(g)
+  assert.deepEqual(accounting(refused.g),accounting(g))
+  ticket.float=limit-total
+  const opening=copy(ticket)
   const staged=stageLocalPurchase(g,f,ticket,id,1,price)
   assert.ok(staged.ok,staged.reason)
-  assert.ok(buyOrder(g,f,lines.slice(0,2)))
+  assert.ok(buyOrder(g,f,basket))
+  assert.equal(moves,1)
+  assert.equal(ticket.float,limit)
   assert.equal(g.trades[f.id],ticket)
   assert.equal(lastCounterReceipt(g),paid)
   assert.equal(g.bag.coins,coins-price-lines[1].price)
   assert.equal(ticket.float,opening.float+price+lines[1].price)
   for(const k of [id,other])assert.equal(ticket.shelf[k],opening.shelf[k]-1)
   expectStale(g,f,staged,'a newer mixed basket owns its till and stock')
+  const closed=await reopen(g)
+  assert.deepEqual(accounting(closed.g),accounting(g))
   return {seed,counter:f.id,purse:g.bag.coins,till:ticket.float,other,stock:ticket.shelf[other],
     revision:lastCounterReceipt(g).revision}
 }
 
-test('a stale single purchase cannot overwrite a mixed basket at the same counter',()=>{
-  assert.notEqual(mixedRace('0').counter,mixedRace('00').counter)
+test('a stale single purchase cannot overwrite a mixed basket at the same counter',async()=>{
+  assert.notEqual((await mixedRace('0')).counter,(await mixedRace('00')).counter)
 })
 
 // Capture real checkpoints from inside the native pack callback. Neither

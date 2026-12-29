@@ -6,6 +6,16 @@ import {receivePostLedger} from './receive.js'
 const local=Symbol('local counter')
 const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
 
+// Native sales and mixed baskets do not issue a solo ledger receipt.
+// Their till still uses the same signed credit limit as a solo posting.
+// The coin delta belongs to the buyer, so the till takes its opposite.
+export function counterBalance(float,coins) {
+  const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<=2147483647
+  if (!valid(float)||!Number.isSafeInteger(coins)) return null
+  const next=float-coins
+  return valid(next)?next:null
+}
+
 function counterView(state,input,market) {
   const payer=state.accounts.find(account=>account.id===input.wallet)
   const merchant=state.accounts.find(account=>account.owner===input.sink)

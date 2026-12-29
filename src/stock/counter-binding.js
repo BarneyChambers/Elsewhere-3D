@@ -5,7 +5,7 @@ import {costOf} from './prices.js'
 import {roomFor} from '../packing.js'
 import {change} from '../items.js'
 import {packAt,spoil} from '../food/freshness.js'
-import {soloCounter,stageCounterPurchase,snapshotCounterPurchase,counterSeat,ledgerBuyer,registeredCounterSeat} from '../world-depth/cash/client/bind.js'
+import {soloCounter,counterBalance,stageCounterPurchase,snapshotCounterPurchase,counterSeat,ledgerBuyer,registeredCounterSeat} from '../world-depth/cash/client/bind.js'
 import {postLedger} from '../world-depth/cash/contract.js'
 
 // CASH owns the closed orders. The native bag owns spendable coins and the
@@ -147,7 +147,13 @@ export const lastCounterReceipt=g=>ledgerBuyer(g)?journals.get(g)?.books.at(-1).
 export function publishCounterExchange(g,counter,ticket,delta,units,move,notify){
   if(settling.has(g))return false
   const {id}=counter,{trades,bag,fabrics}=g,active=trades[id]
-  const {day,float,wanted,shelf}=ticket,stock={...shelf},before={...bag}
+  const {day,float,wanted,shelf}=ticket
+  const balance=counterBalance(float,delta.coins)
+  if(balance===null){
+    g.message(delta.coins<0?'Till full':'Till unavailable')
+    return false
+  }
+  const stock={...shelf},before={...bag}
   // Food can expire during the native room check, even when a sale is
   // refused. Spoilage by itself is neither payment nor a partial exchange.
   const ready=packAt(g)
@@ -168,7 +174,7 @@ export function publishCounterExchange(g,counter,ticket,delta,units,move,notify)
     }
     entry.restore?.()
     for(const k of bought)shelf[k]-=delta[k]
-    ticket.float-=delta.coins
+    ticket.float=balance
     trades[id]=ticket
     g.stats.traded=(g.stats.traded||0)+units
     entry.done=true
