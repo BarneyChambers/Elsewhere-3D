@@ -634,6 +634,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CASH.B06
+
+Game rules and checks for A-CASH.B06.
+
+- **Source** [sync](src/world-depth/cash/client/sync.js)
 ### World depth A-DIRECT.K01
 
 Resolve a contested shuttle at a real lift landing. Keep the payer and world bound through closure, cooldown and restoration.
