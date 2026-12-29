@@ -685,6 +685,9 @@ Game rules and checks for A-HOST.B03.
 
 Game rules and checks for A-HOST.A07.
 
+- **Source** [Dedicated camp kit ownership and receipt recovery](src/world-depth/host/owner/room-camp.js)
+- **Tests** [Two players at one kit](tests/host-room-camp.test.mjs)
+- **Tests** [Dedicated checkpoint before acknowledgement](tests/host-room-wire.test.mjs)
 - **Source** [order](src/world-depth/host/owner/order.js)
 ### World depth A-HOST.A06
 

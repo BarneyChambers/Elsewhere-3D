@@ -76,7 +76,7 @@ export function wearSet(g,sourceId,key){
   return putOnSet(g,source.f,key)
 }
 
-export function collectNearby(g,sourceId,scope){
+export function collectNearby(g,sourceId,scope,allowStack){
   if(!validScope(scope))return 0
   const needed=scope==='needed'?neededItems(g):null
   const nearby=vicinity(g).filter(s=>(!sourceId||sourceId===s.f.id)&&
@@ -86,7 +86,7 @@ export function collectNearby(g,sourceId,scope){
   // Leave duplicate sources sealed when the nearer stack covers the goal.
   const sources=nearby.filter(s=>!needed||listedUnits(needed,s.bag)).map(s=>s.f)
   for(const f of sources)g.reveal(f)
-  const {moved:count,left:remaining,reason,waiting}=takeStacks(g,sources,scope)
+  const {moved:count,left:remaining,reason,waiting}=takeStacks(g,sources,scope,allowStack)
   for(const f of sources)g.cleanDrop(f)
   if(waiting)g.message('Waiting for supplies')
   else if(!count&&!remaining&&needed)g.message('Nothing on the list in reach')
