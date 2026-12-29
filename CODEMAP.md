@@ -483,6 +483,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.A05
+
+Game rules and checks for A-LIFE.A05.
+
+- **Source** [refuse](src/world-depth/life/owner/refuse.js)
 ### World depth A-CLOCK.B03
 
 Game rules and checks for A-CLOCK.B03.
