@@ -516,6 +516,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.B01
+
+Game rules and checks for A-HOST.B01.
+
+- **Source** [receive](src/world-depth/host/client/receive.js)
 ### World depth station origin and saved boarding recovery
 
 Game rules and checks for station origin and saved boarding recovery.
