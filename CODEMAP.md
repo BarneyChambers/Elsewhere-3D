@@ -607,6 +607,7 @@ Each file has one home below. A link to a folder includes its supporting files. 
 Game rules and checks for A-CASH.B04.
 
 - **Source** [intent](src/world-depth/cash/client/intent.js)
+- **Tests** [world depth cash intent.test](tests/world-depth-cash-intent.test.mjs)
 ### World depth A-INPUT.A04
 
 Game rules and checks for A-INPUT.A04.
