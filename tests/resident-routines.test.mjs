@@ -21,6 +21,7 @@ import {StreetActors} from '../src/street-actors.js'
 import {resolveRole as lookup} from '../Elsewhere/src/world-depth/resolve.js'
 import {routinePresentation} from './helpers/resident-pose.mjs'
 import {routineRequests,continuity} from './helpers/resident-intent.mjs'
+import {routineRecovery} from './helpers/resident-sync.mjs'
 
 const read=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'))
 const {cases}=read('../src/world-depth/clock/examples.json')
@@ -448,6 +449,7 @@ async function cohort(seed,fit,savedDay){
     const {display,finish}=routinePresentation(street)
     const intents=routineRequests(state,people,inputs,digest)
     const local=i=>({entry:people[i].entry,world,network,features})
+    const recovery=routineRecovery(street,local,i=>frame(people[i]),digest)
     const frames=()=>people.map(p=>[frame(p),p.entry.routine])
     const snapshot=()=>digest(frames())
     const bodySeal=()=>digest(frames().map(([{points,skin,...f},r])=>[f,r]))
@@ -466,9 +468,11 @@ async function cohort(seed,fit,savedDay){
         assert.equal(owner.events[0].subjects[0],payload.resident)
       }
       const ready=intents.deliver(i,state,ctx,owner,issued)
+      const synchronized=recovery.mount(i,state,ready,owner,duplicate)
       const decision=display(local(i),state,owner,ready)
       assert(decision.ok,[ctx.command.id,decision.reason,decision.receipt?.field].join(' '))
       assert.deepEqual(decision.receipt,owner.receipt)
+      if(synchronized)assert.deepEqual(decision.pose,synchronized)
       assert.deepEqual(decision.events,[])
       assert.notEqual(decision.receipt,owner.receipt)
       assert.equal(street.routines.get(payload.resident).entry,people[i].entry)
@@ -572,6 +576,8 @@ async function cohort(seed,fit,savedDay){
     try{
       assert.notEqual(second.entry.avatar,original.avatar)
       assert.equal(second.look,people[0].look)
+      recovery.refuse(0,state,ctx.command.payload,ctx,'duplicate_resident','context.human.entry',
+        {...local(0),entry:second.entry})
       const denied=display({...local(0),entry:second.entry},state,retry,ctx)
       assert.equal(denied.reason,'duplicate_resident')
       assert.equal(denied.next,state)
@@ -621,6 +627,7 @@ async function cohort(seed,fit,savedDay){
     clock=advance(clock,base+9*HOUR)
     const forbidden={...inputs[19],purpose:'work'}
     const forced=request(state,clock,19,forbidden,'forced')
+    recovery.refuse(19,state,forbidden,forced,'incompatible_role','input.purpose')
     reject(19,forced,chooseRoutine(state,forbidden,forced),'incompatible_role','input.purpose')
     const arrival=request(state,clock,0,inputs[0],day+'-arrival')
     const version=copy(chooseRoutine(state,inputs[0],arrival))
@@ -664,6 +671,7 @@ async function cohort(seed,fit,savedDay){
       const {pending}=intents.issue(state,outgoing)
       const current=snapshot()
       const proposal=chooseRoutine(state,inputs[0],pending)
+      recovery.pending(0,state,pending,proposal)
       assert(proposal.ok)
       const preview=receiveChooseRoutine(state,proposal,pending)
       assert(preview.ok)
@@ -701,6 +709,7 @@ async function cohort(seed,fit,savedDay){
     assert.equal(original.mount.parent,null)
     // Even temporarily reattaching the retired mount cannot resurrect it.
     view.scene.add(original.mount)
+    recovery.refuse(0,state,latest.command.payload,latest,'stale_rig','context.human.entry')
     const stale=display(local(0),state,duplicate,latest)
     assert.equal(stale.reason,'stale_rig')
     assert.equal(stale.next,state)
@@ -730,6 +739,7 @@ async function cohort(seed,fit,savedDay){
       assert.equal(street.releaseRoutine(entry),false)
     }
     report.unloaded=people.length
+    report.sync=recovery.summary()
     finish(report,digest)
     return {report,checkpoint}
   }finally{rig.close()}
@@ -750,6 +760,7 @@ async function residentDay(previous){
         assert.equal(a.cut.save,b.previous)
         assert.equal(a.cut.calculated,b.recovered)
         assert.equal(a.stages.sleep.actors,b.stages.restored.actors)
+        assert.equal(a.sync.population,b.sync.population)
         assert.deepEqual(b.stages.diverted.activity,{work:17,visit:1,recover:2})
         b.continuity=continuity(a,b)
       }
@@ -768,6 +779,7 @@ test('twenty fitted residents keep their identities across two days, closure and
   assert.deepEqual([...first,...second].map(r=>r.report.seed),['0','00','00','0'])
   for(const {report:r} of second){
     t.diagnostic(JSON.stringify({seed:r.seed,history:r.history,redirected:r.stages.diverted.activity,
+      synchronization:[first.find(row=>row.report.seed===r.seed).report.sync,r.sync],
       residents:r.continuity.map(([id,identity,sleep,reopened,day1,day2,resumed,reused,retries])=>
         [id,identity.slice(0,12),sleep===reopened,day1,day2,resumed,reused,retries])}))
   }

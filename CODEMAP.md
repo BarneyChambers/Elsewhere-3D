@@ -521,6 +521,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth resident acknowledgement and remount
+
+Game rules and checks for resident acknowledgement and remount.
+
+- **Tests** [resident sync](tests/helpers/resident-sync.mjs)
 ### World depth A-CLOCK.B07
 
 Game rules and checks for A-CLOCK.B07.

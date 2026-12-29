@@ -5,6 +5,7 @@ import {saveWorld,restoreWorld} from '../Elsewhere/src/saves.js'
 import examples from '../src/world-depth/clock/examples.json' with {type:'json'}
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
 import {intentAdvanceCalendar as intent} from '../src/world-depth/clock/client/intent.js'
+import {secondaryAdvanceCalendar as journal} from '../src/world-depth/clock/client/secondary.js'
 
 const copy=value=>JSON.parse(JSON.stringify(value))
 const reply=(state,context,command)=>copy({version:1,
@@ -44,6 +45,10 @@ for(const example of examples.cases){
     const issued=intent(state,input,context)
     assert.deepEqual(issued,{ok:true,events:[],reason:null,send:true,request:command})
     assert.notEqual(issued.request.payload,input)
+    const pendingView=journal(state,issued)
+    assert.equal(pendingView.ok,true)
+    assert.equal(pendingView.value.revision,state.revision)
+    assert.equal(pendingView.value.gameMs,state.gameMs)
     const first=reply(state,context,issued.request)
     const accepted=intent(state,input,context,issued.request,first)
     assert.deepEqual(accepted,first.result)
@@ -88,9 +93,26 @@ for(const example of examples.cases){
 
     const saved=await saveWorld(reopened,{progress:committed.next})
     const {progress:after}=await restoreWorld(saved,{cacheScale:.06})
+    const latest=journal(prior,copy(committed))
+    assert.equal(latest.ok,true)
+    assert.equal(latest.value.commandId,pending.id)
+    assert.equal(latest.value.revision,after.revision)
+    assert.deepEqual(latest.value.settled,committed.receipt.settled)
+    // A delayed success cannot move the visible journal back a revision.
+    const late=journal(after,copy(accepted))
+    assert.equal(late.ok,false)
+    assert.equal(late.reason,'stale_revision')
+    assert.deepEqual(late.value,latest.value)
+    const altered=copy(committed)
+    altered.next.history.at(-1).receipt.commandId='unrelated'
+    assert.equal(journal(prior,altered).reason,'receipt_mismatch')
     for(const [request,scope,receipt] of [[pending,host,committed.receipt],[command,context,accepted.receipt]]){
       const retry=intent(after,request.payload,scope,request)
       assert.equal(retry.next,after)
+      const duplicated=journal(after,copy(retry))
+      assert.deepEqual(duplicated,latest)
+      duplicated.value.settled.length=0
+      assert.deepEqual(journal(after,copy(retry)),latest)
       assert.deepEqual(retry,{ok:true,next:after,events:[],reason:null,receipt})
       const replay=reply(after,scope,request)
       assert.deepEqual(retry,replay.result)
@@ -112,6 +134,10 @@ test('a saved calendar continuation settles the last deadline without admitting 
   const saved=await saveWorld(world,{progress:page.next})
   const {progress}=await restoreWorld(saved,{cacheScale:.06})
   const {resume}=progress.history[0].receipt
+  const waiting=journal(state,copy(page))
+  assert.equal(waiting.ok,true)
+  assert.equal(waiting.value.gameMs,state.gameMs)
+  assert.deepEqual(waiting.value.settled,page.receipt.settled)
   assert.equal(resume.admitted,0)
   const host={...context,admitted:resume.admitted}
   refused(progress,intent(progress,resume.input,context),'admission_mismatch','context.admitted')
@@ -125,5 +151,11 @@ test('a saved calendar continuation settles the last deadline without admitting 
   assert.equal(final.next.tick,input.tick)
   assert.equal(final.next.gameMs,input.gameMs)
   assert.equal('pending' in final.next,false)
+  const done=journal(progress,copy(final))
+  assert.equal(done.ok,true)
+  assert.equal(done.value.revision,final.next.revision)
+  assert.equal(done.value.gameMs,input.gameMs)
+  assert.deepEqual(done.value.settled,final.receipt.settled)
+  assert.deepEqual(journal(final.next,copy(page)).value,done.value)
   assert.deepEqual([...page.events,...final.events].map(e=>e.subjects[1]),['a-depart','z-weather','boundary'])
 })
