@@ -72,15 +72,26 @@ function eligibleRows(context, key) {
   })
 }
 
-export function eligibleDescribeAction(state, input, context) {
+function actionRequest(input, context) {
   // Never read an accessor to manufacture an action key. The schema owns
   // malformed input receipts and the contract owns malformed context receipts.
   if (!record(context) || !record(input) || !owns(input, 'key') || !id(input.key) ||
       context.phase === 'exit' || !owns(context, 'candidates')) {
-    return schemaDescribeAction(state, input, context)
+    return context
   }
   const candidates = eligibleRows(context, input.key)
   // A malformed collection takes the normal invalid_focus path. The contract
   // alone ranks the surviving roles, describes cues and records accepted edges.
-  return schemaDescribeAction(state, input, {...context, candidates})
+  return {...context, candidates}
+}
+
+// Prompt readers and replay checks need the same scoped candidates as
+// the owner. Leave legacy unscoped requests on their original paths.
+export function scopedActionRequest(input, context) {
+  if (!context || (!owns(context, 'references') && !owns(context, 'activeVersion'))) return context
+  return actionRequest(input, context)
+}
+
+export function eligibleDescribeAction(state, input, context) {
+  return schemaDescribeAction(state, input, actionRequest(input, context))
 }

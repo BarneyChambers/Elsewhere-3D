@@ -1,3 +1,5 @@
+import {scopedActionRequest} from '../owner/eligible.js'
+
 // Only the reply crosses the transport. The host supplies the accepted state,
 // request identity, resolved role and trusted describeAction from ../contract.js.
 // Keyboard, controller, map and world panels share the immutable receipt.
@@ -85,6 +87,7 @@ export function receiveDescribeAction(state, input, context) {
       reply.role !== role)
     return refuse('role_conflict', 'reply.role')
   if (typeof describeAction !== 'function') return refuse('missing_provider', 'context.describeAction')
+  const scoped = scopedActionRequest(input, request)
 
   // An older peer can accept a shortcut that also dismisses the prompt.
   // Refuse primary and alternative overlaps before any command is exposed.
@@ -94,10 +97,10 @@ export function receiveDescribeAction(state, input, context) {
     if (typeof cancel === 'string' && Array.isArray(bindings) &&
         Object.keys(bindings).some(k => Object.getOwnPropertyDescriptor(bindings, k)?.value === cancel)) {
       const denied = refuse('binding_conflict', 'input.cancel')
-      return {...denied, next: recoverFocus(state, input, request, role)}
+      return {...denied, next: recoverFocus(state, input, scoped, role)}
     }
   }
-  const local = describeAction(state, input, request)
+  const local = describeAction(state, input, scoped)
   // Local capture and remap denials take precedence over a stale positive
   // reply. The owner restores the prior focus for a denied active prompt.
   if (!local.ok) return {...local, receipt: Object.freeze(local.receipt)}
@@ -105,8 +108,8 @@ export function receiveDescribeAction(state, input, context) {
   // on the eligible candidate itself, even if an ineligible actor ID repeats.
   // Exit uses the saved prompt and can outlive removal of the actor.
   if (request.phase !== 'exit') {
-    const targets = Array.isArray(request.candidates) ?
-      request.candidates.filter(c => c?.eligible === true && c.actor === input.actor) : []
+    const targets = Array.isArray(scoped.candidates) ?
+      scoped.candidates.filter(c => c?.eligible === true && c.actor === input.actor) : []
     if (targets.length !== 1 || targets[0].role !== role || local.events.some(e => e.role !== role))
       return refuse('role_conflict', 'reply.role')
   }

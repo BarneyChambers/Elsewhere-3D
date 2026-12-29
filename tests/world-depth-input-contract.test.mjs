@@ -5,6 +5,20 @@ import {KeyBindings} from '../src/key-bindings.js'
 import {describeAction} from '../src/world-depth/input/contract.js'
 import {schemaDescribeAction} from '../src/world-depth/input/owner/schema.js'
 import {receiveDescribeAction} from '../src/world-depth/input/client/receive.js'
+import {readDescribeAction} from '../src/world-depth/input/owner/read.js'
+import {eligibleDescribeAction} from '../src/world-depth/input/owner/eligible.js'
+import {World} from '../Elsewhere/src/world.js'
+import {coastalPlaces,waterfront} from '../Elsewhere/src/coast.js'
+import {boatSites} from '../Elsewhere/src/boat-sites.js'
+import {berthOrder,boatSpawns} from '../src/boat-sites.js'
+import {Space} from '../src/space.js'
+import {Game} from '../src/game.js'
+import {Land} from '../src/tiles.js'
+import {bounds,centerBox,heading,pad,sub,tile} from '../src/geo.js'
+import {HeldKeys,commandEvent,playContext} from '../src/input-keys.js'
+import {choiceIntent} from '../src/interaction-choice.js'
+import {DriverInput} from '../src/drive-input.js'
+import {padHelm,helmKey,helmHud} from '../src/boats/controls.js'
 
 // Use the same saved bytes for the binding producer and prompt consumer.
 // These identities are inert until the atlas supplies generated roles.
@@ -206,4 +220,158 @@ for(const {seed,state,input,context} of cases()){
       assert.equal(valid.events.length,1)
     }
   })
+}
+
+function atPier(seed){
+  const w=new World(seed,{cacheScale:.05}),port=coastalPlaces(w).find(t=>t.form==='bay')
+  const piers=waterfront(w,port).filter(f=>f.kind==='line'&&f.tags.man_made==='pier')
+  const boats=boatSites(w,pad(bounds(piers.flatMap(f=>f.p)),14))
+    .filter(s=>s.gate&&berthOrder(s)?.key==='dinghy')
+  const gate=boats.find(s=>s.site==='marina')??boats[0]
+  assert.ok(gate)
+  const terrain=new Land(w),space=new Space(),tiles=[]
+  const [x,z,a,b]=centerBox(gate.p,18)
+  for(let i=tile(x);i<=tile(a);i++)for(let j=tile(z);j<=tile(b);j++){
+    const sector=terrain.generate(i,j,0,'explore','coarse',0)
+    tiles.push(sector)
+    space.add(structuredClone(sector))
+  }
+  const spawn=boatSpawns(space,space.get(gate.p)).find(v=>v.id===gate.id)
+  const p=spawn.boarding.p,yaw=heading(sub(spawn.p,p))
+  const g=new Game({seed,town:port.name,p,centre:p,yaw},{mode:'explore',testKit:false})
+  for(const sector of tiles)g.integrate(sector)
+  g.readyAtSpawn()
+  g.updateContext()
+  assert.equal(g.prompt?.action,'helm')
+  assert.equal(g.prompt.item.id,spawn.id)
+  return {g,planKey:JSON.stringify([w.generatorId,w.seed,'world',1]),role:gate.gate.id,
+    actor:g.prompt.item.id,distance2:g.prompt.d**2}
+}
+
+// Send a real helm offer through the two input owners before dispatch.
+// Replaying the acknowledgement must never run KeyE again at the helm.
+function boardWithRemap(){
+  const examples=cases(),docks=examples.map(c=>atPier(c.seed))
+  const results=[]
+  for(const [i,{g,planKey,role,actor,distance2}] of docks.entries()){
+    const {context,input,state:saved}=examples[i],other=docks[1-i]
+    const keys=new KeyBindings(),held=new HeldKeys(),intent=choiceIntent(g)
+    assert.ok(keys.assign('use',0,context.binding).ok)
+    const loaded=new KeyBindings(reload(keys.save()))
+    const raw=Object.assign(new Event('keydown',{cancelable:true}),{code:loaded.map.get('use')[0]})
+    const action=loaded.resolve(playContext(g),raw),command=commandEvent(raw,action)
+    command.preventDefault()
+    assert.ok(raw.defaultPrevented)
+    assert.equal(action.id,'use')
+    assert.equal(command.code,'KeyE')
+    assert.ok(held.press(raw.code,command.code)&&!held.press(raw.code,command.code))
+    const bindings=loaded.save().overrides
+    const state={...saved,planKey,bindings:{...saved.bindings,...bindings}}
+    const prompt={...input,key:action.id,actor,bindings:bindings.use.slice()}
+    const here={actor,role,planKey,version:1,priority:1,distance2,eligible:true}
+    const request={...context,planKey,binding:raw.code,candidates:[here]}
+    const preview=readDescribeAction(state,prompt,{...request,phase:'inspect'})
+    assert.ok(preview.ok&&preview.next===state&&Object.isFrozen(preview.record)&&Object.isFrozen(preview.record.bindings))
+    prompt.bindings[0]='KeyE'
+    assert.deepEqual(preview.record.bindings,[raw.code])
+    assert.equal(preview.receipt.audio,null)
+    assert.equal(preview.receipt.icon,input.cue)
+    const ref={key:action.id,actor,role,planKey,version:1,mode:context.mode,active:true,permission:true}
+    const foreign={...here,planKey:other.planKey,actor:other.actor,role:other.role,priority:99}
+    const scoped={...request,activeVersion:1,candidates:[foreign,here],
+      references:[{...ref,planKey:other.planKey,role:other.role,actor:other.actor},ref]}
+    const send=(changes={})=>eligibleDescribeAction(state,preview.record,{...scoped,...changes})
+    for(const change of [{activeVersion:2},{references:[{...ref,permission:false}]},{capture:true}]){
+      const denied=send(change)
+      assert.ok(!denied.ok&&denied.next===state&&!denied.events.length)
+    }
+    if(context.mode==='assisted'){
+      const early=send({heldMs:context.assistMs-1})
+      assert.ok(early.ok&&early.next===state&&!early.events.length)
+      assert.equal(early.receipt.remainingMs,1)
+    }
+    const data=send(),reply=reload({id:7,schema:1,generation:2,planKey,role,data})
+    const read=s=>receiveDescribeAction(s,preview.record,{...scoped,reply,role,requestId:7,generation:2,
+      describeAction:eligibleDescribeAction})
+    const accepted=read(state)
+    assert.deepEqual(accepted.events,[{key:action.id,actor,role,edge:context.edge}])
+    inspectCurrentOffers(state,preview.record,scoped,here,ref,reply)
+    g.interact(command.shiftKey,intent)
+    assert.equal(g.helm?.id,actor)
+    assert.equal(held.release(raw.code),command.code)
+    assert.equal(loaded.resolve(playContext(g),{code:command.code}).id,'leaveHelm')
+    assert.deepEqual(read(reload(accepted.next)),{...accepted,events:[]})
+    const exit=eligibleDescribeAction(accepted.next,preview.record,{...scoped,phase:'exit',
+      edge:examples[i].exitEdge,binding:loaded.map.get('back')[0],references:[],candidates:[]})
+    assert.ok(exit.ok&&!exit.events.length)
+    assert.equal(exit.next.focus,saved.focus)
+    assert.deepEqual(exit.next.settings,saved.settings)
+    assert.deepEqual(exit.next.bindings,state.bindings)
+
+    const driver=new DriverInput(),buttons=Array.from({length:17},()=>({value:0,pressed:false}))
+    const device={mapping:'standard',connected:true,buttons,axes:[0,0,0,0]},fired=[]
+    const button=buttons[12],lights=g.helm.lights
+    const sample=()=>padHelm(g,driver.poll([device],g.helm),(key,shift)=>{
+      fired.push(key)
+      helmKey(g,key,shift)
+    })
+    sample()
+    button.pressed=true
+    driver.deviceChanged(0)
+    sample()
+    assert.equal(g.helm.lights,lights)
+    button.pressed=false
+    sample()
+    button.pressed=true
+    sample()
+    sample()
+    assert.equal(driver.poll([device],null),null)
+    sample()
+    assert.deepEqual(fired,['KeyF'])
+    assert.equal(g.helm.lights,!lights)
+    assert.match(helmHud(g).hint,/Lights on/)
+    results.push({planKey,role,actor,mode:context.mode,events:accepted.events,focus:exit.next.focus})
+  }
+  return results
+}
+
+test('a remapped press boards only the local tender and a held controller button cannot toggle on reconnect',()=>{
+  const [a,b]=boardWithRemap()
+  assert.notEqual(a.planKey,b.planKey)
+  assert.notEqual(a.actor,b.actor)
+})
+
+// A neighbouring world or an older publication can share the exact pier
+// and hull names. The host and prompt must agree on the surviving offer.
+function inspectCurrentOffers(state,input,request,here,ref,reply){
+  const {role}=here
+  const deliver=(prior,batch,provider=eligibleDescribeAction)=>receiveDescribeAction(prior,input,{
+    ...batch,reply,role,requestId:reply.id,generation:reply.generation,describeAction:provider
+  })
+  const clean={...request,candidates:[here],references:[ref]}
+  const preview=readDescribeAction(state,input,{...clean,phase:'inspect'})
+  assert.ok(preview.ok)
+  for(const old of [{version:0},{planKey:request.candidates[0].planKey}]){
+    const obsolete={...here,...old,priority:99}
+    for(const candidates of [[obsolete,here],[here,obsolete]]){
+      const mixed={...clean,candidates,references:[{...ref,...old},ref]}
+      assert.deepEqual(readDescribeAction(state,input,{...mixed,phase:'inspect'}),preview)
+      assert.deepEqual(deliver(state,mixed),reply.data)
+      assert.deepEqual(deliver(state,mixed,schemaDescribeAction),reply.data)
+      const replay=deliver(reload(reply.data.next),mixed)
+      assert.deepEqual(replay,{...reply.data,events:[]})
+      const removed=deliver(state,{...mixed,candidates:[obsolete]})
+      assert.ok(!removed.ok&&removed.next===state&&!removed.events.length)
+    }
+  }
+  const other=request.candidates[0].role
+  for(const [change,reason] of [
+    [{candidates:[here,{...here}]},'invalid_focus'],
+    [{references:[ref,{...ref}]},'invalid_focus'],
+    [{candidates:[here,{...here,role:other,priority:0}],references:[ref,{...ref,role:other}]},'role_conflict']
+  ]){
+    const denied=deliver(state,{...clean,...change})
+    assert.equal(denied.reason,reason)
+    assert.ok(!denied.ok&&denied.next===state&&!denied.events.length)
+  }
 }
