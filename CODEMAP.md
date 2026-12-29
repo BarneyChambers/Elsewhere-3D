@@ -636,6 +636,24 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+### World depth A-LAB.A03
+
+Game rules and checks for A-LAB.A03.
+
+- **Tools** [eligible](tools/world-depth/lab/owner/eligible.js)
+
+### World depth A-HOST.A12
+
+Game rules and checks for A-HOST.A12.
+
+- **Source** [overlap](src/world-depth/host/owner/overlap.js)
+
+### World depth A-HOST.A11
+
+Game rules and checks for A-HOST.A11.
+
+- **Source** [allocation](src/world-depth/host/owner/allocation.js)
+
 ### World depth A-ARC.A12
 
 Game rules and checks for A-ARC.A12.
@@ -699,7 +717,7 @@ Reopen the counter after a lost payment acknowledgement. Reconcile the sale with
 
 Resolve a contested shuttle at a real lift landing. Keep the payer and world bound through closure, cooldown and restoration.
 
-- **Source** [contract](src/world-depth/direct/contract.js)
+- **Source** [contract](src/world-depth/direct/contract.js) and [recorded station exchanges](src/world-depth/direct/examples.json)
 - **Tests** [Station and shuttle reservations](tests/world-depth-direct-contract.test.mjs)
 ### World depth A-TRIP.K01
 
