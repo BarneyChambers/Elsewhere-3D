@@ -557,6 +557,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.A05
+
+Game rules and checks for A-ARC.A05.
+
+- **Source** [refuse](src/world-depth/arc/owner/refuse.js)
 ### World depth A-ARC.A04
 
 Game rules and checks for A-ARC.A04.
