@@ -544,6 +544,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.A12
+
+Game rules and checks for A-LIFE.A12.
+
+- **Source** [overlap](src/world-depth/life/owner/overlap.js)
 ### World depth A-LIFE.B10
 
 Game rules and checks for A-LIFE.B10.
