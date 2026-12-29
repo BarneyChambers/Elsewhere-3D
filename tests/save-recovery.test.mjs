@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {observeRecovery} from './fixtures/save-boundaries/operations.mjs'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
 import {Records,RunStore,runId,saveKey} from '../src/saves.js'
@@ -25,7 +26,9 @@ class Local{
   }
   setItem(key,value){
     if(this.full)throw Error('Full')
+    this.cut?.('before','checkpoint.setItem',key)
     this.data.set(key,value)
+    this.cut?.('after','checkpoint.setItem',key)
   }
   removeItem(key){
     if(this.blocked)throw Error('Blocked')
@@ -54,16 +57,23 @@ class Database{
         for(const {name,op,args,request} of requests){
           const values=next[name],key=args.at(-1),index=JSON.stringify(key)
           this.before?.(name,op,key)
+          const write=op==='put'||op==='delete'
+          if(write)this.cut?.('before',name+'.'+op,key)
           if(op==='getAll')request.result=structuredClone(key===undefined?[...values.values()]:values.has(index)?[values.get(index)]:[])
           if(op==='getAllKeys')request.result=key===undefined?[...values.keys()].map(k=>JSON.parse(k)):values.has(index)?[key]:[]
           if(op==='get')request.result=structuredClone(values.get(index))
           if(op==='put')values.set(index,structuredClone(args[0]))
           if(op==='delete')values.delete(index)
+          if(write)this.cut?.('after',name+'.'+op,key)
           request.onsuccess?.()
         }
+        if(mode==='readwrite')this.cut?.('before','transaction.commit')
       }catch(error){transaction.error=error;transaction.aborted=true}
       if(transaction.aborted){transaction.onabort();return}
-      if(mode==='readwrite')this.data=next
+      if(mode==='readwrite'){
+        this.data=next
+        this.cut?.('after','transaction.commit')
+      }
       transaction.oncomplete()
     })
     return transaction
@@ -1027,4 +1037,8 @@ test('structured-clone omissions and their JSON twin share one known-good revisi
   assert.deepEqual(open.saved,saved)
   assert.deepEqual([db.data,local.data],before)
   await open.release()
+})
+
+test('retain an older generator copy through every crew save write and retry',async()=>{
+  for(const seed of ['0','00'])await observeRecovery(storage,seed)
 })

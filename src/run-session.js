@@ -1,10 +1,12 @@
 import {mapChanged,runId,backupNotice,gameFormat,exportRun,requireGameWorld} from './saves.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
 import {bankChoice,checkpointName} from './save-status.js'
 import {failureCode} from './runtime.js'
 import {validateLocalCheckpoint,validateSurvivor} from './survivor-save.js'
 import {attemptMark,replaySet,replaySource} from './replay-start.js'
 import {tripState} from './postcards.js'
+import {bindRestoreLedger} from './world-depth/save/client/bind.js'
 
 // A slow catalogue, file read or export may finish after the player has
 // left the menu and even returned to another instance of the same screen.
@@ -17,7 +19,7 @@ export function panelRequest(app){
 
 // Compare the parsed data directly for local conflicts and requested
 // exports, avoiding two more strings the size of a campaign.
-function sameProgress(actual,expected){
+export function sameProgress(actual,expected){
   if(actual===expected)return true
   if(!actual||!expected||typeof actual!=='object'||typeof expected!=='object')return false
   if(Array.isArray(actual))return Array.isArray(expected)&&actual.length===expected.length&&
@@ -145,16 +147,152 @@ export function saveLocal(app,g){
   })
 }
 
+async function fileDigest(bytes){
+  const hash=await globalThis.crypto.subtle.digest('SHA-256',bytes)
+  return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')
+}
+
+// The storage owner retains the original local record and the explicit copy
+// launch separately from the new portable file. Reopen both before recording
+// a migration. Neither a link nor an imported file can opt itself in.
+async function migrationCopy(data,text,original,launch){
+  const candidate=importOptions(data)
+  const refuse=()=>({seed:candidate.seed,point:candidate.point,
+    problem:'Could not confirm this migration. Keep the original and reopen a separate copy.'})
+  if(!candidate.saved||typeof original!=='string'||!launch?.mapCopy)return refuse()
+  let before
+  try{
+    const {info,state}=JSON.parse(original)
+    before=validateLocalRun(state,info.seed)
+    if(info.id!==runId(before)||info.seed!==before.seed||info.nonce!==before.nonce||
+      info.mode!==before.mode||info.at!==before.savedAt||!mapChanged(before)||
+      typeof before.savedGenerator!=='string'||!/^[0-9a-f]{64}$/.test(before.savedGenerator))return refuse()
+  }catch{return refuse()}
+  const after=candidate.saved,copy=runId(after)
+  if(typeof after.slot!=='string'||!after.slot||runId(before)===copy||
+    launch.seed!==before.seed||launch.mode!==before.mode||launch.nonce!==before.nonce||
+    !launch.saved||runId(launch.saved)!==copy||typeof launch.mapCopy.findBank!=='boolean')return refuse()
+  const terrain=copyTerrain(before,launch.mapCopy.findBank)
+  // A persisted launch omits undefined heights on foot.
+  for(const k of Object.keys(terrain))if(terrain[k]===undefined&&!Object.hasOwn(launch.mapCopy,k))delete terrain[k]
+  if(!sameProgress(launch.mapCopy,terrain))return refuse()
+  const expected={...before,slot:after.slot}
+  delete expected.savedAt
+  delete expected.savedGenerator
+  delete expected.runStart
+  // Only the explicit copy's slot and the removed source metadata are
+  // authorised here. A valid export of a different survivor is still wrong.
+  if(!sameProgress(expected,launch.saved)||!sameProgress(expected,after))return refuse()
+  const encoder=new TextEncoder(),key=id=>JSON.stringify([id,before.seed,'world',1])
+  const entry=Object.freeze({copy,from:key(before.savedGenerator),to:key(GENERATOR_ID),
+    sourceDigest:await fileDigest(encoder.encode(original)),targetDigest:await fileDigest(encoder.encode(text))})
+  return {...candidate,migrations:Object.freeze([entry])}
+}
+
+// Both the room owner and importer reopen and hash the exact native bytes.
+// A caller-supplied digest or a separately decoded survivor cannot substitute.
+export async function readNativeCopy(text,seed){
+  if(typeof text!=='string'||text.length>MAX_SAVE_BYTES)return
+  const bytes=new TextEncoder().encode(text)
+  if(bytes.length>MAX_SAVE_BYTES)return
+  const decoded=await readWorldSave(text)
+  if(decoded.seed!==seed)return
+  const candidate=importOptions(decoded)
+  if(!candidate.saved)return
+  return {candidate,digest:await fileDigest(bytes)}
+}
+
 // A portable file is a copy, never an instruction to overwrite a local slot.
 // Keep the gameplay nonce intact because it controls deterministic world events.
-export async function readBackup(file,current){
+// A storage owner can supply the original native file, the independently
+// published {active,slot,digest} and an input frame. Migrated checkpoints
+// also retain migrations on that marker. Never take authority from the archive.
+async function readLedgerBackup(data,source){
+  requireGameWorld(data)
+  const {seed,progress,camera}=data
+  const point=[camera.x,camera.y]
+  const state=progress?.checkpoint
+  const problem=(reason,field,ledger)=>({
+    seed,point,problem:'This checkpoint could not be verified. Keep the original. Open it in the matching version or migrate a separate copy.',
+    ledger:ledger??{ok:false,next:state,events:[],reason,receipt:{field,recovery:'preserve_original'},
+      staged:false,published:null}
+  })
+  if(!progress||Object.keys(progress).length!==2||!Object.hasOwn(progress,'checkpoint')||
+    !Array.isArray(progress.copies)||progress.copies.length!==2)return problem('invalid_archive','progress')
+  const value=(row,key)=>row&&typeof row==='object'?Object.getOwnPropertyDescriptor(row,key)?.value:undefined
+  const baseFile=value(source,'baseFile'),frame=value(source,'frame'),published=value(source,'published')
+  if(typeof baseFile!=='string'||!frame||!published)return problem('missing_provider','source')
+  // The SAVE owner checks changes and counts. The native file must already
+  // contain that cargo. Never grant it a second time while opening a copy.
+  function matches(saved,record){
+    const {entity,cargo,count,role,siteId}=record.shared
+    if(role==='crew-pack'&&(!saved.partner?.joined||saved.partner.id!==entity||siteId!==entity||
+      record.progress.visits!==(saved.fieldNotes?.length??0)))return false
+    const box=saved.cache&&Object.hasOwn(saved.cache,entity)&&saved.cache[entity]
+    return !!box&&(Object.hasOwn(box,cargo)?box[cargo]:0)===count&&
+      saved.partner?.id===record.progress.companion&&runId(saved)===record.progress.lead
+  }
+  const base=await readNativeCopy(baseFile,seed).catch(()=>null)
+  if(!base)return problem('invalid_base','source.baseFile')
+  const ledger=bindRestoreLedger(state,frame,{seed,lead:runId(base.candidate.saved),baseDigest:base.digest})
+  if(!ledger.ok)return problem(ledger.reason,ledger.receipt.field,ledger)
+  if(!matches(base.candidate.saved,frame.context.base))return problem('base_mismatch','context.base')
+  const index=ledger.published,slot=state.slots[index]
+  if(value(published,'active')!==index||!sameProgress(slot,value(published,'slot')))
+    return problem('checkpoint_conflict','published.slot')
+  const migrations=value(published,'migrations')
+  if((state.migrations.length||migrations!==undefined)&&!sameProgress(state.migrations,migrations))
+    return problem('checkpoint_conflict','published.migrations')
+  if(slot.shared.role==='crew-pack'&&state.migrations.length&&state.migrations.at(-1).copy!==slot.lead)
+    return problem('checkpoint_conflict','published.migrations')
+  const file=progress.copies[index]
+  const selected=file===baseFile?base:await readNativeCopy(file,seed).catch(()=>null)
+  // While staging, the host approved the proposed next file. The published
+  // slot is still the previous one and no survivor is returned below.
+  if(!selected||value(published,'digest')!==selected.digest||!matches(selected.candidate.saved,slot)||
+    !ledger.staged&&ledger.nativeDigest!==undefined&&ledger.nativeDigest!==selected.digest)
+    return problem('native_conflict','progress.copies.'+index)
+  // In the crew archive a lead.visit appends a companion trail note.
+  // The cargo may be identical in adjacent checkpoints. Compare with
+  // the reopened base, preserving any unrelated notes already present.
+  if(slot.shared.role==='crew-pack'){
+    const before=base.candidate.saved,after=selected.candidate.saved
+    const previous=before.fieldNotes??[],notes=after.fieldNotes??[]
+    // The native transfer stows the tracked units from the lead's bag.
+    // No ledger operation modifies the rest of this companion's pack.
+    const {entity,cargo,count}=slot.shared
+    const moved=count-frame.context.base.shared.count
+    const pack={...before.cache[entity]}
+    if(moved)pack[cargo]=count
+    if((before.bag[cargo]??0)-(after.bag[cargo]??0)!==moved||!sameProgress(pack,after.cache[entity]))
+      return problem('native_conflict','progress.copies.'+index)
+    const added=slot.progress.visits-frame.context.base.progress.visits
+    if(notes.length!==previous.length+added||!sameProgress(previous,notes.slice(0,previous.length))||
+      notes.slice(previous.length).some(note=>note.kind!=='Trail'))
+      return problem('native_conflict','progress.copies.'+index)
+  }
+  if(ledger.staged)return {seed,point,ledger,problem:'A newer checkpoint is pending. Reopen after it has been published.'}
+  return {...selected.candidate,ledger}
+}
+
+export async function readBackup(file,current,source){
   if(file.size===0)throw Error('This file is empty. It contains no saved progress.')
   if(file.size>MAX_SAVE_BYTES)throw Error('Choose a world save no larger than 8 MiB.')
   let text
   try{text=await file.text()}
   catch{throw Error('Could not read this file. Check that it is available and try again.')}
   if(!current())return
-  return importOptions(await readWorldSave(text))
+  const data=await readWorldSave(text)
+  if(!current())return
+  const progress=data.progress
+  const archive=progress&&Object.hasOwn(progress,'checkpoint')&&Object.hasOwn(progress,'copies')
+  if(source===undefined&&!archive)return importOptions(data)
+  const migrating=!archive&&source&&Object.hasOwn(source,'original')&&
+    Object.hasOwn(source,'launch')&&Reflect.ownKeys(source).length===2
+  const preview=migrating?await migrationCopy(data,text,
+    Object.getOwnPropertyDescriptor(source,'original').value,
+    Object.getOwnPropertyDescriptor(source,'launch').value):await readLedgerBackup(data,source)
+  if(current())return preview
 }
 
 export function importOptions(data){
@@ -230,10 +368,13 @@ export function copyStart(source,findBank=true){
   // The original town draw may lead elsewhere on this map. Don't label
   // it a repeat of the previous attempt or carry over a misleading mark.
   if(changed)delete saved.runStart
-  const car=source.driving&&source.vehicles?.[source.driving]
   return {seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,
-    mapCopy:changed&&{street:source.street,floor:source.floor?.id,vehicleY:car?.y,trailerY:source.caravans?.[car?.tow]?.y,
-      findBank:findBank&&bankChoice(source),drops:source.drops}}
+    mapCopy:changed&&copyTerrain(source,findBank)}
+}
+function copyTerrain(source,findBank){
+  const car=source.driving&&source.vehicles?.[source.driving]
+  return {street:source.street,floor:source.floor?.id,vehicleY:car?.y,trailerY:source.caravans?.[car?.tow]?.y,
+    findBank:findBank&&bankChoice(source),drops:source.drops}
 }
 
 // Only a local slot carries the map revision recorded by Records.put.
