@@ -545,6 +545,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth resident continuity
+
+Game rules and checks for resident continuity.
+
+- **Tests** [world depth life recovery.test](tests/world-depth-life-recovery.test.mjs)
 ### World depth A-LIFE.A12
 
 Game rules and checks for A-LIFE.A12.
