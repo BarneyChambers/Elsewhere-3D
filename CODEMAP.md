@@ -636,6 +636,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.A12
+
+Game rules and checks for A-HOST.A12.
+
+- **Source** [overlap](src/world-depth/host/owner/overlap.js)
 ### World depth A-ARC.A12
 
 Game rules and checks for A-ARC.A12.
