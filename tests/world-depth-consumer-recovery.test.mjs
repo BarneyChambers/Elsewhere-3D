@@ -21,7 +21,7 @@ function refused(result,state){
   assert.deepEqual(result.events,[])
 }
 function trap(object,field){
-  Object.defineProperty(object,field,{enumerable:true,get(){assert.fail('read an accessor in an untrusted reply')}})
+  Object.defineProperty(object,field,{enumerable:true,get(){return assert.fail('read an accessor in an untrusted reply')}})
   return object
 }
 

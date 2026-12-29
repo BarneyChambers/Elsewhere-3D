@@ -132,7 +132,7 @@ for(const seed of ['0','00'])test('a cold restore keeps one resident reservation
     assert.equal(reading.request,null)
   }
   const hostile=copy(view)
-  Object.defineProperty(hostile.rows[0],'label',{get(){assert.fail('executed a view getter')}})
+  Object.defineProperty(hostile.rows[0],'label',{get(){return assert.fail('executed a view getter')}})
   assert.equal(select(hostile).reason,'invalid_focus')
   assert.equal(select({...view,world:JSON.stringify([world.generatorId,seed+'0','world',1])}).reason,'wrong_world')
 })
