@@ -27,6 +27,11 @@ function checkSector(seed,pass){
   const [x,z]=site.mount.center
   const sector=new Land(world).generate(tile(x),tile(z),0,'explore',pass)
   const machine=sector.depositMachine
+  // A provider attached after the first survey must stop reuse of the
+  // cached local site before a replacement sector can emit a second kiosk.
+  Object.defineProperty(world,'roleSource',{get:()=>assert.fail('untrusted external provider'),configurable:true})
+  assert.equal(addDepositMachine({world,origin:sector.origin,entrances:[{}]},'explore'),undefined)
+  delete world.roleSource
   assert.equal(machine.id,site.entity)
   assert.deepEqual(machine.site,site)
   assert.equal(tileAt(machine.p),sector.key)

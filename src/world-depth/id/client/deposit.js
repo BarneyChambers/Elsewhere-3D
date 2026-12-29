@@ -93,6 +93,7 @@ export function depositSite(world,serial=1){
   if(!(world instanceof World))return refused('missing_provider','world')
   if(world.generatorId!==GENERATOR_ID)return refused('version_conflict','world.generatorId')
   const seed=world.seed,key=JSON.stringify([GENERATOR_ID,seed,'world',1])
+  if('roleSource' in world)return refused('missing_provider','world.roleSource')
   if('worldPlan' in world){
     if(world.worldPlan?.key!==key)return refused('version_conflict','world.worldPlan.key')
     // This survey can only originate a site for an unplanned native world.

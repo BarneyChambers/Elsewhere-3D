@@ -99,6 +99,10 @@ test('No access path, stale world or unbuilt serial cannot supply a deposit term
   stale.worldPlan={...plan,bindings:[]}
   assert.equal(depositSite(stale).reason,'missing_provider')
   assert.equal(depositSite(Object.create(stale)).reason,'missing_provider')
+  delete stale.worldPlan
+  Object.defineProperty(stale,'roleSource',{get:()=>assert.fail('untrusted callback')})
+  assert.deepEqual(depositSite(stale),{ok:false,reason:'missing_provider',field:'world.roleSource'})
+  assert.equal(depositSite(Object.create(stale)).reason,'missing_provider')
   for(const n of [2,127,128,227])assert.equal(depositSite(stale,n).reason,'missing_required_role')
   for(const n of [0,'1',1.5,228])assert.equal(depositSite(stale,n).reason,'invalid_serial')
   assert.equal(depositSite(null).reason,'missing_provider')

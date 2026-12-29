@@ -9,7 +9,7 @@ const surveys=new WeakMap()
 function localSite(sector){
   const {world,origin,entrances}=sector
   if(!world||!entrances?.length||sector.isles)return
-  if('worldPlan' in world)return
+  if('worldPlan' in world||'roleSource' in world)return
   const saved=surveys.get(world)
   if(saved&&saved.seed===world.seed&&saved.generator===world.generatorId)return saved.site
   const home=world.home?.p
