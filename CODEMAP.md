@@ -638,6 +638,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.B11
+
+Game rules and checks for A-HOST.B11.
+
+- **Source** [progress](src/world-depth/host/client/progress.js)
 ### World depth A-HOST.B08
 
 Game rules and checks for A-HOST.B08.
