@@ -506,6 +506,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-PACK.K01
+
+Game rules and checks for A-PACK.K01.
+
+- **Tools** [contract](tools/world-depth/pack/contract.js)
 ### World depth Replay station requests after a restore and compare both workers with the public inspector
 
 Game rules and checks for Replay station requests after a restore and compare both workers with the public inspector.
