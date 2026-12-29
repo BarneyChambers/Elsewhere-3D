@@ -33,6 +33,20 @@ async function checkDestination(seed) {
   const text=await saveWorld(world,{progress:{ticket:original}})
   assert.deepEqual(arrival(world,original),entrance)
 
+  // A postMessage clone preserves internal references. A bad saved claim
+  // on one trip cannot invalidate the board or the remaining destinations.
+  const wire=structuredClone(board)
+  const [bad,other]=wire.trips
+  assert(other)
+  const sibling=line.find(f=>f.id===other.id&&f.transit?.kind==='station')
+  const at=origin.at[0]+4096
+  bad.boarding.roleClaim.bindings[0].at[0]=at
+  bad.boarding.roleClaim.receipt.at[0]=at
+  assert.throws(()=>arrival(world,bad),{code:'binding_conflict',field:'reply.data.receipt.at'})
+  assert.deepEqual(wire.stationRole,origin)
+  assert.deepEqual(other,board.trips[1])
+  assert.deepEqual(arrival(world,other),sibling.transit.entry)
+
   // Moving an in-memory ticket must never move a stop in the atlas. An
   // unchanged ticket must remain usable in this session and after restart.
   ticket.p[0]+=4096

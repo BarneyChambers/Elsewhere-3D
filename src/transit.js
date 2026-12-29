@@ -88,8 +88,12 @@ export function departures(w,fixture,consumer='atlas'){
     // The fixture may be an entrance or a particular platform. Preserve
     // that actual departure point across a worker restart or interrupted load.
     t.boarding={schema:1,planKey,id:fixture.id,p:point.p.slice()}
-    if(point.role?.role===fixture.id&&point.role.canonicalRole===board.id)
-      t.boarding.roleClaim=saveStation(point.role)
+    if(point.role?.role===fixture.id&&point.role.canonicalRole===board.id){
+      // A worker message retains aliases within the board and drops freezes.
+      // Give each passenger an independent claim before the transfer.
+      const at=Object.freeze(point.role.at.slice())
+      t.boarding.roleClaim=saveStation(Object.freeze({...point.role,at}))
+    }
   }
   return board
 }
