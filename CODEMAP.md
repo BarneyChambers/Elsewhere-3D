@@ -598,6 +598,7 @@ Each file has one home below. A link to a folder includes its supporting files. 
 Game rules and checks for A-CASH.A06.
 
 - **Source** [commit](src/world-depth/cash/owner/commit.js)
+- **Tests** [world depth cash owners](tests/world-depth-cash-owners.test.mjs)
 ### World depth A-CASH.A05
 
 Game rules and checks for A-CASH.A05.
