@@ -500,6 +500,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.A09
+
+Game rules and checks for A-LIFE.A09.
+
+- **Source** [resume](src/world-depth/life/owner/resume.js)
 ### World depth Interruptions during resident promotion, animation and travel
 
 Game rules and checks for Interruptions during resident promotion, animation and travel.
