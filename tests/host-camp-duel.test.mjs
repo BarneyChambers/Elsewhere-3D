@@ -258,7 +258,7 @@ async function race({owner,room,actors,clients,take},order,retry){
 
 function revokedAtSend({room,actors,owner,clients,take}){
   const {online,game}=clients.guest
-  for(const [object,key,value] of [[room,'tick',room.tick+1],[room,'gameMs',room.gameMs+1],
+  for(const [object,key,value] of [[room,'tick',room.tick-1],[room,'gameMs',room.gameMs-1],
     [room,'binding',{...room.binding,siteId:'unmatched'}],[game,'serverReplica',false],
     [game,'roadSeat','guest2'],[room,'state',{...room.state,epoch:room.state.epoch+1}]]){
     const send=online.prepareCampTake(take)
@@ -989,6 +989,7 @@ async function privatePickup(seed,actor,file,first){
   const other=guests.find(candidate=>candidate!==actor)
   const open=async codes=>{
     const scene=arena(world,null,false,codes,db,!first)
+    if(!first&&actor===guests[1])scene.room.tick='9007199254740994'
     const committed=first?0:1
     assert.equal(scene.room.state.committed.length,committed)
     assert.equal(scene.room.state.worldRevision,committed)
@@ -1001,7 +1002,62 @@ async function privatePickup(seed,actor,file,first){
     return scene
   }
   const close=scene=>guests.forEach(role=>scene.clients[role].online.finish())
+  async function duringSave(scene,click,turn){
+    const {room,owner,actors,clients}=scene,{online,game}=clients[actor]
+    assert.equal(click(),'Waiting for supplies')
+    // The durable path has yielded to fingerprint and write the claim.
+    // Advance the actual room before it resumes, without delaying the UI.
+    const {request}=online.awaitingCommand,retained=structuredClone(request)
+    assert.equal(localStorage.length,0)
+    assert.equal(online.monitor.pending.size,1)
+    assert.equal(room.state.worldRevision,0)
+    assert.equal(stock(owner),1)
+    assert.equal(wall(game),0)
+    if(turn!=='ms')room.tick=typeof room.tick==='string'?String(BigInt(room.tick)+1n):room.tick+1
+    if(turn!=='tick')room.gameMs+=100
+    for(let n=0;online.awaitingCommand&&n<200;n++)await delay(5)
+    assert.equal(online.monitor.pending.size,0)
+    assert.deepEqual(request,retained)
+    assert.deepEqual(online.lastCamp.input,retained.input)
+    assert.equal(room.state.worldRevision,1)
+    assert.equal(room.state.committed.length,1)
+    const {receipt,event}=room.state.committed[0]
+    assert.equal(receipt.id,retained.input.id)
+    assert.equal(receipt.revision,retained.input.revision)
+    assert.deepEqual([receipt.tick,receipt.gameMs],[room.tick,room.gameMs])
+    assert.deepEqual([event.tick,event.gameMs],[room.tick,room.gameMs])
+    assert.equal(stock(owner),0)
+    assert.equal(wall(actors[actor]),1)
+    assert.equal(wall(actors[other]),0)
+    return receipt
+  }
   if(first){
+    const live=arena(world,null,false,invites)
+    try{
+      await Promise.all(guests.map(role=>live.clients[role].online.waitReady()))
+      const {online,game,notices}=live.clients[actor]
+      const data=searchCamp(live.actors[actor])
+      const click=()=>pickup(game,'take:wall',online,data)
+      const receipt=await duringSave(live,click,actor===guests[0]?'tick':'ms')
+      assert.equal(online.commandResult.ui,'clear')
+      assert.equal(online.commandResult.ok,true)
+      assert.deepEqual(online.commandResult.receipt,receipt)
+      assert.equal(notices.at(-1),'hostCommand')
+      assert.equal(wall(game),1)
+      assert.equal(stock(game),0)
+      assert.equal(localStorage.length,0)
+      // A later clock must never legitimise a changed amount on this ID.
+      const state=live.room.state
+      const send=online.prepareCampTake(menuAction('take','wall',data,2),online.lastCamp.input)
+      live.room.tick++
+      live.room.gameMs+=100
+      send()()
+      assert.equal(online.commandResult.reason,'id_conflict')
+      assert.deepEqual(online.commandResult.receipt.prior,receipt)
+      assert.equal(live.room.state,state)
+      assert.equal(wall(game),1)
+    }finally{close(live);live.room.database.close()}
+
     const scene=await open(invites)
     const {clients,actors,room,owner}=scene,{game,online}=clients[actor]
     assert.equal(localStorage.length,0)
@@ -1050,10 +1106,14 @@ async function privatePickup(seed,actor,file,first){
       if(stock(owner)===1&&localStorage.length===1)storedAtCommit=true
       return 1
     }})
-    assert.equal(click(),'Waiting for supplies')
-    assert.equal(stock(owner),1)
-    await settle()
+    if(actor===guests[1])room.tick='9007199254740992'
+    const receipt=await duringSave(scene,click,'both')
     assert.ok(storedAtCommit)
+    assert.equal(online.commandResult.ui,'reset')
+    const retained=JSON.parse(localStorage.getItem(localStorage.key(0))).input
+    assert.deepEqual(retained,online.lastCamp.input)
+    assert.equal(retained.id,receipt.id)
+    assert.ok(retained.tick<receipt.tick)
     assert.equal(online.commandResult.reason,'not_connected')
     assert.equal(room.state.committed.length,1)
     assert.equal(wall(actors[actor]),1)
@@ -1073,6 +1133,8 @@ async function privatePickup(seed,actor,file,first){
       const prior=campJournal(stale,{seed,nonce:0,mode:'explore'},start.room.state)
       const {before,input,authority,progress,prior:count}=JSON.parse(
         stale.prepare('SELECT record FROM camp_postings').get().record)
+      assert.deepEqual(input,{...retained,tick:receipt.tick})
+      assert.deepEqual([authority.tick,authority.gameMs],[receipt.tick,receipt.gameMs])
       assert.equal(prior.commit(before,input,authority,progress,count),undefined)
       assert.equal(JSON.stringify(prior.read()),bytes)
     }finally{stale.close()}
@@ -1086,6 +1148,7 @@ async function privatePickup(seed,actor,file,first){
     return
   }
 
+  const retained=JSON.parse(localStorage.getItem(localStorage.key(0))).input
   // A stale disk claim must never restore the previous actor's privileges.
   const admission=structuredClone(start.room.state)
   const grant=admission.grants.find(entry=>entry.actor===actor)
@@ -1108,6 +1171,12 @@ async function privatePickup(seed,actor,file,first){
   const {game,online}=clients[actor]
   const result=online.commandResult
   assert.ok(result?.ok,result?.reason)
+  assert.equal(result.ui,'clear')
+  assert.equal(online.monitor.pending.size,0)
+  assert.equal(result.receipt.id,retained.id)
+  assert.equal(result.receipt.revision,retained.revision)
+  assert.ok(retained.tick<result.receipt.tick&&result.receipt.tick<room.tick)
+  assert.equal(room.state.committed.length,1)
   assert.deepEqual(result.receipt,room.state.committed[0].receipt)
   assert.equal(wall(game),1)
   assert.equal(wall(clients[other].game),0)

@@ -14,6 +14,19 @@ import {inScope,neededItems,validScope} from '../../../transfer-plan.js'
 
 const source='drop/camp-kit'
 const taking=new WeakSet()
+
+// A trusted room can cross the safe-integer boundary while a client is
+// saving its claim. Compare canonical wide clocks without rounding them.
+export function validCampClock(value){
+  return Number.isSafeInteger(value)&&value>=0||
+    typeof value==='string'&&/^[1-9][0-9]{15,19}$/.test(value)&&
+    BigInt(value)>9007199254740991n&&BigInt(value)<=18446744073709551615n
+}
+
+function monotone(from,to){
+  return validCampClock(from)&&validCampClock(to)&&BigInt(to)>=BigInt(from)
+}
+
 // The native action uses the same live inventory objects as the simulation.
 // Keep every affected container reversible and withhold sounds and messages
 // until the single synchronous database write returns. Never yield mid-take.
@@ -167,14 +180,19 @@ export function campSeat({room,connection},canRead){
     const authority={mode:state.mode,owner,epoch,actor,payer,connection,binding,
       generator:GENERATOR_ID,tick,gameMs}
     const pending={generation:session.commandGeneration,connection,invite:session.invites?.[0]??id}
-    let checkpoint,posted
+    let checkpoint,posted,clock
     function commit(){
       if(retry!==undefined&&!canRead?.(session,retry,data,pending))return
-      if(!current(session)||taking.has(shared)||room.tick!==tick||room.gameMs!==gameMs||
+      if(!current(session)||taking.has(shared)||
         room.binding!==binding||session.dedicated!==true||session.game.serverReplica!==true||
         Object.hasOwn(session.game,'savedGenerator')&&session.game.savedGenerator!==GENERATOR_ID)return
-      const before=room.state
-      const result=applyCommand(before,input,authority)
+      // Private persistence can span a room turn. Stamp only the transport
+      // clock at dispatch, preserving the original command and target revision.
+      const before=room.state,now={tick:room.tick,gameMs:room.gameMs}
+      if(!monotone(tick,now.tick)||!monotone(gameMs,now.gameMs))return
+      clock=Object.freeze(now)
+      const sent={...input,tick:clock.tick},host={...authority,...clock}
+      const result=applyCommand(before,sent,host)
       // Receipt reads may resync a stale seat, never publish a fresh take.
       if(retry!==undefined&&(result.next!==before||result.events.length))return
       if(before!==state){
@@ -205,7 +223,7 @@ export function campSeat({room,connection},canRead){
           if(bulk)action(game,panel?menuAction('all',scope,{id:source}):packAction('all',scope))
           if(room.state!==before||room.database!==database||!current(session))return
           const progress={...shared.checkpointGroup(),host:result.next}
-          posted=journal.commit(before,input,authority,progress,prior)
+          posted=journal.commit(before,sent,host,progress,prior)
           if(!posted)return
           // Only the successful synchronous room transaction can notify a seat.
           room.state=result.next
@@ -220,7 +238,8 @@ export function campSeat({room,connection},canRead){
     function frame(last){
       return structuredClone(makeFrame(game,{seq:last||0}))
     }
-    return {state,request:{input,authority,pending},commit,frame,get checkpoint(){return checkpoint},get posted(){return posted}}
+    return {state,request:{input,authority,pending},commit,frame,get clock(){return clock},
+      get checkpoint(){return checkpoint},get posted(){return posted}}
   }
   return {current,prepare,owns:data=>campTake(data,game),observed(){revision=room.state.target.revision}}
 }

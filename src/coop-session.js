@@ -19,7 +19,7 @@ import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {NetworkMonitor} from './network-monitor.js'
 import {bindApplyCommand,committedCampReply,bindRoomCamp,sameCampSeat,retainCampTake,sameCampTake,campClaimScope} from './world-depth/host/client/bind.js'
 import {runId} from './saves.js'
-import {campSeat,campTake} from './world-depth/host/owner/camp.js'
+import {campSeat,campTake,validCampClock} from './world-depth/host/owner/camp.js'
 import {MovementHistory} from './prediction.js'
 import {rideCandidate} from './passenger-motion.js'
 import {advanceCrowd} from './horde-wire.js'
@@ -467,7 +467,15 @@ export class CoopSession{
     if(!offline&&!replaced&&(reply?.seq!==seq||camp&&!local))return
     if(!offline&&replaced)this.commandGeneration++
     const session=offline?null:{...request.pending,generation:this.commandGeneration}
-    let result=bindApplyCommand(game,state,reply?.packet,{...request,session})
+    const context={...request,session}
+    // Replay the local owner's dispatch clock. Keep the original claim
+    // intact for recovery and never take timing from a reply packet.
+    if(camp&&local?.clock){
+      const {tick,gameMs}=local.clock
+      context.input={...request.input,tick}
+      context.authority={...request.authority,tick,gameMs}
+    }
+    let result=bindApplyCommand(game,state,reply?.packet,context)
     if(camp&&!replaced&&!offline){
       if(!reply.packet)result={ok:false,ui:'reset',reason:'pickup_unavailable'}
       else if(result.ok&&result.events.length&&!committedCampReply(reply.packet,local.posted))
@@ -657,7 +665,7 @@ export class CoopSession{
     try{
       const {v,generation,input,data}=JSON.parse(record)
       if(v!==1||!Number.isSafeInteger(generation)||generation<1||generation>=4294967295||
-         !input?.id||!data||!Number.isSafeInteger(input.tick))return false
+         !input?.id||!data||!validCampClock(input.tick))return false
       const task=camp.prepare(this,data,input)
       if(!task)return false
       const {request}=task
