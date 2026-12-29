@@ -524,6 +524,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.A01
+
+Game rules and checks for A-ARC.A01.
+
+- **Source** [schema](src/world-depth/arc/owner/schema.js)
 ### World depth calendar interruption on accessible platforms
 
 Game rules and checks for calendar interruption on accessible platforms.
