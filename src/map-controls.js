@@ -1,4 +1,5 @@
-import {clamp,dist,readableDistance} from './geo.js'
+import {meetingMode,nextMeeting,welcomeMeeting} from './courtyard-meeting.js'
+import {clamp,dist,heading,sub,readableDistance} from './geo.js'
 import {mapPlaces,placeGroups} from './map-places.js'
 import {facingText,relativePlace} from './map-bearing.js'
 import {esc} from './icons.js'
@@ -54,6 +55,9 @@ export function mapControls(floorKey){
           <button type="button" class="button" id="mapPinPlace" data-map="place" aria-label="Pin selected place">Pin place</button>
         </div>
         <button type="button" class="button" id="mapResume" data-map="resume" hidden>Resume trip</button>
+        <button type="button" class="button" id="courtFind" data-map="courtFind" hidden>Find a courtyard gathering</button>
+        <div class="note" id="courtHint" role="status" hidden></div>
+        <button type="button" class="button" id="courtVisit" data-map="courtVisit" hidden>Travel to the square</button>
       </div>
     </div>
     <div class="srOnly" id="mapUpdates" role="status" aria-atomic="true"></div>
@@ -150,7 +154,49 @@ export class MapControls{
     const key=$('mapPlace')?.value
     return this.places.find(v=>v.key===key)
   }
+  showCourt(note='',offer=null){
+    this.court=offer
+    if(this.map.app.map!==this.map||!this.courtNote&&!note)return
+    this.courtNote=note
+    const hint=$('courtHint'),visit=$('courtVisit')
+    if(hint){hint.textContent=note;hint.hidden=!note}
+    if(visit)visit.hidden=!offer
+  }
+  async meeting(travel){
+    const m=this.map,{g,app}=m,{world}=app
+    if(this.group!=='nearby'||m.searching||app.loading||app.online||app.map!==m||app.panelId!=='map'||app.game!==g||m.onFloor||!meetingMode(g))return
+    const {reason,start,number}=nextMeeting(g)
+    if(reason)return this.showCourt(reason)
+    if(travel){
+      const stop=this.court
+      this.showCourt()
+      if(!stop||stop.world!==world||stop.start!==start||stop.site.seed!==g.seed)
+        return this.showCourt('That gathering has changed. Search again.')
+      const {p,approach}=stop.site
+      await app.travel({seed:g.seed,x:p[0],y:p[1]})
+      if(app.game!==g||!app.playing||!g.ready||dist(g.p,p)>.45)return
+      g.camYaw=g.yaw=heading(sub(approach,p))
+      welcomeMeeting(g,stop.site.id)
+      return
+    }
+    const request=this.request=m.searching={}
+    this.showCourt('Looking for neighbours in the bay square…')
+    let site
+    try{site=await world.ask('gathering',{number,nonce:g.nonce})}
+    catch{site=undefined}
+    if(this.request!==request)return
+    this.request=null
+    if(m.searching!==request)return
+    m.searching=null
+    if(app.map!==m||app.panelId!=='map'||app.world!==world||app.game!==g)return
+    if(m.onFloor||app.online||nextMeeting(g).start!==start)return this.showCourt('Conditions changed. Search again.')
+    if(!site||site.number!==number||site.seed!==g.seed)
+      return this.showCourt(site===null?'No clear courtyard meeting here right now.':'Could not check the square. Search again.')
+    this.showCourt('The bay square is '+readableDistance(dist(g.p,site.p))+' away. Travel there in Explore and walk up to the parasol.',
+      {site,start,world})
+  }
   stopSearch(){
+    this.showCourt()
     const busy=this.request&&this.map.searching===this.request
     if(busy)this.map.searching=null
     this.request=null
@@ -210,6 +256,8 @@ export class MapControls{
   }
   updatePin(){
     const place=this.selectedPlace(),resume=$('mapResume')
+    const court=$('courtFind'),m=this.map
+    if(court)court.hidden=this.group!=='nearby'||m.onFloor||!!m.app.online||!meetingMode(m.g)
     const command=$('mapCommand')
     if(command){
       command.hidden=this.group!=='military'
@@ -252,6 +300,7 @@ export class MapControls{
   }
   act(action){
     const m=this.map
+    if(action==='courtFind'||action==='courtVisit')return this.meeting(action==='courtVisit')
     if(action==='commands')return this.findCommand()
     this.stopSearch()
     if(m.onFloor){

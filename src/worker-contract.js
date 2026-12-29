@@ -65,6 +65,7 @@ export function validWorldRequest(q,terrain=false){
     case 'airport':return point(q.p)&&(q.terminal===undefined||typeof q.terminal==='boolean')&&names(q.departed)
     case 'garage':return point(q.p)&&(q.excluded===undefined||Array.isArray(q.excluded)&&
       q.excluded.length<=128&&q.excluded.every(id=>word(id)&&id.length<=256))
+    case 'gathering':return seed(q.seed)&&natural(q.nonce)&&natural(q.number)&&q.number<16
     case 'details':case 'classifieds':case 'directory':case 'commands':return point(q.p)
     case 'save':{
       // The full restore checks run in the game. Here check what the file
@@ -172,6 +173,8 @@ export function validWorldResult(task,d,terrain=false){
     case 'route':return d===null||record(d)&&Array.isArray(d.p)&&d.p.every(point)&&
       (d.roadbook===undefined||validRoadbook(task,d))
     case 'garage':case 'airport':return d===null||fixture(d)
+    case 'gathering':return d===null||fixture(d)&&d.seed===task.seed&&natural(d.number)&&d.number<16&&
+      point(d.approach)&&Math.abs(Math.hypot(d.approach[0]-d.p[0],d.approach[1]-d.p[1])-1.39)<1e-6
     case 'commands':return Array.isArray(d)&&d.length<=12&&point(task.p)&&d.every(site=>
       fixture(site)&&word(site.name)&&site.name.length<=512&&site.p.every(n=>n%SIZE===0)&&roadSpan(site.p,task.p)<=80000)
     case 'classifieds':case 'directory':return Array.isArray(d)&&d.every(fixture)

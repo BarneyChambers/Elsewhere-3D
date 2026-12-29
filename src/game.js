@@ -1,3 +1,4 @@
+import {attachGathering,detachGathering,leaveGathering,updateGathering,gatheringSeat,gatheringChoices,answerGathering} from './courtyard-meeting.js'
 import {depositChoice} from './deposit-control.js'
 import {leaveMount} from './mount-aim.js'
 import {mountedStep,resupplyMount} from './mounted-weapons.js'
@@ -274,6 +275,7 @@ export class Game extends Survival{
     suppressWrecks(d,this.wreckage)
     restoreBreaks(this,d)
     this.space.add(d)
+    attachGathering(this,d)
     this.traffic.attach(d)
     this.raids.attach(d)
     // Align existing saves with regenerated geometry, including parked cars.
@@ -323,6 +325,7 @@ export class Game extends Survival{
     if(this.ready&&!this.flight&&!this.serverReplica)this.horde.seedArea(d)
   }
   unload(key,rebuild=true){
+    detachGathering(this,key)
     this.horde.groups.delete(this.space.sectors.get(key)?.cluster?.id)
     this.traffic.detach(key)
     this.raids.detach(key)
@@ -470,6 +473,7 @@ export class Game extends Survival{
     return survivorSnapshot(this,encodeInfected)
   }
   relocate(start,{shared=false}={}){
+    leaveGathering(this)
     interruptRecording(this)
     clearRoadWork(this)
     leaveMount(this)
@@ -732,6 +736,7 @@ export class Game extends Survival{
         if(f.counter)push(f,'exchange','Trade  ·  '+f.name,2.73)
       }
     }
+    gatheringChoices(this,push)
     for(const f of a.nearby(p,'fixtures',3.75,this.room)){
       if(f.type==='commandLift'){
         const offer=liftOffer(this,f)
@@ -747,7 +752,10 @@ export class Game extends Survival{
       else if(f.type==='shower')push(f,'fixture',showerLabel(this,f),showerReach)
       else if(f.type==='stove')push(f,'fixture',stoveLabel(this,f),2.47)
       else if(f.type==='switch')push(f,'fixture',switchLabel(this,f),1.91)
-      else push(f,'fixture',f.name,2.47)
+      else if(f.meeting){
+        const name=gatheringSeat(this,f)
+        if(name)push(f,'fixture',name,2.47)
+      }else push(f,'fixture',f.name,2.47)
     }
     for(const s of this.structures){
       if(s.pane||!campContact(this,s))continue
@@ -822,6 +830,7 @@ export class Game extends Survival{
     }
     this.prompt=f;this.pinnedChoice=null;this.lastSearch=null
     const obj=f.item
+    if(['courtJoin','courtWatch','courtLeave','courtSit'].includes(f.action))return answerGathering(this,obj,f.action)
     if(f.action==='deposit'){this.onPanel('deposit',obj);return true}
     if(f.action==='corner')return readPicture(this,obj)
     if(f.action==='letterbox')return readBox(this,obj)
@@ -1366,6 +1375,7 @@ export class Game extends Survival{
       if(!this.trafficReplica)this.traffic.update(this,dt)
       const before=this.clock
       weatherStep=tickWeather(this,dt)
+      if(this.gathering?.active)updateGathering(this)
       if(this.nightfall)shelterBell(this,before)
     }else this.traffic.advanceReplica(dt)
     if(this.dead)return
