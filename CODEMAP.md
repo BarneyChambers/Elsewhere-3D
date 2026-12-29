@@ -597,6 +597,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.B05
+
+Game rules and checks for A-ARC.B05.
+
+- **Source** [unavailable](src/world-depth/arc/client/unavailable.js)
 ### World depth A-CASH.B03
 
 Game rules and checks for A-CASH.B03.
