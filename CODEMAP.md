@@ -500,6 +500,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CLOCK.A07
+
+Game rules and checks for A-CLOCK.A07.
+
+- **Source** [order](src/world-depth/clock/owner/order.js)
 ### World depth Interruptions during resident promotion, animation and travel
 
 Game rules and checks for Interruptions during resident promotion, animation and travel.
