@@ -450,3 +450,47 @@ test('the published room answers its winning command once and refuses a competin
     assert.deepEqual(published,first.next)
   }
 })
+
+test('reopening an old host journal preserves the winner without another pickup or notification',async()=>{
+  const {migrateApplyCommand:migrate}=await import('../src/world-depth/host/owner/migrate.js')
+  for(const row of JSON.parse(readFileSync(fixture)).cases){
+    const world=new World(row.seed)
+    const current=hostRequest(row,world)
+    const {state,input,context}=current
+    const old=reload(state)
+    old.schema=0
+    delete old.worldRevision
+    const first=migrate(old,input,context)
+    assert.deepEqual(first,receive(current))
+    const saved=reload(first.next)
+    saved.schema=0
+    delete saved.worldRevision
+    const encoded=await saveWorld(world,{progress:{host:saved}})
+    const opened=await restoreWorld(encoded)
+    const journal=opened.progress.host
+    const retry=migrate(journal,input,context)
+    assert.equal(retry.ok,true,retry.reason)
+    assert.deepEqual(retry.events,[])
+    assert.deepEqual(retry.receipt,first.receipt)
+    assert.deepEqual(retry.next,first.next)
+    assert.equal(retry.next.worldRevision,1)
+    assert.equal(retry.next.committed.length,1)
+    assert.equal(retry.next.target.stock,0)
+    assert.notEqual(retry.next.committed[0].event,journal.committed[0].event)
+    assert(Object.isFrozen(retry.next.committed[0].event))
+    assert.equal(Object.isFrozen(journal.committed[0].event),false)
+    const rival=guest(current,1)
+    const checked=migrate(retry.next,rival.input,rival.context)
+    assert.equal(checked.ok,false)
+    assert.equal(checked.next,retry.next)
+    assert.deepEqual(checked.events,[])
+    for(const bad of [{...journal,schema:2},{...journal,worldRevision:0},{...journal,grants:null}]){
+      const denied=migrate(bad,input,context)
+      assert.equal(denied.ok,false)
+      assert.equal(denied.next,bad)
+      assert.deepEqual(denied.events,[])
+    }
+    assert.deepEqual(journal,saved)
+    assert.equal(await saveWorld(opened.world,opened),encoded)
+  }
+})
