@@ -4,7 +4,7 @@ import {dist} from '../../../geo.js'
 import {applyRoute} from '../../../itinerary.js'
 import {fieldStep,fieldWalk} from '../../../ground-walk.js'
 import {walkingRoute} from '../../../walking-route.js'
-import {validDistrictStops,districtReply,districtGuide,districtBarriers,sameDistrictBarriers,sameDistrictAccess} from './visited.js'
+import {validDistrictStops,districtReply,districtGuide,districtSurvey,districtBarriers,sameDistrictBarriers,sameDistrictAccess} from './visited.js'
 
 const checked=new WeakMap(),unsaved=new WeakSet()
 const name=role=>role+' · '+districtBriefs[role].role+' · reserved ground'
@@ -101,17 +101,17 @@ export async function checkFootprints(g,world,remember,current){
   const stops=previous??{planKey:viewWorldKey(seed),rows:[]}
   const foot=remember?districtFoot(g):null
   if(remember&&!foot)return 'Stand on clear public ground on foot to check your position.'
-  // Empty ground has no access grant. A wall can appear and disappear
-  // before the worker replies, leaving exactly the old list of barriers.
-  const revision=g.navVersion,barriers=districtBarriers(g),access=barriers.length?g.districtAccess():null
-  if(barriers.length&&!access)return 'Could not verify the current district entrance. Try again.'
+  const survey=districtSurvey(g)
+  if(!survey){
+    clearDistrictVisits(g)
+    return 'Could not verify the current district entrance. Try again.'
+  }
+  const {barriers,access}=survey
   const task={seed,stops,foot,...access&&{barriers,access}}
   let answer
   try{answer=await world.ask('districts',task)}catch{answer=null}
   if(!current())return
-  if(seed!==g.seed||previous!==g.districtStops||!local(g)||revision!==g.navVersion||
-    !sameDistrictBarriers(g,barriers)||
-    access&&!sameDistrictAccess(g,access)||!districtReply(task,answer)){
+  if(previous!==g.districtStops||!local(g)||!survey.current()||!districtReply(task,answer)){
     clearDistrictVisits(g)
     return 'Could not verify visited districts. Try again.'
   }

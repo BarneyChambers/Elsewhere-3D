@@ -1,14 +1,14 @@
 import {publishDistrictVisits,clearDistrictVisits} from './district-walk.js'
-import {validDistrictStops,districtBarriers,sameDistrictBarriers} from './visited.js'
+import {validDistrictStops,districtSurvey} from './visited.js'
 
 // Only a confirmed, personal host reply can populate the online list.
 // A replacement socket or a closed map cannot confirm a late survey.
 export async function checkRoomVisits(session,g,remember,current){
   if(!current())return
-  const socket=session.ws,barriers=districtBarriers(g)
+  const socket=session.ws,survey=districtSurvey(g,{replica:true})
   const active=()=>current()&&g===session.game&&socket===session.ws&&socket?.readyState===1&&
     session.dedicated&&session.simReady&&session.districtVersion===1&&!session.suspended&&g.mode==='explore'
-  if(!active()){
+  if(!active()||!survey){
     clearDistrictVisits(g)
     return 'Visited districts need a connected Explore room with district support.'
   }
@@ -22,8 +22,11 @@ export async function checkRoomVisits(session,g,remember,current){
       session.districtRequest=null
       resolve(message)
     }
+    let confirmed=false
     session.districtRequest={seq,finish,confirm(){
-      if(!active()||!remember)return finish(null)
+      if(confirmed)return
+      if(!active()||!remember||!survey.current())return finish(null)
+      confirmed=true
       try{socket.send(JSON.stringify({type:'districtCommit',seq}))}catch{finish(null)}
     }}
     try{socket.send(JSON.stringify({type:'districts',seq,remember}))}catch{finish(null)}
@@ -35,7 +38,7 @@ export async function checkRoomVisits(session,g,remember,current){
     clearDistrictVisits(g)
     return 'Room connection interrupted. Check visited districts again after reconnecting.'
   }
-  if(!answer||!sameDistrictBarriers(g,barriers)||!validDistrictStops(answer.book,g.seed)||
+  if(!answer||!survey.current()||!validDistrictStops(answer.book,g.seed)||
      answer.here!==null&&!answer.book.rows.some(row=>row.role===answer.here)||
      !publishDistrictVisits(g,answer.book,active,answer.guide)){
     clearDistrictVisits(g)

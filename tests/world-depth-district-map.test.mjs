@@ -27,6 +27,7 @@ import {districtPlaces,districtNote,districtWalk} from '../src/world-depth/id/cl
 import approaches from './fixtures/district-stops.json' with {type:'json'}
 import {commitPublicAccess} from '../src/world-depth/reg/client/access.js'
 import {CoopSession} from '../src/coop-session.js'
+import {roomVisits} from '../src/world-depth/id/owner/room-visits.js'
 import {checkRoomVisits} from '../src/world-depth/id/client/room-map.js'
 import {districtBarriers,sameDistrictBarriers,sameDistrictAccess} from '../src/world-depth/id/client/visited.js'
 import {MessageChannel,Worker} from 'node:worker_threads'
@@ -130,7 +131,7 @@ async function room(settings,start,act){
  const worker=new Worker(new URL('../tools/simulation.mjs',import.meta.url),{
    workerData:{settings,shared:start.shared,saves},transferList:[saves],env:{NODE_ENV:'production'}})
  let fault,frames=0
- const boxes=[],attempts=[]
+ const boxes=[],attempts=[],saved=new Map(),hold=new Set()
  worker.on('error',e=>{fault=e})
  worker.on('message',e=>{
    if(e.op==='failure'||e.op==='invalid')fault=Error(e.op)
@@ -144,6 +145,8 @@ async function room(settings,start,act){
  writer.on('message',packet=>{
    try{
      const snapshot=round(settings,packet)
+     for(const request of packet.requests)saved.set(request.seq,{token:packet.token,snapshot})
+     if(packet.requests.some(q=>hold.delete(q.seq)))return
      if(!isDeepStrictEqual(start.personal.host.districtStops,snapshot.personal.host.districtStops))
        attempts.push({token:packet.token,snapshot})
      else commit(packet.token,true)
@@ -169,8 +172,175 @@ async function room(settings,start,act){
    assert.equal((await until(()=>boxes.find(m=>m.type==='ready'))).districtVersion,1)
    post('active')
    await until(()=>frames>0)
-   return await act({read,post,result,until,attempts,commit,frames:()=>frames})
+   return await act({read,post,result,until,attempts,commit,saved,hold,frames:()=>frames})
  }finally{writer.close();await worker.terminate()}
+}
+
+// Keep the first real visit. Walk to a second public plot in a separate
+// session, then load that checkpoint in the dedicated simulation.
+async function roomChange(world,g,rows,r,sectors){
+  const {seed,mode,nonce}=g,settings={seed,mode,nonce,generator:GENERATOR_ID}
+  const start={seed,p:g.p.slice(),centre:g.centre,town:g.town,yaw:g.yaw}
+  const player=new Game(start,{mode,nonce,saved:g.snapshot()})
+  player.integrateRing(sectors)
+  player.readyAtSpawn(true)
+  const [first,next]=rows
+  const route=first.route.slice(1).concat(next.route.slice(0,-1).reverse())
+  for(const i of route)go(player,r.cells[i].slice(0,2))
+  const {role,at}=next.destination
+  assert.ok(dist(player.p,[at[0],at[2]])<.33)
+  assert.ok(player.give('wall'))
+  const shared=new SharedState(settings)
+  player.seatId='host'
+  shared.bind('host',player)
+  const group=round(settings,shared.captureGroup())
+  const kept=group.personal.host.districtStops
+  assert.deepEqual(kept.rows.map(row=>row.role),[first.destination.role])
+  assert.deepEqual(districtBarriers(group.shared),[])
+  await room(settings,group,async({read,post,until,attempts,result,commit,saved,hold})=>{
+    assert.equal((await read(1,true)).type,'districtOffer')
+    const send=(seq,data)=>post('action',{seq,data:{...data,camYaw:player.camYaw,pitch:0}})
+    const act=async(seq,data)=>{
+      send(seq,data)
+      post('save',{seq})
+      const {snapshot:{shared,personal}}=await until(()=>saved.get(seq))
+      assert.deepEqual(personal.host.districtStops,kept)
+      return districtBarriers(shared)
+    }
+    assert.equal((await act(1,{cmd:'pack',kind:'use',k:'wall'})).length,1)
+    assert.deepEqual(await act(2,{cmd:'interact'}),[])
+    post('districtCommit',{seq:1})
+    await until(()=>attempts.length||result(1))
+    assert.equal(attempts.length,0)
+    assert.equal(result(1).book,null)
+    assert.deepEqual((await read(2)).book,kept)
+    assert.equal((await read(3,true)).type,'districtOffer')
+    // A different checkpoint can hold the writer between confirmation
+    // and capture. Both ordinary actions precede its acknowledgement.
+    hold.add(3)
+    post('save',{seq:3})
+    const {token}=await until(()=>saved.get(3))
+    post('districtCommit',{seq:3})
+    send(3,{cmd:'pack',kind:'use',k:'wall'})
+    send(4,{cmd:'interact'})
+    commit(token,true)
+    await until(()=>attempts.length||result(3))
+    assert.equal(attempts.length,0)
+    assert.equal(result(3).book,null)
+    assert.equal((await read(4,true)).type,'districtOffer')
+    post('districtCommit',{seq:4})
+    const accepted=await until(()=>attempts[0]||result(4))
+    assert.ok(accepted.snapshot)
+    commit(accepted.token,true)
+    const fresh=await until(()=>result(4))
+    assert.deepEqual(fresh.book,accepted.snapshot.personal.host.districtStops)
+    assert.deepEqual(fresh.book.rows[0],kept.rows[0])
+    assert.deepEqual(fresh.book.rows.map(row=>row.role),[first.destination.role,role])
+    assert.deepEqual((await read(5,true)).book,fresh.book)
+    assert.equal(attempts.length,1)
+    const wall=saved.get(1).snapshot.shared.structures[0]
+    await delayedSurvey(world,player,wall,role)
+    await clientChange(player,wall,fresh)
+  })
+}
+
+// Hold the actual terrain result before the offer, then hold the writer
+// after a different, valid confirmation. Neither delay may resurrect a
+// stale map, even when the wall is gone and the player never moved.
+async function delayedSurvey(world,g,wall,role){
+  const c={g,active:true,role:'host',epoch:1},delayed=Promise.withResolvers()
+  const responses=[],pending=Promise.withResolvers(),kept=copy(g.districtStops)
+  let writes=0
+  const terrain={ask(op,task){
+    assert.equal(op,'districts')
+    const answer=districtDirections(world,task,'host')
+    assert.equal(answer.here,role)
+    return delayed.promise.then(()=>answer)
+  }}
+  const visit=roomVisits({terrain,current:client=>client===c,send:(_,m)=>responses.push(m),
+    save(_,book,current){
+      writes++
+      assert.ok(current())
+      assert.deepEqual(book.rows.slice(0,-1),kept.rows)
+      assert.equal(book.rows.at(-1).role,role)
+      return pending.promise
+    }})
+  const change=()=>{
+    const before=g.navVersion
+    g.structures.push(wall)
+    g.reindex()
+    g.structures.pop()
+    g.reindex()
+    assert.ok(g.navVersion>before)
+    assert.deepEqual(districtBarriers(g),[])
+  }
+  const ask=seq=>visit(c,{op:'districts',seq,epoch:1,remember:true})
+  const confirm=seq=>visit(c,{op:'districtCommit',seq,epoch:1})
+  const first=ask(1)
+  change()
+  delayed.resolve()
+  await first
+  await confirm(1)
+  assert.deepEqual(responses,[{type:'districts',seq:1,book:null,here:null}])
+  assert.equal(writes,0)
+  const second=ask(2)
+  g.reindex(false)
+  await second
+  assert.equal(responses.at(-1).type,'districtOffer')
+  const saving=confirm(2)
+  await confirm(2)
+  assert.equal(writes,1)
+  change()
+  pending.resolve(true)
+  await saving
+  assert.deepEqual(responses.at(-1),{type:'districts',seq:2,book:null,here:null})
+  assert.deepEqual(g.districtStops,kept)
+  await ask(3)
+  assert.equal(responses.at(-1).type,'districtOffer')
+  const issued=responses.length
+  c.epoch++
+  await confirm(3)
+  assert.equal(responses.length,issued)
+  assert.equal(writes,1)
+}
+
+async function clientChange(g,wall,fresh){
+  const session=new CoopSession({}),sent=[]
+  session.dedicated=true
+  session.attach(g)
+  session.simReady=true
+  session.districtVersion=1
+  session.ws={readyState:1,send:text=>sent.push(JSON.parse(text).type)}
+  g.coopLive=true
+  const change=()=>{
+    g.structures.push(wall)
+    g.reindex()
+    g.structures.pop()
+    g.reindex()
+  }
+  let open=true
+  const ask=remember=>checkRoomVisits(session,g,remember,()=>open)
+  const stable=ask(false)
+  g.reindex(false)
+  session.districtRequest.finish(fresh)
+  assert.match(await stable,/Checked/)
+  const closed=ask(true)
+  open=false
+  session.districtRequest.confirm()
+  await closed
+  assert.equal(districtPlaces(g).length,2)
+  open=true
+  const stale=ask(true)
+  change()
+  session.districtRequest.confirm()
+  assert.match(await stale,/Could not confirm/)
+  const late=ask(false)
+  change()
+  session.districtRequest.finish(fresh)
+  assert.match(await late,/Could not confirm/)
+  assert.deepEqual(districtPlaces(g),[])
+  assert.deepEqual(sent,Array(4).fill('districts'))
+  session.detach()
 }
 
 // Feed the actual simulation its checkpoint. Only the writer acknowledgement
@@ -332,6 +502,7 @@ async function crossing(world,r,sectors,worker,db){
   assert.equal(recorded.districtStops.rows[0].role,first.destination.role)
   assert.equal(districtPlaces(g).length,1)
   const oldPlace=districtPlaces(g)[0]
+  await roomChange(world,g,priorSurvey.reservations,r,sectors)
   for(const p of route.slice().reverse().slice(1))go(g,p)
   // Finish the sub-step at the precise approach used for the archived wall.
   g.p=g.space.move(g.p,sub(start.p,g.p),g.y,.33,1.74)

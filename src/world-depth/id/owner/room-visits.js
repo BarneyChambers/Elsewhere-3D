@@ -1,5 +1,5 @@
 import {viewWorldKey} from '../../../../Elsewhere/app/view-link.js'
-import {districtReply,validDistrictStops,districtBarriers,sameDistrictBarriers,sameDistrictAccess} from '../client/visited.js'
+import {districtReply,validDistrictStops,districtSurvey} from '../client/visited.js'
 import {districtFoot} from '../client/district-walk.js'
 
 // The room decides where the player is. The socket supplies one boolean
@@ -13,30 +13,33 @@ export function roomVisits({terrain,current,send,save}){
     const reply=(book=null,here=null,guide)=>{
       if(current(c)&&c.epoch===epoch)send(c,{type:'districts',seq,book,here,...guide&&{guide}})
     }
-    if(!Number.isSafeInteger(seq)||seq<=0||m.epoch!==epoch)return
+    if(!g||!Number.isSafeInteger(seq)||seq<=0||m.epoch!==epoch)return
     const last=checking.get(c)
     if(m.op==='districtCommit'){
       if(!last||last.seq!==seq||last.epoch!==epoch||!last.confirm)return
       const commit=last.confirm
       delete last.confirm
       try{
-        if(await commit()&&active()&&last===checking.get(c))return reply(last.visible,last.here,last.guide)
+        if(await commit()&&active()&&last===checking.get(c)&&last.survey.current())
+          return reply(last.visible,last.here,last.guide)
       }catch{}
       return reply()
     }
     if(m.op!=='districts'||typeof m.remember!=='boolean'||!active())return reply()
     if(last?.epoch===epoch&&seq<=last.seq)return
+    // A newer request supersedes an outstanding offer even if its own
+    // survey fails before the worker starts.
+    const check={seq,epoch}
+    checking.set(c,check)
     const previous=g.districtStops
     const stops=previous??{planKey:viewWorldKey(g.seed),rows:[]}
     const foot=m.remember?districtFoot(g):null
-    const barriers=districtBarriers(g),access=barriers.length?g.districtAccess():null
-    if(barriers.length&&!access)return reply()
+    const survey=districtSurvey(g)
+    if(!survey)return reply()
+    const {barriers,access}=survey
     const task={seed:g.seed,stops,foot,...access&&{barriers,access}}
-    const check={seq,epoch}
-    checking.set(c,check)
     const stillHere=()=>{
-      if(!active()||checking.get(c)!==check||g.districtStops!==previous||task.seed!==g.seed)return false
-      if(!sameDistrictBarriers(g,barriers)||access&&!sameDistrictAccess(g,access))return false
+      if(!active()||checking.get(c)!==check||g.districtStops!==previous||!survey.current())return false
       if(!foot)return true
       const now=districtFoot(g)
       return now&&foot.every((n,i)=>Math.abs(n-now[i])<=.01)
@@ -54,8 +57,10 @@ export function roomVisits({terrain,current,send,save}){
     // A slow survey can outlive the map. Ask the same client if the
     // request is still open before putting anything in the checkpoint.
     const until=performance.now()+15000
-    const confirm=()=>save(c,next,()=>performance.now()<=until&&stillHere())
-    Object.assign(check,{confirm,here,visible,guide})
+    // Check at confirmation and again after any older save completes.
+    const pending=()=>performance.now()<=until&&stillHere()
+    const confirm=()=>pending()&&save(c,next,pending)
+    Object.assign(check,{confirm,here,visible,guide,survey})
     send(c,{type:'districtOffer',seq})
   }
 }
