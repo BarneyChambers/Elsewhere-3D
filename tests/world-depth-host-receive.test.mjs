@@ -517,3 +517,144 @@ test('two guests see one committed pickup across reversed arrival, a lost reply 
     }
   }
 })
+
+import {intentApplyCommand} from '../src/world-depth/host/client/intent.js'
+import {SharedState,restoreState} from '../src/shared-state.js'
+
+async function lostAcknowledgements(row){
+  const {seed}=row
+  const world=new World(seed,{cacheScale:.05})
+  const identity=identities.records.find(c=>c.context.plan.seed===seed)
+  const {state,input,context}=freshRequest(world,row,identity)
+  const original=copy(state)
+  const settings={seed,mode:'explore',nonce:0}
+  const room=new SharedState(settings)
+  const roles=['guest','guest2']
+  const players=roles.map(role=>{
+    const game=gameAtCamp(seed)
+    room.bind(role,game)
+    return game
+  })
+  room.sync()
+  const view=games=>games.map(g=>[g.bag.wall??0,g.cache[state.target.source]?.wall??0])
+  assert.deepEqual(view(players),[[0,1],[0,1]])
+  const ask={type:'interact',target:input.target,revision:input.revision,cargo:input.payload.cargo,count:input.payload.count}
+  const guests=roles.map((role,index)=>{
+    const {actor,connection,payer}=state.grants[index]
+    const authority={...context,actor,connection,payer}
+    const session={generation:1,connection,invite:'shared-camp'}
+    const request=intentApplyCommand(state,{...ask,id:'take-'+role},{session,authority,pending:null})
+    assert.equal(request.ui,'pending',request.reason)
+    assert.equal(request.next,state)
+    assert.deepEqual(request.events,[])
+    assert.deepEqual(request.send,request.pending.input)
+    return {authority,session,request}
+  })
+  const [winner,other]=guests
+  const send=(host,g,command)=>reply(host,transfer(command),g.authority,g.session)
+  const first=send(state,winner,winner.request.send)
+  const won=first.result
+  assert.ok(won.ok,won.reason)
+  assert.equal(won.events.length,1)
+  const {source,cargo,count}=won.events[0].detail
+  assert.equal(action(players[0],packAction('take',cargo,{id:source},false,count)),true)
+  room.sync()
+  assert.deepEqual(view(players),[[1,0],[0,0]])
+  // Keep the client outbox separate from the host and both personal bags.
+  const snapshot=await saveWorld(world,{progress:{host:won.next,group:room.checkpointGroup()}})
+  const client=await saveWorld(world,{progress:{state,pending:guests.map(g=>g.request.pending)}})
+  assert.equal(transfer(first,true),undefined)
+  const denied=send(won.next,other,other.request.send)
+  assert.equal(denied.result.reason,'stale_revision')
+  assert.equal(transfer(denied,true),undefined)
+  const {progress:{host,group}}=await restoreWorld(snapshot)
+  assert.notEqual(host,won.next)
+  assert.deepEqual(host,won.next)
+  const resumed=new SharedState(settings,group.shared)
+  const games=roles.map(role=>{
+    const saved=restoreState(settings,group.personal[role],group.shared)
+    const g=new Game({seed,town:'Field',p:saved.p,centre:[0,0],yaw:0},{...settings,saved})
+    resumed.bind(role,g)
+    g.integrate(flat())
+    g.readyAtSpawn(true)
+    return g
+  })
+  resumed.sync()
+  assert.deepEqual(view(games),[[1,0],[0,0]])
+  const {progress:old}=await restoreWorld(client)
+  const at=(guest,tick,pending)=>({session:guest.session,authority:{...guest.authority,tick,gameMs:100*tick},pending})
+  const retry={type:'retry'}
+  const outbox=guests.map((guest,index)=>{
+    const ctx=at(guest,26,old.pending[index])
+    const again=intentApplyCommand(old.state,retry,ctx)
+    assert.equal(again.ui,'pending',again.reason)
+    assert.equal(again.next,old.state)
+    assert.deepEqual(again.events,[])
+    assert.deepEqual(again.send,{...guest.request.send,tick:26})
+    const replay=send(host,ctx,again.send)
+    assert.equal(replay.result.next,host)
+    assert.deepEqual(replay.result.events,[])
+    assert.deepEqual(replay.result.receipt,index?denied.result.receipt:won.receipt)
+    assert.equal(transfer(replay,true),undefined)
+    return again.pending
+  })
+  // After the one permitted resend, reloading the old view cannot send a
+  // third pickup. Only an independently restored host can resolve the wait.
+  const lost=await saveWorld(world,{progress:{state:old.state,pending:outbox}})
+  const {progress:local}=await restoreWorld(lost)
+  const {progress:{host:trusted}}=await restoreWorld(snapshot)
+  assert.notEqual(trusted,host)
+  for(const [index,guest] of guests.entries()){
+    const ctx=at(guest,30,local.pending[index])
+    const wait=intentApplyCommand(local.state,retry,ctx)
+    assert.equal(wait.ui,'keep')
+    assert.equal(wait.pending,ctx.pending)
+    assert.equal(wait.send,null)
+    assert.equal(wait.next,local.state)
+    assert.deepEqual(wait.events,[])
+    const done=intentApplyCommand(trusted,retry,ctx)
+    assert.equal(done.ui,'clear',done.reason)
+    assert.equal(done.pending,null)
+    assert.equal(done.send,null)
+    assert.equal(done.next,trusted)
+    assert.deepEqual(done.events,[])
+    assert.equal(done.ok,index===0)
+    if(index===0){
+      assert.deepEqual(done.receipt,won.receipt)
+      assert.equal(done.receipt.tick,context.tick)
+    }else{
+      assert.equal(done.reason,'stale_revision')
+      assert.deepEqual(done.receipt.resync,{world:state.world,target:input.target,revision:1,
+        holder:winner.authority.actor,remaining:0})
+    }
+    const current=at(guest,35,done.pending)
+    const inspect={...ask,type:'refresh',id:'read-'+roles[index],revision:done.next.target.revision}
+    const poll=intentApplyCommand(done.next,inspect,current)
+    assert.equal(poll.ui,'pending',poll.reason)
+    assert.equal(poll.send.kind,'pack.inspect')
+    assert.equal(poll.send.id,inspect.id)
+    const packet=transfer(send(host,current,poll.send))
+    const read=intentApplyCommand(done.next,{type:'response',packet},{...current,pending:poll.pending})
+    assert.ok(read.ok,read.reason)
+    assert.equal(read.ui,'clear')
+    assert.equal(read.pending,null)
+    assert.equal(read.send,null)
+    assert.equal(read.next,trusted)
+    assert.deepEqual(read.events,[])
+    assert.equal(read.receipt.remaining,0)
+    assert.equal(read.receipt.version,1)
+    assert.equal(read.receipt.id,inspect.id)
+  }
+  assert.deepEqual(view(games),[[1,0],[0,0]])
+  assert.deepEqual(state,original)
+  assert.deepEqual(local.state,original)
+  assert.equal(host.worldRevision,1)
+  assert.deepEqual(host.committed,[{receipt:won.receipt,event:won.events[0]}])
+  assert.deepEqual(host.grants.map(g=>g.capacity),state.grants.map((g,i)=>g.capacity-(i===0?count:0)))
+  assert.deepEqual(trusted,host)
+  assert.equal(await saveWorld(world,{progress:{host,group}}),snapshot)
+}
+
+test('a restored host settles two lost pickup replies for both guests without awarding the camp wall twice',async()=>{
+  for(const row of examples.cases)await lostAcknowledgements(row)
+})

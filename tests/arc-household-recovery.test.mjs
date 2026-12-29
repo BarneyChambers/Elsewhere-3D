@@ -1095,3 +1095,155 @@ async function pausedCampaign(row){
 test('a missing household door keeps the old return through save, reopen and one retry',async t=>{
   for(const row of worlds)t.diagnostic(JSON.stringify(await pausedCampaign(row)))
 })
+
+import {syncMoveChapter} from '../src/world-depth/arc/client/sync.js'
+
+function syncHousehold(row){
+  const [seed,index,slot]=row,site=doorway(row)
+  const world=new World(seed,{cacheScale:.08}),land=new Land(world)
+  const station=world.cityLevels().filter(f=>f.transit?.kind==='station')[index]
+  const start={...chooseSpawn(world,4,station.transit.entry),seed}
+  const settings={seed,mode:'explore',nonce:4}
+  const enter=(room,id,group)=>{
+    const saved=group&&restoreState(settings,group.personal[id],group.shared)
+    const g=new Game(start,{...settings,saved,testKit:false})
+    room.bind(id,g)
+    g.integrate(land.generate(...start.p.map(tile),0))
+    g.readyAtSpawn(!!saved,!saved)
+    return g
+  }
+  const live=new SharedState(settings),env=exchange(seed,site,slot)
+  const host=enter(live,'host'),guest=enter(live,'guest')
+  const stop=host.prompt.item
+  assert.equal(stop.id,site.terminal)
+  assert.equal(stop.level,0)
+  for(const g of [host,guest]){
+    g.clock=env.clock.gameMs/60000
+    assert(g.bag.compass||g.give('compass'))
+    assert(setHome(g))
+    assert(writeNote(g,'Camp',g===host?'My platform':'My front door'))
+  }
+  const group=wire(live.checkpointGroup(seats))
+  const leads=seats.map(id=>{
+    const p=group.personal[id]
+    return {id,money:p.bag.coins??0,perceptions:p.fieldNotes.map(n=>n.kind),journal:p.fieldNotes.map(n=>n.text)}
+  })
+  assert.deepEqual(leads.map(lead=>lead.journal.at(-1)),['My platform','My front door'])
+  const initial=opening(env,leads,[]),offer=request(initial,env,'move-home','handover')
+  const sync=(state,packet,mode)=>syncMoveChapter(state,packet.input,packet.context,mode)
+  const inspect=wire(offer)
+  inspect.context.phase='inspect'
+  const preview=sync(initial,inspect)
+  assert.equal(preview.status,'inspect')
+  assert.equal(preview.next,initial)
+  assert.deepEqual(preview.events,[])
+  assert.equal(preview.view.destination,null)
+  assert.equal(preview.receipt.destination.siteId,site.id)
+  const lost=sync(initial,offer)
+  assert.equal(lost.status,'committed')
+  const exit=sync(initial,offer,'unload')
+  assert.equal(exit.status,'unloaded')
+  assert.equal(exit.next,initial)
+  assert.equal(exit.view,null)
+  assert.equal(exit.receipt,null)
+  assert.deepEqual(exit.events,[])
+  // Closing the game before publication leaves only the original command.
+  // Rebuild its proposed effects once, with the same identities.
+  const first=sync(wire(initial),wire(offer),'reconnect')
+  assert.deepEqual(first,lost)
+  assert.deepEqual(first.events.map(e=>e.kind),['handover','reward','scene'])
+  assert.deepEqual(first.view.destination.at,site.at)
+  assert.equal(first.view.resume.freeRoam,stop.id)
+  const durable=wire(first.next)
+  const earlier=request(durable,env,'old-refresh')
+  assert.equal(sync(durable,earlier).view.lead,'host')
+  const switchLead=request(durable,env,'move-lead','switch','guest')
+  const changed=sync(durable,switchLead)
+  assert.equal(changed.status,'committed')
+  assert.deepEqual(changed.events.map(e=>e.kind),['switch'])
+  const final=wire(changed.next),before=wire(final)
+  const stale=sync(final,earlier,'reconnect')
+  assert.equal(stale.reason,'stale_revision')
+  assert.equal(stale.next,final)
+  assert.equal(stale.view,null)
+  assert.deepEqual(stale.events,[])
+  assert.deepEqual(stale.receipt.previous,changed.receipt)
+  const older=wire(offer)
+  older.context.command.tick++
+  const replay=sync(final,older,'reconnect')
+  assert.equal(replay.status,'replay')
+  assert.equal(replay.receipt.lead,'host')
+  assert.equal(replay.view.lead,'guest')
+  assert.equal(replay.view.revision,2)
+  assert.deepEqual(replay.view.home.rights,seats)
+  assert.deepEqual(replay.view.leads,leads)
+  assert.notEqual(replay.view.leads[0].journal,final.leads[0].journal)
+  assert(Object.isFrozen(replay.view.leads[0].journal))
+  assert.equal(replay.next,final)
+  assert.deepEqual(replay.events,[])
+  const pending=sync(final,older,'unload')
+  assert.deepEqual(pending.receipt,changed.receipt)
+  assert.notEqual(pending.receipt,final.history.at(-1).receipt)
+  assert.equal(pending.view,null)
+  assert.deepEqual(pending.events,[])
+
+  // Rejoin in reverse order. Only the verified owner fields can enter the
+  // room. Historical acknowledgements and display data grant no map links.
+  const room=new SharedState(settings,group.shared)
+  const party={guest:enter(room,'guest',group),host:enter(room,'host',group)}
+  const pins=(g,label)=>mapPlaces(g,g.p,{},[],null,'camp')
+    .filter(p=>p.name.startsWith(label)).map(p=>p.p)
+  function install(packet,{ok,next,events,reason,receipt}){
+    room.restoreHousehold(wire({nonce:settings.nonce,household:final.household,savedGenerator:GENERATOR_ID,
+      arc:final,arcFrame:{...packet,result:{ok,next,events,reason,receipt}}}))
+    assert.equal(room.chapter.ok,true,room.chapter.reason)
+    assert.deepEqual(room.chapter.events,[])
+  }
+  install(older,replay)
+  assert.equal(room.chapter.resume,null)
+  assert.deepEqual(pins(party.host,'Household home'),[])
+  const read=request(final,env,'refresh')
+  const refreshes=['reconnect','reload','reconnect']
+  for(const mode of refreshes){
+    const refresh=sync(final,wire(read),mode)
+    assert.equal(refresh.status,'resume')
+    assert.equal(refresh.next,final)
+    assert.equal(refresh.view.lead,'guest')
+    assert.deepEqual(refresh.events,[])
+    install(read,refresh)
+    for(const id of seats){
+      const g=party[id],saved=group.personal[id]
+      assert.deepEqual(pins(g,'Household home'),[[site.at[0],site.at[2]]])
+      assert.deepEqual(pins(g,'Free-roam return'),[stop.p])
+      assert.deepEqual(g.p,saved.p)
+      assert.deepEqual(g.homePin,saved.homePin)
+      assert.deepEqual(g.fieldNotes,saved.fieldNotes)
+    }
+  }
+  const missing=wire(read)
+  missing.context.route.binding=null
+  const refusal=sync(final,missing,'reconnect')
+  assert.equal(refusal.status,'refused')
+  assert.equal(refusal.reason,'missing_destination')
+  assert.equal(refusal.next,final)
+  assert.equal(refusal.view,null)
+  assert.deepEqual(refusal.events,[])
+  assert.deepEqual(refusal.receipt.previous,changed.receipt)
+  assert.equal(refusal.receipt.publicReturn,stop.id)
+  assert.deepEqual(pins(party.guest,'Free-roam return'),[stop.p])
+  const corrupt=wire(final)
+  corrupt.history[0].receipt.resume.freeRoam='edited-return'
+  const blocked=sync(corrupt,read,'unload')
+  assert.equal(blocked.reason,'invalid_history')
+  assert.equal(blocked.receipt.previous,null)
+  assert.equal(blocked.view,null)
+  assert.deepEqual(blocked.events,[])
+  assert.deepEqual(final,before)
+  assert.equal(final.history.length,2)
+  return {seed,door:site.id,stop:stop.id,lead:final.lead,revision:final.revision,history:final.history.length,
+    receipt:replay.receipt.lead,stale:stale.reason,refreshes:refreshes.length,refusal:refusal.reason,corrupt:blocked.reason}
+}
+
+test('A-ARC.B06 keeps both private journals and the current map through reload and delayed handover',t=>{
+  for(const row of worlds)t.diagnostic(JSON.stringify(syncHousehold(row)))
+})
