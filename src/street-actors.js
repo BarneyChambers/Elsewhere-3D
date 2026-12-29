@@ -1,4 +1,5 @@
 import {gatheringActors} from './courtyard-meeting.js'
+import {motelGuest} from './motel-guest.js'
 import {progressChooseRoutine} from './world-depth/life/client/progress.js'
 import {animateRoutine} from './human/routine.js'
 import {selectedQuality} from './display-options.js'
@@ -519,8 +520,10 @@ export class StreetActors{
       this.fittings.show(g,a,model,lod,b,i,m,visibleWardrobe(peer,profile.state),profile.traits)
     }
     n=this.encounters(view,g,n,near,mid,far)
-    for(const visitor of gatheringActors(g)){
-      const d=dist2(g.p,visitor.p),b=this.bands[visitor.model+(d<near?0:d<mid?1:2)]
+    const neighbours=gatheringActors(g),guest=motelGuest(g)
+    for(let j=0;j<neighbours.length+(guest?1:0);j++){
+      const visitor=neighbours[j]??guest
+      const d=dist2(g.p,visitor.p),b=this.bands[(visitor.model??3)+(d<near?0:d<mid?1:2)]
       if(d<far&&b&&b.count<capacity){
         const i=b.count++,t=visitor.arrival
         const frame=t===undefined?stride+g.time*.31%1*frames:t<1?enter+t*(keys-1):rest

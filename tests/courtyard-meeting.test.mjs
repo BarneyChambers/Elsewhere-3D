@@ -63,9 +63,11 @@ async function visit(seed,world,nodes){
   assert.equal(nodes.courtVisit.hidden,false,nodes.courtHint.textContent)
   assert.deepEqual(g.p,initial)
   const site=controls.court.site
+  document.activeElement=nodes.courtVisit
   setWeather(g,{sky:'Storm'})
   await controls.act('courtVisit')
   assert.equal(nodes.courtVisit.hidden,true)
+  assert.equal(document.activeElement,nodes.courtFind)
   assert.deepEqual(g.p,initial)
   setWeather(g,{sky:'Clear'})
   await controls.act('courtFind')
@@ -128,7 +130,7 @@ async function visit(seed,world,nodes){
 
 async function tour(){
   const old=['document','self'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)])
-  const nodes={courtFind:{},courtVisit:{},courtHint:{}}
+  const nodes={courtFind:{focus(){document.activeElement=this}},courtVisit:{},courtHint:{}}
   const transport={postMessage:data=>self.onmessage({data}),terminate(){}}
   const world=new Generator({prepare:()=>null,create:()=>transport})
   try{

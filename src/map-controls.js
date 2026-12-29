@@ -160,7 +160,10 @@ export class MapControls{
     this.courtNote=note
     const hint=$('courtHint'),visit=$('courtVisit')
     if(hint){hint.textContent=note;hint.hidden=!note}
-    if(visit)visit.hidden=!offer
+    if(visit){
+      if(!offer&&document.activeElement===visit)$('courtFind')?.focus({preventScroll:true})
+      visit.hidden=!offer
+    }
   }
   async meeting(travel){
     const m=this.map,{g,app}=m,{world}=app
@@ -172,10 +175,12 @@ export class MapControls{
       this.showCourt()
       if(!stop||stop.world!==world||stop.start!==start||stop.site.seed!==g.seed)
         return this.showCourt('That gathering has changed. Search again.')
-      const {p,approach}=stop.site
+      const {p,approach}=stop.site,from=g.space
       await app.travel({seed:g.seed,x:p[0],y:p[1]})
-      if(app.game!==g||!app.playing||!g.ready||dist(g.p,p)>.45)return
-      g.camYaw=g.yaw=heading(sub(approach,p))
+      if(app.game!==g||app.world!==world||!app.playing||!g.ready||g.space===from)return
+      // Only the committed arrival replaces the space. A blocked landing
+      // may place us off the aisle. Keep the message but leave the view alone.
+      if(dist(g.p,p)<=.45)g.camYaw=g.yaw=heading(sub(approach,p))
       welcomeMeeting(g,stop.site.id)
       return
     }

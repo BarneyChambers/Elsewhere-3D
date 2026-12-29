@@ -1,4 +1,5 @@
 import {validGathering} from './courtyard-meeting.js'
+import {validMotel} from './motel-guest.js'
 import {validLocalCamp} from './world-depth/host/owner/solo-camp.js'
 import {validDeposits} from './world-depth/cash/client/deposit.js'
 import {validMount} from './mount-core.js'
@@ -548,6 +549,7 @@ function validate(state,seed,cache,local=false){
   check(validDeposits(state),'deposit account')
   check(validLocalCamp(state),'local camp pickup')
   if(state.fieldNotes!==undefined)check(validNotes(state.fieldNotes,point),'field notes')
+  check(validMotel(state),'motel job')
   if(state.occupationBook!==undefined)check(validOccupationBook(state.occupationBook),'infected field guide')
   if(state.occupationRewards!==undefined)check(validRecoveries(state.occupationRewards),'specialist rewards')
   for(const key of ['foundMelee','foundGun'])if(stats?.[key]!==undefined)check(typeof stats[key]==='boolean','weapon progress')
