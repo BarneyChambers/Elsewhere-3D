@@ -32,10 +32,19 @@ export function campJournal(db,settings,initial){
     return progress
   }
   return Object.freeze({
-    read(){
+    read(opening=false){
       if(db.isTransaction)throw Error('Uncommitted camp posting')
       const row=get.get(slot)
-      if(row)return checked(row.record,row.revision)
+      if(!row)return
+      const progress=checked(row.record,row.revision)
+      if(opening){
+        // A saved receipt cannot confer old permissions on a replacement
+        // roster. The trusted host must still supply the same admission.
+        const {before}=JSON.parse(row.record),key=JSON.stringify(initial)
+        if(key!==JSON.stringify(before)&&key!==JSON.stringify(progress.host))
+          throw Error('Different camp admission')
+      }
+      return progress
     },
     commit(before,input,authority,progress,prior){
       // A savepoint inside another writer's transaction is not durable.

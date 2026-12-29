@@ -44,9 +44,11 @@ export function bindApplyCommand(game,state,packet,context){
 // read-only retry is still authenticated separately by receiveApplyCommand.
 export function committedCampReply(packet,posted){
   const result=packet?.result
-  if(!result?.ok||result.events.length!==1||!posted)return false
+  if(!result?.ok||!Array.isArray(result.events)||result.events.length!==1||
+     !posted?.receipt||!posted.event||!Array.isArray(result.next?.committed))return false
   const receipt=result.receipt
   return posted.receipt.id===packet.id&&posted.receipt.worldRevision===result.next.worldRevision&&
+    JSON.stringify(result.next.committed.at(-1))===JSON.stringify(posted)&&
     JSON.stringify(receipt)===JSON.stringify(posted.receipt)&&
     JSON.stringify(result.events[0])===JSON.stringify(posted.event)
 }

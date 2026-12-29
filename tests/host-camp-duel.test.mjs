@@ -61,7 +61,7 @@ function grantsFor(world,owner,binding){
   return state
 }
 
-function arena(world,checkpoint,dedicated=false,invites,database){
+function arena(world,checkpoint,dedicated=false,invites,database,resume=false){
   const {seed,home}=world,settings={seed,mode:'explore',nonce:0}
   const shared=new SharedState(settings,checkpoint?.shared)
   const land=new Land(world).generate(...home.p.map(tile),0)
@@ -83,7 +83,7 @@ function arena(world,checkpoint,dedicated=false,invites,database){
   const state=checkpoint?.host??grantsFor(world,owner,binding)
   assert.equal(state.target.id,binding.entity)
   assert.equal(state.target.siteId,binding.siteId)
-  const room={id:'a'.repeat(32),shared,state,binding,tick:checkpoint?26:20,gameMs:checkpoint?2600:2000}
+  const room={id:'a'.repeat(32),shared,state,binding,tick:checkpoint||resume?26:20,gameMs:checkpoint||resume?2600:2000}
   if(!dedicated)room.database=database??new DatabaseSync(':memory:')
   function connect(actor){
     const game=player(),notices=[],sent=[]
@@ -111,7 +111,10 @@ function arena(world,checkpoint,dedicated=false,invites,database){
     return {online,game,notices,sent,read}
   }
   const clients=Object.fromEntries(guests.map(role=>[role,connect(role)]))
-  return {room,owner,actors,clients,take:packAction('take','wall',kit)}
+  // Read the actual booted room. Before connecting, this process had
+  // only a new world, its original grants and a handle to the host store.
+  return {room,owner:room.shared.games.get('host'),actors:Object.fromEntries(
+    guests.map(role=>[role,room.shared.games.get(role)])),clients,take:packAction('take','wall',kit)}
 }
 
 const wall=g=>g.bag.wall??0
@@ -979,19 +982,20 @@ async function privatePickup(seed,actor,file,first){
   const start=arena(world,null,true)
   for(const client of Object.values(start.clients))client.online.finish()
   const db=new DatabaseSync(file)
-  const ledger=campJournal(db,{seed,nonce:0,mode:'explore'},start.room.state)
-  const progress=ledger.read()
-  assert.equal(!progress,first)
-  if(!first){
-    validateGroup({seed,nonce:0,mode:'explore'},progress.personal,progress.shared)
-    assert.equal(progress.host.committed.length,1)
-    assert.equal(progress.personal[actor].bag.wall,1)
-    assert.equal(progress.host.target.stock,0)
-  }
+  // No checkpoint, SQL read or restore method is available to the joining
+  // client. The normal co-located session must start the owner first.
+  const observe=()=>campJournal(db,{seed,nonce:0,mode:'explore'},start.room.state).read()
   const invites=['a'.repeat(32),'b'.repeat(32)]
   const other=guests.find(candidate=>candidate!==actor)
   const open=async codes=>{
-    const scene=arena(world,progress,false,codes,db)
+    const scene=arena(world,null,false,codes,db,!first)
+    const committed=first?0:1
+    assert.equal(scene.room.state.committed.length,committed)
+    assert.equal(scene.room.state.worldRevision,committed)
+    assert.equal(scene.room.state.target.stock,1-committed)
+    assert.equal(wall(scene.actors[actor]),committed)
+    assert.equal(wall(scene.actors[other]),0)
+    assert.equal(stock(scene.owner),1-committed)
     scene.before=scene.room.shared.checkpointGroup()
     await Promise.all(guests.map(role=>scene.clients[role].online.waitReady()))
     return scene
@@ -1035,7 +1039,7 @@ async function privatePickup(seed,actor,file,first){
         assert.deepEqual(room.shared.checkpointGroup(),pristine)
         assert.deepEqual(view(),initial)
       }finally{db.exec(release)}
-      assert.equal(ledger.read(),undefined)
+      assert.equal(observe(),undefined)
     }
 
     // Lose the socket as soon as the host commits, before the reply.
@@ -1057,7 +1061,7 @@ async function privatePickup(seed,actor,file,first){
     assert.deepEqual(view(),initial)
     assert.equal(click(),'Pickup unavailable')
     assert.deepEqual(view(),initial)
-    const saved=ledger.read()
+    const saved=observe()
     assert.equal(saved.host.worldRevision,1)
     assert.deepEqual(saved.host.committed,room.state.committed)
     assert.equal(saved.personal[actor].bag.wall,1)
@@ -1082,6 +1086,18 @@ async function privatePickup(seed,actor,file,first){
     return
   }
 
+  // A stale disk claim must never restore the previous actor's privileges.
+  const admission=structuredClone(start.room.state)
+  const grant=admission.grants.find(entry=>entry.actor===actor)
+  grant.eligible=false
+  const rejected={...start.room,database:db,state:admission}
+  assert.throws(()=>new CoopSession({camp:{room:rejected,connection:grant.connection}}),
+    /Different camp admission/)
+  assert.equal(rejected.shared,start.room.shared)
+  assert.equal(rejected.state,admission)
+  assert.equal(stock(start.owner),1)
+  assert.equal(wall(start.actors[actor]),0)
+  assert.equal(localStorage.length,1)
   const wrong=await open([invites[0],'c'.repeat(32)])
   assert.equal(wrong.clients[actor].online.commandResult,null)
   assert.equal(wall(wrong.clients[actor].game),0)
@@ -1096,7 +1112,7 @@ async function privatePickup(seed,actor,file,first){
   assert.equal(wall(game),1)
   assert.equal(wall(clients[other].game),0)
   assert.equal(clients[other].online.commandResult,null)
-  assert.deepEqual(room.state,progress.host)
+  assert.deepEqual(room.state,observe().host)
   assert.deepEqual(room.shared.checkpointGroup(),scene.before)
   assert.equal(localStorage.length,0)
   const next=searchCamp(scene.actors[actor])
@@ -1109,7 +1125,7 @@ async function privatePickup(seed,actor,file,first){
   assert.equal(command.type,'action')
   assert.equal(command.data.cmd,'take')
   assert.equal(command.data.k,'bedroll')
-  assert.deepEqual(ledger.read().host,room.state)
+  assert.deepEqual(observe().host,room.state)
   close(scene)
   const again=await open(invites)
   assert.equal(again.clients[actor].online.commandResult,null)
