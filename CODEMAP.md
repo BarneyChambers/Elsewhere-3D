@@ -636,6 +636,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+### World depth A-HOST.B08
+
+Game rules and checks for A-HOST.B08.
+
+- **Source** [visibility](src/world-depth/host/client/visibility.js)
+
 ### World depth A-REG.B03
 
 Game rules and checks for A-REG.B03.
@@ -1231,6 +1237,7 @@ Game rules and checks for place a playable bank terminal and recover reserved co
 - **Source** [deposit](src/world-depth/cash/client/deposit.js)
 - **Source** [deposit](src/world-depth/id/client/deposit.js)
 - **Tests** [deposit gameplay.test](tests/deposit-gameplay.test.mjs)
+- **Tests** [On-foot terminal visit and saved Field map approach](tests/deposit-journal.test.mjs)
 - **Tests** [deposit machine.test](tests/deposit-machine.test.mjs)
 - **Tests** [role deposit site.test](tests/role-deposit-site.test.mjs)
 - **Tests** [terminal deposit.test](tests/terminal-deposit.test.mjs)
