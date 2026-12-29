@@ -85,7 +85,7 @@ pnpm host</pre>
     <div>${label('Survivor code (optional)','<input type="text" id="crewDNA" aria-describedby="crewCodeError" translate="no" dir="ltr" spellcheck="false" autocapitalize="off" maxlength="'+MAX_SURVIVOR_CODE_LENGTH+'" placeholder="Paste from Survivor studio" value="'+esc(survivorCode({dna:d.dna,human:d.human}))+'">')}
       <p id="crewCodeError" role="alert"></p></div>
     ${tabs}
-    ${join?'':label('World seed','<input id="crewSeed" translate="no" dir="auto" spellcheck="false" autocapitalize="off" type="text" maxlength="64" value="'+esc(d.seed)+'" autocomplete="off">')}
+    ${join?'':label('World seed','<input id="crewSeed" translate="no" dir="auto" spellcheck="false" autocapitalize="off" type="text" value="'+esc(d.seed)+'" autocomplete="off">')}
     ${note(d.worlds?'The server saves your position and pack separately. You can come back at any time.':
       'Your pack and progress are personal. This server has no autosave. Use Export save to keep a solo copy.')}
     ${problem(session)}</div>`+

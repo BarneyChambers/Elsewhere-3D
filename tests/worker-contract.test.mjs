@@ -6,6 +6,8 @@ import {validWorldReply,validWorldRequest,validWorldResult} from '../src/worker-
 import {world,flat} from './fixture.mjs'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {Generator} from '../src/files.js'
+import {VERSION,saveWorld,readWorldSave} from '../Elsewhere/src/index.js'
 
 const point=[4,-6],fixture={id:'rail/stop',p:point}
 const start={id:1,op:'start',nonce:3,seed:'Unit',point}
@@ -117,6 +119,37 @@ test('a rejected worker request cannot displace the active world or export a dif
     return response
   }
   assert.match((await send(null)).error,/request/i)
+  // Geometry-only helpers may visit several worlds before any primary game.
+  {
+    const exact=String.fromCharCode(112,97,105,114,45,55296,45,65)
+    const printed=String.fromCharCode(112,97,105,114,45,92,117,100,56,48,48,45,65)
+    let id=90
+    for(const seed of [exact,printed,exact,'0']){
+      const planKey=JSON.stringify([GENERATOR_ID,seed,'world',1])
+      const q={id:++id,op:'tile',seed,planKey,i:0,j:0,mode:'explore',detail:0,coarse:true}
+      const reply=await send(q)
+      assert.equal(reply.id,q.id)
+      assert.equal(reply.error,undefined)
+      assert.equal(reply.planKey,planKey)
+      assert.ok(validWorldResult(q,reply.data))
+    }
+    const queue=[]
+    const client=new Generator({prepare:async()=>'isolated',create:()=>({
+      postMessage:task=>queue.push(structuredClone(task)),terminate(){}
+    })})
+    try{
+      await client.init()
+      const first=client.ask('details',{seed:'0',p:[0,0]})
+      const queued=client.ask('details',{p:[0,0]})
+      for(const pending of [first,queued]){
+        client.worker.onmessage({data:await send(queue.shift())})
+        assert.equal((await pending).seed,'0')
+      }
+      assert.equal(client.seed,'0')
+      assert.equal(client.waiting.size,0)
+      assert.equal(queue.length,0)
+    }finally{client.close()}
+  }
   const spawned=await send(start)
   assert.equal(spawned.data.seed,'Unit')
   assert.equal(spawned.generator,GENERATOR_ID)
@@ -136,6 +169,112 @@ test('a rejected worker request cannot displace the active world or export a dif
   const opened=await send({id:5,op:'open',text:backup.data})
   assert.equal(opened.data.seed,'Unit')
   assert.equal(opened.data.progress.futureField,'optional')
+  // The surrounding worker-contract test owns send(), backup and the
+  // existing worker transport. Exercise a new client without another server.
+  {
+    const exact=String.fromCharCode(112,97,105,114,45,55296,45,65)
+    const printed=String.fromCharCode(112,97,105,114,45,92,117,100,56,48,48,45,65)
+    const key=seed=>JSON.stringify([GENERATOR_ID,seed,'world',1])
+    const queued=[]
+    const client=new Generator({prepare:async()=>'isolated',create:()=>({
+      postMessage:q=>queued.push(structuredClone(q)),terminate(){}
+    })})
+    try{
+      await client.init()
+      const complete=async(op,args)=>{
+        const pending=client.ask(op,args)
+        const task=queued.shift()
+        const result=await send(task)
+        assert.equal(result.error,undefined)
+        assert.equal(result.planKey,key(task.seed))
+        client.worker.onmessage({data:result})
+        return pending
+      }
+      const point=[0,0]
+      for(const [seed,other] of [['0','00'],['00','0'],[exact,printed],[printed,exact]]){
+        const spawn=await complete('start',{seed,point,nonce:3})
+        assert.equal(spawn.seed,seed)
+        assert.equal(spawn.planKey,key(seed))
+        const accepted={op:'start',id:180,seed,nonce:3,point,planKey:key(seed)}
+        assert.match((await send({...accepted,planKey:'foreign'})).error,/Invalid world request/)
+        for(const patch of [{planKey:'foreign'},{generator:'foreign'},{seed:other}]){
+          assert.ok(!validWorldRequest({...accepted,...patch}))
+          assert.ok(!validWorldResult(accepted,{...spawn,...patch}))
+        }
+        await assert.rejects(client.ask('start',{seed,planKey:'foreign',nonce:0}),/mismatch/)
+        await assert.rejects(client.ask('details',{p:point,seed:other,planKey:key(other)}),/mismatch/)
+        assert.equal(queued.length,0)
+        const malformed=await send({op:'details',p:point,id:181,generator:'foreign'})
+        assert.match(malformed.error,/Invalid world request/)
+        assert.equal(malformed.data,undefined)
+        const retained=await complete('details',{p:point})
+        assert.equal(retained.seed,seed)
+        const foreign={id:202,seed:other,planKey:key(other)}
+        for(const wrong of [{op:'details',p:point},{op:'route',a:point,b:[1,1]},
+          {op:'tile',i:0,j:0,detail:0},{op:'survey',origin:point,res:0}]){
+          const denied=await send({...foreign,...wrong})
+          assert.match(denied.error,/mismatch/)
+          assert.equal(denied.data,undefined)
+        }
+        assert.match((await send({op:'open',text:backup.data,...foreign})).error,/mismatch/)
+        const restored=await send({id:203,op:'open',seed:'Unit',planKey:key('Unit'),text:backup.data})
+        assert.equal(restored.data.seed,'Unit')
+        assert.equal(restored.data.progress.futureField,'optional')
+        const file=await saveWorld({seed:other,version:VERSION,generatorId:GENERATOR_ID},
+          {camera:{x:-0,y:3e-12,z:16.25}})
+        assert.match((await send({id:204,op:'open',text:file,seed,planKey:key(seed)})).error,/mismatch/)
+        const openedOther=await send({id:205,op:'open',text:file,seed:other,planKey:key(other)})
+        assert.equal(openedOther.planKey,key(other))
+        assert.equal(openedOther.data.seed,other)
+        assert.equal((await readWorldSave(file)).seed,other)
+        assert.equal((await complete('details',{p:point})).seed,seed)
+        const copy=structuredClone(retained)
+        for(const patch of [{planKey:key(other)},{planKey:undefined},{seed:other},
+          {data:{...retained,seed:other}},{data:{...retained,planKey:key(other)}},{data:{...retained,generator:'foreign'}}]){
+          const rejected=assert.rejects(client.ask('details',{p:point}),/unexpected data/)
+          const q=queued.shift()
+          assert.equal(q.seed,seed)
+          assert.equal(q.planKey,key(seed))
+          client.worker.onmessage({data:{id:q.id,generator:GENERATOR_ID,planKey:key(seed),data:retained,...patch}})
+          await rejected
+          assert.equal(client.seed,seed)
+          assert.equal(client.waiting.size,0)
+          assert.deepEqual(retained,copy)
+        }
+        assert.equal((await complete('details',{p:point})).seed,seed)
+      }
+      const obsolete=assert.rejects(client.ask('details',{p:point}),/unexpected data/)
+      const earlier=await send(queued.shift())
+      assert.equal((await complete('start',{seed:exact,point,nonce:3})).seed,exact)
+      client.worker.onmessage({data:earlier})
+      await obsolete
+      const stale=client.worker
+      const failed=assert.rejects(client.ask('start',{seed:printed,point,nonce:3}),/unexpected data/)
+      const wrong=await send(queued.shift())
+      stale.onmessage({data:{...wrong,planKey:key(exact)}})
+      await failed
+      assert.equal(client.seed,exact)
+      assert.equal(client.worker,null)
+      const retry=client.ask('start',{seed:exact,point,nonce:3})
+      stale.onmessage({data:wrong})
+      assert.equal(client.waiting.size,1)
+      client.worker.onmessage({data:await send(queued.shift())})
+      assert.equal((await retry).seed,exact)
+      assert.equal(client.waiting.size,0)
+      assert.equal(queued.length,0)
+      const replaced=client.worker
+      const nested=assert.rejects(client.ask('start',{seed:'0',point,nonce:0}),/unexpected data/)
+      const message=await send(queued.shift())
+      replaced.onmessage({data:{...message,data:{...message.data,planKey:key(exact)}}})
+      await nested
+      assert.equal(client.worker,null)
+      assert.equal(client.seed,exact)
+      assert.equal((await complete('start',{seed:exact,point,nonce:3})).seed,exact)
+      assert.equal((await complete('details',{p:point})).seed,exact)
+      assert.equal(client.waiting.size,0)
+      assert.equal(queued.length,0)
+    }finally{client.close()}
+  }
 })
 
 test('the terrain worker rejects unrecognised requests without generating a fallback sector',async t=>{
@@ -156,3 +295,54 @@ test('the terrain worker rejects unrecognised requests without generating a fall
   assert.equal(reply.generator,GENERATOR_ID)
   assert.ok(validWorldResult(start,reply.data,true))
 })
+
+async function checkRoomTerrain(){
+  const {WorldEngine}=await import('../tools/world-engine.mjs')
+  const key=seed=>JSON.stringify([GENERATOR_ID,seed,'world',1])
+  const exact='pair-'+String.fromCharCode(0xd800)+'-A'
+  for(const [seed,other] of [['0','00'],[exact,'pair-\\ud800-A']]){
+    const settings={seed,mode:'explore',nonce:3}
+    const here={seed,planKey:key(seed)},away={seed:other,planKey:key(other)}
+    assert.throws(()=>new WorldEngine({...settings,planKey:away.planKey}),/mismatch/)
+    const engine=new WorldEngine(settings)
+    const {terrain}=engine
+    try{
+      const first=terrain.ask('start',{})
+      await assert.rejects(terrain.ask('start',away),/mismatch/)
+      const spawn=await first
+      assert.equal(spawn.seed,seed)
+      const cell={i:0,j:0}
+      const request=terrain.ask('tile',cell)
+      await assert.rejects(terrain.ask('tile',{...cell,...away}),/mismatch/)
+      const original=await request
+      const count=terrain.id
+      for(const patch of [away,{planKey:key(other)},{seed:other},{generator:'old'}]){
+        await assert.rejects(terrain.ask('start',patch),/mismatch/)
+        await assert.rejects(terrain.ask('tile',{...cell,...patch}),/mismatch/)
+        await assert.rejects(terrain.request('start',{point,...patch}),/mismatch/)
+      }
+      assert.equal((await terrain.ask('tile',{...cell,...here})).key,original.key)
+      assert.deepEqual(await terrain.ask('start',here),spawn)
+      assert.equal(terrain.id,count)
+      // Bypass the parent and prove the worker checks its own immutable room.
+      for(const op of ['start','tile','sector']){
+        const next=once(terrain.worker,'message')
+        terrain.worker.postMessage({id:1001,op,...cell,point,...away})
+        const [reply]=await next
+        assert.match(reply.error,/mismatch/)
+        assert.equal(reply.data,undefined)
+      }
+      // Intercept only the next genuine response, leaving its spawn intact.
+      for(const patch of [{seed:other},{planKey:away.planKey},{planKey:undefined}]){
+        terrain.worker.prependOnceListener('message',q=>Object.assign(q,patch))
+        await assert.rejects(terrain.ask('start',{point}),/unexpected data/)
+        assert.equal(terrain.pending.size,0)
+      }
+      const retry=await terrain.ask('start',{point,...here})
+      assert.equal(retry.seed,seed)
+      assert.deepEqual(retry.p,point)
+    }finally{engine.close()}
+  }
+}
+
+test('dedicated room seed survives cold, pending and cached terrain, stale replies and retry',checkRoomTerrain)

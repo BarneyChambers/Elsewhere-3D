@@ -7,11 +7,14 @@ import {departures,arrival} from '../src/transit.js'
 import {centerBox} from '../src/geo.js'
 import {validWorldRequest} from '../src/worker-contract.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 
 // One atlas per active room. The simulation never waits synchronously for a
 // zoom-19 query. Reuse generated sectors when both survivors visit the same
 // neighbourhood, without sharing mutable door, obstacle or spawn records.
 const {seed,nonce,mode}=workerData
+const planKey=viewWorldKey(seed,workerData.generator)
+if(workerData.planKey!==undefined&&workerData.planKey!==planKey)throw Error('Terrain world mismatch.')
 const atlas=createWorld(seed,{cacheScale:.21})
 const land=new Land(atlas)
 const recent=new Map()
@@ -47,10 +50,14 @@ parentPort.on('message',request=>{
   const id=request?.id
   try{
     if(!validWorldRequest(request,true))throw Error('Invalid terrain request.')
+    if(request.seed!==undefined&&request.seed!==seed||
+       request.planKey!==undefined&&request.planKey!==planKey)throw Error('Terrain world mismatch.')
     const {op,point,i,j}=request
     const data=op==='start'?{...chooseSpawn(atlas,nonce,point),seed}:op==='board'?destination(request):sector(i,j)
     // postMessage clones even on the first visit so later requests always
     // receive an untouched sector, never a transferred, detached buffer.
-    parentPort.postMessage({id,data,generator:GENERATOR_ID})
+    // Preserve the original envelope for unkeyed diagnostic clients.
+    const world=request.planKey!==undefined||workerData.planKey!==undefined?{seed,planKey}:{}
+    parentPort.postMessage({id,data,generator:GENERATOR_ID,...world})
   }catch(error){parentPort.postMessage({id,error:error.message})}
 })

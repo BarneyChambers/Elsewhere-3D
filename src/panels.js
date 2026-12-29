@@ -455,6 +455,7 @@ function bindSaves(host){
 
 const exportStatus='<p class="note" role="status" id="exportStatus" aria-atomic="true"></p>'
 export function seedLinkWarning(seed){
+  if(!seed)return 'Invalid world link or seed. Enter 1–80 UTF-16 units without line breaks or outer spaces.'
   return 'This link has no valid Elsewhere destination. Correct the link or start in a random settlement using '+
     identifier(seed)+' as the seed. <button type="button" class="unpin" data-do="literalSeed">Use as seed text</button>'
 }
@@ -639,8 +640,9 @@ export function panel(app){
         }).join('')}</div>
         ${starts}${app.mode==='horde'?hordeSettings(app.hordeProfile):''}${choices}
         ${hr}
-        <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" aria-describedby="spawnNote" translate="no" dir="auto" spellcheck="false" autocapitalize="off" maxlength="2048" placeholder="Random seed" value="${esc(app.unconfirmedLink||app.seed)}">${square('roll','dice','Roll a new seed')}</div>
+        <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" aria-describedby="spawnNote" translate="no" dir="auto" spellcheck="false" autocapitalize="off" placeholder="Random seed" value="${esc(app.unconfirmedLink||app.seed)}">${square('roll','dice','Roll a new seed')}</div>
         ${app.mode==='explore'&&!app.online?'<p class="note"><button type="button" data-do="startSkiff" class="unpin">Start a sea trial</button> &nbsp; Reed Skiff in Claymoor · Separate trip</p>':''}
+        <label class="testKit"><input id="exactSeed" type="checkbox" ${app.exactSeed?'checked':''}> Use exact seed text <span>Ignore links</span></label>
         <p class="note" id="spawnNote" role="status">${app.unconfirmedLink?seedLinkWarning(app.seed):app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+atlasPosition(...app.point)+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
         <p class="note">A seed repeats the world. A link requests a position. Start game creates a separate survivor. Use Saved games to resume.${app.mode==='explore'?'':' Death ends this run.'}</p>`
       body=`<div class="createGrid">${fittingHTML(app)}<div class="worldPick">${destination}
@@ -971,6 +973,20 @@ export function panel(app){
   panel.innerHTML=`<div class="sheet ${size}" role="dialog" aria-modal="true" aria-labelledby="panelTitle"${description}>
     <header><div><div class="eyebrow${id==='map'?' mapSeed':''}">${mapLabel??(id==='runCopy'?identifier(tag):esc(tag))}</div><h2 id="panelTitle">${esc(title)}</h2></div>
     ${id==='defaults'?button('close','Cancel','back'):['results','death','error','saving'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
+  // A parsed HTML attribute cannot carry U+0000. Restore the selected
+  // identifier directly through the DOM string property after each redraw.
+  const seedField=id==='new'?$('seed'):id==='multiplayer'?$('crewSeed'):null
+  if(seedField){
+    seedField.value=(id==='new'?app.unconfirmedLink||app.seed:app.data.seed)||''
+    // Single-line controls otherwise silently strip newlines during paste.
+    seedField.onpaste=e=>{
+      if(!/[\r\n]/.test(e.clipboardData?.getData('text/plain')||''))return
+      e.preventDefault()
+      seedField.setCustomValidity('Use one line for a world seed or link.')
+      seedField.reportValidity()
+      seedField.setCustomValidity('')
+    }
+  }
   if(id==='credits'&&$('packaged-notices'))$('noticeList').append($('packaged-notices').content.cloneNode(true))
   if(id==='guide'){bindControlSearch(panel);bindGlossary(panel,settings)}
   if(id==='settings')bindShortcutPractice(app,panel)

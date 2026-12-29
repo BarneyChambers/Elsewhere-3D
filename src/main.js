@@ -56,7 +56,7 @@ import {knownProfile,profiles} from './horde-rules.js'
 import {drawGunner} from './mount-hud.js'
 import {mountKey,mountButton,freeMount,readMount} from './mount-controls.js'
 import {GamePointer,reconcileMouse,bindHudTaps} from './game-pointer.js'
-import {CoopSession,inviteRoom} from './coop-session.js'
+import {CoopSession,inviteRoom,guestJoin} from './coop-session.js'
 import {liveSource,menuAction,keyAction} from './server-actions.js'
 import {roadAction,roadSupply} from './road-recovery-panel.js'
 import {FrameTimes} from './frame-times.js'
@@ -115,10 +115,10 @@ import {Sound} from './audio.js'
 import {showCaptions} from './captions.js'
 import {mixDefaults} from './audio-mixer.js'
 import {embers,mainMenu,drawHud,drawReticle,loading,wakeControls,$,update} from './hud.js'
-import {esc,icon,identifier} from './icons.js'
+import {esc,icon} from './icons.js'
 import {inspectionPoint} from './inspection.js'
 import {viewSeed} from '../Elsewhere/app/view-link.js'
-import {readLocation,unrecognisedLocation} from './location.js'
+import {readLocation,unrecognisedLocation,readSiege} from './location.js'
 import {onObservationDeck} from './levels.js'
 import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {FlightSurvey} from './flight-survey.js'
@@ -217,9 +217,15 @@ class App{
         this.lobby()
         return
       }
-      const siege=params.has('siege')
-      const link=readLocation(location.hash)||(siege&&{seed:viewSeed(params.get('siege'))||this.seed,point:null})
+      const choice=readSiege(location.search)
+      if(choice===null)return
+      const siege=choice!==undefined
+      const selected=readLocation(location.hash)
+      if(unrecognisedLocation(location.hash))return
+      if(selected&&choice&&selected.seed!==choice)return
+      const link=selected||(siege&&{seed:choice||this.seed,point:null})
       if(link&&!this.loading&&!this.game){
+        this.exactSeed=false;this.unconfirmedLink=null
         this.testKit=undefined;this.link=link;this.mode=siege?'horde':'explore';this.siege=siege;this.seed=link.seed;this.point=link.point;this.show('new')
       }else return openStudioBuild(this,studioFragment(location.hash))
     }
@@ -339,12 +345,25 @@ class App{
       if(profile)d.outfit=profile.outfit
     }
     if(!d.room&&!selected){
-      d.seed=viewSeed($('crewSeed').value)||randomSeed()
+      const field=$('crewSeed')
+      if(field.value&&!viewSeed(field.value)){
+        field.setCustomValidity('Use 1–80 UTF-16 units with no line breaks or outer spaces.')
+        field.reportValidity()
+        field.setCustomValidity('')
+        return
+      }
+      d.seed=viewSeed(field.value)||randomSeed()
       d.mode=document.querySelector('input[name="crewMode"]:checked').value
+    }
+    const guest=d.room&&guestJoin(d.room,d.worlds)
+    if(d.room&&!guest){
+      d.error='Could not confirm the invited world. Check your invite and try again.'
+      panel(this)
+      return
     }
     const hello={build:GAME_FILES.build,name:d.name,outfit:d.outfit,...d.dna&&{dna:d.dna},
       ...d.human&&!selected&&!d.returning&&{human:d.human},...(d.room?
-      {type:'join',room:d.room}:selected?{type:'host',room:selected.room,hostKey:this.hostKey}:
+      guest:selected?{type:'host',room:selected.room,seed:selected.game.seed,hostKey:this.hostKey}:
       {type:'host',seed:d.seed,mode:d.mode,hostKey:this.hostKey,
         nonce:crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff})}
     for(const b of document.querySelectorAll('[data-do^="openRoom"],[data-do="newWorld"]'))b.disabled=true
@@ -823,6 +842,7 @@ class App{
     this.photo?.dispose();this.photo=null
     if(id==='new'&&this.panelId!=='new'&&!this.online&&this.data?.fileOrigin?.id!=='new'){
       this.cancelledSetup=null
+      this.exactSeed=false
       this.unconfirmedLink=null
       if(data?.draft)Object.assign(this,data.draft)
       else{
@@ -1223,7 +1243,8 @@ class App{
         this.rules=standardRules;this.rulesOpen=false;this.hordeProfile=undefined
         this.testKit=undefined;this.seed=randomSeed();this.point=this.link=null;this.siege=false;this.mode='survival';this.show('new')
       }
-    }else if(cmd==='literalSeed'&&this.panelId==='new'&&this.unconfirmedLink){
+    }else if(cmd==='literalSeed'&&this.panelId==='new'&&viewSeed(this.unconfirmedLink)&&
+      this.unconfirmedLink===this.seed&&$('seed')?.value===this.seed){
       this.unconfirmedLink=null
       panel(this)
       $('seed').focus()
@@ -1238,9 +1259,19 @@ class App{
         return
       }
       const nonce=crypto.getRandomValues(new Uint32Array(1))[0]
-      const run=selectedMetro(this)??encounters.selected(this)??{seed:viewSeed($('seed').value)||randomSeed(),
+      const preset=selectedMetro(this)??encounters.selected(this)
+      const field=preset?null:$('seed')
+      if(field?.value&&!viewSeed(field.value)){
+        field.setCustomValidity('Use 1–80 UTF-16 units with no line breaks or outer spaces.')
+        field.reportValidity()
+        field.setCustomValidity('')
+        return
+      }
+      const run=preset??{seed:viewSeed(field.value)||randomSeed(),
         mode:this.mode,siege:this.siege,point:this.point,hordeProfile:this.hordeProfile}
-      await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce},launchDraft(this,run.seed))
+      const draft=launchDraft(this,run.seed)
+      if(this.exactSeed&&!preset)draft.exactSeed=true
+      await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce},draft)
     }else if(cmd==='postcards')this.show('postcards',openAlbum(this.saved,GAME_FILES.buildings,GAME_FILES.districts))
     else if(this.panelId==='postcards'&&['surveyCard','surveyFamily','sectionCard','buildingCard','buildingGroup','buildingView','districtCard','districtGroup','districtTime','volume','shelf','pickCard','tripMode'].includes(cmd)){
       browseAlbum(this.data,cmd,k,GAME_FILES.formations,GAME_FILES.buildings,GAME_FILES.districts)
@@ -1967,6 +1998,9 @@ class App{
         b.focus({preventScroll:true})
       this.cmd(b.dataset.do+(b.dataset.craftQuote||''),b.dataset.recipeCount?Number(b.dataset.recipeCount):undefined).catch(err=>this.error(err))
     })
+    // Keep the original text local to this form. A pasted address may
+    // contain private URL fields that must never enter a launch or a save.
+    const seedInputs=new WeakMap()
     document.addEventListener('input',e=>{
       const el=e.target,k=el.dataset.option
       if(el.id==='crewDNA'&&el.hasAttribute('aria-invalid')){
@@ -1998,18 +2032,38 @@ class App{
       if(el.id==='rememberLook')this.rememberLook=el.checked
       if(el.id==='testKit')this.testKit=el.checked
       if(el.id==='siege')this.siege=el.checked
-      if(el.id==='seed'){
-        this.unconfirmedLink=unrecognisedLocation(el.value)?el.value:null
-        const link=!this.unconfirmedLink&&!e.isComposing&&readLocation(el.value)
+      if(el.id==='crewSeed'&&this.panelId==='multiplayer')this.data.seed=el.value
+      if(el.id==='seed'||el.id==='exactSeed'){
+        const toggle=el.id==='exactSeed'
+        const field=toggle?$('seed'):el
+        if(!field)return
+        if(toggle){
+          this.exactSeed=el.checked
+          const input=seedInputs.get(this.link)
+          if(this.exactSeed&&input&&field.value===this.link.seed){
+            field.value=input.text
+            if(this.link.view&&this.mode==='explore'&&input.mode!=='explore'&&this.testKit===undefined){
+              this.mode=input.mode;this.testKit=input.testKit
+            }
+          }
+        }
+        const text=field.value
+        this.unconfirmedLink=!this.exactSeed&&unrecognisedLocation(text)?text:null
+        const link=!this.exactSeed&&!this.unconfirmedLink&&!e.isComposing&&readLocation(text)
         if(link){
+          seedInputs.set(link,{text,mode:this.mode,testKit:this.testKit})
           this.link=link;this.seed=link.seed;this.point=link.point
           if(link.view&&this.mode!=='explore'){this.testKit=undefined;this.mode='explore'}
           panel(this)
           $('seed').focus()
         }else{
-          this.seed=viewSeed(el.value);this.point=this.link=null
-          if($('spawnNote'))$('spawnNote').innerHTML=this.unconfirmedLink?seedLinkWarning(this.seed):el.value.trim().length>80?
-            'Long seed. Starting with '+identifier(this.seed)+'.':'Start in a random settlement generated from this seed.'
+          this.seed=viewSeed(text);this.point=this.link=null
+          // Keep rejected text through a mode change. Only an intentionally
+          // empty field should offer a random world.
+          if(text&&!this.seed)this.unconfirmedLink=text
+          if(toggle){panel(this);$('seed').focus();return}
+          if($('spawnNote'))$('spawnNote').innerHTML=this.unconfirmedLink?seedLinkWarning(this.seed):
+            'Start in a random settlement generated from this seed.'
         }
       }
     })

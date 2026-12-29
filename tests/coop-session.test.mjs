@@ -243,3 +243,84 @@ test('a temporary guest gets Cancel, Export save and deliberate Leave instead of
   assert.match(roomPause(s,g),/Save and leave/)
   assert.doesNotMatch(roomPause(s,g),/data-do="leaveWorld"/)
 })
+
+async function checkGuestSelection(){
+  const {guestJoin}=await import('../src/coop-session.js')
+  const {roomStart}=await import('../src/load-control.js')
+  const {roomWorldKey}=await import('../tools/rooms.mjs')
+  const {worldIdentity}=await import('../Elsewhere/src/world-contract.js')
+  const {viewWorldKey}=await import('../Elsewhere/app/view-link.js')
+  const room='a'.repeat(32),otherRoom='b'.repeat(32)
+  function open(join){
+    const sent=[]
+    const socket={readyState:1,send:text=>sent.push(JSON.parse(text)),close(){}}
+    const s=new CoopSession({hello:{...join,build,name:'Rowan',outfit:'hiker'},
+      origin:'https://example.invalid',socket:()=>socket,change(){}})
+    const request=()=>{s.connect();socket.onopen();return sent.at(-1)}
+    const receive=packet=>socket.onmessage({data:JSON.stringify(packet)})
+    const welcome=(game,patch={})=>receive({type:'welcome',role:'guest',room,token:'temporary',
+      game,personal:null,shared:null,durable:true,dedicated:true,worldId:worldIdentity(game),
+      planKey:viewWorldKey(game.seed),...patch})
+    return {s,socket,request,receive,welcome}
+  }
+  const legacy=guestJoin(room,undefined)
+  assert.deepEqual(legacy,{type:'join',room})
+  const temp=open(legacy)
+  try{
+    const packet=temp.request()
+    for(const key of ['seed','planKey','worldId'])assert(!Object.hasOwn(packet,key))
+    temp.receive({type:'welcome',room,role:'guest',token:'temporary',
+      game:{seed:'0',mode:'explore',nonce:1}})
+    assert.equal(roomStart(temp.s).seed,'0')
+  }finally{temp.s.finish()}
+  const cp15='pair-'+String.fromCharCode(0xd800)+'-A'
+  for(const [seed,other] of [['0','00'],[cp15,'pair-\\ud800-A'],['e\u0301','é']]){
+    const game={seed,mode:'survival',nonce:19},row={room,game}
+    const selection=guestJoin(room,[row])
+    assert.deepEqual(selection,guestJoin(room,[{...row,name:'Rowan',outfit:'hiker'}]))
+    for(const invalid of [null,[],[row,row],[{room:otherRoom,game}],[{room}],
+      [{room,game:{...game,seed:' trailing'}}],[{room,game:{...game,planKey:viewWorldKey(other)}}]])
+      assert.equal(guestJoin(room,invalid),null)
+    for(const foreign of [{...game,seed:other},{...game,mode:'explore'},{...game,nonce:20}]){
+      const {s,request,welcome}=open(selection)
+      try{
+        const packet=request()
+        assert.equal(roomWorldKey(packet),viewWorldKey(seed))
+        assert.equal(roomWorldKey(game,packet.planKey,packet),viewWorldKey(seed))
+        assert.equal(roomWorldKey(foreign,packet.planKey,packet),null)
+        welcome(foreign)
+        assert.equal(s.state,'closed')
+        assert.equal(s.settings,undefined)
+        assert(!s.token)
+      }finally{s.finish()}
+    }
+    for(const dedicated of [false,true]){
+      const {s,socket,request,receive,welcome}=open(selection)
+      const accept=()=>welcome(game,dedicated?{}:{dedicated:false,worldId:undefined})
+      try{
+        assert.equal(request().seed,seed)
+        accept()
+        assert.equal(roomStart(s).seed,seed)
+        socket.onclose()
+        clearTimeout(s.retry)
+        const retry=request()
+        assert.equal(retry.type,'resume')
+        assert.equal(retry.worldId,worldIdentity(game))
+        assert.equal(roomWorldKey(game,retry.planKey,retry),viewWorldKey(seed))
+        receive({type:'error',code:'resumeExpired'})
+        clearTimeout(s.retry)
+        const reclaim=request()
+        assert.equal(reclaim.type,'join')
+        assert.equal(reclaim.seed,seed)
+        assert.equal(reclaim.worldId,worldIdentity(game))
+        accept()
+        assert.equal(roomStart(s).seed,seed)
+        welcome(game,{room:otherRoom})
+        assert.equal(s.state,'closed')
+        assert.equal(s.settings.seed,seed)
+      }finally{s.finish()}
+    }
+  }
+}
+
+test('durable guest claims, resumes and reclaim retain the preview, temporary joins stay unkeyed',checkGuestSelection)

@@ -1,4 +1,5 @@
 import {createWorld} from '../Elsewhere/src/world.js'
+import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {planRoute} from '../Elsewhere/src/routing.js'
@@ -23,22 +24,31 @@ function packBlocks(mesh,files){
   const blocks=sectorBlocks(mesh)
   if(blocks){mesh.blocks=blocks;files.push(blocks.buffer)}
 }
-let land,world
+let land,world,primary=false
 self.onmessage=async ({data:q})=>{
   const id=q?.id,start=performance.now()
   let generated
   try{
     if(!validWorldRequest(q))throw Error('Invalid world request.')
     const {op}=q
-    let data,files=[]
-    if(!world&&q.seed!==undefined&&op!=='start'&&op!=='survey'&&op!=='tile'){
+    let data,files=[],source
+    const helper=op==='tile'||op==='survey'
+    // A helper can visit several seeds. A live game must change its
+    // world explicitly via start. Opening a file is a separate read.
+    if(world&&op!=='start'&&op!=='open'&&q.seed!==undefined&&q.seed!==world.seed&&
+       (primary||!helper))throw Error('World identity mismatch.')
+    if(!world&&q.seed!==undefined&&op!=='start'&&op!=='open'&&!helper){
       world=createWorld(q.seed,{cacheScale:.42})
       land=new Land(world)
     }
     if(op==='start'){
-      world=createWorld(q.seed,{cacheScale:.42})
-      land=new Land(world)
-      data={...chooseSpawn(world,q.nonce,q.point),seed:world.seed,generator:world.generatorId}
+      const next=createWorld(q.seed,{cacheScale:.42})
+      const planKey=viewWorldKey(next.seed,next.generatorId)
+      if(q.planKey!==undefined&&q.planKey!==planKey)throw Error('World identity mismatch.')
+      const terrain=new Land(next)
+      data={...chooseSpawn(next,q.nonce,q.point),seed:next.seed,generator:next.generatorId,planKey}
+      world=next
+      land=terrain
     }else if(op==='rally'){
       data=rallyPoint(world,q.nonce,q.point,q.attempt)
     }else if(op==='panorama'||op==='survey'){
@@ -98,16 +108,24 @@ self.onmessage=async ({data:q})=>{
     }else if(op==='save'){
       if(q.progress.seed!==world.seed||q.progress.format!==gameFormat)throw Error('The survivor belongs to a different world.')
       if(mapChanged(q.progress))throw Error('Open a copy on the current map before exporting.')
-      data=await saveWorld(world,{camera:{x:q.progress.p[0],y:q.progress.p[1],z:17},progress:q.progress,compact:true})
+      // Retain the world that initiated the asynchronous write even if
+      // another start completes before the checksum is available.
+      source=world
+      data=await saveWorld(source,{camera:{x:q.progress.p[0],y:q.progress.p[1],z:17},progress:q.progress,compact:true})
     }else if(op==='open'){
       data=await readWorldSave(q.text)
       requireGameWorld(data)
+      if(q.seed!==undefined&&q.seed!==data.seed)throw Error('World identity mismatch.')
+      source=data
     }else if(op==='details'){
       data=inspect(world,q.p,land)
     }else throw Error('Unknown world request')
     const end=performance.now()
     const cost=[(generated??end)-start,end-(generated??end)]
-    self.postMessage({id,data,generator:GENERATOR_ID,cost},files)
+    source??=world
+    const planKey=viewWorldKey(source.seed,source.generatorId)
+    if(!helper&&op!=='open')primary=true
+    self.postMessage({id,data,generator:GENERATOR_ID,planKey,cost},files)
   }catch(err){self.postMessage({id,error:err.message,trace:err.stack})}
 }
 

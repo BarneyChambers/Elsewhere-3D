@@ -8,6 +8,7 @@ import {SIZE,dist2,tile} from '../src/geo.js'
 import {unpackObstacles} from '../src/sector-packet.js'
 import {validWorldReply,validWorldResult} from '../src/worker-contract.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {SectorStream,loadRing} from '../src/sector-stream.js'
 import {canTravel,finishTrip} from '../src/transit.js'
 import {TerrainCache} from './terrain-cache.mjs'
@@ -15,13 +16,15 @@ import {TerrainCache} from './terrain-cache.mjs'
 // Atlas generation is CPU-bound. A second worker keeps a long sector query
 // from stalling an already active player in this room.
 class Terrain{
-  constructor({seed,nonce,mode}){
+  constructor({seed,nonce,mode,generator,planKey}){
     this.seed=seed
+    this.planKey=viewWorldKey(seed,generator)
+    if(planKey!==undefined&&planKey!==this.planKey)throw Error('Terrain world mismatch.')
     this.id=0
     this.pending=new Map()
     this.tiles=new TerrainCache((op,args)=>this.request(op,args))
     const worker=this.worker=new Worker(new URL('./terrain-worker.mjs',import.meta.url),{
-      workerData:{seed,nonce,mode},resourceLimits:{maxOldGenerationSizeMb:512}})
+      workerData:{seed,nonce,mode,planKey:this.planKey},resourceLimits:{maxOldGenerationSizeMb:512}})
     worker.on('message',reply=>{
       if(!validWorldReply(reply))return this.close(Error('Invalid reply from the terrain worker.'))
       const {id,data,error}=reply
@@ -30,7 +33,10 @@ class Terrain{
       this.pending.delete(id)
       if(error)return request.reject(Error(error))
       try{
-        if(reply.generator!==GENERATOR_ID||!validWorldResult(request,data,true))
+        const boarding=request.op==='board'?data?.trip?.boarding:undefined
+        if(reply.generator!==GENERATOR_ID||reply.seed!==request.seed||reply.planKey!==request.planKey||
+           boarding!==undefined&&boarding?.planKey!==request.planKey||
+           !validWorldResult(request,data,true))
           throw Error('The terrain worker returned unexpected data.')
         if(data?.solids?.boxes)data.solids=unpackObstacles(data.solids)
         request.resolve(data)
@@ -39,13 +45,24 @@ class Terrain{
     worker.on('error',error=>this.close(error))
     worker.on('exit',()=>this.close(Error('Terrain generator stopped.')))
   }
-  ask(op,args){return this.tiles.ask(op,args)}
+  matches(args){
+    return (args?.seed===undefined||args.seed===this.seed)&&
+      (args?.generator===undefined||args.generator===GENERATOR_ID)&&
+      (args?.planKey===undefined||args.planKey===this.planKey)
+  }
+  ask(op,args){
+    // The cache also answers hot and pending requests without a worker call.
+    if(!this.matches(args))return Promise.reject(Error('Terrain world mismatch.'))
+    return this.tiles.ask(op,args)
+  }
   request(op,args){
+    if(!this.matches(args))return Promise.reject(Error('Terrain world mismatch.'))
     if(this.error)return Promise.reject(this.error)
     return new Promise((resolve,reject)=>{
       const id=++this.id
-      this.pending.set(id,{resolve,reject,op,i:args?.i,j:args?.j,seed:this.seed})
-      try{this.worker.postMessage({...args,id,op})}
+      const world={seed:this.seed,planKey:this.planKey,generator:GENERATOR_ID}
+      this.pending.set(id,{resolve,reject,op,i:args?.i,j:args?.j,...world})
+      try{this.worker.postMessage({...args,id,op,...world})}
       catch(error){this.pending.delete(id);reject(error)}
     })
   }

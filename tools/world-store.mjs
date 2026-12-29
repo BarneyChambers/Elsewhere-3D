@@ -141,12 +141,15 @@ export function openWorldStore(directory,capacity,dedicated=false){
       create.run(room,JSON.stringify(game),JSON.stringify(profile),Date.now())
       return true
     },
-    load(room,role,profile){
+    load(room,role,profile,acceptGame){
       if(!validSeat(role))return
       const seat=seats[role],index=Number(role.slice(5))
       const record=seat?seat.load.get(room):dedicated&&memberLoad.get(room,index)
       if(!record)return
       const personal=JSON.parse(record.personal),game=JSON.parse(record.game),shared=JSON.parse(record.shared)
+      // Check the game from this same row before either first-guest write.
+      // Callers loading an already admitted seat need no extra handshake.
+      if(acceptGame&&!acceptGame(game))return {worldMismatch:true}
       if(dedicated)restoreState(game,personal,shared)
       else validateCheckpoint(game,personal,shared??undefined)
       // Returning players keep the name and appearance normally shown in

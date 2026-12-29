@@ -481,6 +481,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth Frame recovery
+
+Game rules and checks for Frame recovery.
+
+- **Tests** [world depth frame recovery.test](tests/world-depth-frame-recovery.test.mjs)
 ### World depth A-DEF-001.04
 
 Game rules and checks for A-DEF-001.04.

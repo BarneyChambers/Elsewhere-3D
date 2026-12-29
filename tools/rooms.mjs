@@ -3,6 +3,24 @@ import {createRequire} from 'node:module'
 import {WebSocket,WebSocketServer} from 'ws'
 import {validDNA,humanContract,validPublicHuman,readHumanWear} from '../src/dna-format.mjs'
 import {startRoom} from './dedicated-room.mjs'
+import {viewWorldKey} from '../Elsewhere/app/view-link.js'
+import {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
+
+// A world seed is an exact identifier. Player names keep the separate text
+// policy below. Check persisted settings before displacing a returning seat.
+export function roomWorldKey(settings,expected,request=settings){
+  try{
+    const key=viewWorldKey(settings.seed,settings.generator)
+    if(request.seed!==undefined&&request.seed!==settings.seed||
+       request.planKey!==undefined&&request.planKey!==key)return null
+    if(request.generator!==undefined&&viewWorldKey(settings.seed,request.generator)!==key)return null
+    if(settings.worldContract!==undefined&&settings.worldContract!==worldContract||
+       request.worldContract!==undefined&&request.worldContract!==worldContract)return null
+    if(request.worldId!==undefined&&request.worldId!==worldIdentity(settings))return null
+    if(settings.planKey!==undefined&&settings.planKey!==key)return null
+    return expected===undefined||expected===key?key:null
+  }catch{return null}
+}
 
 const id=bytes=>randomBytes(bytes).toString('hex')
 const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
@@ -198,6 +216,8 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
       return reject(ws,'World generator versions differ. Reload Elsewhere 3D.')
     if(!['host','join','resume'].includes(m.type)||typeof m.build!=='string'||!/^[a-f0-9]{64}$/.test(m.build))
       return reject(ws,'Reload the game and try again.')
+    const requestedKey=m.seed===undefined?m.planKey:roomWorldKey(m)
+    if(m.seed!==undefined&&!requestedKey)return reject(ws,'Invalid world settings.')
     if(m.dna!==undefined&&!validDNA(m.dna))return reject(ws,'Invalid survivor DNA.')
     if(m.human!==undefined&&(m.humanContract!==humanContract||!validPublicHuman(m.human)))
       return reject(ws,'Invalid or incompatible human appearance.')
@@ -211,7 +231,7 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
       if(tunnel&&!tunnel.origin)return reject(ws,'The public link is still starting. Please try again.')
     }
     if(m.type==='host'&&!Object.hasOwn(m,'room')){
-      if(!text(m.seed,64)||m.seed!==m.seed.trim()||!integer(m.nonce,2147483647)||!['explore','survival'].includes(m.mode))
+      if(!roomWorldKey(m)||!integer(m.nonce,2147483647)||!['explore','survival'].includes(m.mode))
         return reject(ws,'Invalid world settings.')
       if(rooms.size>=maxRooms)return reject(ws,'The server is full. Try again later.')
       room={id:id(16),build:m.build,game:{seed:m.seed,mode:m.mode,nonce:m.nonce},leader:'host',slots:new Map()}
@@ -227,6 +247,7 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
       }
       room=rooms.get(roomId)
       if(room&&m.build!==room.build)return reject(ws,'Game versions differ. All players should reload.')
+      if(room&&!roomWorldKey(room.game,requestedKey,m))return reject(ws,'World identity mismatch.')
       if(m.type==='resume'){
         slot=room&&[...room.slots.values()].find(s=>s.invitation===m.room&&s.token===m.token)
         if(!slot)return reject(ws,'Your seat expired. Reopen your world.',store?'resumeExpired':undefined)
@@ -242,9 +263,15 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
       }
     }
     if(store){
-      const saved=store.load(room?.id??roomId,slot.role,slot.profile)
+      const saved=store.load(room?.id??roomId,slot.role,slot.profile,game=>{
+        const key=roomWorldKey(game,requestedKey,m)
+        return !!key&&(!room||!!roomWorldKey(room.game,key))
+      })
+      if(saved?.worldMismatch)return reject(ws,'World identity mismatch.')
       if(!saved)return reject(ws,'Unknown world. Check the invitation.')
       const {game,profile,personal,shared,revision}=saved
+      const key=roomWorldKey(game,requestedKey,m)
+      if(!key||room&&!roomWorldKey(room.game,key))return reject(ws,'World identity mismatch.')
       room??={id:roomId,build:m.build,game,slots:new Map()}
       if(!open(room.slots.get(room.leader)?.socket))room.leader=slot.role
       room.sharedText=JSON.stringify(shared)
@@ -266,6 +293,8 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
         }
       }
     }
+    const planKey=roomWorldKey(room.game,requestedKey,m)
+    if(!planKey)return reject(ws,'World identity mismatch.')
     const previous=room.slots.get(slot.role)
     if(dedicated&&previous?.socket?.loaded)room.sim?.post(previous.socket,'leave')
     clearTimeout(previous?.timer)
@@ -279,6 +308,7 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
     slot.invitation=m.room??room.id
     const players=connected(room)
     send(ws,{type:'welcome',room:slot.invitation,token:slot.token,role:slot.role,game:room.game,
+      ...(m.protocol===2||m.planKey!==undefined?{planKey}:{}),
       ...m.humanContract===humanContract&&{humanContract},
       ...(tunnel&&slot.role==='host'&&{inviteOrigin:tunnel.origin}),
       ...durable,...dedicated&&{online:players.length},peer:peerOf(players,slot)})

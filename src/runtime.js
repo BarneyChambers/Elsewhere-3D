@@ -113,7 +113,7 @@ export function diagnosticReport({manifest={},agent='',quality,runtime,category,
     symptom:symptoms.includes(category)?category:'Other',
     runtime:{canStart:!runtime.blocks.length,notices:runtime.warnings.length,
       localStorage:!!runtime.local,catalogue:!!runtime.catalogue}}
-  if(typeof seed==='string'&&seed.trim())data.seed=viewSeed(seed)
+  if(viewSeed(seed))data.seed=seed
   if(timings){
     data.metrics={}
     for(const key of ['fps','ready','first']){

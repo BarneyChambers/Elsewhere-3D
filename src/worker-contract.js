@@ -1,4 +1,6 @@
 import {GRID,SIZE,tileKey} from './geo.js'
+import {viewWorldKey} from '../Elsewhere/app/view-link.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {STRIDE,blockIndices,panoramaIndices} from './mesh.js'
 import {freeOfSessionState} from './session-state.js'
 
@@ -11,6 +13,14 @@ const word=s=>typeof s==='string'&&!!s.trim()
 const names=ids=>ids===undefined||Array.isArray(ids)&&ids.every(word)
 const fixture=f=>record(f)&&word(f.id)&&point(f.p)
 const seed=s=>word(s)&&s===s.trim()&&s.length<=80&&!/[\n\r]/.test(s)
+// Legacy calls can omit the tuple. Every supplied tuple must match
+// the exact generator, seed, namespace and schema before admission.
+function sameWorld(s,packet){
+  try{
+    const key=viewWorldKey(s,packet.generator)
+    return packet.planKey===undefined||packet.planKey===key
+  }catch{return false}
+}
 const resolution=n=>n===undefined||natural(n)&&n<=2048
 const tile=q=>sector(q.i)&&sector(q.j)&&(q.mazeNonce===undefined||natural(q.mazeNonce))
 const level=n=>n===-1||n===0||n===1
@@ -22,7 +32,9 @@ const mode=m=>m===undefined||['survival','explore','horde'].includes(m)
 // New optional metadata is ignored. Each operation names the values it uses.
 export function validWorldRequest(q,terrain=false){
   if(!record(q)||!natural(q.id)||!word(q.op))return false
+  if(q.generator!==undefined&&q.generator!==GENERATOR_ID)return false
   if(q.seed!==undefined&&!seed(q.seed))return false
+  if((q.planKey!==undefined||q.op==='start'&&q.seed!==undefined)&&!sameWorld(q.seed,q))return false
   if(terrain)switch(q.op){
     case 'start':return q.point==null||point(q.point)
     case 'board':return fixture(q.fixture)&&record(q.ticket)&&word(q.ticket.id)&&word(q.ticket.line)
@@ -58,7 +70,8 @@ export function validWorldRequest(q,terrain=false){
       // The full restore checks run in the game. Here check what the file
       // writer uses without importing the simulation into the generator.
       const s=q.progress
-      return record(s)&&point(s.p)&&seed(s.seed)&&natural(s.nonce)&&s.mode!==undefined&&mode(s.mode)&&
+      return record(s)&&point(s.p)&&seed(s.seed)&&sameWorld(s.seed,s)&&
+        (q.seed===undefined||s.seed===q.seed)&&natural(s.nonce)&&s.mode!==undefined&&mode(s.mode)&&
         Number.isFinite(s.health)&&s.health>0&&s.health<=100&&freeOfSessionState(s)
     }
     case 'open':return word(q.text)
@@ -128,8 +141,23 @@ function validSector(d,{i,j},terrain){
 // out of order. Buffer headers and lengths are enough here. Vertex data
 // stays in the transfer buffer until upload.
 export function validWorldResult(task,d,terrain=false){
+  // Neither a coherent foreign tuple nor a correct outer envelope can
+  // override the identity of the issued request or its nested result.
+  if(task.generator!==undefined&&task.generator!==GENERATOR_ID)return false
+  if((task.seed!==undefined||task.planKey!==undefined)&&!sameWorld(task.seed,task))return false
+  if(record(d)){
+    // Sector packets retain the numeric terrain noise seed (World.s).
+    // Only their enclosing planKey carries the original world spelling.
+    const noise=(task.op==='tile'||task.op==='sector')&&Number.isInteger(d.seed)
+    const reported=noise?undefined:d.seed
+    if(reported!==undefined&&task.seed!==undefined&&reported!==task.seed)return false
+    if((reported!==undefined||d.planKey!==undefined||d.generator!==undefined)&&
+       !sameWorld(reported===undefined?task.seed:reported,d))return false
+  }
   switch(task.op){
-    case 'start':return spawn(d)&&d.seed===task.seed
+    case 'start':return spawn(d)&&d.seed===task.seed&&
+      (terrain&&d.seed===undefined&&d.planKey===undefined&&task.planKey===undefined||
+       sameWorld(task.seed,task)&&sameWorld(d.seed,d))
     case 'rally':return spawn(d)
     case 'board':return terrain&&d===null||spawn(d)&&(!terrain||fixture(d.trip))
     case 'tile':case 'sector':return validSector(d,task,terrain)
@@ -138,7 +166,8 @@ export function validWorldResult(task,d,terrain=false){
       return record(d)&&point(d.origin)&&d.position instanceof Float32Array&&d.position.length%3===0&&
         d.colour instanceof Uint8Array&&d.slope instanceof Int8Array&&d.colour.length===d.slope.length&&
         d.colour.length===d.position.length/3*4&&indices(d.indices)&&blocks(d,panoramaIndices)
-    case 'departures':return record(d)&&Array.isArray(d.trips)&&d.trips.every(fixture)
+    case 'departures':return record(d)&&Array.isArray(d.trips)&&d.trips.every(t=>
+      fixture(t)&&(task.seed===undefined||t.boarding===undefined||record(t.boarding)&&sameWorld(task.seed,t.boarding)))
     case 'field':return Array.isArray(d)
     case 'route':return d===null||record(d)&&Array.isArray(d.p)&&d.p.every(point)&&
       (d.roadbook===undefined||validRoadbook(task,d))

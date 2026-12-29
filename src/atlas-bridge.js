@@ -1,6 +1,6 @@
 import {bindings} from './key-bindings.js'
 import {usableRoute} from '../Elsewhere/src/routing.js'
-import {viewParams} from '../Elsewhere/app/view-link.js'
+import {viewParams,viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {unpack} from './files.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {metres} from './location.js'
@@ -17,14 +17,39 @@ export function atlasPosition(x,y){
 
 const validCamera=q=>typeof q?.seed==='string'&&Number.isFinite(q.x)&&Number.isFinite(q.y)&&
   (q.z===undefined||Number.isFinite(q.z))
+function matchingCamera(q){
+  try{
+    const key=viewWorldKey(q.seed,q.generator)
+    return q.planKey===undefined||q.planKey===key
+  }catch{return false}
+}
 const currentStage=q=>q.lakeStage==null||q.lakeStage==='current'
+
+// Hosted srcdoc inherits the game origin. A local file may have an opaque
+// origin, so also require access to the same frame document on every call.
+function atlasOrigin(){
+  const host=globalThis.location
+  return host?.protocol==='https:'||host?.protocol==='http:'?host.origin:'*'
+}
+function frameView(frame,expected){
+  const child=frame?.contentWindow
+  if(!child||frame.contentDocument===null)return null
+  // Older unkeyed viewers may only post messages. If a live reader exists,
+  // its missing value means the next world isn't ready yet.
+  const now=child.atlasView?child.atlasView():expected.planKey===undefined?expected:null
+  if(!now||now.seed!==expected.seed||now.revision!==expected.revision||now.generator!==expected.generator||
+     !matchingCamera(now)||currentStage(now)!==currentStage(expected))return null
+  return now
+}
 
 let viewerSource
 export class Atlas{
   constructor(app){
     this.app=app
     addEventListener('message',e=>{
-      if(!this.frame||e.source!==this.frame.contentWindow)return
+      if(!this.frame?.contentWindow||e.source!==this.frame.contentWindow||this.frame.contentDocument===null)return
+      const origin=atlasOrigin()
+      if(origin!=='*'&&e.origin!==origin)return
       const q=e.data
       if(q?.source==='elsewhere-close'){app.close();return}
       if(q?.source!=='elsewhere-atlas'||!validCamera(q))return
@@ -34,6 +59,7 @@ export class Atlas{
         update('atlasActions','')
         return
       }
+      if(!matchingCamera(q)||!frameView(this.frame,q))return
       if(!currentStage(q)){
         this.view=null
         update('where3d','This lake stage is available in the atlas only.')
@@ -55,18 +81,18 @@ export class Atlas{
     })
   }
   send(action,data={}){
-    if(!this.view)return
+    if(!this.view||!frameView(this.frame,this.view))return
     const {seed,revision}=this.view
-    this.frame?.contentWindow?.postMessage({...data,source:'elsewhere-game',action,seed,revision,generator:GENERATOR_ID},'*')
+    this.frame?.contentWindow?.postMessage({...data,source:'elsewhere-game',action,seed,revision,generator:GENERATOR_ID,planKey:viewWorldKey(seed)},atlasOrigin())
   }
   // Read synchronously at activation. A user can pan or type just before
   // clicking, between the frame's ordinary progress updates.
   current(){
     if(!this.view)return null
-    const q=this.frame?.contentWindow?.atlasView?.()??this.view
+    const q=frameView(this.frame,this.view)
     // A seed or stage can change before its new buttons reach the host.
     // Never apply the previous world's action to the newly loaded one.
-    if(!validCamera(q)||q.generator!==GENERATOR_ID||!currentStage(q))return null
+    if(!validCamera(q)||q.generator!==GENERATOR_ID||!matchingCamera(q)||!currentStage(q))return null
     if(q.seed!==this.view.seed||q.revision!==this.view.revision)return null
     // A pinned route outlives the iframe. Bring its legs and waypoints
     // into the game's realm just like the ordinary postMessage result.

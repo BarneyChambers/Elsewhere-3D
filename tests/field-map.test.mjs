@@ -12,6 +12,7 @@ import {mapRecords} from '../src/tiles.js'
 import {streetFeatures} from '../src/street-lots.js'
 import {inShape,water,dist} from '../src/geo.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {seedToken} from '../Elsewhere/src/world-depth/seed.js'
 
 test('pedal bikes use the cycle graph while the walking planner offers accessible routes',()=>{
   const v={id:'bike/road~EB1-citybike-0183cdcb6e606f11-38',model:9}
@@ -101,6 +102,14 @@ test('the embedded atlas requires a matching generator before enabling travel or
   assert.match(nodes.atlasActions.innerHTML,/Travel to centre/)
   assert.equal(sent.length,1)
   assert.equal(sent[0].generator,GENERATOR_ID)
+  assert.equal(sent[0].planKey,JSON.stringify([GENERATOR_ID,'Field','world',1]))
+  const previous=atlas.view
+  const foreign={...previous,seed:'Other',planKey:sent[0].planKey}
+  receive({source,data:foreign})
+  assert.equal(atlas.view,previous)
+  source.atlasView=()=>foreign
+  assert.equal(atlas.destination(),null)
+  delete source.atlasView
   const select=(seed,revision,lakeStage='current')=>receive({source,data:{
     source:'elsewhere-atlas',seed,revision,lakeStage,x:1,y:2,generator:GENERATOR_ID
   }})
@@ -144,7 +153,8 @@ test('the pinned atlas previews edits and keeps file progress separate from the 
   assert.equal(frame.dataset.survivor,game.seed)
   assert.equal(frame.dataset.link,'')
   assert.deepEqual(Object.fromEntries(new URLSearchParams(frame.dataset.viewport)),
-    {seed:game.seed,x:'210.2537',y:'-150.6228',z:'14.9'})
+    {seed:game.seed,ew1:seedToken(game.seed),ewWorld:JSON.stringify([GENERATOR_ID,game.seed,'world',1]),
+      x:'210.2537',y:'-150.6228',z:'14.9'})
   assert.equal(frame.srcdoc,source)
   assert(!nodes.atlas.innerHTML.includes(game.seed))
 
@@ -1232,4 +1242,83 @@ test('a resumed route keeps the arrival floor on failure and rejects an obsolete
   assert.equal(back.mode,'wheelchair')
   assert.deepEqual(game.marker,[20,0])
   assert.doesNotMatch(nodes.routestatus.innerHTML,/Calculating/)
+})
+
+test('a reloading atlas cannot travel on a stale view or replace the latest A to B to A handoff',t=>{
+  const origin='https://game.example.invalid',other='https://other.example.invalid'
+  const {receive}=atlasHost(t,{location:{protocol:'https:',origin}})
+  const sent=[]
+  let current,closed=0
+  const game={seed:'0',snapshot:()=>({seed:'0',p:[12,-165]})}
+  const host=new Atlas({game,close:()=>closed++})
+  const source={atlasView:()=>current,postMessage:(packet,target)=>sent.push({packet,target})}
+  host.frame={contentWindow:source,contentDocument:{}}
+  const view=(seed,revision)=>({source:'elsewhere-atlas',generator:GENERATOR_ID,seed,revision,
+    planKey:JSON.stringify([GENERATOR_ID,seed,'world',1]),x:12,y:-165,z:16})
+  const deliver=(data,from=origin)=>receive({source,origin:from,data:structuredClone(data)})
+  current=view('0',1)
+  deliver(current)
+  assert.deepEqual(host.destination(),current)
+  assert.equal(sent.length,1)
+  assert.equal(sent[0].target,origin)
+  assert.equal(sent[0].packet.action,'progress')
+  current=undefined
+  assert.equal(host.destination(),null)
+  host.send('focus',{x:1,y:2})
+  assert.equal(sent.length,1)
+  const old=current=view('00',2)
+  deliver(current)
+  current=view('0',3)
+  deliver(current)
+  deliver(old)
+  assert.equal(host.view.revision,3)
+  assert.deepEqual(host.destination(),current)
+  deliver(current)
+  assert.deepEqual(sent.map(({packet})=>packet.revision),[1,3])
+  current=view('0',4)
+  deliver(current,other)
+  deliver({source:'elsewhere-close'},other)
+  assert.equal(closed,0)
+  assert.equal(host.view.revision,3)
+  assert.equal(sent.length,2)
+  deliver(current)
+  assert.equal(host.destination().revision,4)
+  host.frame.contentDocument=null
+  host.send('focus',{x:1,y:2})
+  deliver({source:'elsewhere-close'})
+  assert.equal(host.destination(),null)
+  assert.equal(closed,0)
+  assert.equal(sent.length,3)
+})
+
+test('the embedded viewer uses the hosted parent origin and keeps local file support',()=>{
+  const code=readFileSync(new URL('../Elsewhere/app/embedded.js',import.meta.url),'utf8')
+  const seed='pair-'+String.fromCharCode(0xd800)+'-A'
+  for(const protocol of ['https:','file:']){
+    const origin=protocol==='file:'?'null':'https://game.example.invalid'
+    const sent=[]
+    const parent={postMessage:(data,target)=>sent.push({data,target})}
+    const frame={ownerDocument:{location:{protocol,origin}},dataset:{survivor:seed},closest:()=>null}
+    const handlers={}
+    const scene={frame,window:{parent},state:{seed,x:0,y:1,z:14},GENERATOR_ID,journey:null,
+      usableRoute,travelMode:'walk',lookupWorld:{lakeStage:'current'},worldProgress:null,
+      screen:p=>p,map:{},vp:{insertBefore(){}},document:{createElement:()=>({style:{}})},
+      $:id=>id==='seed'?{value:seed,addEventListener(){}}:{},addEventListener:(name,fn)=>{handlers[name]=fn}}
+    const bridge=runInNewContext(code+'\nconnectAtlas(frame)',scene)
+    bridge.worldChanged()
+    bridge.sync()
+    const [{data,target}]=sent
+    assert.equal(target,protocol==='file:'?'*':origin)
+    assert.equal(data.seed,seed)
+    const packet={...data,source:'elsewhere-game',action:'progress',progress:{seed,p:[1,2]}}
+    const deliver=(data,source=parent,from=origin)=>handlers.message({data,source,origin:from})
+    deliver(packet,{})
+    deliver({...packet,revision:0})
+    deliver({...packet,planKey:null})
+    deliver({...packet,progress:{...packet.progress,seed:null}})
+    if(protocol==='https:')deliver(packet,parent,'https://other.example.invalid')
+    assert.throws(()=>bridge.progress(),/Waiting for the survivor/)
+    deliver(packet)
+    assert.deepEqual(bridge.progress(),packet.progress)
+  }
 })

@@ -105,5 +105,6 @@ test('a diagnostic shares only the displayed fields and never reads a raw save o
   assert.deepEqual(withData.metrics,{readyMs:55})
   assert.equal(withData.seed,'東京 & Côte')
   const prefix='山'.repeat(79)
-  assert.equal(JSON.parse(diagnosticReport({...fields,seed:prefix+'🚢'})).seed,prefix)
+  assert(!Object.hasOwn(JSON.parse(diagnosticReport({...fields,seed:prefix+'🚢'})),'seed'))
+  assert.equal(JSON.parse(diagnosticReport({...fields,seed:prefix+'A'})).seed,prefix+'A')
 })

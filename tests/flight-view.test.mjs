@@ -53,10 +53,11 @@ test('mixed scripts, negative coordinates and sub-millimetre camera values survi
 test('a seed at the solo limit keeps a complete last character and its original spelling',()=>{
   const stem='東'.repeat(78)
   const from=seed=>readLocation('#'+new URLSearchParams({seed}))?.seed
-  assert.equal(from('  '+stem+'🌊tail '),stem+'🌊')
-  assert.equal(from(stem+'A🌊tail'),stem+'A')
-  assert.equal(from(stem+'  extra'),stem)
-  assert.equal(from(' α\r\nΒ '),'αΒ')
+  assert.equal(from(stem+'🌊'),stem+'🌊')
+  assert.equal(from('  '+stem+'🌊tail '),undefined)
+  assert.equal(from(stem+'A🌊tail'),undefined)
+  assert.equal(from(stem+'  extra'),undefined)
+  assert.equal(from(' α\r\nΒ '),undefined)
   assert.equal(from('  '),undefined)
   assert.notEqual(from('Å'),from('A\u030a'))
 })
@@ -126,4 +127,28 @@ test('a broken destination needs an explicit seed choice, ordinary seeds and com
   for(const value of ['Leaf','Map #1','雪 & Rain','', '#seed=Leaf','seed=Leaf&x=-10&y=20',
     'https://example.test/#seed=Leaf&x=55&y=0&z=12'])
     assert.equal(unrecognisedLocation(value),false,value)
+})
+
+test('invalid world fields still require a deliberate literal choice after optional or escaped keys',()=>{
+  for(const value of ['#%73eed=%FF','#traffic=1&seed=%FF','#tour=levels&seed=',
+    '#other=z&seed=0&ew1=u1-0061','#%65w1=bad&seed=0','#other=z&seed=0&seed=00',
+    '#?%73eed=%FF','#tour=levels&seed=bad%20','#traffic=1&Seed=0&seed=00']){
+    assert.equal(readLocation(value),null,value)
+    assert.equal(unrecognisedLocation(value),true,value)
+  }
+  for(const value of ['#?seed=0&%78=1','#map=1&seed=0&x=9','#traffic=1&seed=0&%79=NaN']){
+    assert.equal(readLocation(value).point,null,value)
+    assert.equal(unrecognisedLocation(value),true,value)
+  }
+  const exact='pair-'+String.fromCharCode(0xd800)+'-A'
+  for(const seed of ['0','00',exact,'pair-\\ud800-A','u1-0061','a'+String.fromCharCode(0)+'b',
+    'seed','ew1','ewWorld','Map #1','a+b & c=#%']){
+    const camera={seed,x:-0,y:12.125,z:16}
+    const value='#traffic=1&'+shareViewLink('',camera).slice(1)
+    assert.equal(unrecognisedLocation(value),false)
+    assert.deepEqual(readLocation(value),{seed,point:[-0,12.125]})
+  }
+  for(const literal of ['Map #1','seed','ew1','ewWorld','u1-0061','snow & rain'])
+    assert.equal(unrecognisedLocation(literal),false,literal)
+  assert.deepEqual(readLocation('#traffic=1&%73eed=u1-0061'),{seed:'u1-0061',point:null})
 })

@@ -12,6 +12,8 @@ import {unpackPeer} from './peer-wire.js'
 import {validDNA,humanContract,publicHuman,validPublicHuman,humanWear} from './dna-format.mjs'
 import {equipHuman} from './human/persistence.js'
 import {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {NetworkMonitor} from './network-monitor.js'
 import {MovementHistory} from './prediction.js'
 import {rideCandidate} from './passenger-motion.js'
@@ -26,6 +28,23 @@ const maxQueue=32768
 export function inviteRoom(hash){
   const id=new URLSearchParams(hash.replace(/^#/,'')).get('join')
   return /^[a-f0-9]{32}$/.test(id||'')?id:null
+}
+
+// A temporary invitation reveals only the mode. A durable invitation names
+// exactly one preview. Keep its identity through the first claim and retries.
+export function guestJoin(room,worlds){
+  if(worlds===undefined)return {type:'join',room}
+  if(!Array.isArray(worlds)||worlds.length!==1||worlds[0]?.room!==room)return null
+  try{
+    const {game}=worlds[0]
+    const {seed,nonce,mode}=game
+    const planKey=viewWorldKey(seed,game.generator),worldId=worldIdentity(game)
+    if(!['survival','explore'].includes(mode)||nonce<0||nonce>2147483647||
+       game.worldContract!==undefined&&game.worldContract!==worldContract||
+       game.planKey!==undefined&&game.planKey!==planKey||
+       game.worldId!==undefined&&game.worldId!==worldId)return null
+    return {type:'join',room,seed,nonce,mode,planKey,worldId}
+  }catch{return null}
 }
 
 export class CoopSession{
@@ -95,7 +114,17 @@ export class CoopSession{
       if(this.ws!==socket)return
       const hello=this.reclaim?{...this.hello,room:this.room}:this.room?
         {type:'resume',room:this.room,token:this.token,build:this.hello.build}:this.hello
-      socket.send(JSON.stringify({...hello,protocol:2,worldContract,humanContract}))
+      const seed=this.settings?.seed??this.hello.seed
+      let planKey
+      try{
+        if(this.hello.generator!==undefined&&this.hello.generator!==GENERATOR_ID||
+           this.hello.worldContract!==undefined&&this.hello.worldContract!==worldContract)
+          return this.finish('Incompatible atlas. Reload Elsewhere 3D.')
+        if(seed!==undefined)planKey=viewWorldKey(seed,this.hello.generator)
+        if(this.hello.planKey!==undefined&&this.hello.planKey!==planKey)
+          return this.finish('World identity mismatch.')
+      }catch{return this.finish('Invalid world seed.')}
+      socket.send(JSON.stringify({...hello,planKey,worldId:this.hello.worldId,protocol:2,worldContract,humanContract}))
     }
     socket.onclose=failed
     socket.onmessage=e=>{
@@ -114,6 +143,26 @@ export class CoopSession{
       }
       if(m.type==='welcome'){
         clearTimeout(this.deadline)
+        // Validate before adopting a room, player token, or saved world.
+        // Legacy temporary servers can acknowledge a seat without settings.
+        if(m.generator!==undefined&&m.generator!==GENERATOR_ID||
+           m.worldContract!==undefined&&m.worldContract!==worldContract)
+          return this.finish('Incompatible atlas. Reload Elsewhere 3D.')
+        if(this.hello.worldId!==undefined||m.game!==undefined||m.seed!==undefined||m.planKey!==undefined||m.worldId!==undefined||m.dedicated||m.durable||this.settings){
+          try{
+            const key=viewWorldKey(m.game.seed,m.game.generator)
+            const expected=this.settings?.seed??this.hello.seed
+            if(this.hello.worldId!==undefined&&
+                 (m.room!==this.hello.room||!m.durable||worldIdentity(m.game)!==this.hello.worldId)||
+               m.planKey!==undefined&&m.planKey!==key||
+               m.game.planKey!==undefined&&m.game.planKey!==key||
+               expected!==undefined&&key!==viewWorldKey(expected)||
+               m.seed!==undefined&&m.seed!==m.game.seed||
+               m.game.worldContract!==undefined&&m.game.worldContract!==worldContract||
+               (m.dedicated||m.worldId!==undefined)&&m.worldId!==worldIdentity(m.game))
+              return this.finish('Incompatible atlas. Reload Elsewhere 3D.')
+          }catch{return this.finish('Incompatible atlas. Reload Elsewhere 3D.')}
+        }
         const returning=!!this.room
         this.room=m.room;this.token=m.token;this.host=m.role==='host';this.settings=m.game
         this.humans=m.humanContract===humanContract
@@ -123,7 +172,6 @@ export class CoopSession{
           return this.finish('Incompatible appearance. Reload Elsewhere 3D.')
         this.durable=!!m.durable
         this.dedicated=!!m.dedicated
-        if(this.dedicated&&m.worldId!==worldIdentity(m.game))return this.finish('Incompatible atlas. Reload Elsewhere 3D.')
         this.role=m.role;this.invites=m.invites;this.online=m.online
         this.maxPlayers=m.maxPlayers;this.guestNames=m.guestNames||[]
         this.reclaim=false
