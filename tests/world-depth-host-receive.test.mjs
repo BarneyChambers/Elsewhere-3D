@@ -459,3 +459,61 @@ test('A-HOST.B01 accepts a 32-commit checkpoint, refuses 33, and restarts from a
   refusal(thirtyThree,rolledBack,{...request,checkpoint:thirtyTwo},'checkpoint_conflict','context.checkpoint','keep')
   assert.equal(await saveWorld(world,{progress:{host:thirtyThree}}),checkpoints[2])
 })
+
+import {orderApplyCommand} from '../src/world-depth/host/owner/order.js'
+import {presentApplyCommand} from '../src/world-depth/host/client/present.js'
+
+test('two guests see one committed pickup across reversed arrival, a lost reply and a room restart',async()=>{
+  for(const row of examples.cases){
+    const world=new World(row.seed,{cacheScale:.05})
+    const identity=identities.records.find(c=>c.context.plan.seed===row.seed)
+    const {state,input,context}=freshRequest(world,row,identity)
+    const initial=copy(state)
+    const seats=state.grants.slice(0,2).map(({actor,connection,payer},i)=>{
+      const session={connection,invite:'shared-camp',generation:1}
+      const command={...input,id:'take-'+i,actor,payload:{...input.payload,payer}}
+      return {input:command,authority:{...context,actor,connection,payer},session,pending:copy(session)}
+    })
+    const resolve=(order,priorities)=>orderApplyCommand(state,order.map(i=>seats[i].input),
+      order.map(i=>({priority:priorities[i],context:seats[i].authority})))
+    for(const [priorities,index] of [[[3,7],1],[[3,3],0]]){
+      const winner=seats[index],other=seats[1-index]
+      const first=resolve([0,1],priorities)
+      assert.equal(first.ok,true,first.reason)
+      assert.deepEqual(resolve([1,0],priorities),first)
+      assert.deepEqual(resolve([1,0,index],priorities),first)
+      assert.equal(first.receipt.actor,winner.input.actor)
+      assert.equal(first.events.length,1)
+      assert.equal(first.next.committed.length,1)
+      assert.deepEqual(state,initial)
+      transfer(reply(state,winner.input,winner.authority,winner.session),true)
+      const saved=await saveWorld(world,{progress:{host:first.next}})
+      const checkpoint=(await restoreWorld(saved)).progress.host
+      const snapshot=copy(checkpoint)
+      const respond=guest=>transfer(reply(checkpoint,guest.input,guest.authority,guest.session))
+      const replay=respond(winner)
+      assert.deepEqual(replay.result.events,[])
+      assert.deepEqual(replay.result.receipt,first.receipt)
+      const paid=presentApplyCommand(state,replay,{...winner,checkpoint})
+      assert.equal(paid.status,'committed',paid.reason)
+      assert.equal(paid.pack.remaining,0)
+      assert.equal(paid.pack.available,false)
+      assert.deepEqual(paid.events,[])
+      assert.deepEqual(paid.receipt,first.receipt)
+      const denied=presentApplyCommand(state,respond(other),{...other,checkpoint})
+      assert.equal(denied.status,'refused',denied.reason)
+      assert.equal(denied.reason,'stale_revision')
+      assert.equal(denied.pack.available,false)
+      assert.equal(denied.pack.remaining,0)
+      assert.deepEqual(denied.events,[])
+      const late=presentApplyCommand(state,replay,{...other,checkpoint})
+      assert.equal(late.pending,true)
+      assert.equal(late.pack,null)
+      const offline=presentApplyCommand(state,replay,{...winner,session:null})
+      assert.equal(offline.status,'disconnected')
+      assert.equal(offline.pack,null)
+      assert.deepEqual(checkpoint,snapshot)
+      assert.deepEqual(state,initial)
+    }
+  }
+})
