@@ -150,3 +150,38 @@ test('an explicit copy keeps its migration history and leaves the source untouch
   refused(damaged,input,context,'invalid_checkpoint',
     {field:'state.migrations',recovery:'preserve_original'})
 })
+
+import { commitRestoreLedger } from '../src/world-depth/save/owner/commit.js'
+
+for (const row of examples.cases) test('only switching the save marker publishes change eight on '+row.seed, () => {
+  const {state,input,context,follow} = copy(row)
+  const original = copy(state)
+  const publish = (snapshot,change) =>
+    commitRestoreLedger(snapshot,change,context,{permitted:true,mode:'restore'})
+  const first = publish(state,input)
+  assert.deepEqual(first,restoreLedger(state,input,context))
+  assert.equal(first.next.slots[first.next.active].seq,7)
+  const saved = copy(first.next)
+  const second = publish(saved,follow)
+  assert.deepEqual(second,restoreLedger(saved,follow,context))
+  const interrupted = copy(second.next)
+  interrupted.active = saved.active
+  const acknowledged = publish(interrupted,input)
+  assert.equal(acknowledged.next,interrupted)
+  assert.deepEqual(acknowledged.receipt,first.receipt)
+  assert.deepEqual(acknowledged.events,[])
+  const recovered = publish(interrupted,follow)
+  assert.deepEqual(recovered,second)
+  assert.deepEqual(recovered.next.slots[recovered.next.active].receipts,['change-7','change-8'])
+  const loaded = copy(recovered.next)
+  const delayed = publish(loaded,input)
+  assert.equal(delayed.next,loaded)
+  assert.deepEqual(delayed.receipt,first.receipt)
+  const batch = commitRestoreLedger(loaded,[input,follow],context,{batch:true,permitted:true})
+  assert.equal(batch.ok,false)
+  assert.equal(batch.next,loaded)
+  assert.deepEqual(batch.events,[])
+  assert.deepEqual(loaded,second.next)
+  assert.deepEqual(saved,first.next)
+  assert.deepEqual(state,original)
+})
