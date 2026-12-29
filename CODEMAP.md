@@ -572,6 +572,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-REG.B01
+
+Game rules and checks for A-REG.B01.
+
+- **Source** [receive](src/world-depth/reg/client/receive.js)
 ### World depth recover earlier routines and reconnect the calendar after a time skip
 
 Game rules and checks for recover earlier routines and reconnect the calendar after a time skip.
