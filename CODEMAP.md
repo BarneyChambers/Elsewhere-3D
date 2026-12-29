@@ -625,6 +625,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.B09
+
+Game rules and checks for A-ARC.B09.
+
+- **Source** [release](src/world-depth/arc/client/release.js)
 ### World depth A-HOST.A13
 
 Game rules and checks for A-HOST.A13.
