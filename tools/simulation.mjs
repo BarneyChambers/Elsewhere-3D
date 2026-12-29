@@ -304,7 +304,7 @@ async function lifecycle(m){
     const client={role,epoch,profile:m.profile,phase:serial++*snapHz%hz,seq:0,active:false,frame:{}}
     clients.set(role,client)
     const personal=lastPersonal.has(role)?lastPersonal.get(role):m.personal
-    const saved=restoreState(settings,personal,lastShared??m.shared)
+    const saved=restoreState(settings,personal,lastShared??m.shared,role)
     const g=await engine.add(role,m.profile,saved)
     client.g=g
     inputs.delete(role)

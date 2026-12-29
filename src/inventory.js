@@ -259,7 +259,9 @@ export function bindNearby(g,index,id,source,one){
 }
 export function editAction(app,index,id,source,one){
   const g=app.game
-  app.online?.command(packAction('bind',id,source?.f,one,undefined,index))
+  const command=packAction('bind',id,source?.f,one,undefined,index)
+  if(requestCampTake(app,command,text=>{document.getElementById('packNote').textContent=text}))return
+  app.online?.command(command)
   const before=g.messages.at(-1)
   const ok=source?bindNearby(g,index,id,source,one):bindAction(g,index,id)
   if(ok){
@@ -335,6 +337,7 @@ export function inventory(app,previousClick){
     const before=g.messages.at(-1)
     const plan=dragged&&transferPlan(g,live,g.cache[live.id],item,deposit)
     const n=dragged?Math.min(plan.max,requested):requested
+    if(!deposit&&n&&requestCampTake(app,packAction('take',item,live,false,n),notify))return
     const moved=n&&withDye(g,item,dye,()=>moveAmount(g,live,item,n,deposit))
     if(moved){
       const action=packAction(deposit?'deposit':'take',item,live,false,n)
@@ -362,9 +365,15 @@ export function inventory(app,previousClick){
     return true
   }
   const perform=(key,one=false,cell,count,dye)=>{
-    g.order=layout.order
     const [cmd,k,id]=key.split(':'),before=g.messages.at(-1)
     const f=sources[Number(k)]?.f
+    const pickup=cmd==='take'||cmd==='pocket'||cmd==='wear'
+    if(pickup||cmd==='all'){
+      const message=packAction(cmd,cmd==='all'?scope:id,f,one,count)
+      if(dye)message.dye=dye
+      if(requestCampTake(app,message,notify))return
+    }
+    g.order=layout.order
     if((cmd==='amount'||cmd==='storeAmount')&&f){
       const deposit=cmd==='storeAmount',item=deposit?selected:id
       chooseAmount(g,f,sources[k].full??sources[k].bag,item,deposit,n=>{
@@ -409,7 +418,6 @@ export function inventory(app,previousClick){
       app.show('craft',{group:'Ingredient',ingredient:k});return
     }
     if(cmd==='use'&&items[k]?.place){app.startPlacement(k);return}
-    const pickup=cmd==='take'||cmd==='pocket'||cmd==='wear'
     if(pickup||['drop','stack','all','use'].includes(cmd)){
       const item=cmd==='all'?scope:pickup?id:k
       const message=packAction(cmd,item,f,one,count)

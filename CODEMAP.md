@@ -636,6 +636,30 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+### World depth A-ARC.B11
+
+Game rules and checks for A-ARC.B11.
+
+- **Source** [progress](src/world-depth/arc/client/progress.js)
+
+### World depth A-ARC.B10
+
+Game rules and checks for A-ARC.B10.
+
+- **Source** [focus](src/world-depth/arc/client/focus.js)
+
+### World depth A-SAVE.A14
+
+Game rules and checks for A-SAVE.A14.
+
+- **Source** [repair](src/world-depth/save/owner/repair.js)
+
+### World depth A-SAVE.A12
+
+Game rules and checks for A-SAVE.A12.
+
+- **Source** [overlap](src/world-depth/save/owner/overlap.js)
+
 ### World depth A-LAB.A03
 
 Game rules and checks for A-LAB.A03.
@@ -938,6 +962,22 @@ Game rules and checks for A-INPUT.A03.
 Game rules and checks for A-INPUT.A02.
 
 - **Source** [read](src/world-depth/input/owner/read.js)
+
+### World depth A-HOST.B02
+
+Game rules and checks for A-HOST.B02.
+
+- **Source** [bind](src/world-depth/host/client/bind.js)
+- **Source** [camp](src/world-depth/host/owner/camp.js)
+- **Source** [Host checkpoint and pickup receipts](src/world-depth/host/owner/camp-journal.js)
+- **Source** [solo camp](src/world-depth/host/owner/solo-camp.js)
+- **Source** [Search controls and menu activation](src/panel-command.js)
+- **Tests** [camp controls](tests/camp-controls.mjs)
+- **Tests** [host camp duel.test](tests/host-camp-duel.test.mjs)
+- **Tests** [Dedicated pickup and retry after a storage interruption](tests/host-camp-cold.test.mjs)
+- **Tests** [host camp inventory.test](tests/host-camp-inventory.test.mjs)
+- **Tests** [host camp solo.test](tests/host-camp-solo.test.mjs)
+- **Tests** [world depth host bind.test](tests/world-depth-host-bind.test.mjs)
 
 ### World depth A-SAVE.B02
 

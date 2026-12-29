@@ -393,9 +393,11 @@ function rememberLegacy(saved,personal,old=personal){
 
 // Version 1 is read-only in dedicated mode. The first committed tick upgrades
 // it. An absent second player keeps their original save until they next join.
-export function restoreState(game,personal,shared){
+export function restoreState(game,personal,shared,role){
   check(!personal||!Object.hasOwn(personal,'roomCamp')&&!Object.hasOwn(personal,'roomOrders'))
-  if(personal&&Object.hasOwn(personal,'roomCounter'))check(personal.worldFormat===2&&shared?.roomTrades)
+  if(role!==undefined)checkRoomSeat(personal,shared,role)
+  if(personal&&(Object.hasOwn(personal,'roomCounter')||Object.hasOwn(personal,'roomTradeSeat')))
+    check(personal.worldFormat===2&&shared?.version===2&&shared.roomTrades)
   if(personal?.roadLife&&personal.vehicles)personal={...personal,roadLife:streets(personal.vehicles,personal.roadLife)}
   if(!shared||shared.version===1){
     const saved=restoreCheckpoint(game,personal,shared)
@@ -442,13 +444,20 @@ function combine(game,personal,shared){
   if(shared.roomTrades){
     check(!Object.hasOwn(saved,'counterJournal'))
     saved.trades=shared.roomTrades
+    if(Object.hasOwn(personal,'roomTradeSeat')){
+      const role=personal.roomTradeSeat
+      check(validSeat(role)&&shared.roomOrders?.[role]?.version===2)
+      checkRoomSeat(personal,shared,role)
+      delete saved.roomTradeSeat
+    }
     if(Object.hasOwn(personal,'roomCounter')){
       const entry=personal.roomCounter
       check(entry&&validSeat(entry.seat))
       const issued=shared.roomOrders?.[entry.seat]
       // The seat and its host record must refer to the same checkpoint.
       // A legacy seat has neither field until it first returns.
-      check(issued?Object.keys(entry).length===3&&entry.checkouts===issued.length:
+      if(issued?.version===2)check(personal.roomTradeSeat===entry.seat)
+      check(issued?Object.keys(entry).length===3&&entry.checkouts===(issued.purchases??issued).length:
         Object.keys(entry).length===2&&!Object.hasOwn(entry,'checkouts'))
       check(validCounterJournal({...saved,counterJournal:entry.journal},entry.seat,issued))
       delete saved.roomCounter
@@ -466,14 +475,23 @@ function combine(game,personal,shared){
 // the world and every visible infected for every survivor. Normalisation
 // can touch the companion and radio counter. A legacy driving record still
 // needs the full private copy to park its vehicle.
+// A removed journal is not a new character. Keep the host seat independent
+// of the optional personal receipt book, including on a single-seat load.
+function checkRoomSeat(p,shared,role){
+  check(validSeat(role))
+  const issued=shared?.roomOrders?.[role]
+  if(issued?.version===2)check(p?.roomTradeSeat===role)
+  if(p&&Object.hasOwn(p,'roomTradeSeat'))check(p.roomTradeSeat===role&&issued?.version===2)
+  if(p?.roomCounter)check(p.roomCounter.seat===role)
+  else check(!(issued?.purchases??issued)?.length)
+}
+
 export function validateGroup(game,personal,shared){
   verifyShared(game,shared)
   const states=[]
   for(const [role,p] of Object.entries(personal)){
-    check(validSeat(role))
+    checkRoomSeat(p,shared,role)
     if(p===null)continue
-    if(p.roomCounter)check(p.roomCounter.seat===role)
-    else check(!shared.roomOrders?.[role]?.length)
     check(p.worldFormat===2&&validStores(p,id=>crew(id)&&id.endsWith('/'+role)))
     if(p.driving||p.pilot||p.vehicles){
       restoreState(game,p,shared)
@@ -999,7 +1017,7 @@ export class SharedState{
   }
   checkpoint(role,shared){
     const row=this.#capture(role,shared)
-    restoreState(this.settings,row.personal,row.shared)
+    restoreState(this.settings,row.personal,row.shared,role)
     return row
   }
   // No simulation step can interleave this loop. The isolated capture is
@@ -1042,7 +1060,9 @@ export class SharedState{
       if(this.body.roomTrades){
         delete personal.trades
         const journal=seatCounterBook(g)
-        if(journal)personal.roomCounter={seat:role,journal,checkouts:this.#orders[role].length}
+        const issued=this.#orders[role]
+        if(issued?.version===2)personal.roomTradeSeat=role
+        if(journal)personal.roomCounter={seat:role,journal,checkouts:issued.purchases.length}
       }
       for(const key of [...worldKeys,'slot','prints','pilot','driving','helm','lures'])delete personal[key]
       for(const key of stores)personal[key]=select(g[key],id=>crew(id)&&id.endsWith('/'+role))

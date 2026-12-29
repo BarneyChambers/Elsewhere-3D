@@ -123,6 +123,16 @@ function exercise(seed,files){
  assert.equal(b.bag[item],undefined)
  const competitor=b.bag.coins
  const saved=persist(shared)
+ const refused=(slot,role)=>{
+  assert.throws(()=>validateGroup(settings,slot.personal,slot.shared))
+  assert.throws(()=>restoreState(settings,slot.personal[role],slot.shared))
+ }
+ const lostSingle=structuredClone(saved)
+ delete lostSingle.personal.host.roomCounter
+ refused(lostSingle,'host')
+ delete lostSingle.personal.host.roomTradeSeat
+ assert.throws(()=>validateGroup(settings,lostSingle.personal,lostSingle.shared))
+ assert.throws(()=>restoreState(settings,lostSingle.personal.host,lostSingle.shared,'host'))
  const restored=new SharedState(settings,saved.shared)
  const cold=new World(seed,options)
  const {g:second}=visit(cold,restored,'guest',saved,files)
@@ -196,6 +206,10 @@ function exercise(seed,files){
   assert.equal(record.journal.books.length,1)
   assert.deepEqual(record.journal.books[0].receipts,[expected.receipt])
  }
+ const missingQuantity=structuredClone(closed)
+ assert.equal(missingQuantity.shared.roomOrders.guest.purchases[0][4],n)
+ delete missingQuantity.personal.guest.roomCounter
+ refused(missingQuantity,'guest')
  const changed=structuredClone(closed)
  changed.personal.guest.roomCounter.seat='host'
  assert.throws(()=>validateGroup(settings,changed.personal,changed.shared))
@@ -241,11 +255,26 @@ function exercise(seed,files){
  combined.personal.host.roomCounter.journal.books[0].orders=book.receipts.map(()=>1)
  assert.throws(()=>validateGroup(settings,combined.personal,combined.shared))
  assert.throws(()=>restoreState(settings,combined.personal.host,combined.shared))
- assert.deepEqual(damaged.shared.roomOrders.host.map(row=>row[3]),[old.key,fresh.key])
+ const history=damaged.shared.roomOrders.host
+ assert.equal(history.version,2)
+ assert.deepEqual(history.purchases.map(row=>row[3]),[item,old.key,fresh.key])
+ const earlier=structuredClone(damaged)
+ // Previous dedicated hosts stored only the two lists. An offline
+ // customer's untouched ledger gains the single on the first return.
+ for(const [role,row] of Object.entries(earlier.shared.roomOrders)){
+  earlier.shared.roomOrders[role]=row.purchases.filter(entry=>entry.length===4)
+  delete earlier.personal[role].roomTradeSeat
+ }
+ earlier.personal.host.roomCounter.checkouts=2
+ validateGroup(settings,earlier.personal,earlier.shared)
+ const mixedOnly=new SharedState(settings,earlier.shared)
+ visit(cold,mixedOnly,'host',earlier,files)
+ assert.deepEqual(persist(mixedOnly).shared.roomOrders.host,history)
  const absent=structuredClone(damaged)
  delete absent.shared.roomOrders
  assert.throws(()=>restoreState(settings,absent.personal.host,absent.shared))
  // Seats saved before the host retained list quotes still restore.
+ for(const p of Object.values(absent.personal))delete p.roomTradeSeat
  delete absent.personal.host.roomCounter.checkouts
  const oldRoom=new SharedState(settings,absent.shared)
  visit(cold,oldRoom,'host',absent,files)
@@ -274,8 +303,17 @@ function exercise(seed,files){
  }
  const separateSave=persist(singles)
  assert.deepEqual(separateSave.personal.host.roomCounter.journal.books[0].orders,[1,1,1])
- assert.deepEqual(separateSave.shared.roomOrders.host,[])
+ assert.deepEqual(separateSave.shared.roomOrders.host.purchases.map(row=>row[3]),[item,...ids])
  assert.ok(restoreState(settings,separateSave.personal.host,separateSave.shared))
+ const short=structuredClone(separateSave),record=short.personal.host.roomCounter
+ const shortened=record.journal.books[0]
+ shortened.receipts.pop()
+ shortened.orders.pop()
+ shortened.revision-=2
+ record.journal.latest=shortened.receipts.at(-1).request
+ refused(short,'host')
+ record.checkouts--
+ refused(short,'host')
  // Each line must also belong to the complete original order.
  const parts=JSON.parse(book.receipts[1].request)
  parts.pop()

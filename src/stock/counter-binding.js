@@ -12,7 +12,7 @@ import {postLedger} from '../world-depth/cash/contract.js'
 // daily ticket owns current stock. Eating, selling and banking can all change
 // those values between two purchases. Never restore them from old receipts.
 const journals=new WeakMap()
-// The dedicated host retains each native list quote independently of
+// The dedicated host retains each paid quote independently of
 // the personal CASH rows. Neither the pack nor the public shelf carries it.
 const roomOrders=new WeakMap()
 const settling=new WeakMap()
@@ -92,34 +92,48 @@ function orderSizes(book){
   return sizes
 }
 
+// Early hosts retained only mixed quotes. Never treat a missing direct
+// receipt as a legacy purchase on a host that has already seen that seat.
+function single(receipt,day){
+  const {sink,revision,item,quantity}=receipt
+  return [sink,day,revision,item,quantity,opening(receipt,day)]
+}
 export function validRoomOrders(orders,trades,validSeat){
   if(!orders||!trades||!closed(orders,Object.keys(orders)))return false
-  return Object.entries(orders).every(([role,rows])=>validSeat(role)&&list(rows)&&rows.every(row=>{
-    if(!list(row)||row.length!==4)return false
-    const [sink,day,end,key]=row
-    return typeof sink==='string'&&own(trades,sink)&&Number.isSafeInteger(day)&&day>=1&&
-      day<=trades[sink]?.day&&Number.isInteger(end)&&end>=4&&end<=48&&end%2===0&&
-      typeof key==='string'&&key.startsWith('room.list.')&&key.length<=256
-  }))
+  return Object.entries(orders).every(([role,entry])=>{
+    const legacy=Array.isArray(entry)
+    if(!validSeat(role)||!legacy&&(!closed(entry,['version','purchases'])||entry.version!==2))return false
+    const rows=legacy?entry:entry.purchases
+    return list(rows)&&rows.every(row=>{
+      if(!list(row))return false
+      const [sink,day,end,key,n,count]=row
+      if(typeof sink!=='string'||!own(trades,sink)||!Number.isSafeInteger(day)||day<1||
+        !(day<=trades[sink]?.day)||!Number.isInteger(end)||end<2||end>48||end%2||typeof key!=='string')return false
+      if(row.length===4)return end>=4&&key.startsWith('room.list.')&&key.length<=256
+      return !legacy&&row.length===6&&key.length>0&&key!=='coins'&&
+        Number.isInteger(n)&&Number.isInteger(count)&&n>=1&&n<=count&&count<=4
+    })
+  })
 }
 
 export function attachRoomOrders(g,orders,role){
   if(counterSeat(g)!==role)throw Error('Missing counter seat')
-  const books=journals.get(g)?.books
-  if(!own(orders,role)){
-    // Older rooms have no checkout record for this seat. Import only
-    // complete, already validated groups on its first return.
-    const rows=[]
+  const books=journals.get(g)?.books,previous=orders[role]
+  if(!books&&(previous?.purchases??previous)?.length)throw Error('Missing survivor purchases')
+  if(!previous||Array.isArray(previous)){
+    // Bind only after the original personal ledger and any old list quotes
+    // have been verified. A disconnected partner keeps their own version.
+    const purchases=[]
     for(const book of books??[]){
       for(const [i,r] of book.receipts.entries()){
         const key=coordinates(r,book.day)[5],next=book.receipts[i+1]
-        if(key&&(!next||coordinates(next,book.day)[5]!==key))rows.push([book.sink,book.day,r.revision,key])
+        if(!key)purchases.push(single(r,book.day))
+        else if(!next||coordinates(next,book.day)[5]!==key)purchases.push([book.sink,book.day,r.revision,key])
       }
     }
-    orders[role]=rows
+    orders[role]={version:2,purchases}
   }
-  if(!books&&orders[role].length)throw Error('Missing survivor purchases')
-  roomOrders.set(g,orders[role])
+  roomOrders.set(g,orders[role].purchases)
 }
 
 function appendOrder(before,book,size){
@@ -146,8 +160,9 @@ export function validCounterJournal(g,role,issued){
   if(!grouped&&journal.schema!==1||journal.kind!=='counter-purchase'||!list(journal.books)||!journal.books.length||
     !['explore','survival'].includes(g.mode)||!g.trades)return false
   const source=owner(g,role),seen=new Map()
-  const outstanding=issued&&new Set(issued.map(row=>JSON.stringify(row)))
-  if(issued&&outstanding.size!==issued.length)return false
+  const rows=issued?.purchases??issued
+  const outstanding=rows&&new Set(rows.map(row=>JSON.stringify(row)))
+  if(rows&&outstanding.size!==rows.length)return false
   const keys=['sink','day','revision','pending','receipts']
   if(grouped)keys.push('orders')
   let units=0
@@ -176,7 +191,7 @@ export function validCounterJournal(g,role,issued){
         if(order.length&&order.at(-1).revision!==r.reservedAt)return false
         order.push(r)
         baskets.set(key,order)
-      }
+      }else if(issued?.purchases&&!outstanding.delete(JSON.stringify(single(r,book.day))))return false
       if(!count||count>(left.get(r.item)??4)||r.quantity>count)return false
       left.set(r.item,count-r.quantity)
       units+=r.quantity
@@ -376,6 +391,7 @@ function finishPurchase(g){
   // ticket so later native sales and baskets can still update this shop.
   g.trades[sink]={...purchase.ticket,shelf:{...purchase.ticket.shelf}}
   g.stats.traded=before.traded+quantity
+  if(entry.issued)entry.issued.push(single(purchase.receipt,purchase.ticket.day))
   journals.set(g,journal)
   settling.delete(g)
   entry.done=true
@@ -436,7 +452,9 @@ export function publishCounterPurchase(g,purchase,exchange,notify){
   const journal=appendOrder(journals.get(g),{sink,day,revision,
     pending:Object.freeze([...pending]),receipts:Object.freeze([...receipts])},counterSeat(g)?1:0)
   const before={coins:g.bag.coins??0,traded:g.stats.traded??0}
-  const entry={purchase,approval,journal,before,notify,done:false,
+  const issued=counterSeat(g)?roomOrders.get(g):null
+  if(counterSeat(g)&&!issued)return false
+  const entry={purchase,approval,journal,before,notify,issued,done:false,
     expected:expectedPack(g,purchase.delta),undo:packRollback(g)}
   settling.set(g,entry)
   try{exchange()}
