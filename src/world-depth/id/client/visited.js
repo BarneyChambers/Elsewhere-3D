@@ -68,6 +68,21 @@ export function sameDistrictBarriers(game,rows){
   return true
 }
 
+// A clear approach can change twice while the terrain worker is busy.
+// Compare its revision as well as the final geometry. Replicas can veto a
+// stale result locally, but only the simulation can authorise a detour.
+export function districtSurvey(g,{replica=false}={}){
+  const {seed,navVersion}=g
+  if(!Number.isSafeInteger(navVersion)||navVersion<0)return null
+  const barriers=districtBarriers(g)
+  const needsAccess=!replica&&barriers.length>0
+  const access=needsAccess?g.districtAccess():null
+  if(needsAccess&&(!access||access.state.revision!==navVersion))return null
+  const current=()=>g.seed===seed&&g.navVersion===navVersion&&sameDistrictBarriers(g,barriers)&&
+    (!access||sameDistrictAccess(g,access))
+  return {barriers,access,current}
+}
+
 export function validDistrictStops(book,seed){
   if(!only(book,['planKey','rows'])||!dense(book.rows,requiredRoles.length))return false
   try{if(book.planKey!==viewWorldKey(seed))return false}catch{return false}

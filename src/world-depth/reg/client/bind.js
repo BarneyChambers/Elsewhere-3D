@@ -6,9 +6,10 @@ import {receiveCompileRegions} from './receive.js'
 function returnHint({cells,access},route){
   // Walk the two verified sections in place. Every district shares
   // the last section, from the return cell back to the entrance.
-  const [x,z]=cells[route[0]],[a,b]=cells[route[1]]
+  const [start,next]=route
+  const [x,z]=cells[start],[a,b]=cells[next]
   const heading=a>x?'east':a<x?'west':b>z?'south':'north'
-  let metres=0,previous=cells[route[0]]
+  let metres=0,previous=cells[start]
   function step(next){
     metres+=Math.hypot(next[0]-previous[0],next[1]-previous[1])
     previous=next
@@ -20,9 +21,8 @@ function returnHint({cells,access},route){
 
 // Only the atlas can reserve a district. A connected reservation does not
 // certify that a player can walk the approach, enter a building or return.
-// Bind a plot reservation, never approval for a walk. The Field Map
-// compares the navigation revision at dispatch and reply even on an
-// empty approach. A later visit must establish its own clear route.
+// The Field Map and dedicated host recheck the survey at delivery and
+// the host checks it again before saving, even on an empty approach.
 export function bindCompileRegions(state,input,context){
   const refuse=(reason,field)=>({ok:false,next:state,events:[],reason,receipt:Object.freeze({field})})
   if(context?.pair?.generator!==GENERATOR_ID)return refuse('version_conflict','context.pair.generator')
