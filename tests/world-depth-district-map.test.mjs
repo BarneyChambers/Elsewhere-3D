@@ -313,7 +313,11 @@ async function crossing(world,r,sectors,worker,db){
   assert.ok(live.state.revision>0)
   const access={...live,state:{...live.state,lastReceipt:priorSurvey.reservations[0]}}
   const context={world,seed,pair,resolveRole,coastalCeiling,eligibility:access.eligibility}
-  const denied=commitPublicAccess(access.state,request,{...context,eligibility:next.invalidContext.eligibility},()=>g)
+  const other=commitPublicAccess(access.state,request,{...context,eligibility:next.invalidContext.eligibility},()=>g)
+  assert.equal(other.reason,'mode_conflict')
+  assert.equal(other.next,access.state)
+  const denied=commitPublicAccess(access.state,request,
+    {...context,eligibility:{...live.eligibility,permissions:[]}},()=>g)
   assert.equal(denied.reason,'no_eligible_settlement')
   assert.equal(denied.next,access.state)
   const retained=interruptSurvey(world,priorSurvey,g,request,context,access.state)
