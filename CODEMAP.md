@@ -498,6 +498,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.B04
+
+Game rules and checks for A-LIFE.B04.
+
+- **Source** [intent](src/world-depth/life/client/intent.js)
 ### World depth Resident refusals and return visits
 
 Game rules and checks for Resident refusals and return visits.
