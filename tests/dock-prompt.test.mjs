@@ -145,9 +145,9 @@ function observe(seed,shiftKey=false,previousIntent){
     // Headless focus sink. No browser or pointer capture is needed.
     node.id='game'
     node.focus=options=>focus.push(options)
-    function key(code='F9'){
+    function key(code='F9',control=node){
       const raw=Object.assign(new Event('keydown',{cancelable:true}),{code})
-      node.dispatchEvent(raw)
+      control.dispatchEvent(raw)
       return raw
     }
     const denied=[]
@@ -167,6 +167,19 @@ function observe(seed,shiftKey=false,previousIntent){
     deny(key('KeyE'),'binding_conflict')
     deny(key(),'focus_changed',previousIntent??'')
     assert.equal(pressDockPrompt({...app,online:{}},key(),intent),undefined)
+    // A toggle has a focus owner before the second press. Confirmation
+    // from another control must abandon the offer and return to the first.
+    const otherControl=new EventTarget(),beforeToggle=focus.length
+    otherControl.id='options'
+    otherControl.focus=()=>assert.fail('Moved focus to the rejected confirmation')
+    const toggle={...app,settings:{...app.settings,dockMode:1}}
+    assert.ok(pressDockPrompt(toggle,key(),intent).pending)
+    const changed=key('F9',otherControl)
+    assert.deepEqual(pressDockPrompt(toggle,changed,intent),{accepted:false,reason:'focus_changed'})
+    assert.equal(pressDockPrompt(toggle,changed,intent).reason,'repeat')
+    assert.deepEqual(focus.slice(beforeToggle),[{preventScroll:true}])
+    assert.equal(cancelDockPrompt(g),false)
+    assert.ok(!g.helm&&!g.dockInput)
     // The gangway is still clear, but another generated boat now overlaps
     // the bow. The physical boarding check must refuse the accepted press.
     let saves=0

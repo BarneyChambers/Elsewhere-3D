@@ -170,8 +170,10 @@ function act(app,raw,intent,prior,elapsed=0){
     // An accepted press focuses the actor before physical boarding can
     // still fail. Restore the original control, never the hull's ID.
     const next=result?.next
-    if(layer==='world'&&reason!=='captured_input')
-      restore(raw.target,prior?.focus??(next?.activePrompt?next.returnFocus:next?.focus))
+    if(layer==='world'&&reason!=='captured_input'){
+      if(prior)restore(prior.raw.target,prior.focus)
+      else restore(raw.target,next?.activePrompt?next.returnFocus:next?.focus)
+    }
     return {accepted:false,reason}
   }
   if(!result||choiceIntent(g)!==intent)return deny('focus_changed')

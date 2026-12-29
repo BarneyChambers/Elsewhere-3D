@@ -636,6 +636,18 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+### World depth A-REG.B03
+
+Game rules and checks for A-REG.B03.
+
+- **Source** [present](src/world-depth/reg/client/present.js)
+
+### World depth A-HOST.B05
+
+Game rules and checks for A-HOST.B05.
+
+- **Source** [unavailable](src/world-depth/host/client/unavailable.js)
+
 ### World depth A-ARC.B11
 
 Game rules and checks for A-ARC.B11.
