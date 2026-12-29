@@ -11,7 +11,7 @@ const source='drop/camp-kit'
 const cargo='wall'
 const epoch=1
 const taking=new WeakSet()
-const keys=new Set(['cmd','kind','source','k','one','count','index','camYaw','pitch','campTake'])
+const keys=new Set(['cmd','kind','source','k','one','count','index','camYaw','pitch','campTake','campReplay'])
 
 // This room owns just the original wall. The simulation has already bound the
 // live socket and connection epoch to a seat. Neither belongs in a save or a
@@ -77,6 +77,8 @@ export function roomCampAction(shared,role,data,tick,gameMs){
   if(!data||typeof data!=='object')return null
   const marked=Object.hasOwn(data,'campTake')
   const denied={ok:false}
+  const replay=Object.hasOwn(data,'campReplay')
+  if(replay&&(!marked||data.campTake!==1||data.campReplay!==true))return denied
   const panel=data.cmd==='take'||data.cmd==='all'
   const kind=panel?data.cmd:data.cmd==='pack'?data.kind:null
   const bulk=kind==='all',shortcut=kind==='bind'
@@ -92,6 +94,9 @@ export function roomCampAction(shared,role,data,tick,gameMs){
      !game.ready||game.dead||game.health<=0||game.trainTrip||taking.has(shared))return denied
 
   const row=body.roomCamp,stock=body.cache[source]?.wall
+  // A reconnect asks for the settled decision, never a new collection.
+  // In particular a bulk retry must not sweep other supplies a second time.
+  if(replay&&!row)return denied
   const kits=body.drops.filter(drop=>drop.id===source),kit=kits[0]
   if(bulk){
     // A client marks retries so that a lost ACK cannot turn into a fresh
@@ -164,8 +169,11 @@ export function roomCampReply(role,seq,decision,supplies){
   if(supplies&&!decision)return {seq,decision:null,supplies:true}
   if(!decision||decision.input.actor!==role)return {seq,decision:null}
   if(decision.state.committed.some(row=>row.receipt.actor!==role)){
-    return decision.result.reason==='stale_revision'&&!decision.result.ok?
-      {seq,decision:null,reason:'stale_revision'}:{seq,decision:null}
+    if(decision.result.reason!=='stale_revision'||decision.result.ok)return {seq,decision:null}
+    // Send only the public fields of the owner's measured target. Never
+    // send a holder, grant or other seat's command with the inventory delta.
+    const {world,target,revision,remaining}=decision.result.receipt.resync
+    return {seq,decision:null,reason:'stale_revision',resync:{world,target,revision,remaining}}
   }
   return {seq,decision}
 }

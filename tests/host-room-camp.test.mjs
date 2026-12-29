@@ -151,6 +151,9 @@ function duel(create,winner,loser){
   assert.equal(untouched(shared,winner,packAction('all',null)),null)
   const walk=approach(g)
   approach(other)
+  for(const request of [take,bulk]){
+    same(untouched(shared,winner,{...request,campReplay:true}),{ok:false})
+  }
   const searchTake=marked(menuAction('take','wall',kit(g)))
   assert.equal(untouched(shared,winner,searchTake).decision.result.reason,'not_eligible')
   same(untouched(shared,winner,{...take,grant:{actor:loser}}),{ok:false})
@@ -159,7 +162,10 @@ function duel(create,winner,loser){
   same(untouched(shared,winner,packAction('bind','wall',kit(g),false,undefined,35)),{ok:false})
   assert.equal(untouched(shared,winner,{...take,count:2}).decision.result.reason,'insufficient_stock')
   same(untouched(shared,winner,packAction('wear','wall',kit(g))),{ok:false})
-  assert.equal(untouched(shared,winner,packAction('all','clothing')),null)
+  const clothing=packAction('all','clothing')
+  assert.equal(untouched(shared,winner,clothing),null)
+  same(untouched(shared,winner,{...clothing,campReplay:true}),{ok:false})
+  same(untouched(shared,winner,{...take,campReplay:false}),{ok:false})
   assert.equal(untouched(shared,winner,packAction('all','needed')),null)
   assert.equal(untouched(shared,winner,packAction('take','wood',kit(g))),null)
   search(g)
@@ -175,6 +181,11 @@ function duel(create,winner,loser){
   same([receipt.actor,receipt.payer,receipt.tick,receipt.gameMs,receipt.count],[winner,winner,30,1500,1])
   same([g.bag.wall,other.bag.wall,g.cache[source].wall],[1,undefined,undefined])
   const before=inventory(shared)
+  for(const request of [take,bulk]){
+    const replay=untouched(shared,winner,{...request,campReplay:true},31).decision.result
+    same(replay.receipt,receipt)
+    same(replay.events,[])
+  }
   const stale=untouched(shared,loser,take,31).decision.result
   assert.equal(stale.reason,'stale_revision')
   same([stale.receipt.resync.holder,stale.receipt.resync.remaining],[winner,0])

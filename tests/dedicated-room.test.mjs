@@ -240,7 +240,8 @@ test('only the collecting seat can recover its wall receipt after the SQLite roo
   const refuse=async c=>{
     c.act(take)
     await c.until(()=>c.campReply)
-    assert.deepEqual(c.campReply,{seq:1,decision:null,reason:'stale_revision'})
+    assert.deepEqual(c.campReply,{seq:1,decision:null,reason:'stale_revision',
+      resync:{world:receipt.world,target:receipt.target,revision:receipt.version,remaining:receipt.remaining}})
     assert.ok(!c.state.pack.bag.wall)
   }
   await refuse(guest)

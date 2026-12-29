@@ -149,7 +149,8 @@ async function exercise(seed,accept){
     assert.equal(guest.replies,0)
     const late=guest.act(take)
     await until(()=>guest.frame.campReply?.seq===late)
-    same(guest.frame.campReply,{seq:late,decision:null,reason:'stale_revision'})
+    same(guest.frame.campReply,{seq:late,decision:null,reason:'stale_revision',
+      resync:{world:receipt.world,target:receipt.target,revision:receipt.version,remaining:receipt.remaining}})
     assert.ok(!JSON.stringify(guest.frame).includes('pack.taken'))
     assert.ok(!guest.view.pack.bag.wall)
 
