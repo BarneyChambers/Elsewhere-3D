@@ -91,7 +91,9 @@ function fresh(saved,cargo,baseDigest){
 // Only a real net transfer or appended Trail note can advance this journal.
 export async function prepareCrewCopy(game,personal,shared,cargo,previous){
   const saved=restoreState(game,personal,shared)
-  if(!saved?.partner?.joined||saved.health<=0||saved.trainTrip||saved.slot||!saved.partner.id.endsWith('/host'))return
+  if(!saved?.partner?.joined&&!previous)return {unchanged:true}
+  if(!saved?.partner?.joined||saved.health<=0||saved.trainTrip||saved.slot||!saved.partner.id.endsWith('/host'))
+    return {unsupported:true}
   const pack=saved.cache[saved.partner.id]
   if(!pack)return
   const text=await exportRun(saved),copy=await readNativeCopy(text,game.seed)
@@ -99,7 +101,7 @@ export async function prepareCrewCopy(game,personal,shared,cargo,previous){
   const prior=previous||fresh(saved,cargo,copy.digest)
   if(!prior)return
   const {context,journal}=prior,{ledger}=journal,slot=ledger.slots[ledger.active]
-  if(slot.shared.cargo!==cargo||slot.shared.entity!==saved.partner.id||slot.lead!==runId(saved))return
+  if(slot.shared.cargo!==cargo||slot.shared.entity!==saved.partner.id||slot.lead!==runId(saved))return {unsupported:true}
   const {world,lead,schema,baseDigest}=slot,changes=[]
   let seq=slot.seq
   function add(kind,subject,amount){
@@ -109,10 +111,13 @@ export async function prepareCrewCopy(game,personal,shared,cargo,previous){
   }
   if(previous){
     const notes=saved.fieldNotes??[],old=previous.saved.fieldNotes??[]
-    if(!sameProgress(notes.slice(0,old.length),old))return
+    // Only net additions and appended Trail notes belong to the SAVE
+    // contract. A removal or rewrite is not a transient storage failure.
+    if(!sameProgress(notes.slice(0,old.length),old)||notes.slice(old.length).some(n=>n.kind!=='Trail')||
+       (pack[cargo]??0)<slot.shared.count)return {unsupported:true}
     add('cargo.add',cargo,(pack[cargo]??0)-slot.shared.count)
     add('lead.visit',saved.partner.id,notes.length-old.length)
-    if(!changes.length)return
+    if(!changes.length)return {unchanged:true}
   }
   const receipts=changes.map(row=>row.id)
   const input={world,lead,schema,seq,baseDigest,changes,receipts}

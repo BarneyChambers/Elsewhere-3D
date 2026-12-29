@@ -240,7 +240,9 @@ export class CoopSession{
         if(this.game&&!this.suspended)this.active()
       }else if(m.type==='autosave'){
         this.revision=m.revision
-        this.saveProblem=m.ok?'':'Server save failed. Retry before leaving.'
+        if(this.host&&this.dedicated&&m.crewStatus)this.crewProblem=m.message
+        // An unrelated autosave does not acknowledge the host's transfer.
+        this.saveProblem=m.ok?this.crewProblem||'':'Server save failed. Retry before leaving.'
         if(m.ok)this.savedAt=new Date()
       }else if(m.type==='frame'&&this.game&&this.dedicated&&!this.suspended){
         if(m.data.seq<=(this.replica.last||0))return
@@ -268,7 +270,10 @@ export class CoopSession{
         this.game?.coopLive?.stock.clear()
       }else if(m.type==='saved'||m.type==='saveError'){
         if(this.writing?.seq!==m.seq)return
-        if(m.type==='saved')this.revision=Math.max(this.revision,m.revision)
+        if(m.type==='saved'||this.host&&this.dedicated&&m.worldSaved){
+          this.revision=Math.max(this.revision,m.revision)
+          this.crewProblem=m.crewStatus?m.message:''
+        }
         this.written(m.type==='saved'?'':m.message||'Server save failed.')
       }else if(m.type==='peer'){
         if(this.dedicated){

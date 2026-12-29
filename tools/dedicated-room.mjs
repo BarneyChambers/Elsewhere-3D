@@ -44,7 +44,15 @@ export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}
     terminate()
     idle(true)
   }
-  function committed({token,ok,revision,requests,sharedText,seats,prepareMs,writeMs,wal}){
+  function crewNotice(crewStatus){
+    const message=crewStatus==='unavailable'?
+      'World saved. No crew profile could be verified. Restore access and save again to start a copy.':
+      crewStatus==='unsupported'?
+      'World saved. The crew copy cannot include this change. Restore the pack and Trail entries, then save again.':
+      'World saved. Crew transfer incomplete. Restore profile access and save again. Do not move the item again.'
+    return {crewStatus,worldSaved:true,message}
+  }
+  function committed({token,ok,revision,requests,sharedText,seats,prepareMs,writeMs,wal,crewStatus}){
     if(ok){
       room.revision=revision
       room.sharedText=sharedText
@@ -63,7 +71,9 @@ export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}
       const ws=current(request)
       if(!ws)continue
       notified.add(ws)
-      send(ws,{type:ok?'saved':'saveError',seq:request.seq,revision:room.revision,
+      const partial=ok&&crewStatus&&request.role==='host'
+      send(ws,{type:ok&&!partial?'saved':'saveError',seq:request.seq,revision:room.revision,
+        ...(partial&&crewNotice(crewStatus)),
         ...(!ok&&{message:'Server save failed. The previous checkpoint is intact.'})})
     }
     for(const client of sockets())if(!notified.has(client)&&client.loaded)
@@ -90,7 +100,9 @@ export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}
     if(m.op==='frame')return send(ws,m.raw)
     if(m.message.type==='ready'){
       ws.simReady=true
-      if(m.role==='host')checkpoints.rejoin?.({role:m.role,epoch:m.epoch})
+      if(m.role==='host')checkpoints.rejoin?.({role:m.role,epoch:m.epoch},status=>{
+        send(ws,{type:'autosave',ok:true,revision:room.revision,...crewNotice(status)})
+      })
     }
     send(ws,m.message)
   })
