@@ -33,7 +33,7 @@ export function bundle(entry,textPreview){
 }
 export async function compile({lightingCheck=false,textPreview}={}){
   const source=file=>textPreview?.files.get(file)??read(file)
-  checkBuildPin()
+  const atlasPin=checkBuildPin()
   checkCompatibility()
   if(!existsSync(resolve(root,'Elsewhere/src/world.js')))throw Error('Missing Elsewhere. Run git submodule update --init --recursive first.')
   const {checkContent}=await import('./content-catalogue.mjs')
@@ -104,7 +104,7 @@ export async function compile({lightingCheck=false,textPreview}={}){
     if(trace)console.log('Payload',name,Buffer.byteLength(block),sha256(block))
     return block
   }).join('\n')
-  const unpack='window.GAME_FILES={};for(const el of document.querySelectorAll("script[data-payload]")){GAME_FILES[el.dataset.payload]=JSON.parse(el.textContent);el.remove()}'
+  const unpack='window.GAME_FILES='+JSON.stringify({atlasPin})+';for(const el of document.querySelectorAll("script[data-payload]")){GAME_FILES[el.dataset.payload]=JSON.parse(el.textContent);el.remove()}'
   const html=source('src/shell.html')
     .replace('/*STYLE*/',()=>css+licenceStyle).replace('<!--GAME_DATA-->',()=>blocks)
     .replace('/*GAME*/',()=>(unpack+game).replace(/<\/script/gi,t=>'<\\/'+t.slice(2)))
