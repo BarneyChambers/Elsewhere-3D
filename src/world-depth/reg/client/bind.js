@@ -4,14 +4,17 @@ import {receiveCompileRegions} from './receive.js'
 // This is a hint for a player already standing at the reservation. Keep
 // the unrevealed plots and the actual turn sequence inside the survey.
 function returnHint({cells,access},route){
-  const back=route.map(i=>cells[i]).concat(access.path.slice(0,-1).reverse())
-  const [[x,z],[a,b]]=back
+  // Walk the two verified sections in place. Every district shares
+  // the last section, from the return cell back to the entrance.
+  const [x,z]=cells[route[0]],[a,b]=cells[route[1]]
   const heading=a>x?'east':a<x?'west':b>z?'south':'north'
-  let metres=0
-  for(let i=1;i<back.length;i++){
-    const [u,v]=back[i-1],[p,q]=back[i]
-    metres+=Math.hypot(p-u,q-v)
+  let metres=0,previous=cells[route[0]]
+  function step(next){
+    metres+=Math.hypot(next[0]-previous[0],next[1]-previous[1])
+    previous=next
   }
+  for(let i=1;i<route.length;i++)step(cells[route[i]])
+  for(let i=access.path.length-2;i>=0;i--)step(access.path[i])
   return Object.freeze({heading,metres,road:access.road!==null})
 }
 
