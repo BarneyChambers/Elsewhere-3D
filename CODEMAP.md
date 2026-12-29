@@ -528,6 +528,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.A01
+
+Game rules and checks for A-HOST.A01.
+
+- **Source** [schema](src/world-depth/host/owner/schema.js)
 ### World depth paid arrival recovery
 
 Game rules and checks for paid arrival recovery.
