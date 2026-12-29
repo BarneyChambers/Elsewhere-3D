@@ -484,6 +484,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.A06
+
+Game rules and checks for A-LIFE.A06.
+
+- **Source** [commit](src/world-depth/life/owner/commit.js)
 ### World depth A-LIFE.A05
 
 Game rules and checks for A-LIFE.A05.
