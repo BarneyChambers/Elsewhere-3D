@@ -7,6 +7,7 @@ import {validateLocalCheckpoint,validateSurvivor} from './survivor-save.js'
 import {attemptMark,replaySet,replaySource} from './replay-start.js'
 import {tripState} from './postcards.js'
 import {bindRestoreLedger} from './world-depth/save/client/bind.js'
+import {secondaryRestoreLedger} from './world-depth/save/client/secondary.js'
 
 // A slow catalogue, file read or export may finish after the player has
 // left the menu and even returned to another instance of the same screen.
@@ -272,6 +273,20 @@ async function readLedgerBackup(data,source){
       return problem('native_conflict','progress.copies.'+index)
   }
   if(ledger.staged)return {seed,point,ledger,problem:'A newer checkpoint is pending. Reopen after it has been published.'}
+  // Only the importing profile can request this cross-check. A portable
+  // file cannot supply its own journal, enqueue work or publish a marker.
+  if(Object.hasOwn(source,'secondary')){
+    const retained=value(source,'secondary')
+    const journal=value(retained,'journal'),id=value(retained,'id')
+    const secondary=secondaryRestoreLedger(journal,{id,input:frame.input},frame.context)
+    if(!secondary.ok)return problem(secondary.reason,'source.secondary')
+    const verified=secondary.next.ledger
+    if(secondary.send||!secondary.receipt||!sameProgress(secondary.receipt,ledger.receipt)||
+       verified.active!==index||!sameProgress(verified.slots[index],slot)||
+       !sameProgress(verified.migrations,state.migrations))
+      return problem('checkpoint_conflict','source.secondary')
+    return {...selected.candidate,ledger,secondary}
+  }
   return {...selected.candidate,ledger}
 }
 

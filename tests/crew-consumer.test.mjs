@@ -17,6 +17,11 @@ import {reconcileCrewLedger} from '../src/room-ledger.js'
 import {writeNote,recallNote} from '../src/field-log.js'
 import {Records,gameFormat,runId,exportRun} from '../src/saves.js'
 import {copyStart,readBackup,readCheckpoint,saveLocal} from '../src/run-session.js'
+import {recoverWalk} from '../src/ground-walk.js'
+import {markGround} from '../src/map-return.js'
+import {restoreDirections,routeIntent} from '../src/itinerary.js'
+import {intentRestoreLedger} from '../src/world-depth/save/client/intent.js'
+import {secondaryRestoreLedger} from '../src/world-depth/save/client/secondary.js'
 import {syncRestoreLedger} from '../src/world-depth/save/client/sync.js'
 import {openWorldStore} from '../tools/world-store.mjs'
 import {mkdtempSync,rmSync} from 'node:fs'
@@ -71,6 +76,33 @@ function approach(game,role){
   return {role,start,target,steps,end,metres}
 }
 
+function returnTrip(game){
+  const {id,name}=game.partner
+  for(const k of ['wait','follow'])assert.ok(action(game,{cmd:'contactAction',k,source:id}))
+  const watch=game.partner.passbook.watch
+  assert.equal(watch.returned,game.day)
+  assert.equal(game.partner.passbook.event,'back')
+  const kit=game.drops.find(d=>d.id==='drop/camp-kit')
+  const plan=recoverWalk(game,kit.p,'camp',game.p)
+  assert.ok(plan?.metres>0)
+  assert.ok(markGround(game,{p:kit.p,points:plan.p,metres:plan.metres},'camp'))
+  return wire({id,name,watch,path:game.route,metres:plan.metres})
+}
+
+async function restoredTrip(game,trip){
+  assert.equal(game.partner.id,trip.id)
+  assert.equal(game.partner.name,trip.name)
+  assert.equal(game.partner.follow,true)
+  assert.deepEqual(game.partner.passbook.watch,trip.watch)
+  assert.equal(game.partner.passbook.event,'back')
+  assert.deepEqual(game.marker,trip.path.at(-1))
+  const intent=routeIntent(game)
+  assert.equal(intent.ground,'camp')
+  assert.ok(await restoreDirections(game))
+  assert.deepEqual(routeIntent(game),intent)
+  assert.deepEqual(game.route,trip.path)
+}
+
 function openRoom(world,previous){
   const approaches=[]
   const settings={seed:world.seed,mode:'explore',nonce:0}
@@ -88,6 +120,7 @@ function openRoom(world,previous){
       const source=game.partner.id
       approaches.push(approach(game,role))
       assert.ok(action(game,{cmd:'contactAction',k:'join',source}))
+      approaches.at(-1).trip=returnTrip(game)
       action(game,{cmd:'contactAction',k:'packs',source})
       assert.equal(openSource(game)?.id,source)
     }
@@ -197,6 +230,13 @@ async function stage(dir,live,request,text){
   const {world,room,host,guest}=live
   return use(dir,'lead',async p=>{
     const {state,context,marker}=reopen(p)
+    const operation={id:request.receipts[0],input:request}
+    const prior=await use(dir,'copy',q=>q.read('journal'))??{ledger:state,pending:null,completed:[]}
+    assert.deepEqual(prior.ledger,state)
+    const queued=secondaryRestoreLedger(prior,operation,context)
+    assert.deepEqual(queued,intentRestoreLedger(prior,operation,context))
+    assert.equal(queued.send,true)
+    await use(dir,'copy',q=>q.write('journal',queued.next))
     assert.equal((await reconcileCrewLedger(room,guest,state,request,context,text)).reason,'permission_denied')
     const reply=await reconcileCrewLedger(room,host,state,request,context,text)
     assert.ok(reply.ok,reply.reason)
@@ -209,6 +249,11 @@ async function stage(dir,live,request,text){
     assert.equal(result.receipt.seq,request.seq)
     p.write('pending',{request,receipt:result.receipt,reply})
     p.write('slot'+result.next.active,{slot:active(result.next),text})
+    // Keep the inactive bytes but lose the ACK. Only the already published
+    // marker survives reopening the receiving profile.
+    const reopened=reopen(p).state
+    assert.equal(reopened.active,state.active)
+    await use(dir,'copy',q=>q.write('journal',{...queued.next,ledger:reopened}))
     assert.deepEqual(p.read('published'),marker)
     return result.receipt
   })
@@ -219,6 +264,12 @@ async function publish(dir,live){
   await use(dir,'lead',async p=>{
     const {state,context,copies}=reopen(p)
     const {request,receipt}=p.read('pending')
+    const operation={id:request.receipts[0],input:request}
+    const waiting=await use(dir,'copy',q=>q.read('journal'))
+    assert.deepEqual(waiting.ledger,state)
+    const retry=secondaryRestoreLedger(waiting,operation,context,{retry:operation.id})
+    assert.equal(retry.send,true)
+    assert.equal(secondaryRestoreLedger(retry.next,operation,context,{retry:operation.id}).send,false)
     const candidate=copies[1-state.active]
     const reply=await reconcileCrewLedger(room,host,state,request,context,candidate)
     assert.ok(reply.ok,reply.reason)
@@ -227,7 +278,19 @@ async function publish(dir,live){
     assert.equal(result.next.active,1-state.active)
     assert.deepEqual(active(result.next),state.slots[result.next.active])
     assert.equal(reply.nativeDigest,digest(candidate))
-    p.write('published',published(result.next,candidate))
+    // Consume exactly the transition verified by the native reader.
+    const {ok,next,events,reason}=result
+    const response={id:operation.id,result:{ok,next,events,reason,receipt:result.receipt}}
+    const settled=secondaryRestoreLedger(retry.next,operation,context,response)
+    assert.deepEqual(settled,intentRestoreLedger(retry.next,operation,context,response))
+    assert.deepEqual(settled.receipt,receipt)
+    assert.deepEqual(settled.next.ledger,next)
+    assert.deepEqual(settled.events,[])
+    p.write('published',published(next,candidate))
+    await use(dir,'copy',q=>{
+      q.write('journal',settled.next)
+      if(receipt.seq===7)q.write('published7',settled.next)
+    })
   })
   return use(dir,'lead',async p=>{
     const {state,copies,context}=reopen(p)
@@ -257,7 +320,7 @@ async function readLocal(records,id){
   return {entry,saved}
 }
 
-async function secondProfile(dir,world,change){
+async function secondProfile(dir,world,change,trip){
   // Transfer only the durable archive, selected marker and verified base.
   // Never persist a transient view or the host Game in the other profile.
   const exported=await use(dir,'lead',async p=>{
@@ -272,7 +335,31 @@ async function secondProfile(dir,world,change){
   await use(dir,'copy',p=>p.write('import',exported))
   const result=await use(dir,'copy',async p=>{
     const {archive,source,receipt}=p.read('import')
-    const {saved,ledger}=await read(archive,source)
+    const journal=p.read('journal')
+    const retained={id:source.frame.input.receipts[0],journal}
+    const {saved,ledger,secondary}=await read(archive,{...source,secondary:retained})
+    assert.ok(secondary?.ok,ledger.reason)
+    assert.equal(secondary.send,false)
+    assert.deepEqual(secondary.events,[])
+    assert.deepEqual(secondary.receipt,receipt)
+    assert.deepEqual(secondary.next,journal)
+    assert.equal(secondary.next.pending.input.seq,8)
+    assert.equal(secondary.next.pending.expectedRevision,7)
+    assert.equal(secondary.next.completed.length,1)
+    assert.deepEqual(secondary.next.completed[0].receipt,receipt)
+    assert.ok(Object.isFrozen(secondary.next.ledger.slots[0]))
+    const torn=wire(retained)
+    torn.journal.ledger.slots[1-ledger.published].shared.count++
+    const recovered=await read(archive,{...source,secondary:torn})
+    assert.deepEqual(recovered.saved,saved)
+    assert.deepEqual(recovered.secondary.receipt,receipt)
+    assert.equal(recovered.secondary.send,false)
+    const broken=wire(retained)
+    broken.journal.pending.expectedRevision=6
+    const denied=await read(archive,{...source,secondary:broken})
+    assert.equal(denied.saved,undefined)
+    assert.equal(denied.ledger.reason,'revision_conflict')
+    assert.deepEqual(p.read('journal'),journal)
     const {input,context}=source.frame
     assert.ok(ledger.ok,ledger.reason)
     const resumed=syncRestoreLedger(ledger.next,input,context)
@@ -290,7 +377,14 @@ async function secondProfile(dir,world,change){
       [{...input,schema:2},'unknown_schema'],
       [{...input,world:JSON.stringify([GENERATOR_ID,world.seed+'0','world',1])},'foreign_world']
     ]
+    const settled=p.read('published7')
     for(const [request,reason] of bad){
+      const invoke={id:JSON.stringify(['invalid',reason]),input:request}
+      const failed=secondaryRestoreLedger(settled,invoke,context)
+      assert.equal(failed.next,settled)
+      assert.equal(failed.reason,reason)
+      assert.deepEqual(failed,intentRestoreLedger(settled,invoke,context))
+      assert.deepEqual(p.read('published7'),settled)
       const rejected=syncRestoreLedger(ledger.next,request,context)
       assert.equal(rejected.next,ledger.next)
       assert.equal(rejected.reason,reason)
@@ -319,6 +413,7 @@ async function secondProfile(dir,world,change){
     assert.equal(runId(game),result.id)
     assert.equal(game.partner.id,saved.partner.id)
     assert.equal(game.partner.joined,true)
+    await restoredTrip(game,trip)
     assert.deepEqual(game.cache[game.partner.id],{beans:2,bandage:1})
     assert.equal(game.fieldNotes,undefined)
     const release=p.records.hold(entry,()=>{})
@@ -424,8 +519,10 @@ async function exercise(seed,dir){
   const eight=change(8,'lead.visit',id,visited.fieldNotes.length-(moved.fieldNotes?.length??0))
   const second=checkpoint(dir,cold.room,first)
   await stage(dir,cold,eight,visit)
-  const copy=await secondProfile(dir,cold.world,change)
+  const copy=await secondProfile(dir,cold.world,change,approaches[0].trip)
   const final=rejoin(dir,second)
+  await restoredTrip(final.host,approaches[0].trip)
+  await restoredTrip(final.guest,approaches[1].trip)
   const done=await publish(dir,final)
   assert.equal(done.sync.seq,8)
   assert.deepEqual(done.saved.cache[id],moved.cache[id])
@@ -444,6 +541,8 @@ async function observe(seed){
 test('new crew consumers reconcile real host checkpoints and keep an interrupted change private',async()=>{
   const a=await observe('0'),b=await observe('00')
   assert.notEqual(a.binding.planKey,b.binding.planKey)
+  assert.notEqual(a.binding.siteId,b.binding.siteId)
+  assert.notDeepEqual(a.approaches[0].trip.path,b.approaches[0].trip.path)
   assert.notDeepEqual(a.approaches[0].target,b.approaches[0].target)
   const first=[a,b],reverse=[await observe('00'),await observe('0')]
   for (const [i,row] of first.entries()) {
