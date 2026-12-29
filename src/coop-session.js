@@ -17,6 +17,9 @@ import {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {NetworkMonitor} from './network-monitor.js'
+import {bindApplyCommand,bindRoomCamp,sameCampSeat,retainCampTake,sameCampTake} from './world-depth/host/client/bind.js'
+import {runId} from './saves.js'
+import {campSeat,campTake} from './world-depth/host/owner/camp.js'
 import {MovementHistory} from './prediction.js'
 import {rideCandidate} from './passenger-motion.js'
 import {advanceCrowd} from './horde-wire.js'
@@ -87,8 +90,24 @@ export function guestJoin(room,worlds){
   }catch{return null}
 }
 
+// This is a private client checkpoint, never a field in saveWorld. Compare
+// a browser fingerprint of the original seat on recovery. It confers no
+// authority; the live room must independently confirm the grant and receipt.
+async function campRecord(saved){
+  const {input,data,pending,origin,join,room,invites,nonce,owner,epoch}=saved
+  const body={v:1,generation:pending.generation,input,data}
+  const seat=[origin,join,room,invites,pending.invite,pending.connection,nonce,owner,epoch,body]
+  const bytes=new TextEncoder().encode(JSON.stringify(seat))
+  const hash=await globalThis.crypto.subtle.digest('SHA-256',bytes)
+  return JSON.stringify({...body,seat:Array.from(new Uint8Array(hash))})
+}
+
 export class CoopSession{
-  constructor({hello={},origin,change,socket=url=>new WebSocket(url)}){
+  #lastCamp
+  get lastCamp(){
+    return this.#lastCamp&&{input:structuredClone(this.#lastCamp.input)}
+  }
+  constructor({hello={},origin,change,socket=url=>new WebSocket(url),camp}){
     this.hello=hello.human===undefined?hello:{...hello,human:publicHuman(hello.human)}
     if(hello.human!==undefined&&!this.hello.human)throw Error('Invalid human appearance')
     this.origin=origin
@@ -96,6 +115,9 @@ export class CoopSession{
     this.socket=socket
     this.state='connecting'
     this.monitor=new NetworkMonitor()
+    this.commandGeneration=0
+    if(camp)this.camp=campSeat(camp,(session,retry,data,pending)=>
+      session===this&&sameCampTake(this.#lastCamp,this,retry,data,pending))
     this.remotes=new Map()
     this.seq=this.attempts=0
     this.writeSeq=this.writeAfter=0
@@ -137,7 +159,17 @@ export class CoopSession{
     const failed=reason=>{
       if(this.ws!==socket)return
       clearGuide(this.game)
+      const waiting=this.awaitingCommand
+      // Preserve the logical take only across a dropped transport. Closing
+      // a view, switching maps or leaving deliberately must never resend it.
+      if(waiting?.dedicatedCamp&&!waiting.replay&&waiting.socket===socket&&
+         waiting.game===this.game&&!this.suspended){
+        const {request,pending,actor,world,nonce,owner,invites}=waiting
+        this.roomRecovery={request,pending,actor,world,nonce,owner,invites}
+      }
       this.ws=null
+      this.resolveCommand(null,true)
+      this.campDelivery=null
       this.failDestination=null
       this.simReady=false
       this.destination?.(null)
@@ -208,7 +240,15 @@ export class CoopSession{
               return this.finish('Incompatible atlas. Reload Elsewhere 3D.')
           }catch{return this.finish('Incompatible atlas. Reload Elsewhere 3D.')}
         }
+        this.resolveCommand(null,true)
+        this.commandGeneration++
+        this.remoteCamp=false
+        this.campDelivery=null
+        this.commandResult=null
         const returning=!!this.room
+        // A restarted durable room can replace an expired transport. Keep
+        // the pending read until the ready frame verifies the original seat.
+        if(!returning||!m.dedicated||!m.durable)this.roomRecovery=null
         this.room=m.room;this.token=m.token;this.host=m.role==='host';this.settings=m.game
         this.humans=m.humanContract===humanContract
         this.profile=m.profile||{name:this.hello.name,outfit:this.hello.outfit,...this.hello.dna&&{dna:this.hello.dna},
@@ -235,6 +275,7 @@ export class CoopSession{
         }
         this.change()
       }else if(m.type==='ready'&&this.dedicated){
+        this.remoteCamp=!this.camp&&m.campVersion===1&&this.settings?.mode==='explore'
         this.simReady=true
         this.loaded?.(true)
         if(this.game&&!this.suspended)this.active()
@@ -249,6 +290,8 @@ export class CoopSession{
           this.replica.ack=m.seq;this.replica.held=m.held
           if(this.replica.partsWait)receiptAck(this.replica.partsWait,m)
           if(applyFrame(this.game,m.data,this.replica)){
+            if(this.awaitingCommand?.dedicatedCamp||!this.awaitingCommand&&this.campDelivery)this.resolveRoomCamp(m)
+            else this.resolveCommand(m.commandReply)
             this.peers(m,now)
             if(this.simReady&&this.unconfirmedArrival)confirmArrival(this,m.data)
             confirmLift(this.game,m.data)
@@ -322,6 +365,8 @@ export class CoopSession{
   load(){
     if(!this.dedicated)return
     this.requested=true
+    if(this.awaitingCommand?.dedicatedCamp)this.resolveRoomCamp(null,true)
+    this.remoteCamp=false
     this.simReady=false
     if(ready(this.ws))this.ws.send('{"type":"load"}')
   }
@@ -361,8 +406,249 @@ export class CoopSession{
       catch{lost()}
     })
   }
+  // The local owner of a typed request retains its authenticated input and
+  // snapshot before dispatch. Never send the take again as a legacy action.
+  // Only the sequence number and a reply cross this presentation boundary.
+  retainCommand(state,request){
+    if(this.awaitingCommand||!this.dedicated||!this.simReady||!ready(this.ws)||this.suspended||
+       !this.game?.serverReplica||this.game.roadSeat!==this.role||this.state!=='online')return false
+    const {input,authority,pending}=request||{}
+    if(!this.settings||this.settings.seed!==this.game.seed||this.settings.mode!==this.game.mode||
+       this.settings.nonce!==this.game.nonce||typeof input?.id!=='string'||!input.id||
+       !['pack.take','pack.inspect'].includes(input.kind)||authority?.actor!==this.role||
+       pending?.generation!==this.commandGeneration||pending.connection!==authority.connection||
+       state?.world!==viewWorldKey(this.game.seed)||state.mode!=='trusted-host')return false
+    // A valid pending request must reset on disconnect.
+    const reset=bindApplyCommand(this.game,state,null,{...request,session:null})
+    if(reset.reason!=='not_connected'||reset.ui!=='reset')return false
+    const retained=structuredClone({state,request})
+    const seq=++this.seq
+    this.awaitingCommand={...retained,seq,game:this.game,role:this.role,socket:this.ws,
+      room:this.room,world:worldIdentity(this.settings),invites:JSON.stringify(this.invites)}
+    this.commandResult=null
+    this.monitor.action(seq,{cmd:input.kind},true)
+    return seq
+  }
+  resolveCommand(reply,offline=false,local){
+    if(this.awaitingCommand?.dedicatedCamp){
+      if(offline)this.resolveRoomCamp(null,true)
+      return
+    }
+    const waiting=this.awaitingCommand
+    if(!waiting)return
+    const {seq,game,state,request,role,socket,room,world,invites,camp}=waiting
+    const changedSeat=this.game!==game||this.role!==role||game.roadSeat!==role||
+      this.room!==room||!this.settings||camp&&(!camp.current(this)||this.camp!==camp)||
+      world!==worldIdentity(this.settings)||game.nonce!==this.settings.nonce||game.mode!==this.settings.mode||
+      JSON.stringify(this.invites)!==invites
+    const replaced=changedSeat||this.ws!==socket
+    // The close event may still be queued when a local reply arrives.
+    if(camp&&!replaced&&(!ready(socket)||!this.simReady||this.suspended||this.state!=='online'))offline=true
+    if(!offline&&!replaced&&(reply?.seq!==seq||camp&&!local))return
+    if(!offline&&replaced)this.commandGeneration++
+    const session=offline?null:{...request.pending,generation:this.commandGeneration}
+    let result=bindApplyCommand(game,state,reply?.packet,{...request,session})
+    if(camp&&!replaced&&!offline){
+      if(!reply.packet)result={ok:false,ui:'reset',reason:'pickup_unavailable'}
+      else if(result.ui==='clear'){
+        // Publish the real actor's inventory, never a predicted bag delta.
+        if(!applyFrame(game,local.frame(this.replica.last),this.replica))
+          result={ok:false,ui:'reset',reason:'refresh_required'}
+        else camp.observed()
+      }
+    }
+    if(camp&&!result.pending){
+      if(changedSeat)this.#lastCamp=null
+      this.resumeCamp=!waiting.campRetry&&!changedSeat&&(offline||result.reason==='refresh_required')
+    }
+    this.monitor.settle(seq,result)
+    if(!result.pending)this.awaitingCommand=null
+    const {ok,reason,receipt,ui}=result
+    this.commandResult={ok,reason,receipt,ui}
+    if(!offline)this.refresh?.('hostCommand')
+  }
+  recoverRoomCamp(){
+    const saved=this.roomRecovery
+    if(!saved)return
+    this.roomRecovery=null
+    const g=this.game
+    if(!this.remoteCamp||!this.durable||!this.simReady||!ready(this.ws)||this.suspended||
+       !g||!sameCampSeat(saved,{role:this.role,room:this.room,generation:this.commandGeneration,
+         invites:JSON.stringify(this.invites),owner:runId(this.settings),world:viewWorldKey(g.seed),
+         nonce:g.nonce}))return
+    // Receipt-only transport has a fresh sequence. The server cannot use
+    // this to begin a new take, even if the original never arrived.
+    this.sendRoomCamp(saved.request,true)
+  }
+  sendRoomCamp(data,replay=false){
+    const g=this.game,actor=this.role,settings=this.settings
+    if(!this.remoteCamp||this.awaitingCommand||this.state!=='online'||!g.serverReplica||
+       g.roadSeat!==actor||g.mode!=='explore'||g.mode!==settings?.mode||
+       g.nonce!==settings.nonce||g.seed!==settings.seed||!this.room)return false
+    if(this.ws.bufferedAmount>262144){
+      this.ws.close(4000,'Action queue congested')
+      return false
+    }
+    const seq=++this.seq
+    const pending={generation:this.commandGeneration,invite:this.room,connection:actor}
+    this.campDelivery=null
+    const request=replay?data:Object.freeze({...data,campTake:1,camYaw:g.camYaw%(Math.PI*2),pitch:g.pitch})
+    this.awaitingCommand={dedicatedCamp:true,game:g,seq,actor,socket:this.ws,token:this.token,request,replay,
+      invites:JSON.stringify(this.invites),world:viewWorldKey(g.seed),owner:runId(settings),
+      count:data.count===undefined?1:data.count,nonce:g.nonce,pending,bulk:data.cmd==='all'||data.kind==='all'}
+    this.commandResult=null
+    this.monitor.action(seq,{cmd:'pack.take'},true)
+    try{
+      this.sendPacket({type:'action',seq,data:replay?{...request,campReplay:true}:request})
+      return true
+    }catch{
+      this.resolveRoomCamp(null,true)
+      return false
+    }
+  }
+  resolveRoomCamp(frame,offline=false){
+    const retired=!this.awaitingCommand?.dedicatedCamp
+    const waiting=retired?this.campDelivery:this.awaitingCommand
+    if(!waiting?.dedicatedCamp)return
+    const {seq,socket,actor,pending,token,world,nonce,owner,invites}=waiting
+    const game=retired?this.game:waiting.game
+    const live=!offline&&this.remoteCamp&&this.dedicated&&this.simReady&&!this.suspended&&
+      this.state==='online'&&this.ws===socket&&ready(socket)&&this.token===token&&
+      this.game===game&&this.role===actor&&game.roadSeat===actor&&game.serverReplica&&
+      this.room===pending.invite&&this.commandGeneration===pending.generation&&
+      this.settings&&runId(this.settings)===owner&&this.settings.seed===game.seed&&
+      world===viewWorldKey(game.seed)&&game.nonce===nonce&&game.mode==='explore'&&
+      JSON.stringify(this.invites)===invites
+    if(live&&(!Number.isSafeInteger(frame?.actionAck)||frame.actionAck<seq))return
+    const reply=frame?.campReply
+    // A later delta can repeat the decision while omitting the first
+    // accepted inventory. Wait for an actual pack channel before clearing
+    // a transfer. A receipt replay alone doesn't move the wall again.
+    if(live&&reply?.seq===seq&&reply.reason!=='stale_revision'&&!frame.data?.pack&&
+       (retired||waiting.replay||reply.supplies||reply.decision?.result?.events?.length))return
+    const session={generation:this.commandGeneration,invite:this.room,connection:this.role}
+    let result
+    if(!live||reply?.seq!==seq)
+      result={ok:false,ui:'reset',reason:offline?'not_connected':live?'request_conflict':'session_changed'}
+    else if(waiting.bulk&&reply.decision===null&&reply.supplies===true&&reply.reason===undefined)
+      result={ok:true,ui:'clear'}
+    else result=bindRoomCamp(game,waiting,reply.decision,frame.tick,session,frame)
+    if(result.pending){
+      // Give the next full inventory baseline a chance to arrive.
+      waiting.firstStale??=frame.data.seq
+      if(frame.data.seq-waiting.firstStale<16)return
+      result={ok:false,ui:'reset',reason:'refresh_required'}
+    }
+    // Travel can retire the UI before the reply, or while the server is
+    // moving this seat and ignoring messages. Keep only transport context
+    // for the same connection. Never republish an old command to a new UI.
+    this.campDelivery=null
+    if(offline&&this.ws===socket&&ready(socket))this.campDelivery={...waiting,game:null}
+    if(live&&reply?.seq===seq&&result.ui==='clear'){
+      // A dropped frame cannot acknowledge its own delivery. Wait until
+      // both the native inventory and this seat's decision are verified.
+      this.campDelivery={...waiting,game:null}
+      try{this.sendPacket({type:'campAck',seq})}
+      catch{ /* The next connection starts with an empty transport queue. */ }
+    }
+    if(retired)return
+    this.monitor.settle(seq,result)
+    this.awaitingCommand=null
+    const {ok,reason,receipt,ui}=result
+    this.commandResult={ok,reason,receipt,ui}
+    if(!offline)this.refresh?.('hostCommand')
+  }
+  ownsCampTake(data){
+    // During reconnect the old panel cannot predict a local take.
+    if(this.remoteCamp||!this.camp&&this.dedicated&&!this.simReady&&this.game?.mode==='explore')
+      return campTake(data,this.game)
+    return !!this.camp&&(campTake(data,this.game)||this.camp.owns(data))
+  }
+  // Retain before dispatch, independently from the public world. A repeat
+  // never rolls forward the original connection or creates another record.
+  async checkpointCampTake(){
+    const waiting=this.awaitingCommand
+    if(!waiting?.camp||waiting.campRetry||!this.#lastCamp||!this.durable)return null
+    try{return await campRecord(this.#lastCamp)}catch{return null}
+  }
+  async restoreCampTake(record){
+    const {ws,game,camp}=this
+    const fresh=()=>camp&&this.camp===camp&&this.ws===ws&&this.game===game&&
+      !this.#lastCamp&&!this.awaitingCommand&&!this.seq&&this.commandGeneration===1&&
+      this.durable&&this.dedicated&&this.simReady&&!this.suspended&&ready(ws)&&
+      this.state==='online'&&camp.current(this)
+    if(!fresh()||typeof record!=='string'||record.length>16384)return false
+    try{
+      const {v,generation,input,data}=JSON.parse(record)
+      if(v!==1||!Number.isSafeInteger(generation)||generation<1||generation>=4294967295||
+         !input?.id||!data||!Number.isSafeInteger(input.tick))return false
+      const task=camp.prepare(this,data,input)
+      if(!task)return false
+      const {request}=task
+      if(JSON.stringify({...input,tick:request.input.tick})!==JSON.stringify(request.input))return false
+      const saved=retainCampTake({camp,game,room:this.room,socket:null,
+        invites:JSON.stringify(this.invites),request:{...request,input}},data,this)
+      saved.pending.generation=generation
+      if(await campRecord(saved)!==record||!fresh())return false
+      // A newly welcomed connection succeeds the retained one, even when
+      // the old client had already reconnected earlier in the run.
+      this.commandGeneration=generation+1
+      this.#lastCamp=saved
+      const send=this.prepareCampTake(data,input)
+      if(send)return send
+      this.#lastCamp=null
+      this.commandGeneration=1
+      return false
+    }catch{return false}
+  }
+  retryCampTake(data=this.#lastCamp?.data){
+    const prior=this.#lastCamp
+    if(!prior||prior.camp!==this.camp||!this.camp.current(this))return false
+    return this.dispatchCampTake(data,prior.input)
+  }
+  prepareCampTake(data,retry){
+    const read=retry!==undefined
+    if(!data||!this.camp||read&&!retry?.id||!read&&!campTake(data,this.game))return false
+    const task=this.camp.prepare(this,data,retry)
+    if(!task||read&&!sameCampTake(this.#lastCamp,this,retry,data,task.request.pending))return false
+    const seq=this.retainCommand(task.state,task.request)
+    if(!seq)return false
+    const waiting=this.awaitingCommand
+    waiting.camp=this.camp
+    waiting.campRetry=read
+    if(!read)this.#lastCamp=retainCampTake(waiting,data,this)
+    this.resumeCamp=false
+    // Bind the send and its reply to this seat.
+    let sent=false
+    return ()=>{
+      if(sent||this.awaitingCommand!==waiting)return
+      sent=true
+      if(this.game!==waiting.game||this.camp!==waiting.camp||this.ws!==waiting.socket||
+        !ready(this.ws)||this.suspended||!this.simReady||this.state!=='online'||
+        this.commandGeneration!==waiting.request.pending.generation||
+        JSON.stringify(this.invites)!==waiting.invites||!this.settings||
+        worldIdentity(this.settings)!==waiting.world){
+        this.resolveCommand(null,true)
+        return
+      }
+      const packet=task.commit()
+      // The request owner, never packet.result.next, supplies the checkpoint.
+      if(task.checkpoint)waiting.request.checkpoint=structuredClone(task.checkpoint)
+      return ()=>{
+        if(this.awaitingCommand===waiting)this.resolveCommand({seq,packet},false,task)
+      }
+    }
+  }
+  dispatchCampTake(data,retry){
+    const send=this.prepareCampTake(data,retry)
+    if(!send)return false
+    const deliver=send()
+    if(deliver)queueMicrotask(deliver)
+    return true
+  }
   command(data){
     if(!this.dedicated||!this.game||!data||!this.simReady||!ready(this.ws)||this.suspended)return false
+    if(this.ownsCampTake(data))return this.remoteCamp?this.sendRoomCamp(data):this.dispatchCampTake(data)
     if(this.ws.bufferedAmount>262144){
       this.ws.close(4000,'Action queue congested')
       return false
@@ -430,11 +716,19 @@ export class CoopSession{
       this.triggers=0
       this.controlSeq=0
       this.remotes.clear()
+      this.resolveCommand(null,true)
       this.monitor.pending.clear()
       this.replica={refresh:this.refresh,panel:this.panel,prediction:new MovementHistory()}
       if(this.game)attachShooting(this.game,data=>this.command(data))
+      if(this.resumeCamp){
+        this.resumeCamp=false
+        this.retryCampTake()
+      }
     }
-    if(this.durable&&ready(this.ws)&&this.state==='online')this.ws.send('{"type":"active"}')
+    if(this.durable&&ready(this.ws)&&this.state==='online'){
+      this.ws.send('{"type":"active"}')
+      this.recoverRoomCamp()
+    }
   }
   get saveStatus(){
     if(this.state!=='online')return 'Offline · waiting for the world server'
@@ -534,14 +828,19 @@ export class CoopSession{
     this.lastPose=null;this.nextPose=0
   }
   suspend(){
+    this.roomRecovery=null
     clearGuide(this.game)
+    this.resolveCommand(null,true)
     this.suspended=true
     if(this.game){this.game.ridePeer=this.game.peer=null;this.game.peers=[]}
     this.world?.stale()
     this.lastPose=null;this.nextPose=0
   }
   detach(){
+    this.roomRecovery=null
     clearGuide(this.game)
+    this.resolveCommand(null,true)
+    this.commandResult=null
     this.unconfirmedArrival=null
     this.world?.dispose()
     this.monitor.hide()
@@ -604,6 +903,7 @@ export class CoopSession{
     if(ready(this.ws)&&!problem)this.ws.send(JSON.stringify({type:'leave'}))
     const socket=this.ws
     this.ws=null
+    this.campDelivery=null
     this.failDestination=null
     socket?.close()
     this.detach()

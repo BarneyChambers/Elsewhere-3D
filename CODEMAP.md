@@ -838,6 +838,20 @@ Game rules and checks for A-INPUT.A02.
 
 - **Source** [read](src/world-depth/input/owner/read.js)
 
+### World depth A-HOST.B02
+
+Game rules and checks for A-HOST.B02.
+
+- **Source** [bind](src/world-depth/host/client/bind.js)
+- **Source** [camp](src/world-depth/host/owner/camp.js)
+- **Source** [solo camp](src/world-depth/host/owner/solo-camp.js)
+- **Tests** [camp controls](tests/camp-controls.mjs)
+- **Tests** [host camp duel.test](tests/host-camp-duel.test.mjs)
+- **Tests** [Dedicated pickup and retry after a storage interruption](tests/host-camp-cold.test.mjs)
+- **Tests** [host camp inventory.test](tests/host-camp-inventory.test.mjs)
+- **Tests** [host camp solo.test](tests/host-camp-solo.test.mjs)
+- **Tests** [world depth host bind.test](tests/world-depth-host-bind.test.mjs)
+
 ### World depth A-SAVE.B02
 
 Game rules and checks for A-SAVE.B02.
