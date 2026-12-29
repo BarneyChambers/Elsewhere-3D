@@ -549,6 +549,18 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth calendar owner
+
+Game rules and checks for calendar owner.
+
+- **Tests** [A01](tests/role-calendar/A01.json)
+- **Tests** [A02](tests/role-calendar/A02.json)
+- **Tests** [A03](tests/role-calendar/A03.json)
+- **Tests** [A04](tests/role-calendar/A04.json)
+- **Tests** [A05](tests/role-calendar/A05.json)
+- **Tests** [A06](tests/role-calendar/A06.json)
+- **Tests** [A07](tests/role-calendar/A07.json)
 ### World depth A-CLOCK.A08
 
 Game rules and checks for A-CLOCK.A08.
