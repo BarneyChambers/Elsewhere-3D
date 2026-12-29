@@ -396,11 +396,13 @@ for(const seed of ['0','00'])test('a pending household handover survives a bad r
 
 test('reopening after a lead switch retires a pending chapter view and delivers the new journal once',async()=>{
   const {releaseMoveChapter}=await import('../src/world-depth/arc/client/release.js')
+  const {allocationMoveChapter}=await import('../src/world-depth/arc/owner/allocation.js')
   for(const seed of ['0','00']){
     const {state,input,context}=world(seed)
     const household=invoke(state,input,context)
     assert.equal(household.ok,true)
     const seat=releaseMoveChapter()
+    const previews=allocationMoveChapter.scope()
     const delivered=[],waiting=[],closed=[],cancelled=[]
     const connect=save=>{
       const index=waiting.length
@@ -410,8 +412,20 @@ test('reopening after a lead switch retires a pending chapter view and delivers 
       }
       const resume=clone(archive.resume)
       resume.input.lead=save.lead
-      return seat.attach(save,resume.input,command(save,resume,context),
-        onWake,view=>delivered.push(view),()=>cancelled.push(index))
+      const request=command(save,resume,context)
+      const reader=previews.acquire()
+      try{
+        const shown=reader.read(save,resume.input,request)
+        assert.ok(shown.ok&&shown.input.lead===save.lead)
+        assert.equal(previews.ledger().bytes,Buffer.byteLength(JSON.stringify(shown)))
+        assert.equal(reader.read(clone(save),clone(resume.input),clone(request)),shown)
+        return seat.attach(save,resume.input,request,
+          onWake,view=>delivered.push(view),()=>cancelled.push(index))
+      }finally{
+        reader.release()
+        assert.deepEqual(previews.ledger(),{handles:0,records:0,bytes:0,working:0})
+        assert.equal(reader.read(save,resume.input,request),null)
+      }
     }
     const previous=connect(clone(household.next))
     assert.equal(previous.ok,true,previous.reason)

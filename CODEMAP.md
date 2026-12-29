@@ -633,6 +633,74 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+
+
+### World depth A-ARC.A12
+
+Game rules and checks for A-ARC.A12.
+
+- **Source** [overlap](src/world-depth/arc/owner/overlap.js)
+
+### World depth A-TRIP.K02
+
+Game rules and checks for A-TRIP.K02.
+
+- **Source** [examples](src/world-depth/trip/examples.json)
+- **Tests** [world depth trip contract.test](tests/world-depth-trip-contract.test.mjs)
+
+### World depth A-SAVE.B08
+
+Game rules and checks for A-SAVE.B08.
+
+- **Source** [visibility](src/world-depth/save/client/visibility.js)
+
+### World depth A-LAB.A02
+
+Game rules and checks for A-LAB.A02.
+
+- **Tools** [read](tools/world-depth/lab/owner/read.js)
+
+### World depth A-HOST.B10
+
+Game rules and checks for A-HOST.B10.
+
+- **Source** [focus](src/world-depth/host/client/focus.js)
+
+### World depth A-ARC.A11
+
+Game rules and checks for A-ARC.A11.
+
+- **Source** [allocation](src/world-depth/arc/owner/allocation.js)
+
+### World depth A-INPUT.A07
+
+Game rules and checks for A-INPUT.A07.
+
+- **Source** [order](src/world-depth/input/owner/order.js)
+
+### World depth A-INPUT.A05
+
+Game rules and checks for A-INPUT.A05.
+
+- **Source** [refuse](src/world-depth/input/owner/refuse.js)
+
+### World depth A-INPUT.A06
+
+Game rules and checks for A-INPUT.A06.
+
+- **Source** [commit](src/world-depth/input/owner/commit.js)
+### World depth A-CASH.B06
+
+Reopen the counter after a lost payment acknowledgement. Reconcile the sale without another charge.
+
+- **Source** [sync](src/world-depth/cash/client/sync.js)
+### World depth A-DIRECT.K01
+
+Resolve a contested shuttle at a real lift landing. Keep the payer and world bound through closure, cooldown and restoration.
+
+- **Source** [contract](src/world-depth/direct/contract.js)
+- **Tests** [Station and shuttle reservations](tests/world-depth-direct-contract.test.mjs)
 ### World depth A-TRIP.K01
 
 Keep the same guest, fare, cargo and locked S1 stop through two interrupted journeys.
@@ -2628,7 +2696,7 @@ Draw the HUD and its panels, control cameras and optics, and save discoveries an
 - **Tests** [composition and recall](tests/photo-angle.test.mjs) · [saved angles and split](tests/photo-comparison.test.mjs)
 - **Tests** [minimap](tests/minimap.test.mjs) · [photo recovery](tests/photo-recovery.test.mjs)
 - **Source** [control actions](src/control-actions.js) · [key bindings](src/key-bindings.js) · [input keys](src/input-keys.js) · [action contract](src/world-depth/input/contract.js) · [keyboard editor](src/key-editor.js) · [control labels](src/control-labels.js) · [control guide](src/control-guide.js) · [play glossary](src/play-glossary.js) · [action examples](src/world-depth/input/examples.json) · [action schema](src/world-depth/input/owner/schema.js)
-- **Tests** [action exchange](tests/world-depth-input-contract.test.mjs)
+- **Tests** [action exchange, saved presses and restored focus](tests/world-depth-input-contract.test.mjs)
 - **Source** [effort](src/effort.js) · [display options](src/display-options.js) · [accessibility.css](src/accessibility.css) · [minimap](src/minimap.js) · [hud](src/hud.js) · [panels](src/panels.js) · [icons](src/icons.js) · [ui.css](src/ui.css) · [marquee.css](src/marquee.css) · [photo](src/photo.js) · [optics](src/optics.js) · [journal-panel](src/journal-panel.js)
 - **Source** [orbit](src/orbit.js) · [named messages](src/message-format.js)
 - **Tools** [source text](tools/text-sources.mjs) · [text catalogue](tools/text-catalogue.mjs) · [offline text review](tools/text-review.mjs)
