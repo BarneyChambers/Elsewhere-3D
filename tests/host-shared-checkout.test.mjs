@@ -136,7 +136,16 @@ function exercise(seed,files){
  assert.ok(client.waitingCounter)
  const retry=roomCounterAction(restored,'host',read.data)
  const frame=JSON.parse(encodeFrame(first).raw)
- assert.ok(applyFrame(view,frame,client.replica))
+ // A shelf is shared. Seeing it depleted cannot acknowledge money or goods.
+ const delayed=structuredClone(frame)
+ delayed.pack.bag=structuredClone(view.bag)
+ assert.ok(applyFrame(view,delayed,client.replica))
+ assert.equal(view.trades[f.id].shelf[item],0)
+ confirmCounter(client,{seq:read.seq,...retry})
+ assert.ok(client.waitingCounter&&!client.counterReceipt)
+ assert.equal(packets.at(-1),read)
+ const complete=JSON.parse(encodeFrame(first,{seq:16}).raw)
+ assert.ok(applyFrame(view,complete,client.replica))
  confirmCounter(client,{seq:read.seq,...retry})
  assert.deepEqual(packets.at(-1),{type:'counterAck',seq:read.seq})
  assert.equal(client.waitingCounter,null)
@@ -217,6 +226,15 @@ function exercise(seed,files){
  assert.deepEqual(seatCounterBook(g).books[0].receipts,[once.receipt,...batch.receipt.order,...next.receipt.order])
  const damaged=persist(shared)
  const book=damaged.personal.host.roomCounter.journal.books[0]
+ assert.deepEqual(book.orders,[1,2,2])
+ const stripped=structuredClone(damaged),account=stripped.personal.host.roomCounter.journal
+ for(const r of account.books[0].receipts)r.request=JSON.stringify(JSON.parse(r.request).slice(0,5))
+ account.latest=account.books[0].receipts.at(-1).request
+ assert.throws(()=>validateGroup(settings,stripped.personal,stripped.shared))
+ assert.throws(()=>restoreState(settings,stripped.personal.host,stripped.shared))
+ const split=structuredClone(damaged)
+ split.personal.host.roomCounter.journal.books[0].orders=[1,1,1,1,1]
+ assert.throws(()=>validateGroup(settings,split.personal,split.shared))
  // Each line must also belong to the complete original order.
  const parts=JSON.parse(book.receipts[1].request)
  parts.pop()
@@ -440,7 +458,29 @@ async function basketRoom(seed,files){
   assert.deepEqual(ack.receipt.order,rows)
   confirmCounter(client,ack)
   assert.ok(client.waitingCounter)
-  for(const frame of frames)assert.ok(applyFrame(view,frame,client.replica))
+  // Deliver the accepted stock and receipt but withhold the private pack.
+  // The next genuine pack baseline must settle this same outstanding read.
+  for(const frame of frames){
+    const delayed={...frame}
+    delete delayed.pack
+    assert.ok(applyFrame(view,delayed,client.replica))
+  }
+  assert.equal(view.bag.coins,40)
+  assert.deepEqual(ack.inventory,[reserve,1,1])
+  for(const id of ids){
+    assert.equal(view.bag[id],undefined)
+    assert.equal(view.trades[f.id].shelf[id],t.shelf[id]-1)
+  }
+  confirmCounter(client,ack)
+  assert.ok(client.waitingCounter&&!client.counterReceipt)
+  assert.equal(packets.at(-1),read)
+  const received=frames.length
+  await until(()=>frames.slice(received).some(f=>f.pack))
+  for(const f of frames.slice(received))assert.ok(applyFrame(view,f,client.replica))
+  const stale=structuredClone(ack)
+  stale.inventory[2]=0
+  confirmCounter(client,stale)
+  assert.ok(client.waitingCounter)
   const altered=structuredClone(ack)
   altered.receipt.order[1].amount++
   confirmCounter(client,altered)

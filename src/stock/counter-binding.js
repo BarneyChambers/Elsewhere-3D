@@ -75,19 +75,49 @@ export function basketReceipt(book,key){
   return {request,source,sink,amount:order.reduce((sum,r)=>sum+r.amount,0),order}
 }
 
+// Save the size of each authorised order independently of its component
+// receipt strings. Only schema 1 imports need to reconstruct that history.
+function orderSizes(book){
+  const sizes=[]
+  let previous
+  for(const row of book.receipts){
+    const key=coordinates(row,book.day)?.[5]
+    if(key&&key===previous)sizes[sizes.length-1]++
+    else sizes.push(1)
+    previous=key
+  }
+  return sizes
+}
+
+function appendOrder(before,book,size){
+  const books=[]
+  let prior=[]
+  for(const old of before?.books??[]){
+    const entry=size&&before.schema===1?{...old,orders:Object.freeze(orderSizes(old))}:old
+    if(old.sink===book.sink&&old.day===book.day)prior=entry.orders
+    else books.push(entry)
+  }
+  if(size)book.orders=Object.freeze([...prior,size])
+  books.push(book)
+  return {schema:size?2:1,kind:'counter-purchase',latest:book.receipts.at(-1).request,books}
+}
+
 // Each day has at most six lines of four units. A restock opens a new
 // book. Earlier receipts remain read-only, including after a cold load.
 export function validCounterJournal(g,role){
   if(!own(g,'counterJournal'))return !('counterJournal' in g)
   const descriptor=Object.getOwnPropertyDescriptor(g,'counterJournal')
   const journal=descriptor?.value
-  if(!descriptor?.enumerable||!closed(journal,['schema','kind','latest','books'])||
-    journal.schema!==1||journal.kind!=='counter-purchase'||!list(journal.books)||!journal.books.length||
+  if(!descriptor?.enumerable||!closed(journal,['schema','kind','latest','books']))return false
+  const grouped=!!role&&journal.schema===2
+  if(!grouped&&journal.schema!==1||journal.kind!=='counter-purchase'||!list(journal.books)||!journal.books.length||
     !['explore','survival'].includes(g.mode)||!g.trades)return false
   const source=owner(g,role),seen=new Map()
+  const keys=['sink','day','revision','pending','receipts']
+  if(grouped)keys.push('orders')
   let units=0
   for(const book of journal.books){
-    if(!closed(book,['sink','day','revision','pending','receipts'])||typeof book.sink!=='string'||
+    if(!closed(book,keys)||typeof book.sink!=='string'||
       !book.sink||!own(g.trades,book.sink)||!Number.isSafeInteger(book.day)||
       book.day<=(seen.get(book.sink)??0)||
       !list(book.pending)||book.pending.length||!list(book.receipts)||!book.receipts.length||
@@ -117,6 +147,10 @@ export function validCounterJournal(g,role){
       units+=r.quantity
     }
     for(const [key,rows] of baskets)if(!completeBasket(rows,key,book.day))return false
+    if(grouped){
+      const sizes=orderSizes(book)
+      if(!list(book.orders)||book.orders.length!==sizes.length||sizes.some((n,i)=>book.orders[i]!==n))return false
+    }
     // A later purchase by another seat can reduce this stock further.
     if(ticket.day===book.day)for(const [item,count] of left)
       if(!own(ticket.shelf,item)||ticket.shelf[item]>count)return false
@@ -130,6 +164,7 @@ export function restoreCounterJournal(g,saved,role){
   if(!validCounterJournal(saved,role))throw Error('Invalid survivor data for counter purchases')
   const journal=structuredClone(saved.counterJournal)
   for(const book of journal.books){
+    if(journal.schema===2)Object.freeze(book.orders)
     Object.freeze(book.pending)
     Object.freeze(book.receipts)
     for(const receipt of book.receipts){
@@ -207,9 +242,8 @@ function stageBasket(g,counter,ticket,bought,delta){
   for(const {item,quantity} of purse.stock)posted[item]=quantity-(g.bag[item]??0)
   if(!samePack(posted,delta))return
   const stock=Object.fromEntries(till.stock.map(r=>[r.item,r.quantity]))
-  const books=before?.books.filter(b=>b.sink!==sink||b.day!==day)??[]
-  books.push({sink,day,revision,pending:Object.freeze(pending),receipts:Object.freeze(receipts)})
-  const journal={schema:1,kind:'counter-purchase',latest:receipts.at(-1).request,books}
+  const journal=appendOrder(before,{sink,day,revision,
+    pending:Object.freeze(pending),receipts:Object.freeze(receipts)},order.length)
   return {journal,delta:posted,stock,float:till.posted,current:()=>counterSeat(g)===role&&
     journals.get(g)===before&&order.every(({id,n})=>liveQuote(g,counter,ticket,id,n).ok)}
 }
@@ -353,11 +387,10 @@ export function publishCounterPurchase(g,purchase,exchange,notify){
   approved.delete(purchase)
   if(!currentOffer(g,approval)||!samePack(g.bag,approval.inventory)||
     roomFor(packAt(g),purchase.delta))return false
-  const {sink,request}=purchase.receipt,{revision,pending,receipts}=purchase.next
+  const {sink}=purchase.receipt,{revision,pending,receipts}=purchase.next
   const day=purchase.ticket.day
-  const books=journals.get(g)?.books.filter(book=>book.sink!==sink||book.day!==day)??[]
-  books.push({sink,day,revision,pending:Object.freeze([...pending]),receipts:Object.freeze([...receipts])})
-  const journal={schema:1,kind:'counter-purchase',latest:request,books}
+  const journal=appendOrder(journals.get(g),{sink,day,revision,
+    pending:Object.freeze([...pending]),receipts:Object.freeze([...receipts])},counterSeat(g)?1:0)
   const before={coins:g.bag.coins??0,traded:g.stats.traded??0}
   const entry={purchase,approval,journal,before,notify,done:false,
     expected:expectedPack(g,purchase.delta),undo:packRollback(g)}

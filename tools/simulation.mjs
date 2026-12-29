@@ -159,7 +159,15 @@ function display(c,grid=samples()){
   near.sort((a,b)=>a.d-b.d)
   const message={type:'frame',tick,seq:c.applied||0,held:c.held||0,actionAck:c.actionAck||0,
     decisions:c.decisions?.splice(0),...c.campReply&&{campReply:c.campReply},
-    ...c.counterReply&&{counterReply:c.counterReply},net}
+    net}
+  // Read only this buyer's counts from the same committed simulation
+  // state as the pack channel, including a late receipt after rejoining.
+  const reply=c.counterReply
+  if(reply){
+    const r=reply.receipt
+    message.counterReply=reply.ok?{...reply,frame:data.seq,inventory:[c.g.bag.coins??0,
+      ...(r.order??[r]).map(row=>c.g.bag[row.item]??0)]}:reply
+  }
   let tail=''
   if(clients.size<=2){
     message.peer=near[0]?.v||null

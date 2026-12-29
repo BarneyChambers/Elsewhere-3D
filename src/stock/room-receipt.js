@@ -1,6 +1,7 @@
 import {GENERATOR_ID} from '../../Elsewhere/src/revision.js'
 import {localCounter,marketDay,costOf} from '../trade.js'
 import {counterOrder} from './checkout.js'
+import {packAt} from '../food/freshness.js'
 import {purchaseKey} from './counter-binding.js'
 
 // Keep the exact lines the customer saw. Only a host checkpoint and
@@ -26,7 +27,12 @@ export function counterRequest(session,data,seq){
     if(lines.length>1)fields.push(key)
     expected.push({source,sink:f.id,item,quantity,amount:costOf(item)*quantity,request:JSON.stringify(fields)})
   }
-  return {g,seq,data:{...data},room:session.room,seat:session.role,expected}
+  // A legacy reply can confirm only the exact net purchase. Do not
+  // guess the contents of a later pack after use, resale or spoilage.
+  const {bag}=packAt(g)
+  const after=[(bag.coins??0)-expected.reduce((sum,row)=>sum+row.amount,0),
+    ...expected.map(row=>(bag[row.item]??0)+row.quantity)]
+  return {g,seq,data:{...data},room:session.room,seat:session.role,expected,after}
 }
 
 export function reconnectCounter(session){
@@ -69,6 +75,16 @@ export function confirmCounter(session,reply){
       if(!ticket||ticket.day<day||ticket.day===day&&
          !(ticket.shelf[item]<=opening-row.quantity))return
     }
+    // Stock is shared. The private pack channel can arrive later, and
+    // a replay may already reflect eating or reselling the goods. Compare
+    // the applied pack to the owner's reading without reapplying a debit.
+    let inventory=wait.after
+    if(reply.frame!==undefined||reply.inventory!==undefined){
+      if(!Number.isSafeInteger(reply.frame)||reply.frame<1||!(session.replica?.last>=reply.frame))return
+      inventory=reply.inventory
+    }
+    if(!Array.isArray(inventory)||inventory.length!==rows.length+1||
+       inventory[0]!==(g.bag.coins??0)||rows.some((row,i)=>inventory[i+1]!==(g.bag[row.item]??0)))return
     session.counterReceipt=r
     if(reply.replayed)g.message('Purchase confirmed · '+r.amount+' coins')
   }else if(reply.ok===false){
