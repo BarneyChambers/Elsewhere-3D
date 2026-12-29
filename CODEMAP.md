@@ -627,6 +627,7 @@ Each file has one home below. A link to a folder includes its supporting files. 
 Game rules and checks for A-CASH.A07.
 
 - **Source** [order](src/world-depth/cash/owner/order.js)
+- **Tests** [Reopen a reserved order and reconcile the till](tests/world-depth-cash-order.test.mjs)
 ### World depth A-SAVE.A09
 
 Game rules and checks for A-SAVE.A09.
