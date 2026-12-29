@@ -516,6 +516,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.A08
+
+Game rules and checks for A-LIFE.A08.
+
+- **Source** [limits](src/world-depth/life/owner/limits.js)
 ### World depth station origin and saved boarding recovery
 
 Game rules and checks for station origin and saved boarding recovery.
