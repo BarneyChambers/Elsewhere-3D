@@ -603,6 +603,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-INPUT.B04
+
+Game rules and checks for A-INPUT.B04.
+
+- **Source** [intent](src/world-depth/input/client/intent.js)
 ### World depth A-SAVE.A07
 
 Game rules and checks for A-SAVE.A07.
