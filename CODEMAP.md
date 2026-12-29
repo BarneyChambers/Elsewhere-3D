@@ -469,6 +469,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CLOCK.B02
+
+Game rules and checks for A-CLOCK.B02.
+
+- **Source** [bind](src/world-depth/clock/client/bind.js)
 ### World depth A-SAVE.K01
 
 Game rules and checks for A-SAVE.K01.
