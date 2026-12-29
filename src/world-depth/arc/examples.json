@@ -1,0 +1,127 @@
+{
+  "identity": "Test-only logical home role projected at the ID boundary. No physical placement or live provider is asserted.",
+  "seedUnits": [98,97,121],
+  "worlds": [
+    {"seed":"bay","units":[98,97,121]},
+    {"seed":"fen","units":[102,101,110]},
+    {"seed":"0","units":[48]},
+    {"seed":"00","units":[48,48]}
+  ],
+  "utf16": [
+    {"units":[97],"valid":true},
+    {"units":[55296],"valid":true},
+    {"units":[55357,56832,101,769],"valid":true},
+    {"units":[97,97,97,97,97,97,97,97,97,97,98,98,98,98,98,98,98,98,98,98,99,99,99,99,99,99,99,99,99,99,100,100,100,100,100,100,100,100,100,100,101,101,101,101,101,101,101,101,101,101,102,102,102,102,102,102,102,102,102,102,103,103,103,103,103,103,103,103,103,103,104,104,104,104,104,104,104,104,55357,56832],"valid":true},
+    {"units":[97,97,97,97,97,97,97,97,97,97,98,98,98,98,98,98,98,98,98,98,99,99,99,99,99,99,99,99,99,99,100,100,100,100,100,100,100,100,100,100,101,101,101,101,101,101,101,101,101,101,102,102,102,102,102,102,102,102,102,102,103,103,103,103,103,103,103,103,103,103,104,104,104,104,104,104,104,104,55357,56832,105],"valid":false},
+    {"units":[],"valid":false},
+    {"units":[32,97],"valid":false},
+    {"units":[97,32],"valid":false},
+    {"units":[97,13,98],"valid":false},
+    {"units":[97,10,98],"valid":false}
+  ],
+  "graph": {
+    "entry":{"chapter":0,"requires":["offer","deed"],"choices":["visit","handover","resume"]},
+    "optionalMiss":{"action":"handover","without":"visited","record":"missed","permanent":true},
+    "visit":{"lock":"visit","pause":"all contacts","exit":"recover"},
+    "recovery":{"action":"recover","restore":"prior paused contacts","record":"visited"},
+    "failure":{"retain":"old public return and last receipt","effects":[],"retry":"restore binding and submit unchanged command"},
+    "replay":{"key":"original command ID, revision and payload","receipt":"original","effects":[]},
+    "chapterCut":{"handover":[0,1],"cut":[1,2],"switch":[1,2],"closed":"resume or switch only"},
+    "ownership":{"shared":["home.rights","home.storage"],"perLead":["money","perceptions","journal"]}
+  },
+  "compatibility": {
+    "game":{"clock":510},
+    "fire":{"type":"fire","until":500,"rack":{"id":"driedfish","n":1,"end":600}},
+    "expected":{"valid":true,"minutes":120,"left":100}
+  },
+  "exchange": {
+    "state": {
+      "schema":1,"planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"bay\",\"world\",1]",
+      "actor":"a","payer":"a","owner":"host","epoch":0,"household":"h","campaign":"c","revision":0,"chapter":0,"lead":"a",
+      "leads":[{"id":"a","money":0,"perceptions":["rain"],"journal":["key"]},{"id":"b","money":25,"perceptions":["sun"],"journal":["map"]}],
+      "home":{"base":"old","rights":["a","b"],"storage":[{"id":"wood","count":2}]},
+      "publicReturn":"gate","contacts":["x","y"],"paused":["y"],"facts":["offer","deed"],"changes":[],"lock":null,
+      "clock":{"tick":0,"gameMs":28800000,"revision":0,"mode":"explore"},
+      "links":{"vehicle":"v","companion":"x","jobBoard":"j"},"history":[]
+    },
+    "input":{"household":"h","lead":"a","chapter":1,"base":"new","facts":["offer","deed"],"paused":["y"],"next":"handover"},
+    "context": {
+      "actor":"a","payer":"a","owner":"host","epoch":0,"authority":"host","phase":"commit",
+      "pair":{"atlas":"0e9b1c9c3d8a494430bb103eb4709e723d539fff","game":"091039a6d0b6d5599c085fc28bee7c0c057ce7d7","generator":"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da","pin":"0e9b1c9c3d8a494430bb103eb4709e723d539fff"},
+      "clock":{"tick":0,"gameMs":28800000,"revision":0,"mode":"explore","planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"bay\",\"world\",1]"},
+      "route":{"campaign":"c","from":"old","base":"new","returnRole":"square","requires":["offer","deed"],"accessible":true,"binding":{
+        "schema":1,"planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"bay\",\"world\",1]","role":"new","canonicalRole":"new",
+        "entity":"[\"[\\\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\\\",\\\"bay\\\",\\\"world\\\",1]\",\"entity\",\"new\",0]","slot":0,"level":0,
+        "progressKey":"[\"[\\\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\\\",\\\"bay\\\",\\\"world\\\",1]\",\"progress\",\"new\",0]"
+      }},
+      "command":{"id":"give","actor":"a","payer":"a","world":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"bay\",\"world\",1]","kind":"moveChapter","target":"h","revision":0,"tick":0,"payload":{"household":"h","lead":"a","chapter":1,"base":"new","facts":["offer","deed"],"paused":["y"],"next":"handover"}}
+    },
+    "expected": {
+      "ok":true,
+      "next": {
+        "schema":1,"planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"bay\",\"world\",1]",
+        "actor":"a","payer":"a","owner":"host","epoch":0,"household":"h","campaign":"c","revision":1,"chapter":1,"lead":"a",
+        "leads":[{"id":"a","money":0,"perceptions":["rain"],"journal":["key"]},{"id":"b","money":25,"perceptions":["sun"],"journal":["map"]}],
+        "home":{"base":"new","rights":["a","b"],"storage":[{"id":"wood","count":2}]},
+        "publicReturn":"square","contacts":["x","y"],"paused":["y"],"facts":["offer","deed","missed","handed-over"],"changes":["home-transferred"],"lock":null,
+        "clock":{"tick":0,"gameMs":28800000,"revision":0,"mode":"explore"},"links":{"vehicle":"v","companion":"x","jobBoard":"j"},
+        "history":[{
+          "id":"give","input":{"household":"h","lead":"a","chapter":1,"base":"new","facts":["offer","deed"],"paused":["y"],"next":"handover"},
+          "receipt":{"commandId":"give","revision":1,"action":"handover","lead":"a","chapter":1,"clock":{"tick":0,"gameMs":28800000,"revision":0,"mode":"explore"},"destination":{"role":"new","canonicalRole":"new","slot":0,"level":0},"resume":{"home":"new","vehicle":"v","companion":"x","jobBoard":"j","freeRoam":"square","available":["x"]}},
+          "start":{"lead":"a","publicReturn":"gate","facts":["offer","deed"],"paused":["y"],"changes":[],"clock":{"tick":0,"gameMs":28800000,"revision":0,"mode":"explore"},"grant":{
+            "planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"bay\",\"world\",1]","actor":"a","payer":"a","owner":"host","epoch":0,"household":"h","campaign":"c","from":"old","base":"new","returnRole":"square","requires":["offer","deed"],"leads":["a","b"],"contacts":["x","y"],"links":{"vehicle":"v","companion":"x","jobBoard":"j"}
+          }}
+        }]
+      },
+      "events":[
+        {"id":"[\"[\\\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\\\",\\\"bay\\\",\\\"world\\\",1]\",\"arc\",\"h\",\"give\",\"handover\"]","cause":"give","owner":"host","kind":"handover","subjects":["h","a","new"],"tick":0,"gameMs":28800000,"version":1,"detail":{"campaign":"c","chapter":1,"action":"handover"}},
+        {"id":"[\"[\\\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\\\",\\\"bay\\\",\\\"world\\\",1]\",\"arc\",\"h\",\"give\",\"reward\"]","cause":"give","owner":"host","kind":"reward","subjects":["h","a","new"],"tick":0,"gameMs":28800000,"version":1,"detail":{"campaign":"c","chapter":1,"action":"handover"}},
+        {"id":"[\"[\\\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\\\",\\\"bay\\\",\\\"world\\\",1]\",\"arc\",\"h\",\"give\",\"scene\"]","cause":"give","owner":"host","kind":"scene","subjects":["h","a","new"],"tick":0,"gameMs":28800000,"version":1,"detail":{"campaign":"c","chapter":1,"action":"handover"}}
+      ],
+      "reason":null,
+      "receipt":{"commandId":"give","revision":1,"action":"handover","lead":"a","chapter":1,"clock":{"tick":0,"gameMs":28800000,"revision":0,"mode":"explore"},"destination":{"role":"new","canonicalRole":"new","slot":0,"level":0},"resume":{"home":"new","vehicle":"v","companion":"x","jobBoard":"j","freeRoam":"square","available":["x"]}}
+    },
+    "invalid": {
+      "input":{"household":"h","lead":"a","chapter":1,"base":"new","facts":["offer","deed"],"paused":["y"],"next":"handover"},
+      "context": {
+        "actor":"a","payer":"a","owner":"host","epoch":0,"authority":"host","phase":"commit",
+        "pair":{"atlas":"0e9b1c9c3d8a494430bb103eb4709e723d539fff","game":"091039a6d0b6d5599c085fc28bee7c0c057ce7d7","generator":"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da","pin":"0e9b1c9c3d8a494430bb103eb4709e723d539fff"},
+        "clock":{"tick":0,"gameMs":28800000,"revision":0,"mode":"explore","planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"bay\",\"world\",1]"},
+        "route":{"campaign":"c","from":"old","base":"new","returnRole":"square","requires":["offer","deed"],"accessible":true,"binding":null},
+        "command":{"id":"give","actor":"a","payer":"a","world":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"bay\",\"world\",1]","kind":"moveChapter","target":"h","revision":0,"tick":0,"payload":{"household":"h","lead":"a","chapter":1,"base":"new","facts":["offer","deed"],"paused":["y"],"next":"handover"}}
+      },
+      "expected": {
+        "ok":false,
+        "next": {
+          "schema":1,"planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"bay\",\"world\",1]",
+          "actor":"a","payer":"a","owner":"host","epoch":0,"household":"h","campaign":"c","revision":0,"chapter":0,"lead":"a",
+          "leads":[{"id":"a","money":0,"perceptions":["rain"],"journal":["key"]},{"id":"b","money":25,"perceptions":["sun"],"journal":["map"]}],
+          "home":{"base":"old","rights":["a","b"],"storage":[{"id":"wood","count":2}]},
+          "publicReturn":"gate","contacts":["x","y"],"paused":["y"],"facts":["offer","deed"],"changes":[],"lock":null,
+          "clock":{"tick":0,"gameMs":28800000,"revision":0,"mode":"explore"},"links":{"vehicle":"v","companion":"x","jobBoard":"j"},"history":[]
+        },
+        "events":[],"reason":"missing_destination","receipt":{"field":"context.route.binding","previous":null,"publicReturn":"gate"}
+      }
+    }
+  },
+  "retry":{"receipts":1,"events":[],"receiptId":"give"},
+  "refusals":[
+    {"key":"requires","value":["offer","deed","permit"],"reason":"missing_predecessor","field":"context.route.requires"},
+    {"key":"accessible","value":false,"reason":"inaccessible_destination","field":"context.route.accessible"},
+    {"key":"campaign","value":"other","reason":"wrong_campaign","field":"context.route.campaign"}
+  ],
+  "switch": {
+    "id":"swap","input":{"household":"h","lead":"b","chapter":1,"base":"new","facts":["offer","deed","missed","handed-over"],"paused":["y"],"next":"switch"},
+    "effects":["switch"],
+    "receipt":{"commandId":"swap","revision":2,"action":"switch","lead":"b","chapter":1,"clock":{"tick":0,"gameMs":28800000,"revision":0,"mode":"explore"},"destination":{"role":"new","canonicalRole":"new","slot":0,"level":0},"resume":{"home":"new","vehicle":"v","companion":"x","jobBoard":"j","freeRoam":"square","available":["x"]}}
+  },
+  "resume": {
+    "id":"read","input":{"household":"h","lead":"b","chapter":1,"base":"new","facts":["offer","deed","missed","handed-over"],"paused":["y"]},
+    "receipt":{"commandId":"read","revision":2,"action":"resume","lead":"b","chapter":1,"clock":{"tick":0,"gameMs":28800000,"revision":0,"mode":"explore"},"destination":{"role":"new","canonicalRole":"new","slot":0,"level":0},"resume":{"home":"new","vehicle":"v","companion":"x","jobBoard":"j","freeRoam":"square","available":["x"]}}
+  },
+  "cut":{"id":"close","input":{"household":"h","lead":"b","chapter":2,"base":"new","facts":["offer","deed","missed","handed-over"],"paused":["y"],"next":"cut"},"facts":["offer","deed","missed","handed-over","closed"]},
+  "visit":{"id":"visit","input":{"household":"h","lead":"a","chapter":0,"base":"old","facts":["offer","deed"],"paused":["y"],"next":"visit"}},
+  "locked":{"id":"early","input":{"household":"h","lead":"a","chapter":1,"base":"new","facts":["offer","deed"],"paused":["x","y"],"next":"handover"},"reason":"locked","field":"state.lock"},
+  "recover":{"id":"back","input":{"household":"h","lead":"a","chapter":0,"base":"old","facts":["offer","deed"],"paused":["x","y"],"next":"recover"}},
+  "visitedHandover":{"id":"later","input":{"household":"h","lead":"a","chapter":1,"base":"new","facts":["offer","deed","visited"],"paused":["y"],"next":"handover"},"facts":["offer","deed","visited","handed-over"]}
+}
