@@ -584,6 +584,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.B04
+
+Game rules and checks for A-ARC.B04.
+
+- **Source** [intent](src/world-depth/arc/client/intent.js)
 ### World depth reopen a surveyed map point at its saved world and lake stage
 
 Game rules and checks for reopen a surveyed map point at its saved world and lake stage.
