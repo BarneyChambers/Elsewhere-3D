@@ -4,6 +4,7 @@ import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {moveChapter} from '../src/world-depth/arc/contract.js'
 import {readMoveChapter} from '../src/world-depth/arc/owner/read.js'
 import {eligibleMoveChapter} from '../src/world-depth/arc/owner/eligible.js'
+import {evaluateMoveChapter} from '../src/world-depth/arc/owner/evaluate.js'
 import {resolveRole} from '../Elsewhere/src/world-depth/id/contract.js'
 import {resolveRole as lookup} from '../Elsewhere/src/world-depth/resolve.js'
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
@@ -135,7 +136,13 @@ function request(state,env,id,next,lead=state.lead){
     target:household,revision,tick:clock.tick,payload:wire(input)}
   return {input,context:{...grant,authority:'host',phase:'commit',pair,clock,route,command}}
 }
-function act(state,{input,context}){return moveChapter(state,input,context)}
+function act(state,{input,context}){
+  const expected=moveChapter(state,input,context)
+  const proposed=evaluateMoveChapter(state,input,context)
+  assert.deepEqual(proposed,expected)
+  assert.equal(proposed.next===state,expected.next===state)
+  return proposed
+}
 
 // Preserve a normal SharedState save. ARC is an opt-in companion snapshot,
 // outside the legacy wire format. The room uses the campaign fixture floor.
@@ -290,6 +297,16 @@ function campaign(seed,site,slot,neighbour){
   const accepted=act(start.state,start.offer)
   assert.equal(accepted.ok,true,accepted.reason)
   assert.deepEqual(accepted,abandoned)
+  // The first UI can discard or edit its own wire copy while the host still
+  // has an uncommitted decision. Neither the proposal nor the save can change.
+  const detached=wire(accepted)
+  detached.next.home.storage[0].count=90
+  detached.next.leads[0].journal.push('Wrong household')
+  detached.events.splice(0)
+  assert.deepEqual(evaluateMoveChapter(state,offer.input,offer.context),accepted)
+  assert.deepEqual(accepted,abandoned)
+  assert.deepEqual(live.checkpoint(),group)
+  assert.deepEqual({state,offer,group},start)
   assert.deepEqual(accepted.receipt,inspection.receipt)
   assert.deepEqual(accepted.events.map(e=>e.kind),['handover','reward','scene'])
   assert.equal(new Set(accepted.events.map(e=>e.id)).size,3)
@@ -389,7 +406,7 @@ function doorway([seed,station]){
 }
 for(const row of worlds){
   const [seed,,slot]=row
-  test('A-ARC.A02 and A-ARC.A03 a generated home, two journals and one handover survive a cold return on '+JSON.stringify(seed),()=>{
+  test('A-ARC.A02 through A-ARC.A04 a generated home, two journals and one handover survive a cold return on '+JSON.stringify(seed),()=>{
     const other=worlds.find(([key])=>key!==seed)
     const neighbour=exchange(other[0],doorway(other),other[2]).route.binding
     return campaign(seed,doorway(row),slot,neighbour)
