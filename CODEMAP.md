@@ -636,6 +636,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+### World depth A-LAB.A03
+
+Game rules and checks for A-LAB.A03.
+
+- **Tools** [eligible](tools/world-depth/lab/owner/eligible.js)
+
 ### World depth A-HOST.A12
 
 Game rules and checks for A-HOST.A12.
