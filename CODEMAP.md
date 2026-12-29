@@ -508,6 +508,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth recipe validation and generated placements
+
+Game rules and checks for recipe validation and generated placements.
+
+- **Tests** [world depth pack placements.test](tests/world-depth-pack-placements.test.mjs)
 ### World depth A-CLOCK.B04
 
 Game rules and checks for A-CLOCK.B04.
