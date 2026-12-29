@@ -60,7 +60,7 @@ import {mountKey,mountButton,freeMount,readMount} from './mount-controls.js'
 import {GamePointer,reconcileMouse,bindHudTaps} from './game-pointer.js'
 import {checkRoomVisits} from './world-depth/id/client/room-map.js'
 import {CoopSession,inviteRoom,guestJoin} from './coop-session.js'
-import {liveSource,menuAction,keyAction} from './server-actions.js'
+import {menuAction,keyAction} from './server-actions.js'
 import {roadAction,roadSupply} from './road-recovery-panel.js'
 import {FrameTimes} from './frame-times.js'
 import {drawFlightStick} from './aircraft-hud.js'
@@ -78,15 +78,13 @@ import {showGarageStage} from './garage-stage.js'
 import {showPackStage,turnPackModel} from './pack-stage.js'
 import {switchGun} from './field-kit.js'
 import {actionKeys,useAction,quickAid,riskyShortcut} from './action-bar.js'
-import {chooseAmount} from './quantity.js'
-import {moveAmount,takeContainer} from './transfer-plan.js'
-import {putOnSet} from './wardrobe/dressing.js'
+import {panelCommand,announceCommand,installPanelClicks} from './panel-command.js'
 import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel,watchOverflow} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
 import {controlActions} from './control-actions.js'
-import {HeldKeys,playContext,quickPackTab,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from './input-keys.js'
-import {editAction,requestCampTake} from './inventory.js'
+import {HeldKeys,playContext,quickPackTab,menuContext,menuActionFor,navigateMenu,launchRepeat,commandEvent} from './input-keys.js'
+import {editAction} from './inventory.js'
 import {liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
 import {requestDodge,doubleDodge,effortDefaults,loadEffort} from './effort.js'
 import {ShortcutList} from './shortcut-list.js'
@@ -1079,7 +1077,10 @@ class App{
     if(!this.playing||!type||g.placement.source||this.online?.dedicated||!surveyKit(g,type))return
     this.show('journal',{group:'Shelter',campView:'bench',groundKit:type,groundPlan:campSurvey(g,type)})
   }
-  async cmd(raw,amount){
+  cmd(raw,amount){
+    return panelCommand(this,raw,amount)
+  }
+  async otherCommand(raw,amount){
     if(raw==='cancelLoad'){this.progress.stop();return}
     if(this.opening||this.loading||this.panelId==='saving')return
     const [cmd,k,dye]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
@@ -1179,22 +1180,6 @@ class App{
     }
     if(cmd==='pressWear'){pressWear(this,panel,k);return}
     if(cmd==='doorView'){useViewer(this,k);return}
-    const moving=['take','stow','all','dress','takeAmount','stowAmount'].includes(cmd)
-    if(moving&&this.panelId!=='loot')return
-    // A dedicated panel is a replica. Its authority checks the original
-    // object on receipt, including the current boot and companion.
-    const live=moving&&(this.online?.dedicated?this.data:liveSource(g,this.data))
-    if(moving&&!live){
-      g.message('Source out of reach or empty');g.sound('deny');this.resume();return
-    }
-    if(cmd==='takeAmount'||cmd==='stowAmount'){
-      const source=this.data,deposit=cmd==='stowAmount'
-      chooseAmount(g,live,g.cache[live.id],k,deposit,n=>{
-        if(this.game===g&&this.panelId==='loot'&&this.data===source)
-          this.cmd((deposit?'stow:':'take:')+k,n).catch(err=>this.error(err))
-      })
-      return
-    }
     if(cmd==='use'&&isCampItem(k)){this.startPlacement(k);return}
     if(cmd==='campSet'){if(k==='check')this.checkCampSite();else campButton(this,k);return}
     if(cmd==='shore'){shoreCommand(this,k,panel);return}
@@ -1239,11 +1224,8 @@ class App{
     if(cmd==='pit'||cmd==='counterParts')return exchangeCommand(this,cmd,k,panel,menuAction)
     if(cmd==='roadWork'||cmd==='road')return roadAction(this,cmd,k,panel,menuAction)
     if(cmd==='gatherWalk')return gatheringAction(this,k,panel,tradeAction,menuAction)
-    let campPickup=false
     if(g&&this.online?.dedicated&&cmd!=='closet'&&cmd!=='crewWait'&&cmd!=='campWork'){
-      const message=menuAction(cmd,k,cmd==='motors'?this.motors:this.data,amount,dye)
-      campPickup=moving&&requestCampTake(this,message,text=>g.message(text))
-      if(!campPickup)this.online.command(message)
+      this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data,amount,dye))
     }
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
@@ -1756,16 +1738,6 @@ class App{
       if(salvageWheel(g,this.data.id)){this.save();panel(this)}
     }else if(cmd==='service'){
       if(this.data?.vehicle&&g.serviceVehicle(k,this.data)){this.save();panel(this)}
-    }else if(moving){
-      // A room receipt still reaches the open menu and its live region.
-      if(!campPickup){
-        const c=live
-        if(cmd==='all')takeContainer(g,c,k)
-        else if(cmd==='dress')putOnSet(g,c,k)
-        else if(!moveAmount(g,c,k,amount??1,cmd==='stow')&&!g.coopWorld?.pending?.size)g.sound('deny')
-        if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}
-        else panel(this)
-      }
     }else if((cmd==='keyboard'||cmd==='practiceKeys')&&this.panelId==='settings'){
       const restore=rememberSettings($('panel'),cmd)
       const practice=rememberPractice($('panel'))
@@ -1895,18 +1867,7 @@ class App{
     else if(cmd==='recenter')this.map.controls.act('home')
     else if(cmd==='navigate')await this.map.navigate()
     else this.show(cmd)
-    const last=g?.messages.at(-1)
-    if(g&&!this.playing&&this.game===g&&last!==prior&&last?.until>g.time){
-      clearTimeout(this.menuNotice)
-      // The injury row already shows this receipt. Keep its live announcement
-      // without laying a second copy over the journal tabs.
-      const treated=last.group==='treatment'||last.group==='relief'&&this.panelId==='journal'&&this.group==='Posts'
-      update('messages',(treated?'<span class="srOnly">':'<span>')+esc(last.text)+'</span>')
-      // The panel clock runs while simulation time is frozen. Don't
-      // replay a delivered quest receipt when the player resumes.
-      if(last.group==='relay'||treated)g.messages.pop()
-      this.menuNotice=setTimeout(()=>{if(!this.playing)update('messages','')},2350)
-    }
+    announceCommand(this,g,prior)
   }
   options(key){
     if(!key||Object.hasOwn(displayDefaults,key))this.applyDisplay()
@@ -2007,24 +1968,7 @@ class App{
         this.cmd(cmd+':'+e.target.value).then(()=>$(picker)?.focus({preventScroll:true})).catch(err=>this.error(err))
       }else this.audio.preview(e.target.dataset?.option)
     })
-    const repeatedChoice=journalClickGuard(),afterCancel=cancelClickGuard()
-    document.addEventListener('mousedown',e=>{
-      // Leave keyboard focus where cancellation put it.
-      if(e.button===0&&afterCancel(null,e))e.preventDefault()
-    })
-    document.addEventListener('click',e=>{
-      const b=e.target.closest('[data-do]')
-      if(!b)return
-      e.preventDefault()
-      if(afterCancel(b.dataset.do,e)||b.getAttribute('aria-disabled')==='true'||repeatedChoice(b.dataset.do,e))return
-      if((this.panelId==='loot'||this.panelId==='craft')&&b!==document.activeElement)b.focus({preventScroll:true})
-      // Some touch browsers leave focus on the previous list or canvas.
-      // A return from this detour should land on the button that opened it.
-      if(this.panelId==='map'&&b!==document.activeElement&&
-        ['inspect','markField','motorsPage','shops','boatPage','copyView','atlas'].includes(b.dataset.do))
-        b.focus({preventScroll:true})
-      this.cmd(b.dataset.do+(b.dataset.craftQuote||''),b.dataset.recipeCount?Number(b.dataset.recipeCount):undefined).catch(err=>this.error(err))
-    })
+    installPanelClicks(this)
     // Keep the original text local to this form. A pasted address may
     // contain private URL fields that must never enter a launch or a save.
     const seedInputs=new WeakMap()

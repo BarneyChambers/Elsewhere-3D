@@ -655,7 +655,11 @@ export class Land {
     return militaryPost({fs,origin})
   }
   generate(i,j,detail=1024,mode,pass=mode==='near'||mode==='coarse'?mode:'full',mazeNonce=0){
-    return new Sector(this.w,this.relief,i,j,this.region(i,j),pass,mazeNonce).build(detail,pass,mode)
+    const data=new Sector(this.w,this.relief,i,j,this.region(i,j),pass,mazeNonce).build(detail,pass,mode)
+    // A district check may start far from the capital. Supply the atlas's
+    // public settlement ID, never a caller-selected or previously saved ID.
+    if(mode==='explore'&&this.w.home?.id)data.districtRoot=this.w.home.id
+    return data
   }
 }
 export function transferList(d){

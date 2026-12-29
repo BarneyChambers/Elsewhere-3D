@@ -3,9 +3,9 @@ import {validDistrictStops,footPosition} from './visited.js'
 
 // Use only the atlas owner's measured anchors. A nearby service, sign or
 // an old map marker cannot award a visit or reopen a moved destination.
-export function checkDistrictGuide(world,{stops,foot,barriers},authority='worker'){
+export function checkDistrictGuide(world,{stops,foot,barriers,access},authority='worker'){
   if(!validDistrictStops(stops,world?.seed)||foot!==null&&!footPosition(foot))return null
-  const survey=homeRegions(world,authority,barriers)
+  const survey=homeRegions(world,authority,barriers,access)
   if(!survey?.ok||survey.planKey!==stops.planKey)return null
   const known=[]
   let here=null

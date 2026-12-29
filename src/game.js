@@ -1,3 +1,4 @@
+import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {depositChoice} from './deposit-control.js'
 import {leaveMount} from './mount-aim.js'
 import {mountedStep,resupplyMount} from './mounted-weapons.js'
@@ -335,6 +336,25 @@ export class Game extends Survival{
     for(const [id,t] of Object.entries(this.caravans))if(t.generated&&!t.modified&&!this.vehicles[t.puller]?.modified&&tileAt(t.p)===key&&t.puller!==this.driving)delete this.caravans[id]
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified&&id!==this.driving&&(v.owner??tileAt(v.p))===key)delete this.vehicles[id]
     if(rebuild)this.reindex()
+  }
+  // Both the solo simulation and the room own their own current terrain.
+  // A Field Map query or a receipt cannot issue its own access decision.
+  districtAccess(){
+    const {seed,mode,navVersion:revision}=this
+    if(!this.ready||this.dead||this.benchmark||this.replica||this.serverReplica||this.arrivalPending||
+      mode!=='explore'||!Number.isSafeInteger(revision)||revision<1)return null
+    const planKey=viewWorldKey(seed)
+    let settlement
+    for(const d of this.space.slots.values()){
+      if(d.seed!==this.seedInt)return null
+      if(d.districtRoot===undefined)continue
+      if(settlement&&settlement!==d.districtRoot)return null
+      settlement=d.districtRoot
+    }
+    if(typeof settlement!=='string'||!settlement)return null
+    const state={planKey,mode,revision}
+    const eligibility={mode,permissions:[settlement],candidates:[{...state,settlement,permitted:true}]}
+    return {state,eligibility}
   }
   reindex(changed=true){
     const list=this.structures.filter(b=>b.w&&b.h>.33&&this.space.get(b.p))

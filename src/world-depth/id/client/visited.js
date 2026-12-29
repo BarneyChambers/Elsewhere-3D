@@ -18,6 +18,27 @@ export function districtBarriers(game){
     .map(({p,y,u,w,d,h})=>[p[0],y,p[1],u[0],u[1],w,d,h])
 }
 
+// An adjusted approach needs the live simulation's permission. This
+// record is used only for that worker call. No permit enters the save.
+export function validDistrictAccess(grant,planKey){
+  if(!only(grant,['state','eligibility']))return false
+  const {state,eligibility}=grant
+  if(!only(state,['planKey','mode','revision'])||state.planKey!==planKey||state.mode!=='explore'||
+    !Number.isSafeInteger(state.revision)||state.revision<1||
+    !only(eligibility,['mode','permissions','candidates'])||eligibility.mode!==state.mode||
+    !dense(eligibility.permissions,1)||!dense(eligibility.candidates,1))return false
+  const [id]=eligibility.permissions,[row]=eligibility.candidates
+  return typeof id==='string'&&id.length>0&&id.length<=256&&
+    only(row,['settlement','mode','planKey','revision','permitted'])&&row.settlement===id&&
+    row.mode===state.mode&&row.planKey===planKey&&row.revision===state.revision&&row.permitted===true
+}
+
+export function sameDistrictAccess(g,grant){
+  const current=g.districtAccess()
+  return !!(current&&grant)&&current.state.revision===grant.state.revision&&
+    current.state.planKey===grant.state.planKey&&current.eligibility.permissions[0]===grant.eligibility.permissions[0]
+}
+
 export function validDistrictBarriers(rows){
   return rows===undefined||Array.isArray(rows)&&Array.from(rows).every(row=>
     dense(row,8)&&row.length===8&&row.every(Number.isFinite)&&

@@ -47,9 +47,25 @@ export class NetworkMonitor{
     this.box?.remove()
     this.map=this.text=this.box=null
   }
-  action(seq,data){
-    if(this.pending.size>=128)this.pending.delete(this.pending.keys().next().value)
-    this.pending.set(seq,{at:performance.now(),kind:data.cmd,key:data.k})
+  action(seq,data,owner=false){
+    // Only a confirmed owner decision or a seat reset settles a bound action.
+    // Do not retain a command body, world, room or invite in the monitor.
+    if(this.pending.size>=128){
+      for(const [key,row] of this.pending)if(!row.owner){
+        this.pending.delete(key)
+        break
+      }
+    }
+    this.pending.set(seq,{at:performance.now(),kind:data.cmd,key:data.k,...owner&&{owner:true}})
+  }
+  settle(seq,decision){
+    const action=this.pending.get(seq)
+    if(!action?.owner||decision.pending)return
+    this.pending.delete(seq)
+    if(decision.ui==='clear'){
+      this.lastAction={...action,ok:decision.ok,ms:performance.now()-action.at}
+      if(!decision.ok)this.rejected++
+    }
   }
   receive(m,now,context){
     const prior=this.net
@@ -63,12 +79,13 @@ export class NetworkMonitor{
     this.tick=m.tick;this.lastAt=now
     for(const [seq,ok] of m.decisions||[]){
       const a=this.pending.get(seq)
-      if(!a)continue
+      if(!a||a.owner)continue
       this.lastAction={...a,ok,ms:now-a.at}
       if(!ok)this.rejected++
     }
     context.pendingCrouch=false
     for(const [seq,a] of this.pending){
+      if(a.owner)continue
       if(seq<=m.actionAck||now-a.at>4000)this.pending.delete(seq)
       else if(a.key==='KeyC')context.pendingCrouch=true
     }

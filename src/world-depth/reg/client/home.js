@@ -2,7 +2,7 @@ import {World} from '../../../../Elsewhere/src/world.js'
 import {requiredRoles} from '../../../../Elsewhere/src/world-depth/reg/contract.js'
 import {Game} from '../../../game.js'
 import {Land} from '../../../tiles.js'
-import {validDistrictBarriers} from '../../id/client/visited.js'
+import {validDistrictBarriers,validDistrictAccess} from '../../id/client/visited.js'
 import {hash} from '../../../../Elsewhere/src/math.js'
 import {coastalCeiling} from '../../../../Elsewhere/src/geography.js'
 import {resolveRole as lookup} from '../../../../Elsewhere/src/world-depth/resolve.js'
@@ -32,13 +32,16 @@ function loadGround(barriers){
   }
 }
 
-export function homeRegions(world,authority='worker',barriers){
+export function homeRegions(world,authority='worker',barriers,grant){
   if(!(world instanceof World))return null
   try{
     if(!validDistrictBarriers(barriers))return {ok:false,reason:'invalid_sample',field:'barriers'}
     const base=surveyHome(world,authority)
     if(!base.ok||!barriers?.length)return base
-    return surveyHome(world,authority,base,barriers)
+    // Do this before reading a cached adjustment, even on identical ground.
+    if(!validDistrictAccess(grant,base.planKey)||grant.eligibility.permissions[0]!==world.home.id)
+      return {ok:false,reason:'no_eligible_settlement',field:'context.eligibility'}
+    return surveyHome(world,authority,base,barriers,grant)
   }catch{
     adjustments.delete(world)
     surveys.delete(world)
@@ -46,7 +49,7 @@ export function homeRegions(world,authority='worker',barriers){
   }
 }
 
-function surveyHome(world,authority,base,barriers){
+function surveyHome(world,authority,base,barriers,grant){
   const refuse=(reason,field)=>({ok:false,reason,field})
   if(authority!=='worker'&&authority!=='host')return refuse('invalid_consumer','authority')
   const census=homeCensus(world)
@@ -57,13 +60,13 @@ function surveyHome(world,authority,base,barriers){
   const active=Object.hasOwn(world,'worldPlan')
   if(active&&(world.worldPlan?.key!==planKey||world.worldPlan.seed!==world.seed||world.worldPlan.version!==1))
     return refuse('version_conflict','world.worldPlan')
-  const cache=base?adjustments:surveys,key=base?JSON.stringify(barriers):''
+  const cache=base?adjustments:surveys,key=base?JSON.stringify([authority,grant.state.revision,barriers]):''
   const prior=cache.get(world)
   // The cache is local to an immutable World. An attached live manifest
   // needs its own policy and address checks on every read.
   if(!active&&prior?.key===key&&prior.survey.planKey===planKey&&prior.survey.settlement===settlement&&
     prior.survey.language===language&&prior.survey.region===region)return prior.survey
-  const pair=homePair,state={planKey,revision:0},request=homeRegionRequest(world)
+  const pair=homePair,state=base?grant.state:{planKey},request=homeRegionRequest(world)
   const identities=new Map()
   function resolveRole(previous,input,owner){
     const service={...owner,world,lookup}
@@ -84,12 +87,7 @@ function surveyHome(world,authority,base,barriers){
   const options={world,seed:world.seed,pair,coastalCeiling,resolveRole}
   let result
   if(base){
-    const permitted=base.reservations.every(row=>row.destination.settlement===settlement&&
-      row.reservationEligible&&!row.travelEligible)
-    const mode=state.mode='explore'
-    const eligibility={mode,permissions:permitted?[settlement]:[],
-      candidates:[{settlement,mode,planKey,revision:state.revision,permitted}]}
-    result=commitPublicAccess(state,request,{...options,eligibility},loadGround(barriers))
+    result=commitPublicAccess(state,request,{...options,eligibility:grant.eligibility},loadGround(barriers))
   }else result=reservePublicAccess(state,request,options)
   if(!result.ok)return refuse(result.reason,result.receipt.field)
   if(identities.size!==requiredRoles.length)return refuse('missing_required_role','input.coverage')

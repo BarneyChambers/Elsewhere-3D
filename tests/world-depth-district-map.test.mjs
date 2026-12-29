@@ -1,10 +1,12 @@
+import {isDeepStrictEqual} from 'node:util'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld} from '../Elsewhere/src/world.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {requiredRoles} from '../Elsewhere/src/world-depth/reg/contract.js'
 import {restoreWorld} from '../Elsewhere/src/saves.js'
-import {gameFormat} from '../src/saves.js'
+import {DatabaseSync} from 'node:sqlite'
+import {gameFormat,Records,runId} from '../src/saves.js'
 import {resolveRole} from '../Elsewhere/src/world-depth/id/contract.js'
 import {coastalCeiling} from '../Elsewhere/src/geography.js'
 import {reservePublicAccess} from '../src/world-depth/reg/client/access.js'
@@ -18,9 +20,9 @@ import {checkDistricts} from '../src/world-depth/id/client/check-districts.js'
 import {homeCensus} from '../src/world-depth/reg/client/census.js'
 import {MapControls} from '../src/map-controls.js'
 import {FieldMap} from '../src/map.js'
-import {saveLocal} from '../src/run-session.js'
+import {readCheckpoint,saveLocal} from '../src/run-session.js'
 import {Generator} from '../src/files.js'
-import {validateSurvivor,validateLocalCheckpoint} from '../src/survivor-save.js'
+import {validateSurvivor} from '../src/survivor-save.js'
 import {districtPlaces} from '../src/world-depth/id/client/district-walk.js'
 import approaches from './fixtures/district-stops.json' with {type:'json'}
 import {commitPublicAccess} from '../src/world-depth/reg/client/access.js'
@@ -58,21 +60,6 @@ function survey(world,state,request,reverse){
     sectors=tiles.map(([i,j])=>land.generate(i,j,0,'explore','coarse',0))
     return make(site.p,sectors)
   }
-  // Lose the last resolved row before anyone can see the proposal.
-  // Re-enter the same owner with a pristine save and a fresh native ring.
-  let count=0
-  const before=copy([state,request])
-  const lost=reservePublicAccess(state,request,{...context,resolveRole(...args){
-    const actual=resolveRole(...args)
-    if(actual.ok&&++count===requiredRoles.length)throw Error('No publication')
-    return actual
-  }},load)
-  assert.equal(count,requiredRoles.length)
-  assert.equal(lost.reason,'invalid_resolver')
-  assert.equal(lost.next,state)
-  assert.deepEqual(lost.events,[])
-  assert.deepEqual([state,request],before)
-  assert.equal(native.size,0)
   const result=reservePublicAccess(state,request,context,load)
   assert.ok(result.ok,result.reason)
   return {r:result.receipt,native,sectors}
@@ -155,7 +142,7 @@ async function room(settings,start,act){
  writer.on('message',packet=>{
    try{
      const snapshot=round(settings,packet)
-     if(!start.personal.host.districtStops&&snapshot.personal.host.districtStops)
+     if(!isDeepStrictEqual(start.personal.host.districtStops,snapshot.personal.host.districtStops))
        attempts.push({token:packet.token,snapshot})
      else commit(packet.token,true)
    }catch(e){fault=e}
@@ -235,7 +222,57 @@ function samePlots(receipt,record){
     assert.deepEqual(receipt[key],record[key],key)
 }
 
+// Regional publication is synchronous. Keep the actual complete pre-wall
+// survey rather than seeding the test with a stand-in for a previous read.
+function interruptSurvey(world,prior,g,request,context,state){
+  const previous=prior.reservations[0]
+  const input=state
+  assert.equal(input.lastReceipt,previous)
+  const before=copy([input,request,prior,g.districtStops])
+  const partial=[]
+  const lost=commitPublicAccess(input,request,{...context,resolveRole(...args){
+    const read=context.resolveRole(...args)
+    if(read.ok){
+      partial.push(read.receipt)
+      if(partial.length===Math.floor(requiredRoles.length/2))throw Error('Lost resolver')
+    }
+    return read
+  }},()=>g)
+  assert.equal(partial.length,Math.floor(requiredRoles.length/2))
+  assert.equal(lost.reason,'invalid_resolver')
+  assert.equal(lost.next,input)
+  assert.equal(lost.next.lastReceipt,previous)
+  assert.deepEqual(lost.events,[])
+  assert.deepEqual(lost.receipt,{field:'context.resolveRole'})
+  assert.equal(new Set(partial.map(v=>v.role)).size,partial.length)
+  assert.ok(partial.some(row=>row.siteId!==prior.reservations.find(
+    v=>v.destination.role===row.role).destination.siteId))
+  assert.deepEqual([input,request,prior,g.districtStops],before)
+  assert.equal(homeRegions(world,'host'),prior)
+  return partial
+}
+
+// Use the native checkpoint writer and a fresh reader on each reopen.
+// SQLite's query-only mode refuses the actual write, leaving its prior bytes.
+function profile(db){
+  db.exec('CREATE TABLE entries (id TEXT PRIMARY KEY, value TEXT NOT NULL)')
+  const read=db.prepare('SELECT value FROM entries WHERE id=?')
+  const put=db.prepare('INSERT OR REPLACE INTO entries VALUES (?,?)')
+  const storage={getItem:k=>read.get(k)?.value??null,setItem:(k,v)=>put.run(k,v)}
+  const records=()=>new Records(undefined,storage)
+  return {records:records(),async reopen(g){
+    const fresh=records(),[entry]=await fresh.list(runId(g))
+    return (await readCheckpoint(fresh,entry)).saved
+  }}
+}
+
 async function changedEntrance(world,r,sectors,worker){
+  const db=new DatabaseSync(':memory:')
+  try{return await crossing(world,r,sectors,worker,db)}
+  finally{db.close()}
+}
+
+async function crossing(world,r,sectors,worker,db){
   const {seed}=world
   // A04 and A06 agree on the original addresses. Only the fields used
   // by the real destination reader are shared between the two journeys.
@@ -245,20 +282,46 @@ async function changedEntrance(world,r,sectors,worker){
   const g=new Game(start,{mode:'explore',nonce:0,testKit:false})
   g.integrateRing(sectors)
   g.readyAtSpawn(true)
+  const priorSurvey=homeRegions(world,'host')
+  assert.ok(priorSurvey.ok,priorSurvey.reason)
+  const desk=profile(db),{m,nodes,select,controls}=field(g,worker)
+  m.app.records=desk.records
+  g.onSave=()=>saveLocal(m.app,g)
+  // Walk the old entrance and remember the genuine visit before placing
+  // the wall. The role survives a move, but the remembered foot must change.
+  const first=priorSurvey.reservations[0]
+  const route=r.access.path.concat(first.route.slice(0,-1).reverse().map(i=>r.cells[i].slice(0,2)))
+  for(const p of route.slice(1))go(g,p)
+  await select()
+  await controls.act('district')
+  const recorded=await desk.reopen(g)
+  assert.deepEqual(recorded.districtStops,g.districtStops)
+  assert.equal(recorded.districtStops.rows[0].role,first.destination.role)
+  assert.equal(districtPlaces(g).length,1)
+  for(const p of route.slice().reverse().slice(1))go(g,p)
+  // Finish the sub-step at the precise approach used for the archived wall.
+  g.p=g.space.move(g.p,sub(start.p,g.p),g.y,.33,1.74)
+  assert.deepEqual(g.p,start.p)
+  g.updateContext()
   assert.ok(g.give('wall'))
   g.camYaw=heading(sub(r.access.path[1],g.p))
   assert.ok(g.use('wall'))
   assert.deepEqual(g.structures.at(-1),next.wall)
   const barriers=districtBarriers(g),request=homeRegionRequest(world)
-  const context={world,seed,pair,resolveRole,coastalCeiling,eligibility:next.context.eligibility}
-  const denied=commitPublicAccess(next.state,request,{...context,eligibility:next.invalidContext.eligibility},()=>g)
+  const live=g.districtAccess()
+  assert.equal(live.state.revision,g.navVersion)
+  assert.ok(live.state.revision>0)
+  const access={...live,state:{...live.state,lastReceipt:priorSurvey.reservations[0]}}
+  const context={world,seed,pair,resolveRole,coastalCeiling,eligibility:access.eligibility}
+  const denied=commitPublicAccess(access.state,request,{...context,eligibility:next.invalidContext.eligibility},()=>g)
   assert.equal(denied.reason,'no_eligible_settlement')
-  assert.equal(denied.next,next.state)
-  const result=commitPublicAccess(next.state,request,context,()=>g)
+  assert.equal(denied.next,access.state)
+  const retained=interruptSurvey(world,priorSurvey,g,request,context,access.state)
+  const result=commitPublicAccess(access.state,request,context,()=>g)
   assert.ok(result.ok,result.reason)
   const actual=result.receipt
   samePlots(actual,next.result)
-  const previous=homeRegions(world,'host'),adjusted=homeRegions(world,'host',barriers)
+  const previous=homeRegions(world,'host'),adjusted=homeRegions(world,'host',barriers,live)
   assert.ok(adjusted.ok,adjusted.reason)
   assert.equal(homeRegions(world,'host'),previous)
   const rows=[]
@@ -271,8 +334,19 @@ async function changedEntrance(world,r,sectors,worker){
     rows.push({role,at:d.at})
   }
   assert.equal(rows.length,requiredRoles.length)
-  const old=previous.reservations[0].destination,stops={planKey:r.planKey,rows:[{role:old.role,at:old.at}]}
-  const requestAt={seed,stops,barriers,foot:rows[0].at}
+  const stops=g.districtStops
+  assert.equal(stops.rows[0].role,previous.reservations[0].destination.role)
+  const requestAt={seed,stops,barriers,foot:rows[0].at,access:live}
+  // Even a fully measured adjustment cannot override a refusal, a stale
+  // authority revision or a different active settlement on the same map.
+  for(const change of [a=>a.eligibility.permissions.pop(),a=>a.state.revision++,
+    a=>{a.eligibility.candidates[0].permitted=false},a=>a.eligibility.mode='survival',
+    a=>{a.eligibility.candidates[0].settlement=a.eligibility.permissions[0]='elsewhere'}]){
+    const bad=structuredClone(live)
+    change(bad)
+    assert.equal(districtDirections(world,{...requestAt,access:bad},'host'),null)
+  }
+  assert.equal(districtDirections(world,{...requestAt,access:undefined},'host'),null)
   const asked=await worker.ask('districts',requestAt)
   assert.deepEqual(asked,districtDirections(world,requestAt,'host'))
   assert.deepEqual(asked.known,[])
@@ -280,6 +354,14 @@ async function changedEntrance(world,r,sectors,worker){
   assert.equal(asked.guide.rows[0].travelEligible,false)
   assert.deepEqual(await worker.ask('districts',{seed,stops,foot:null}),districtDirections(world,{stops,foot:null},'host'))
   assert.equal(districtDirections(world,{...requestAt,barriers:[[]]},'host'),null)
+  assert.equal(previous,priorSurvey)
+  assert.equal(adjusted,homeRegions(world,'host',barriers,live))
+  for(const row of retained){
+    const published=adjusted.reservations.find(v=>v.destination.role===row.role).destination
+    assert.equal(published.siteId,row.siteId)
+    assert.deepEqual(published.at,row.at)
+  }
+  assert.deepEqual((await desk.reopen(g)).districtStops,recorded.districtStops)
 
   // Travel from the real blocked entrance to the replacement public road
   // and then follow the owner's actual path to the first new reservation.
@@ -289,29 +371,32 @@ async function changedEntrance(world,r,sectors,worker){
   assert.ok(detour.points)
   for(const p of [...detour.points.slice(1),...actual.access.path])go(g,p)
   for(const index of adjusted.reservations[0].route.slice().reverse().slice(1))go(g,actual.cells[index].slice(0,2))
-  const {m,nodes,select,controls}=field(g,worker)
   await select()
   const before=await worker.ask('save',{progress:g.snapshot()})
+  const committed=m.app.saved
+  assert.deepEqual(committed.districtStops,recorded.districtStops)
   let writes=0
-  m.app.records={put:async state=>{
-    validateLocalCheckpoint(state)
-    if(++writes===1)throw Error('Before visit marker')
-    return {saved:true,checkpoint:true,catalogue:true}
-  }}
-  g.onSave=()=>saveLocal(m.app,g)
+  g.onSave=()=>{writes++;return saveLocal(m.app,g)}
+  db.exec('PRAGMA query_only=ON')
   await controls.act('district')
   assert.match(nodes.mapUpdates.textContent,/retry saving/)
-  assert.equal(m.app.saved,undefined)
+  assert.equal(m.app.saved,committed)
+  assert.deepEqual(await desk.reopen(g),recorded)
   const prior=await restoreWorld(before,options)
-  assert.equal(prior.progress.districtStops,undefined)
+  assert.deepEqual(prior.progress.districtStops,recorded.districtStops)
   assert.deepEqual(prior.progress.structures.at(-1),next.wall)
   const pending=g.districtStops
+  assert.notDeepEqual(pending,recorded.districtStops)
+  db.exec('PRAGMA query_only=OFF')
   await controls.act('district')
   assert.equal(g.districtStops,pending)
   assert.equal(writes,2)
   assert.equal(pending.rows.length,1)
   assert.equal(pending.rows[0].role,rows[0].role)
-  const saved=await worker.ask('save',{progress:m.app.saved})
+  const durable=await desk.reopen(g)
+  assert.deepEqual(durable.districtStops,pending)
+  assert.ok(durable.savedAt>recorded.savedAt)
+  const saved=await worker.ask('save',{progress:durable})
   const {progress}=await restoreWorld(saved,options)
   assert.deepEqual(progress.districtStops,pending)
   const again=new Game({...start,p:progress.p},{mode:'explore',nonce:0,testKit:false,saved:progress})

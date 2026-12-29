@@ -1,5 +1,5 @@
 import {viewWorldKey} from '../../../../Elsewhere/app/view-link.js'
-import {districtReply,validDistrictStops,districtBarriers,sameDistrictBarriers} from '../client/visited.js'
+import {districtReply,validDistrictStops,districtBarriers,sameDistrictBarriers,sameDistrictAccess} from '../client/visited.js'
 import {districtFoot} from '../client/district-walk.js'
 
 // The room decides where the player is. The socket supplies one boolean
@@ -29,12 +29,14 @@ export function roomVisits({terrain,current,send,save}){
     const previous=g.districtStops
     const stops=previous??{planKey:viewWorldKey(g.seed),rows:[]}
     const foot=m.remember?districtFoot(g):null
-    const barriers=districtBarriers(g),task={seed:g.seed,stops,foot,...barriers.length&&{barriers}}
+    const barriers=districtBarriers(g),access=barriers.length?g.districtAccess():null
+    if(barriers.length&&!access)return reply()
+    const task={seed:g.seed,stops,foot,...access&&{barriers,access}}
     const check={seq,epoch}
     checking.set(c,check)
     const stillHere=()=>{
       if(!active()||checking.get(c)!==check||g.districtStops!==previous||task.seed!==g.seed)return false
-      if(!sameDistrictBarriers(g,barriers))return false
+      if(!sameDistrictBarriers(g,barriers)||access&&!sameDistrictAccess(g,access))return false
       if(!foot)return true
       const now=districtFoot(g)
       return now&&foot.every((n,i)=>Math.abs(n-now[i])<=.01)
