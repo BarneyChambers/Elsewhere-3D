@@ -527,6 +527,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth paid arrival recovery
+
+Game rules and checks for paid arrival recovery.
+
+- **Tests** [role arrival recovery.test](tests/role-arrival-recovery.test.mjs)
 ### World depth station request recovery
 
 Game rules and checks for station request recovery.

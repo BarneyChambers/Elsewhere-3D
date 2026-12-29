@@ -768,19 +768,19 @@ class App{
       return
     }
     const change=journeyChange(g,this.data?.fixture,to)
-    if(this.online?.dedicated)return this.travel({seed:g.seed,trip:{source:this.data.fixture.id,id:to.id,line:to.line}},change)
+    if(this.online?.dedicated)return this.travel({seed:g.seed,trip:{source:this.data.fixture.id,id:to.id,line:to.line}},change,to)
     return moveTo(this,{to,change})
   }
-  async travel(q=this.atlas.view,change){
+  async travel(q=this.atlas.view,change,ticket){
     const g=this.game
     if(!q)return
     if(this.online&&q.seed!==g.seed){this.show('pause');return}
     if(g&&this.online?.dedicated){
-      const target=await this.online.regroup(q.regroup||q.trip?null:[q.x,q.y],q.trip)
+      const target=await this.online.regroup(q.regroup||q.trip?null:[q.x,q.y],q.trip,ticket&&{ticket,change})
       if(this.game!==g)return
       if(!target){
         this.show('pause')
-        g.message('Cannot travel there right now. Try again on foot.',4)
+        g.message(this.online?.unconfirmedArrival?'Checking arrival with the room…':'Cannot travel there right now. Try again on foot.',4)
         return
       }
       q={...q,x:target[0],y:target[1]}

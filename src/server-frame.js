@@ -371,6 +371,9 @@ function buildFrame(g,context,batch,channels){
   // packet must leave the change eligible for the next delta.
   if((full||context.tickets!==g.tickets)&&channel('tickets',g.tickets??null,36000)!==false)
     context.tickets=g.tickets
+  // An acknowledgement can be lost after payment. Report the server's
+  // actual landing only on full refreshes, beside its receipts.
+  if(full&&g.tickets?.length)channel('arrival',{town:g.town,centre:g.centre},1600)
   channel('structures',nearest(g.p,g.structures.filter(near(g.p,220)),128),44000)
   channel('broken',Object.keys(g.brokenPanes))
   channel('doors',nearest(g.p,nearbyDoors(g.space,g,54),88).map(d=>{

@@ -3,7 +3,8 @@ import {checkpoint,restoreCheckpoint,applyShared} from './coop-save.js'
 import {restoreState,applyState} from './shared-state.js'
 import {controls} from './server-actions.js'
 import {applyFrame} from './server-frame.js'
-import {confirmLift} from './itinerary.js'
+import {confirmLift,resumeJourney} from './itinerary.js'
+import {dist2} from './geo.js'
 import {confirmedWait} from './reunion.js'
 import {receiptAck} from './forecourt/channel.js'
 import {attachShooting} from './shot-network.js'
@@ -24,6 +25,44 @@ export {pose,PeerMotion}
 const tick=1000/15
 const ready=socket=>socket?.readyState===1
 const maxQueue=32768
+
+// A receipt records the physical station, which may differ from the lift
+// fixture used to board. Keep the two identities separate and local.
+function watchArrival(session,trip,hint){
+  const g=session.game,ticket=hint?.ticket
+  if(!g||!session.dedicated||!session.token||!trip||!ticket?.origin||
+    trip.id!==ticket.id||trip.line!==ticket.line||ticket.boarding&&ticket.boarding.id!==trip.source)return
+  return {g,room:session.room,token:session.token,role:session.role,world:worldIdentity(session.settings),
+    origin:ticket.origin,id:trip.id,line:trip.line,from:g.p.slice(),prior:g.tickets?.[0]?.at??-1,
+    journeys:g.stats.journeys||0,plan:g.routePlan,route:g.route,change:hint.change}
+}
+
+// Only a fresh full frame for the same seat can resolve an uncertain fare.
+// Never replay boarding, spend time, or move the actor a second time.
+function confirmArrival(session,frame){
+  const pending=session.unconfirmedArrival
+  const {g,change}=pending,stamp=frame.tickets?.[0],arrival=frame.arrival
+  const sameSeat=g===session.game&&pending.role===session.role&&pending.room===session.room&&
+    pending.token===session.token&&pending.world===worldIdentity(session.settings)
+  // Streaming can drop the first frame and a busy snapshot may defer
+  // receipts. Allow one ordinary full refresh before releasing the hold.
+  pending.first??=frame.seq
+  const full=frame.seq%16===1
+  if(sameSeat&&frame.seq-pending.first<16&&
+    (!full||!Object.hasOwn(frame,'tickets')||!frame.stats||stamp&&!arrival))return
+  session.unconfirmedArrival=null
+  if(!sameSeat||!full||!stamp||stamp.origin!==pending.origin||stamp.id!==pending.id||stamp.line!==pending.line||
+    stamp.at<=pending.prior||!Number.isSafeInteger(pending.journeys)||frame.stats?.journeys!==pending.journeys+1||
+    dist2(stamp.p,pending.from)>8**2||dist2(stamp.p,frame.p)<.01||
+    typeof arrival?.town!=='string'||!arrival.town.trim()||arrival.town.length>256||/[\p{Cc}\p{Bidi_Control}]/u.test(arrival.town)||
+    !Array.isArray(arrival.centre)||arrival.centre.length!==2||
+    !arrival.centre.every(n=>Number.isFinite(n)&&Math.abs(n)<=2**39))return
+  if(change&&pending.plan===g.routePlan&&pending.route===g.route&&change.marker===g.marker&&
+    !resumeJourney(g,change))return
+  g.town=arrival.town
+  g.centre=arrival.centre.slice()
+  g.street=''
+}
 
 export function inviteRoom(hash){
   const id=new URLSearchParams(hash.replace(/^#/,'')).get('join')
@@ -209,6 +248,7 @@ export class CoopSession{
           if(this.replica.partsWait)receiptAck(this.replica.partsWait,m)
           if(applyFrame(this.game,m.data,this.replica)){
             this.peers(m,now)
+            if(this.simReady&&this.unconfirmedArrival)confirmArrival(this,m.data)
             confirmLift(this.game,m.data)
             if(confirmedWait(this.replica,m))this.refresh?.('crewWait')
           }
@@ -293,8 +333,9 @@ export class CoopSession{
     this.loaded=null
     if(!ok)throw Error(this.problem||'The world server took too long to load. Reopen your world.')
   }
-  regroup(point,trip){
-    if(!this.simReady||!ready(this.ws)||this.destination)return null
+  regroup(point,trip,hint){
+    if(!this.simReady||!ready(this.ws)||this.destination||this.unconfirmedArrival)return null
+    const pending=watchArrival(this,trip,hint)
     return new Promise(resolve=>{
       const socket=this.ws
       // A destination has no request ID. After a lost confirmation the
@@ -307,8 +348,14 @@ export class CoopSession{
         this.failDestination()
       }
       const timer=setTimeout(lost,30000)
-      const finish=this.destination=p=>{this.destination=null;clearTimeout(timer);resolve(p)}
-      try{socket.send(JSON.stringify({type:'regroup',point,trip}))}
+      let sent=false
+      const finish=this.destination=p=>{
+        if(sent&&pending&&this.ws!==socket&&this.game===pending.g)this.unconfirmedArrival=pending
+        this.destination=null
+        clearTimeout(timer)
+        resolve(p)
+      }
+      try{socket.send(JSON.stringify({type:'regroup',point,trip}));sent=true}
       catch{lost()}
     })
   }
@@ -491,6 +538,7 @@ export class CoopSession{
     this.lastPose=null;this.nextPose=0
   }
   detach(){
+    this.unconfirmedArrival=null
     this.world?.dispose()
     this.monitor.hide()
     this.remotes.clear()
