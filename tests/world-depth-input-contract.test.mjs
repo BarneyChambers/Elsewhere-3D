@@ -6,6 +6,7 @@ import {describeAction} from '../src/world-depth/input/contract.js'
 import {schemaDescribeAction} from '../src/world-depth/input/owner/schema.js'
 import {receiveDescribeAction} from '../src/world-depth/input/client/receive.js'
 import {readDescribeAction} from '../src/world-depth/input/owner/read.js'
+import {commitDescribeAction} from '../src/world-depth/input/owner/commit.js'
 import {eligibleDescribeAction} from '../src/world-depth/input/owner/eligible.js'
 import {World} from '../Elsewhere/src/world.js'
 import {coastalPlaces,waterfront} from '../Elsewhere/src/coast.js'
@@ -296,13 +297,30 @@ function boardWithRemap(){
     const accepted=read(state)
     assert.deepEqual(accepted.events,[{key:action.id,actor,role,edge:context.edge}])
     inspectCurrentOffers(state,preview.record,scoped,here,ref,reply)
+    const commit=(s,c)=>commitDescribeAction(s,preview.record,c)
+    const press={...scoped,expectedRevision:state.revision}
+    const written=commit(state,press)
+    assert.deepEqual(written.events,accepted.events)
+    assert.equal(written.receipt.audio,null)
+    const restored=reload(written.next)
+    for(const s of [state,restored]){
+      const denied=commit(s,scoped)
+      assert.ok(denied.reason==='invalid_revision'&&denied.next===s&&!denied.events.length)
+    }
+    const changed=commit(restored,{...press,expectedRevision:restored.revision})
+    assert.ok(changed.reason==='revision_conflict'&&changed.next===restored&&!changed.events.length)
+    assert.deepEqual(commit(restored,press),{...written,events:[]})
     g.interact(command.shiftKey,intent)
     assert.equal(g.helm?.id,actor)
     assert.equal(held.release(raw.code),command.code)
     assert.equal(loaded.resolve(playContext(g),{code:command.code}).id,'leaveHelm')
     assert.deepEqual(read(reload(accepted.next)),{...accepted,events:[]})
-    const exit=eligibleDescribeAction(accepted.next,preview.record,{...scoped,phase:'exit',
-      edge:examples[i].exitEdge,binding:loaded.map.get('back')[0],references:[],candidates:[]})
+    const leave={...scoped,phase:'exit',edge:examples[i].exitEdge,
+      binding:loaded.map.get('back')[0],references:[],candidates:[]}
+    const exit=eligibleDescribeAction(accepted.next,preview.record,leave)
+    const left=commit(restored,{...leave,expectedRevision:restored.revision})
+    assert.ok(left.ok&&!left.events.length&&left.next.focus===saved.focus)
+    assert.deepEqual(commit(reload(left.next),press),{...written,next:left.next,events:[]})
     assert.ok(exit.ok&&!exit.events.length)
     assert.equal(exit.next.focus,saved.focus)
     assert.deepEqual(exit.next.settings,saved.settings)
