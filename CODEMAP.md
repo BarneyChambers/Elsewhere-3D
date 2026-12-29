@@ -2512,6 +2512,8 @@ Choose tenants and stock. Connect household items, deliveries, shop and yard dis
 - **Tests** [loot tables and drafts](tests/stock-studio.test.mjs)
 - **Tests** [salvage](tests/salvage.test.mjs) · [parcel routes](tests/parcels.test.mjs) · [paper sources and parcels](tests/papers.test.mjs) · [parked vehicle leads](tests/road-guide.test.mjs) · [vehicle stock and capacities](tests/transport-stock.test.mjs) · [personal collection records](tests/keepsakes.test.mjs) · [keepsakes](tests/souvenirs.test.mjs) · [worktop displays](tests/table-displays.test.mjs) · [weighted stock](tests/drop-tables.test.mjs)
 - **Tests** [source and reachability contracts](tests/stock-sources.test.mjs)
+- **Source** [Private postal survey and searched rack contact](src/world-depth/id/client/parcel.js) · [Searched sorting office label](src/parcel-label.js)
+- **Tests** [Two postal searches, Atlas travel and cold retries](tests/role-postal-journey.test.mjs)
 - **Tools** [district stock audit](tools/stock-audit.mjs) · [acquisition paths](tools/stock-paths.mjs) · [encounters and transactions](tools/stock-actions.mjs)
 - **Tests** [acquisition paths](tests/stock-paths.test.mjs)
 - **Source** [products](src/products.js) · [food-props](src/food-props.js) · [local-stock](src/local-stock.js) · [yard-sale](src/yard-sale.js) · [yard-stock](src/yard-stock.js) · [places](src/places.js) · [appraisal](src/appraisal.js)

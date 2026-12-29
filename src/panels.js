@@ -26,6 +26,7 @@ import {isBike} from './cycles/catalogue.js'
 import {bindFieldNotes,fieldLog} from './field-log.js'
 import {campPanel,hasCamp} from './camp/panel.js'
 import {postPanel} from './relief/panel.js'
+import {parcelOffice} from './parcel-label.js'
 import {herdPanel} from './husbandry.js'
 import {garmentPanel} from './garment-care.js'
 import {closetPanel} from './wardrobe/closet.js'
@@ -773,6 +774,9 @@ export function panel(app){
       title=groundName(g,f);tag=f.storage?'Search':'Search   /   '+capacity;size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
       const bike=car&&isBike(car)&&coachPlan(car)
+      const office=!app.online&&parcelOffice(g,f)
+      const label=office?'<details class="dataGuide"><summary>Read parcel label</summary><p>Sorted at <strong>'+
+        esc(office)+'</strong>. Take the unclaimed parcel, then choose <strong>Open parcel</strong> in your backpack.</p></details>':''
       const fridge=f.fitting==='fridge'
       const storage=f.capacity?(bike?'Luggage':car?'Boot':f.caravan?'Locker':fridge?'Fridge':f.fitting==='breadBox'?'Bread box':f.stall?'Storage':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
       let cooling=''
@@ -802,7 +806,7 @@ export function panel(app){
       const rest=car&&!bike&&g.driving===car.id?button('carSleep','Sleep in car · 2 h','camp','',cap('sleep')):''
       body=camp+(spentSpare(g,f)?'':wreckStrip(g,f))+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
         roadPanel(app,f)+
-        cooling+jobPanel(g,f)+pressReading(g,f)+bakeReading(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}
+        cooling+label+jobPanel(g,f)+pressReading(g,f)+bakeReading(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}
           <div class="searchCount">${stacks} stack${stacks===1?'':'s'}<span>More below ↓</span></div>
           ${wanted?`<button class="wearSet takeListed" data-do="all:needed"><strong>Take needed</strong><span>${wanted} listed item${wanted===1?'':'s'} · Leave extras</span></button>`:''}
           ${supplies&&clothing?`<button class="wearSet takeSupplies" data-do="all:supplies"><strong>Take supplies</strong><span>${supplies} stack${supplies===1?'':'s'} · Leave clothing</span></button>`:''}
