@@ -134,8 +134,9 @@ function observe(seed,shiftKey=false,previousIntent){
     assert.equal(inspected.receipt.planKey,planKey)
     assert.equal(inspected.receipt.audio,null)
     const hud=useHint(g,offer,app.settings),map=label()
-    assert.equal(hud,'<kbd>F9</kbd> '+offer.label)
-    assert.equal(map,'F9 '+offer.label+' · Dry landing')
+    assert.equal(inspected.receipt.icon,'splash')
+    assert.equal(hud,'<kbd>F9</kbd> 🌊 '+offer.label)
+    assert.equal(map,'F9 🌊 '+offer.label+' · Dry landing')
     assert.ok(bindings.assign('use',0,'KeyE').ok)
     assert.ok(!label().includes('F9'))
     bindings.load(stored)
@@ -166,13 +167,29 @@ function observe(seed,shiftKey=false,previousIntent){
     deny(key('KeyE'),'binding_conflict')
     deny(key(),'focus_changed',previousIntent??'')
     assert.equal(pressDockPrompt({...app,online:{}},key(),intent),undefined)
+    // The gangway is still clear, but another generated boat now overlaps
+    // the bow. The physical boarding check must refuse the accepted press.
+    let saves=0
+    g.onSave=()=>saves++
+    const boat=offer.item,other=[...g.boats.values()].find(b=>b!==boat)
+    const home=other.p,refusedAt=focus.length
+    try{
+      other.p=add(boat.p,boat.u,(boat.plan.length+other.plan.length)/2-.45)
+      g.reindex()
+      assert.ok(boatApproach(g,boat))
+      const attempt=key()
+      assert.deepEqual(pressDockPrompt(app,attempt,intent),{accepted:false,reason:'unavailable'})
+      assert.ok(g.messages.some(m=>m.text==='Another boat is in the way'))
+      assert.equal(pressDockPrompt(app,attempt,intent).reason,'repeat')
+      assert.deepEqual(focus.slice(refusedAt),[{preventScroll:true}])
+      assert.ok(!g.helm&&!g.dockInput)
+      assert.equal(saves,0)
+    }finally{other.p=home;g.reindex()}
     const before=focus.length,raw=Object.assign(key(),{shiftKey}),action=bindings.resolve(playContext(g),raw)
     const event=commandEvent(raw,action)
     assert.equal(action.id,'use')
     assert.equal(event.code,'KeyE')
     assert.ok(keys.press(raw.code,event.code)&&!keys.press(raw.code,event.code))
-    let saves=0
-    g.onSave=()=>saves++
     const generation=g.nonce
     const result=pressDockPrompt(app,raw,intent)
     assert.ok(result.accepted,result.reason)
@@ -195,7 +212,7 @@ function observe(seed,shiftKey=false,previousIntent){
     // supply a generated gate's prompt or a cached boarding label on the map.
     assert.ok(offer.item.modified&&!offer.item.boarding)
     assert.equal(readDockPrompt(g,offer,app.settings),undefined)
-    assert.equal(useHint(g,offer,app.settings),hud)
+    assert.equal(useHint(g,offer,app.settings),'<kbd>F9</kbd> '+offer.label)
     assert.ok(!mapPlaces(g,g.p,{},[],'','vehicles').some(p=>p.name.startsWith('F9 ')))
     return {seed,actor,role,intent,planKey,distance2,generation,priority,hulls:boats.length,eligible:eligible.length,
       hud,map,denied,saves,restored:focus.length-before,receipt:result.receipt}
@@ -513,7 +530,7 @@ function departuresCheck(seed){
     service.push(departures(world,fixture))
   }
   const hud=useHint(g,g.prompt,app.settings)
-  assert.match(hud,/F9.*600 ms/)
+  assert.match(hud,/F9.*🚆.*600 ms/)
   assert.ok(press().pending)
   assert.equal(advance(599).receipt.remainingMs,1)
   app.panelId='map'
@@ -526,6 +543,7 @@ function departuresCheck(seed){
   assert.equal(service.length,0)
   const answer=advance(1)
   assert.ok(answer.accepted,answer.reason)
+  assert.equal(answer.receipt.icon,'train')
   assert.equal(answer.receipt.audio,null)
   release()
   assert.equal(service.length,1)

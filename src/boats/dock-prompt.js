@@ -105,6 +105,12 @@ export function readDockPrompt(g,offer,settings){
   return {ok:true,...line,receipt}
 }
 
+// The verified visual cue remains available with audio muted. The map
+// uses plain text, so both surfaces share the same glyph and full label.
+export function dockCue(icon){
+  return icon==='splash'?'🌊 ':icon==='train'?'🚆 ':''
+}
+
 export function dockMapLabel(g,b){
   const last=shown.get(g)
   if(!last||last.boat!==b||bindings.layout!==last.layout||bindings.remap!=='ready'||
@@ -115,7 +121,7 @@ export function dockMapLabel(g,b){
     !boatApproach(g,b))return
   const current=describe(g,offer,last.settings)?.result
   if(!current?.ok||labelFor(g,offer,current.receipt)!==last.line.label)return
-  return last.line.shortcut+' '+last.line.label
+  return last.line.shortcut+' '+dockCue(current.receipt.icon)+last.line.label
 }
 
 function restore(node,id){
@@ -161,7 +167,11 @@ function act(app,raw,intent,prior,elapsed=0){
   const {result,input,context}=described??{}
   const deny=reason=>{
     cancelDockPrompt(g,null,false)
-    if(layer==='world'&&reason!=='captured_input')restore(raw.target,prior?.focus??result?.next?.focus)
+    // An accepted press focuses the actor before physical boarding can
+    // still fail. Restore the original control, never the hull's ID.
+    const next=result?.next
+    if(layer==='world'&&reason!=='captured_input')
+      restore(raw.target,prior?.focus??(next?.activePrompt?next.returnFocus:next?.focus))
     return {accepted:false,reason}
   }
   if(!result||choiceIntent(g)!==intent)return deny('focus_changed')

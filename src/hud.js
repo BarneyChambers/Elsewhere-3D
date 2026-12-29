@@ -9,7 +9,7 @@ import {drawRaidAlert} from './raid-alert.js'
 import {showImpacts} from './impact-view.js'
 import {bleedingHint} from './damage-guide.js'
 import {choiceCaption,offeredChoice} from './interaction-choice.js'
-import {readDockPrompt} from './boats/dock-prompt.js'
+import {dockCue,readDockPrompt} from './boats/dock-prompt.js'
 import {atViewer} from './door-view/observe.js'
 import {viewerHint,viewerDisplay} from './door-view/hud.js'
 import {pictureHint} from './neighbourhood/stories.js'
@@ -362,7 +362,7 @@ export function drawReticle(g){
 }
 export function useHint(g,offer,settings){
   const dock=readDockPrompt(g,offer,settings)
-  if(dock)return dock.ok?'<kbd>'+esc(dock.shortcut)+'</kbd> '+esc(dock.label):''
+  if(dock)return dock.ok?'<kbd>'+esc(dock.shortcut)+'</kbd> '+esc(dockCue(dock.receipt.icon)+dock.label):''
   return cap('use')+' '+esc(offer.label)
 }
 
