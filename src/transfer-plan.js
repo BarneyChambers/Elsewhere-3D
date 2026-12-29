@@ -133,14 +133,16 @@ export function pickupOrder(g,sources,scope){
 
 // Do not issue a denial for every row in a full pack. Keep the first
 // actionable limit, and do not count pending guest receipts as shortages.
-export function takeStacks(g,sources,scope){
+// A dedicated owner can veto its own stack at the point of transfer.
+// This callback is local to the host. Wire data never supplies a function.
+export function takeStacks(g,sources,scope,allowStack){
   let moved=0,left=0,reason=''
   const pending=g.coopWorld?.pending
   const before=pending?.size??0
   for(const [f,id,n] of pickupOrder(g,sources,scope)){
     const prior=g.messages.at(-1)
     const block=roomFor(packAt(g),{[id]:1})
-    const accepted=block?0:g.transfer(f,id,n)
+    const accepted=block||allowStack&&!allowStack(f,id,n)?0:g.transfer(f,id,n)
     moved+=accepted
     left+=n-accepted
     if(accepted<n&&!reason)reason=block||(!accepted&&prior!==g.messages.at(-1)?g.messages.at(-1).text:roomFor(g,{[id]:1}))||'Source out of reach or empty'
@@ -149,10 +151,10 @@ export function takeStacks(g,sources,scope){
   return {moved,left,reason,waiting}
 }
 
-export function takeContainer(g,f,scope){
+export function takeContainer(g,f,scope,allowStack){
   if(!validScope(scope))return 0
   g.prepareTransfer(f.id)
-  const {moved,left,reason,waiting}=takeStacks(g,[f],scope)
+  const {moved,left,reason,waiting}=takeStacks(g,[f],scope,allowStack)
   if(waiting)g.message('Waiting for supplies')
   else if(!moved&&!left)g.message(scope==='needed'?'Nothing on the list here':'No supplies left')
   else if(left)g.message(phrase('inventory.leftIn','Took {moved} · {left} left in {source}',{moved,left,source:f.name||'storage'})+(reason?' · '+reason:''))

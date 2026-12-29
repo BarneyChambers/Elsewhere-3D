@@ -35,16 +35,19 @@ const invite=key=>typeof key==='string'&&/^[a-f0-9]{32}$/.test(key)
 const packetLimit=16384,checkpointLimit=1048576
 
 // Keep the simulation checkpoint intact for the worker. The welcome
-// packet must not reveal other seats' alarm locations or revive a stale
-// personal copy. The server's first frame includes just the owner's cues.
+// packet must not reveal room receipts or other seats' alarm locations.
+// Each pickup decision travels only on the requesting actor's frame.
 export function dedicatedWelcome(personal,shared){
-  if(shared?.roomLures!==undefined){
+  const alarms=shared?.roomLures!==undefined
+  if(alarms||shared?.roomCamp!==undefined){
     shared={...shared}
     delete shared.roomLures
-    if(personal?.lures){
-      personal={...personal}
-      delete personal.lures
-    }
+    delete shared.roomCamp
+  }
+  if(alarms&&personal?.lures||personal?.roomCamp!==undefined){
+    personal={...personal}
+    if(alarms)delete personal.lures
+    delete personal.roomCamp
   }
   return {personal,shared}
 }
@@ -338,6 +341,8 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
     }
     if(!ws.simReady||!room.sim)return reject(ws,'Wait for the world to finish loading.')
     if(m.type==='active'&&ws.activations(0))return room.sim.post(ws,'active')
+    if(m.type==='campAck'&&integer(m.seq)&&m.seq>0&&m.seq<=ws.command)
+      return room.sim.post(ws,'campAck',{seq:m.seq})
     if(m.type==='save'&&integer(m.seq)&&m.seq>ws.saved){
       if(!ws.saves(0))return send(ws,{type:'saveError',seq:m.seq,message:'Please wait a moment before saving again.'})
       ws.saved=m.seq

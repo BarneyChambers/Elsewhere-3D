@@ -30,6 +30,7 @@ import {roadSpeed} from './chassis.js'
 import {cancelField} from './field-state.js'
 import {careHistory} from './livestock.js'
 import {bindMoveChapter} from './world-depth/arc/client/bind.js'
+import {readRoomCamp} from './world-depth/host/owner/room-camp.js'
 import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 
 // One worker owns all actors. The original game mutates objects in place
@@ -40,7 +41,7 @@ const refs=[...stores,'exchangePapers','parcelOrders','killed','injuredInfected'
   'crashed','salvaged','doorDamage','harvest','taps','fridges','floorSupply','unlit','finishedShelves','brokenPanes']
 const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
   'shelter','livestock','boats','raids']
-const allowed=new Set([...worldKeys,'version','seed','nonce','mode','roomLures'])
+const allowed=new Set([...worldKeys,'version','seed','nonce','mode','roomLures','roomCamp'])
 const legacy=new WeakMap()
 const loaded=new WeakMap()
 const savedActors=new WeakMap()
@@ -57,6 +58,15 @@ function check(ok){
 }
 function unique(list){
   check(Array.isArray(list)&&new Set(list.map(v=>v.id)).size===list.length)
+}
+// Keep the room's pickup journal outside worldKeys. It follows the world
+// through a dedicated checkpoint, never a personal or portable survivor.
+function roomCampRecord(game,s){
+  if(!s||!Object.hasOwn(s,'roomCamp'))return
+  check(s.version===2&&game.seed===s.seed&&game.mode===s.mode&&game.nonce===s.nonce)
+  const record=readRoomCamp(s,validSeat)
+  check(record)
+  return record
 }
 function verifyShared(game,s){
   check(s&&s.version===2&&game.seed===s.seed&&game.mode===s.mode&&game.nonce===s.nonce)
@@ -82,6 +92,7 @@ function verifyShared(game,s){
   validateSurvivor({...s,format:gameFormat,town:'World',p:[0,0],yaw:0,camYaw:0,pitch:0,time:0,
     health:100,stats:{kills:0,searched:0,built:0,crafted:0,distance:0,driven:0},
     bag:{},equip:{},records:[],enemies:[]},game.seed)
+  return roomCampRecord(game,s)
 }
 
 function parkSurvivors(g,copy,v,crew){
@@ -287,6 +298,8 @@ function migrate(world,old,visitor,resident){
     }
     for(const item of old[field]){
       const key=item.id
+      // An older seat can still carry the original, now emptied camp kit.
+      if(world.roomCamp&&key==='drop/camp-kit')continue
       if(item.door&&boards.has(item.door)){
         built.set(key,boards.get(item.door))
         continue
@@ -315,6 +328,7 @@ function migrate(world,old,visitor,resident){
   // personal/world overlay from inheriting a rejected bag's metadata.
   for(const field of contents)world[field]??={}
   for(const [key,bag] of Object.entries(old.cache)){
+    if(world.roomCamp&&key==='drop/camp-kit')continue
     if(crew(key)||Object.hasOwn(world.cache,key)||world.parcelOrders?.[key])continue
     world.cache[key]=bag
     for(const field of contents)if(old[field]?.[key]!==undefined)world[field][key]=old[field][key]
@@ -374,6 +388,7 @@ function rememberLegacy(saved,personal,old=personal){
 // Version 1 is read-only in dedicated mode. The first committed tick upgrades
 // it. An absent second player keeps their original save until they next join.
 export function restoreState(game,personal,shared){
+  check(!personal||!Object.hasOwn(personal,'roomCamp'))
   if(personal?.roadLife&&personal.vehicles)personal={...personal,roadLife:streets(personal.vehicles,personal.roadLife)}
   if(!shared||shared.version===1){
     const saved=restoreCheckpoint(game,personal,shared)
@@ -383,7 +398,7 @@ export function restoreState(game,personal,shared){
     }
     return saved
   }
-  verifyShared(game,shared)
+  const roomCamp=verifyShared(game,shared)
   if(personal===null)return null
   if(personal.worldFormat!==2){
     const old=normalize(restoreCheckpoint(game,personal))
@@ -399,19 +414,20 @@ export function restoreState(game,personal,shared){
     for(const key of stores)Object.assign(saved[key],select(old[key],crew))
     delete saved.version
     if(shared.roomLures!==undefined)delete saved.lures
-    loaded.set(saved.structures,merged.roomLures)
+    loaded.set(saved.structures,{alarms:merged.roomLures,roomCamp})
+    delete saved.roomCamp
     delete saved.roomLures
     rememberLegacy(saved,personal,prior)
     return validateSurvivor(saved,game.seed)
   }
   const saved=structuredClone(combine(game,personal,shared))
-  loaded.set(saved.structures,structuredClone(shared.roomLures))
+  loaded.set(saved.structures,{alarms:structuredClone(shared.roomLures),roomCamp})
   return validateSurvivor(normalize(saved),game.seed)
 }
 
 function combine(game,personal,shared){
   check(personal.seed===game.seed&&personal.nonce===game.nonce&&personal.mode===game.mode)
-  check(!['helm','boats','helmSeat','injuredInfected','raids','roomLures','exchangePapers','parcelOrders'].some(key=>Object.hasOwn(personal,key)))
+  check(!['helm','boats','helmSeat','injuredInfected','raids','roomLures','roomCamp','exchangePapers','parcelOrders'].some(key=>Object.hasOwn(personal,key)))
   check(validStores(personal,crew))
   const saved={...personal}
   delete saved.worldFormat
@@ -451,10 +467,10 @@ export function validateGroup(game,personal,shared){
 export function applyState(g,shared){
   if(!shared)return
   if(shared.version===1)return applyShared(g,shared)
-  verifyShared(g,shared)
+  const roomCamp=verifyShared(g,shared)
   const s=structuredClone(shared)
   for(const key of refs)if(s[key]!==undefined)g[key]=s[key]
-  loaded.set(g.structures,s.roomLures)
+  loaded.set(g.structures,{alarms:s.roomLures,roomCamp})
   g.serial=s.serial
   g.issuedCamp=s.issuedCamp
   g.clock=s.clock
@@ -532,6 +548,7 @@ export class SharedState{
   constructor(settings,shared,arc,arcFrame){
     this.settings=identity(settings)
     this.initial=shared
+    roomCampRecord(this.settings,shared)
     this.games=new Map()
     this.boatParty=new BoatParty(this.games)
     this.indexes=new Map()
@@ -596,9 +613,11 @@ export class SharedState{
         applyState(g,this.initial)
         for(const [i,key] of stores.entries())Object.assign(g[key],privateStores[i])
       }
-      alarms=loaded.get(g.structures)
+      const restored=loaded.get(g.structures)
+      alarms=restored?.alarms
+      const roomCamp=restored?.roomCamp??roomCampRecord(this.settings,this.initial)
       this.initial=null
-      this.body={serial:g.serial,issuedCamp:g.issuedCamp,open:g.space.open,blocked:g.space.blocked,
+      this.body={roomCamp,serial:g.serial,issuedCamp:g.issuedCamp,open:g.space.open,blocked:g.space.blocked,
         lures:[],legacyLures:alarms===undefined?new Set():null,
         patches:g.space.patches,planes:g.planes,boats:g.boats,breaks:g.breaks,doorTimers:g.doorTimers,closingPanels:g.closingPanels,
         glassVersion:g.glassVersion,glassChanges:g.glassChanges,livestock:g.livestock,raids:g.raids?.shared,
@@ -905,6 +924,7 @@ export class SharedState{
   }
   worldSnapshot(g,raw){
     const shared={version:2,...this.settings}
+    if(this.body.roomCamp)shared.roomCamp=this.body.roomCamp
     for(const key of worldKeys)if(raw[key]!==undefined)shared[key]=raw[key]
     shared.serial=g.serial
     // Store durations, not absolute personal times. A new survivor can

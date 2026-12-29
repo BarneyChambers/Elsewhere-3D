@@ -53,6 +53,7 @@ async function server(t){
         client.peer=m.peer
         if(m.peer?.human)client.peerCode=m.peer.human
         else if(m.peer&&client.peerCode)client.sawDelta=true
+        client.campReply=m.campReply
         client.applied=m.seq
         client.net=m.net
         client.frames++
@@ -72,7 +73,7 @@ async function server(t){
     }
     async function play(){
       send({type:'load'})
-      await next('ready')
+      client.campVersion=(await next('ready')).campVersion
       send({type:'active'})
       await until(()=>client.frames)
     }
@@ -204,4 +205,65 @@ test('two independent clients gather, build and spawn a shared car, then restore
   await rejoined.until(()=>car(rejoined))
   assert.equal(car(rejoined).id,car(b).id)
   assert.equal(rejoined.state.structures.length,1)
+})
+
+test('only the collecting seat can recover its wall receipt after the SQLite room reopens',{timeout:120000},async t=>{
+  const {open,restart}=await server(t)
+  const host=await open({...create,seed:'00',nonce:1})
+  const {room}=await host.next('welcome')
+  const guest=await open(invite(room))
+  await guest.next('welcome')
+  await Promise.all([host.play(),guest.play()])
+  assert.equal(host.campVersion,1)
+  const kit=host.state.drops.find(d=>d.id==='drop/camp-kit')
+  const take={cmd:'pack',kind:'take',k:'wall',source:kit.id,campTake:1}
+  const distance=()=>Math.hypot(kit.p[0]-host.state.p[0],kit.p[1]-host.state.p[1])
+  const bearing=()=>Math.atan2(kit.p[0]-host.state.p[0],host.state.p[1]-kit.p[1])
+  for(let i=0;i<55&&distance()>2;i++){
+    const seq=host.controls(bearing(),{w:true,slow:true})
+    await host.until(()=>host.applied>=seq)
+  }
+  const stop=host.controls(bearing())
+  await host.until(()=>host.applied>=stop&&host.state.speed<.2)
+  assert.ok(distance()<2.75)
+  host.act(take)
+  await host.until(()=>host.campReply)
+  const {receipt,events,ok}=host.campReply.decision.result
+  assert.equal(ok,true)
+  assert.equal(events.length,1)
+  assert.equal(receipt.actor,'host')
+  assert.equal(host.state.pack.bag.wall,1)
+  assert.equal(host.net.checkpointOk,true)
+  host.send({type:'campAck',seq:host.campReply.seq})
+  await host.until(()=>!host.campReply)
+  assert.equal(guest.campReply,undefined)
+  const refuse=async c=>{
+    c.act(take)
+    await c.until(()=>c.campReply)
+    assert.deepEqual(c.campReply,{seq:1,decision:null,reason:'stale_revision'})
+    assert.ok(!c.state.pack.bag.wall)
+  }
+  await refuse(guest)
+  // No explicit save request. The pickup's own acknowledged commit must
+  // include the inventory and original receipt in the same room revision.
+  await restart()
+  const other=await open(invite(room))
+  const welcome=await other.next('welcome')
+  assert.ok(!Object.hasOwn(welcome.shared,'roomCamp'))
+  assert.ok(!Object.hasOwn(welcome.personal,'roomCamp'))
+  await other.play()
+  await refuse(other)
+  const back=await open({...owner,room})
+  const again=await back.next('welcome')
+  assert.ok(!Object.hasOwn(again.shared,'roomCamp'))
+  assert.ok(!Object.hasOwn(again.personal,'roomCamp'))
+  await back.play()
+  assert.equal(back.state.pack.bag.wall,1)
+  assert.equal(back.campReply,undefined)
+  back.act(take)
+  await back.until(()=>back.campReply)
+  const retried=back.campReply.decision.result
+  assert.deepEqual(retried.receipt,receipt)
+  assert.deepEqual(retried.events,[])
+  assert.equal(back.state.pack.bag.wall,1)
 })

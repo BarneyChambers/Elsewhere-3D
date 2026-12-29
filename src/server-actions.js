@@ -253,7 +253,7 @@ function keyboard(g,key,shift,choice){
   }else return false
   return true
 }
-function inventory(g,{kind,k,source,one,count,index,dye}){
+function inventory(g,{kind,k,source,one,count,index,dye},allowStack){
   if(!pack.has(kind)||count!==undefined&&!validAmount(count))return false
   if(dye!==undefined){
     if(!['deposit','drop','stack'].includes(kind)||!Object.hasOwn(items,k)||count!==undefined&&count!==1)return false
@@ -261,7 +261,7 @@ function inventory(g,{kind,k,source,one,count,index,dye}){
   }
   if(kind==='shade')return !one&&index===undefined&&count===undefined&&Object.hasOwn(items,k)&&selectDye(g,k,source)
   if(kind==='selectGun')return selectGun(g,k)
-  if(kind==='all')return !!collectNearby(g,undefined,k)
+  if(kind==='all')return !!collectNearby(g,undefined,k,allowStack)
   if(kind==='outfit')return count===undefined&&!one&&!!wearSet(g,source,k)
   if(kind==='bind'){
     if(!Number.isInteger(index)||index<0||index>=actionKeys.length||k!==null&&!bindable(k))return false
@@ -301,7 +301,7 @@ function inventory(g,{kind,k,source,one,count,index,dye}){
   }
   return false
 }
-export function action(g,m){
+export function action(g,m,allowStack){
   if(!record(m)||!g.ready||g.dead||g.health<=0)return false
   if(m.choice!==undefined&&(typeof m.choice!=='string'||m.choice.length>1024))return false
   const {cmd,k,source,shift,camYaw,pitch}=m
@@ -341,7 +341,7 @@ export function action(g,m){
   if(cmd==='interact')return g.interact(false,m.choice)!==false
   if(cmd==='evade'&&['KeyW','KeyS','KeyA','KeyD'].includes(k)){g.evade(k);return true}
   if(cmd==='shift'&&g.driving&&['-1','0','1'].includes(k)){shiftGear(g,+k);return true}
-  if(cmd==='pack')return inventory(g,m)
+  if(cmd==='pack')return inventory(g,m,allowStack)
   if(cmd==='wardrobe'){
     try{return wearOutfit(g,readAppearance(m.appearance))}
     catch{return false}
@@ -408,7 +408,7 @@ export function action(g,m){
     let moved=0
     if(cmd==='all'){
       if(m.count!==undefined)return false
-      moved=takeContainer(g,f,k)
+      moved=takeContainer(g,f,k,allowStack)
     }
     else if(Object.hasOwn(items,k))moved=moveAmount(g,f,k,m.count===undefined?1:m.count,cmd==='stow')
     g.cleanDrop(f)

@@ -1,6 +1,7 @@
 import {parentPort,workerData} from 'node:worker_threads'
 import {WorldEngine} from './world-engine.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
+import {roomCampAction,roomCampReply} from '../src/world-depth/host/owner/room-camp.js'
 import {action,readControls} from '../src/server-actions.js'
 import {queueMountInput,sampleMount} from '../src/mount-wire.js'
 import {encodeFrame,refreshAfterAction} from '../src/server-frame.js'
@@ -21,6 +22,7 @@ const engine=new WorldEngine(settings,{bind:(role,g)=>state.bind(role,g)})
 const clients=new Map(),inputs=new Map(),lastPersonal=new Map()
 const send=message=>parentPort.postMessage(message)
 const emit=(c,message)=>send({op:'emit',role:c.role,epoch:c.epoch,message})
+const ready=c=>emit(c,{type:'ready',...settings.mode==='explore'&&{campVersion:1}})
 const {hz=30,snapHz=10,metrics=false}=workerData
 const dt=1/hz
 let serial=0,nextReport=0
@@ -29,6 +31,10 @@ let last=performance.now(),elapsed=0,tick=0,dirty=false,lastCommit=last,nextAuto
 let stopped=false
 const saveRequests=new Map()
 let preparing,lastShared=shared,checkpointId=0
+// The kit has one non-replenishing wall. Hold that single transition until
+// the gateway confirms its world and personal inventory together. Ordinary
+// checkpoints still run in the background.
+let campCommit
 function fail(error){
   if(stopped)return
   stopped=true
@@ -41,22 +47,25 @@ function fail(error){
 function persist(){
   // At most one isolated graph is in flight. Save requests arriving during
   // preparation stay grouped for the next revision while physics continues.
-  if(preparing)return
+  if(stopped||preparing)return
   const requests=Array.from(saveRequests.values())
   saveRequests.clear()
   const began=performance.now()
   try{
     const snapshot=state.captureGroup()
+    if(campCommit&&(snapshot?.shared.roomCamp?.receipt.id!==campCommit.id||
+       !snapshot.personal[campCommit.role]?.bag.wall))throw Error('Missing camp pickup in checkpoint.')
     if(!snapshot)return
     const token=++checkpointId
     saves.postMessage({token,...snapshot,requests})
-    preparing={token,began,...snapshot,...Promise.withResolvers()}
+    preparing={token,began,campCommit,...snapshot,...Promise.withResolvers()}
     lastCommit=performance.now()
     preparing.captureMs=+(lastCommit-began).toFixed(2)
     nextAuto=lastCommit+12000
     dirty=false
   }catch(error){
     send({op:'invalid',requests})
+    if(campCommit)return fail(error)
     console.error('Server checkpoint rejected',error.name,error.stack?.split('\n')[1]?.trim().slice(-140))
     nextAuto=performance.now()+5000
     dirty=false
@@ -75,10 +84,19 @@ function committed({token,ok,prepareMs,writeMs,household}){
     lastShared=preparing.shared
     for(const [role,p] of Object.entries(preparing.personal))lastPersonal.set(role,p)
   }else nextAuto=performance.now()+5000
+  const captured=preparing.campCommit
   preparing.resolve()
   preparing=null
+  if(captured){
+    // Never broadcast a speculative bag, event or acknowledgement. A
+    // rejected write leaves the previous checkpoint authoritative.
+    if(!ok)return fail(Error('Camp checkpoint rejected.'))
+    campCommit=null
+    captured.resolve()
+  }else if(campCommit)persist() // an earlier snapshot was already in flight
 }
 function disconnect(c){
+  delete c.campReply
   if(c.g){
     state.unbind(c.role)
     engine.remove(c.role)
@@ -125,7 +143,7 @@ function display(c,grid=samples()){
   })
   near.sort((a,b)=>a.d-b.d)
   const message={type:'frame',tick,seq:c.applied||0,held:c.held||0,actionAck:c.actionAck||0,
-    decisions:c.decisions?.splice(0),net}
+    decisions:c.decisions?.splice(0),...c.campReply&&{campReply:c.campReply},net}
   let tail=''
   if(clients.size<=2){
     message.peer=near[0]?.v||null
@@ -178,6 +196,7 @@ function display(c,grid=samples()){
 function idle(g){return {input:{},paused:true,camYaw:g.camYaw,pitch:g.pitch}}
 function simulate(){
   const now=performance.now()
+  if(campCommit){last=now;return}
   if(saveRequests.size&&now-lastCommit>=100)persist()
   const gap=(now-last)/1000
   if(gap>4*dt)net.late++
@@ -250,9 +269,10 @@ async function lifecycle(m){
     // Resume the live object on same-seat reconnection. A delayed leave
     // from a superseded connection cannot evict the replacement.
     if(c?.g){
+      delete c.campReply
       Object.assign(c,{epoch,seq:0,applied:0,actionAck:0,held:0,decisions:[],active:false,frame:{}})
       inputs.delete(role)
-      emit(c,{type:'ready'})
+      ready(c)
       return
     }
     if(preparing&&Object.hasOwn(preparing.personal,role))await preparing.promise
@@ -266,7 +286,7 @@ async function lifecycle(m){
     g.onSave=()=>{dirty=true}
     g.onDead=()=>{dirty=true}
     state.sync()
-    emit(client,{type:'ready'})
+    ready(client)
   }else if(m.op==='leave'){
     // Coalesce adjacent departures waiting behind the same revision. Each
     // seat must be in a capture before unbinding mutates the live world.
@@ -298,14 +318,25 @@ async function lifecycle(m){
 }
 
 let queue=Promise.resolve()
-parentPort.on('message',m=>{
+parentPort.on('message',receive)
+function receive(m){
   if(stopped)return
   if(m.op==='committed')return committed(m)
+  // Keep the next authenticated actions, explicit saves and seat changes
+  // in transport order while the initial wall checkpoint is outstanding.
+  if(campCommit){
+    campCommit.promise.then(()=>receive(m)).catch(fail)
+    return
+  }
   if(['load','leave','stop','regroup'].includes(m.op)){
     if(m.op==='leave'){
       // Never keep driving on the last controls while a save completes.
       const current=clients.get(m.role)
-      if(current?.epoch===m.epoch){current.active=false;inputs.delete(m.role)}
+      if(current?.epoch===m.epoch){
+        delete current.campReply
+        current.active=false
+        inputs.delete(m.role)
+      }
       if(departures){departures.push(m);return}
     }
     departures=m.op==='leave'?[m]:null
@@ -316,7 +347,11 @@ parentPort.on('message',m=>{
   const c=clients.get(m.role)
   if(!c?.g||c.epoch!==m.epoch||c.travelling)return
   try{
-    if(m.op==='active'){
+    if(m.op==='campAck'){
+      // Only the socket epoch that requested this exact command can clear
+      // its frame copy. Keep the durable world receipt for explicit retries.
+      if(c.campReply?.seq===m.seq)delete c.campReply
+    }else if(m.op==='active'){
       c.active=true
       c.frame={}
       display(c)
@@ -336,11 +371,16 @@ parentPort.on('message',m=>{
       c.received=performance.now()
       queueMountInput(c.g,data,inputs.get(c.role),c.received)
       inputs.set(c.role,data)
-    }else if(c.active&&m.op==='action'&&!c.g.dead){
-      // Reject individual invalid requests without taking down the world
-      // or exposing one player's data to another participant.
+    }else if(c.active&&m.op==='action'&&(!c.g.dead||m.data?.campTake===1)){
+      // The flag identifies a reply, never a grant or a source of authority.
+      const marked=m.data?.campTake===1
+      // An exception in a native pickup may follow a real bag mutation.
+      // The outer failure handler must retire that simulation before any
+      // frame or later checkpoint can publish an incomplete transfer.
+      const camp=roomCampAction(state,c.role,m.data,tick,Math.round(c.g.clock*60000))
       try{
-        const ok=!!action(c.g,m.data)
+        const ok=camp?camp.ok:!marked&&!!action(c.g,m.data)
+        if(marked)c.campReply=roomCampReply(c.role,m.seq,camp?.decision,camp?.supplies)
         trackPeer(c.g)
         c.actionAck=m.seq
         const decisions=c.decisions??=[]
@@ -348,12 +388,16 @@ parentPort.on('message',m=>{
         decisions.push([m.seq,ok])
         refreshAfterAction(c.frame,m.data)
       }
-      catch{
+      catch(error){
+        if(camp)return fail(error)
         emit(c,{type:'error',message:'That action was invalid. Reopen the world.'})
         return
       }
       state.sync()
-      if(m.data.cmd!=='shot')dirty=true
+      if(camp?.decision?.result.events.length){
+        campCommit={role:c.role,id:camp.decision.input.id,...Promise.withResolvers()}
+        persist()
+      }else if(camp?.supplies||!camp&&m.data.cmd!=='shot')dirty=true
     }
   }catch(error){fail(error)}
-})
+}
