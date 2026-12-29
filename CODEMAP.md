@@ -503,6 +503,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth Verify resident order, tier budgets and contested destinations across restored worlds
+
+Game rules and checks for Verify resident order, tier budgets and contested destinations across restored worlds.
+
+- **Tests** [resident budget.test](tests/resident-budget.test.mjs)
 ### World depth A-ID.B07
 
 Game rules and checks for A-ID.B07.

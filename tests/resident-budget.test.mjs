@@ -1,0 +1,309 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {World,GENERATOR_ID,saveWorld,restoreWorld} from '../Elsewhere/src/index.js'
+import {StreetNetwork,streetTiles,trafficTileSize} from '../Elsewhere/src/traffic-network.js'
+import {centerBox,dist,dot,normal,sub} from '../Elsewhere/src/math.js'
+import {resolveRole} from '../Elsewhere/src/world-depth/id/contract.js'
+import {resolveRole as lookup} from '../Elsewhere/src/world-depth/resolve.js'
+import identities from '../Elsewhere/src/world-depth/id/examples.json' with {type:'json'}
+import calendars from '../src/world-depth/clock/examples.json' with {type:'json'}
+import {advanceCalendar} from '../src/world-depth/clock/contract.js'
+import {orderChooseRoutine as order} from '../src/world-depth/life/owner/order.js'
+import {commitChooseRoutine as commit} from '../src/world-depth/life/owner/commit.js'
+import {bindChooseRoutine as bind} from '../src/world-depth/life/client/bind.js'
+
+// Revisit the surveyed resident-commute frontages. Rebuild both directions
+// from generated traffic edges, including turn restrictions and kerb sides.
+const streets=[
+  ['0','3b~baaabaab/lot3-0','28~baaaa/lot0-5',
+    ['8429,-6400','6400,-4730','819,-137','506,-303','719,-1129','6400,-5805']],
+  ['00','36~bba/lot4-12','36~baa/lot0-8',
+    ['32000,24763','24962,19200','23081,17714','19200,14646','8767,6400']]
+]
+const side=e=>e.way.includes('/pavement-1/')?'left':'right'
+const copy=x=>JSON.parse(JSON.stringify(x))
+
+function survey(world,[seed,house,shop,nodes],reverse){
+  assert.equal(world.seed,seed)
+  assert.equal(world.generatorId,GENERATOR_ID)
+  const network=new StreetNetwork(),tiles=streetTiles(world,world.home.p)
+  for(const {id,patch} of reverse?tiles.toReversed():tiles)network.attach(id,patch)
+  const centre=world.home.p.map(v=>Math.floor(v/trafficTileSize+.5)*trafficTileSize)
+  const features=new Map(world.query(centerBox(centre,2.5*trafficTileSize+48),19).map(f=>[f.id,f]))
+  const path=nodes.slice(1).map((to,i)=>{
+    const matches=network.nodes.get('w'+nodes[i]).next.filter(e=>e.walk&&e.to.id==='w'+to&&
+      /\/pavement-?1\//.test(e.way)&&features.get(e.way)?.tags.footway==='sidewalk')
+    assert.equal(matches.length,1)
+    return matches[0]
+  })
+  const back=path.toReversed().map(e=>e.to.next.find(b=>b.walk&&b.to===e.from&&b.way===e.way))
+  for(const lanes of [path,back]){
+    assert.equal(lanes[0].walkStart,0)
+    assert.equal(lanes.at(-1).walkEnd,0)
+    for(const [i,lane] of lanes.entries()){
+      assert(lane.walk&&lane.len>0&&lane.limit>0)
+      if(i)assert(network.turns(lanes[i-1]).includes(lane))
+    }
+  }
+  function frontage(lot,lane,node){
+    const id='p0/0/0/ward/'+lot,building=features.get(id),door=features.get(id+'/door')
+    for(const f of [building,door])assert(!['no','private','customers','destination'].includes(f.tags.access))
+    assert.equal(door.tags.entrance,'main')
+    const road=features.get(lane.way).p,p=door.p[0]
+    assert(dist(p,node.p)<=18)
+    assert.equal(Math.sign(dot(normal(sub(road.at(-1),road[0])),sub(p,node.p))),side(lane)==='left'?-1:1)
+    return {id,door:door.id,node:node.id,side:side(lane),p,kind:building.tags.building}
+  }
+  const home=frontage(house,path[0],path[0].from),job=frontage(shop,path.at(-1),path.at(-1).to)
+  assert(['house','apartments'].includes(home.kind))
+  assert.equal(job.kind,'retail')
+  const edges=path.map(e=>({id:e.id,from:e.from.id,to:e.to.id,side:side(e),legal:true,
+    ms:Math.ceil(e.len/e.limit*60)*100}))
+  return {world,network,features,home,job,edges}
+}
+
+// Two adult household members and one dependent share a real entrance.
+// The public waiting socket is at the job's existing pavement node.
+function household({world,home,job,edges}){
+  const seed=world.seed,planKey=JSON.stringify([GENERATOR_ID,seed,'world',1])
+  const pair={...identities.records.find(r=>r.context.plan.seed===seed).context.pair,generator:GENERATOR_ID}
+  const bindings=[0,1,2].map(slot=>({id:JSON.stringify(['resident',home.id,slot]),
+    role:'resident/'+home.id+'/'+slot,slot,siteId:home.door,level:0,
+    at:[home.p[0],world.groundAt(...home.p),home.p[1]]}))
+  const plan={key:planKey,version:1,seed,bindings}
+  const residents=bindings.map(({id,role,slot})=>{
+    const result=resolveRole({planKey},{entity:id,role,slot,schema:1,planKey,level:0},{plan,pair,lookup})
+    assert(result.ok,result.reason)
+    assert.equal(result.receipt.siteId,home.door)
+    assert.deepEqual(result.receipt.at,bindings[slot].at)
+    return {resident:result.receipt.entity,role,home:home.id,occupation:slot===2?'none':job.kind,
+      dependent:slot===2,wardrobe:'coat',socialRole:'neighbour',memory:[home.door]}
+  })
+  const place=({id,node,door,side},kind,occupation='none')=>({id,node,door,side,kind,occupation,
+    socket:'use/'+door,open:true,legal:true,usable:true})
+  const places=[place(home,'home'),place(job,'work',job.kind),place({...job,id:job.node,door:job.node},'public')]
+  const profile=calendars.cases.find(c=>c.seed===seed).state
+  const {actor,payer,owner,mode,epoch}=profile
+  const state={schema:1,planKey,actor,payer,owner,mode,generation:1,revision:0,history:[],routines:[],
+    residents,places,edges,budget:{near:1,far:1}}
+  const duration=edges.reduce((sum,e)=>sum+e.ms,0)
+  const departure=profile.start.gameMs+60000
+  const mid=departure+Math.floor(duration/200)*100
+  const shift={start:departure+duration,end:departure+duration+8*3600000}
+  function request(snapshot,slot,name,time,tier='near'){
+    const {resident:target,role}=residents[slot]
+    const binding={schema:1,planKey,role,entity:target}
+    const tick=(time-profile.start.gameMs)/100
+    const step={tick,gameMs:time,mode,events:[],phase:'step',paused:false}
+    const page=advanceCalendar({...profile,planKey,role,target,schedule:[]},step,
+      {actor,payer,owner,epoch,authority:'host',binding,phase:'commit',allowSkip:false,admitted:tick,
+        command:{id:'clock/'+name,world:planKey,actor,payer,kind:'advanceCalendar',target,revision:0,tick:0,payload:step}})
+    assert(page.ok,page.reason)
+    const {policy,gameMs}=page.receipt
+    assert.equal(gameMs,time)
+    const {generation,revision}=snapshot
+    const host={authority:'host',phase:'commit',actor,payer,owner,mode,generation,tier,weather:'clear',
+      clock:{planKey,mode,policy,gameMs},binding:{...binding,generation}}
+    const payload={resident:target,home:home.id,shift,purpose:'work',destination:job.id,
+      route:edges.map(e=>e.id),fallback:job.node}
+    const command={kind:'chooseRoutine',world:planKey,actor,payer,target,revision,payload}
+    const row=(priority,suffix,changes)=>({priority,command:{...command,id:name+'/'+suffix,payload:{...payload,...changes}}})
+    // U+10000 precedes U+E000 by UTF-16 code units, unlike scalar order.
+    const winner=row(5,String.fromCodePoint(0x10000))
+    const rival=row(5,String.fromCharCode(0xe000),{shift:{...shift,end:shift.end-1000}})
+    return {host,rows:[rival,winner]}
+  }
+  return {state,request,departure,mid,shift,duration}
+}
+
+function refused(state,{rows,host},reason,field){
+  const original=copy({state,rows,host})
+  for(const input of [rows,rows.toReversed()]){
+    const result=order(state,input,host)
+    assert.deepEqual(result,{ok:false,next:state,events:[],reason,receipt:{field}})
+    assert.equal(result.next,state)
+  }
+  assert.deepEqual({state,rows,host},original)
+}
+
+function decide(street,state,{rows,host},activity){
+  const before=copy({state,rows,host})
+  const command=rows[1].command,context={...host,command}
+  const result=order(state,rows,host)
+  assert(result.ok,result.reason)
+  assert.equal(result.receipt.commandId,command.id)
+  assert.equal(result.reason,null)
+  assert.equal(result.receipt.activity,activity)
+  assert.deepEqual(order(state,rows.toReversed(),host),result)
+  assert.deepEqual(commit(state,command.payload,context),result)
+  assert.equal(result.events.length,1)
+  assert.equal(result.events[0].cause,command.id)
+  const next=result.next
+  assert.equal(next.revision,state.revision+1)
+  assert.equal(next.history.length,next.revision)
+  for(const key of ['resident','door','socket'])assert.equal(new Set(next.routines.map(r=>r[key])).size,next.routines.length)
+  for(const tier of ['near','far'])assert(next.routines.filter(r=>r.tier===tier).length<=state.budget[tier])
+  const person=state.residents.find(p=>p.resident===command.target)
+  for(const key of ['role','resident','home','occupation','wardrobe','socialRole','memory'])
+    assert.deepEqual(result.receipt[key],person[key])
+  const entry={id:person.resident,wardrobe:person.wardrobe,role:person.role,planKey:state.planKey,
+    generation:state.generation,routine:state.routines.find(r=>r.resident===person.resident)}
+  const bound=bind({...street,entry},state,result,context)
+  assert(bound.ok,bound.reason)
+  assert.equal(bound.pose.visible,host.tier==='near')
+  const saved=copy(next)
+  const retry=order(saved,rows.toReversed(),host)
+  assert.equal(retry.next,saved)
+  assert.deepEqual(retry,{...result,next,events:[]})
+  assert.deepEqual({state,rows,host},before)
+  return {...result,placement:bound.placement}
+}
+
+function select(state,{rows,host}){
+  const [second,first]=rows
+  const blocked={priority:9,command:{...first.command,id:'ineligible',
+    payload:{...first.command.payload,home:'other/'+first.command.payload.home}}}
+  const preview={...host,phase:'inspect'}
+  for(const group of [[blocked,second,first],[first,blocked,second],[second,first,blocked]]){
+    for(const orderOfInput of [group,group.toReversed()]){
+      const chosen=order(state,orderOfInput,preview)
+      assert(chosen.ok,chosen.reason)
+      assert.equal(chosen.receipt.commandId,first.command.id)
+      assert.equal(chosen.reason,null)
+      assert.equal(chosen.next,state)
+      assert.deepEqual(chosen.events,[])
+    }
+  }
+  const priority=order(state,[first,{...second,priority:6},blocked],preview)
+  assert.equal(priority.receipt.commandId,second.command.id)
+  refused(state,{host,rows:[first,{...first,priority:8}]},'duplicate_candidate','context.command.id')
+  const newer={...second,command:{...second.command,revision:1}}
+  refused(state,{host,rows:[first,newer]},'mixed_revision','context.command.revision')
+  const other={...second,command:{...second.command,target:state.residents[1].resident}}
+  refused(state,{host,rows:[first,other]},'mixed_target','context.command.target')
+  const bad={...second,command:{...second.command,payload:{...second.command.payload,purpose:'visit'}}}
+  refused(state,{host,rows:[blocked,bad]},'home_mismatch','input.home')
+  refused(state,{host:{...host,authority:'guest'},rows},'guest','context.authority')
+  refused(state,{host:{...host,generation:0},rows},'stale_generation','context.generation')
+  refused(state,{host:{...host,command:first.command},rows},'ambiguous_command','context.command')
+}
+
+// Keep both waves separate so that the second pass cannot reuse a World,
+// traffic cache, owner decision, or already materialised resident.
+async function exercise(){
+  const pending=new Map(),observations=[]
+  for(const control of streets){
+    const [seed]=control
+    const street=survey(new World(seed,{cacheScale:.2}),control,false)
+    const {state,request,departure,mid}=household(street)
+    const depart=request(state,0,'depart',departure,'far')
+    select(state,depart)
+    const start=decide(street,state,depart,'travel')
+    const far=decide(street,start.next,request(start.next,0,'mid',mid,'far'),'travel')
+    const promote=request(far.next,0,'promote',mid)
+    // One slot per tier. No second adult can take the occupied far slot.
+    refused(far.next,request(far.next,1,'rival',mid,'far'),'tier_full','context.tier')
+    const other=decide(street,far.next,request(far.next,1,'other',mid),'travel')
+    assert.equal(other.receipt.redirected,true)
+    assert.equal(other.receipt.place,street.job.node)
+    refused(other.next,request(other.next,0,'promote',mid),'tier_full','context.tier')
+    refused({...far.next,budget:{near:0,far:1}},promote,'tier_full','context.tier')
+    const disrupted=copy(far.next)
+    disrupted.edges[0].legal=false
+    refused(disrupted,promote,'invalid_edge','input.route[0]')
+    const bytes=await saveWorld(street.world,{progress:{state:far.next,promote}})
+    const interrupted=decide(street,far.next,promote,'travel')
+    assert.deepEqual(interrupted.placement,far.placement)
+    pending.set(seed,{bytes,interrupted,depart,start:start.receipt})
+  }
+  for(const control of streets.toReversed()){
+    const [seed]=control
+    const {bytes,interrupted,depart,start}=pending.get(seed)
+    const restored=await restoreWorld(bytes,{cacheScale:.2})
+    const street=survey(restored.world,control,true)
+    const {home,job,edges,network}=street
+    const {state,promote}=restored.progress
+    const {request,shift,duration,mid}=household(street)
+    assert.deepEqual(state.edges,edges)
+    const near=decide(street,state,promote,'travel')
+    assert.deepEqual(near,interrupted)
+    assert.equal(near.next.routines.length,1)
+    assert.equal(near.receipt.tier,'near')
+    const previous=state.routines[0]
+    assert.equal(previous.tier,'far')
+    for(const key of ['resident','edge','from','to','side','elapsedMs','wardrobe','memory'])
+      assert.deepEqual(near.receipt[key],previous[key])
+    const edge=network.edges.get(previous.edge)
+    const elapsed=previous.elapsedMs/edges.find(e=>e.id===edge.id).ms
+    assert(elapsed>0&&elapsed<1)
+    const point=edge.from.p.map((v,k)=>v+(edge.to.p[k]-v)*elapsed)
+    assert(dist(point,[near.placement.x,near.placement.z])<1e-8)
+
+    // Promotion frees the far slot, while the worker's reservation stays put.
+    const rival=decide(street,near.next,request(near.next,1,'rival',mid,'far'),'travel')
+    assert.equal(rival.receipt.place,job.node)
+    assert.equal(rival.receipt.redirected,true)
+    const both=copy(rival.next)
+    both.places[1].open=false
+    refused(both,request(both,0,'blocked',shift.start),'unavailable','input.fallback')
+    const dependent=request(near.next,2,'dependent',shift.start,'far')
+    refused(near.next,dependent,'incompatible_role','input.purpose')
+
+    const arrival=request(near.next,0,'arrive',shift.start)
+    const work=decide(street,near.next,arrival,'work')
+    assert.deepEqual([work.receipt.side,work.receipt.door,work.receipt.socket],[job.side,job.door,'use/'+job.door])
+    assert.deepEqual([work.placement.x,work.placement.z],job.p)
+    // A free second socket cannot bypass the busy door. A different door
+    // cannot bypass a busy activity socket either.
+    const busyDoor=copy(work.next)
+    busyDoor.places[1].socket='second/'+job.door
+    const waiting=decide(street,busyDoor,request(busyDoor,1,'wait',shift.start,'far'),'recover')
+    assert.equal(waiting.receipt.door,job.node)
+    const busySocket=copy(work.next)
+    busySocket.places[1].open=false
+    busySocket.places[2].socket=work.receipt.socket
+    assert.notEqual(busySocket.places[2].door,work.receipt.door)
+    refused(busySocket,request(busySocket,1,'wait',shift.start,'far'),'unavailable','input.fallback')
+    const closed=copy(work.next)
+    closed.places[1].open=false
+    const replay=order(closed,arrival.rows.toReversed(),arrival.host)
+    assert.equal(replay.next,closed)
+    assert.deepEqual(replay.events,[])
+    assert.deepEqual(replay.receipt,work.receipt)
+    for(const unavailable of ['legal','usable','open','absent','storm']){
+      const prior=copy(work.next)
+      const redirect=request(prior,0,'redirect',shift.start+100)
+      if(unavailable==='storm')redirect.host.weather='storm'
+      else if(unavailable==='absent')prior.places.splice(1,1)
+      else prior.places[1][unavailable]=false
+      const safe=decide(street,prior,redirect,'recover')
+      assert.equal(safe.receipt.redirected,true)
+      assert.equal(safe.receipt.place,job.node)
+      assert.deepEqual([safe.placement.x,safe.placement.z],network.nodes.get(job.node).p)
+      assert.deepEqual(safe.next.routines,[safe.receipt])
+      assert.notEqual(safe.receipt.socket,work.receipt.socket)
+    }
+    const blocked=copy(closed)
+    blocked.places[2].usable=false
+    refused(blocked,request(blocked,0,'no-socket',shift.start+100),'unavailable','input.fallback')
+    const back=decide(street,work.next,request(work.next,0,'end',shift.end),'return')
+    assert.equal(back.receipt.from,job.node)
+    assert.equal(back.receipt.to,edges.at(-1).from)
+    const rest=decide(street,back.next,request(back.next,0,'rest',shift.end+duration),'rest')
+    assert.deepEqual([rest.receipt.door,rest.receipt.side],[home.door,home.side])
+    assert.deepEqual([rest.placement.x,rest.placement.z],home.p)
+    const late=order(rest.next,depart.rows,depart.host)
+    assert.deepEqual(late.receipt,start)
+    assert.equal(late.next,rest.next)
+    assert.deepEqual(late.events,[])
+    observations.push({seed,home:home.id,work:job.id,side:work.receipt.side,edge:near.receipt.edge,
+      elapsedMs:near.receipt.elapsedMs,revision:rest.next.revision,resident:rest.receipt.resident})
+  }
+  assert.deepEqual(observations.map(row=>row.seed),['00','0'])
+  assert.notEqual(observations[0].edge,observations[1].edge)
+  return observations
+}
+
+test('ordered resident budgets, generated doors and public fallback survive cold promotion',async()=>{
+  await exercise()
+})
