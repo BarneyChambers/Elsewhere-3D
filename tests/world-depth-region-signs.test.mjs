@@ -1,3 +1,4 @@
+import { receiveCompileRegions } from '../src/world-depth/reg/client/receive.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, GENERATOR_ID, restoreWorld, saveWorld } from '../Elsewhere/src/index.js';
@@ -93,6 +94,7 @@ for (const seed of ['0','00',isolated]) {
     assert.deepEqual(cold.progress, request);
     const recovered = read(cold.world, cold.progress);
     assert.deepEqual(recovered.answer, answer);
+    verifyDestinations(cold.progress, recovered, { answer, identities }, seed);
     assert.deepEqual(readSigns(cold.world, recovered.answer.receipt, true), shown);
     assert.equal(await saveWorld(cold.world, { progress:cold.progress }), prior);
     const other = createWorld(seed === '0' ? '00' : '0', options);
@@ -104,4 +106,39 @@ for (const seed of ['0','00',isolated]) {
     assert.deepEqual(readSigns(cold.world, recovered.answer.receipt, false), shown);
     return { seed, shown, refusal:denied.answer };
   });
+}
+
+function verifyDestinations(request, result, previous, seed) {
+  const { state, input } = request;
+  const { planKey, county, language, origin, region, extensions, cells, access, addresses,
+    pitch = null, expansion = null } = previous.answer.receipt;
+  for (const identity of result.identities) {
+    const { role } = identity;
+    const prior = previous.identities.find(row => row.role === role);
+    const resolution = structuredClone({ planKey, schema:1, role, county, language, origin, region,
+      at:prior.at, extensions, cells, access, addresses, pitch, expansion });
+    const context = { seed, pair, role, request:input, resolution };
+    const receive = envelope => receiveCompileRegions(state, envelope, context);
+    const message = { schema:1, result:result.answer, identity };
+    const accepted = receive(message);
+    assert.equal(accepted.ok, true, JSON.stringify(accepted.receipt));
+    assert.equal(accepted.next, state);
+    assert.equal(accepted.receipt.anchors, codes.length);
+    assert.equal(accepted.receipt.functions, functions.length);
+    assert.deepEqual(accepted.receipt.destination.at, prior.at);
+    if (role !== 'DS01') continue;
+    const lifted = structuredClone(message);
+    lifted.identity.at[1] += 1;
+    const rerouted = structuredClone(message);
+    const index = previous.answer.receipt.addresses.find(row => row[0] === role)[2];
+    const spot = rerouted.result.receipt.cells[index];
+    spot[3] = spot[3] === 'ground' ? 'deck' : 'ground';
+    for (const changed of [lifted, rerouted, { ...message, schema:2 }]) {
+      const rejected = receive(changed);
+      assert.equal(rejected.ok, false);
+      assert.equal(rejected.next, state);
+      assert.deepEqual(rejected.events, []);
+    }
+    assert.deepEqual(receive(message), accepted);
+  }
 }
