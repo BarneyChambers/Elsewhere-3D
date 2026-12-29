@@ -636,6 +636,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+### World depth A-TRIP.K02
+
+Game rules and checks for A-TRIP.K02.
+
+- **Source** [examples](src/world-depth/trip/examples.json)
+- **Tests** [world depth trip contract.test](tests/world-depth-trip-contract.test.mjs)
+
 ### World depth A-SAVE.B08
 
 Game rules and checks for A-SAVE.B08.
