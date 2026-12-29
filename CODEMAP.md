@@ -593,6 +593,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.B04
+
+Game rules and checks for A-HOST.B04.
+
+- **Source** [intent](src/world-depth/host/client/intent.js)
 ### World depth A-CASH.A06
 
 Game rules and checks for A-CASH.A06.
