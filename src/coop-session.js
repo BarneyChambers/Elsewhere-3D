@@ -17,7 +17,7 @@ import {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {NetworkMonitor} from './network-monitor.js'
-import {bindApplyCommand,bindRoomCamp,sameCampSeat,retainCampTake,sameCampTake,campClaimKey,campRecord} from './world-depth/host/client/bind.js'
+import {bindApplyCommand,bindRoomCamp,sameCampSeat,retainCampTake,sameCampTake,campClaimScope} from './world-depth/host/client/bind.js'
 import {runId} from './saves.js'
 import {campSeat,campTake} from './world-depth/host/owner/camp.js'
 import {MovementHistory} from './prediction.js'
@@ -88,6 +88,21 @@ export function guestJoin(room,worlds){
        game.worldId!==undefined&&game.worldId!==worldId)return null
     return {type:'join',room,seed,nonce,mode,planKey,worldId}
   }catch{return null}
+}
+
+// This is a private client checkpoint, never a field in saveWorld. Compare
+// a browser fingerprint of the original seat on recovery. It confers no
+// authority. The live room must independently confirm the grant and receipt.
+async function fingerprint(value){
+  const bytes=new TextEncoder().encode(JSON.stringify(value))
+  return Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes)))
+}
+
+async function campRecord(saved){
+  const {input,data,pending,origin,join,room,invites,nonce,owner,epoch}=saved
+  const body={v:1,generation:pending.generation,input,data}
+  const seat=[origin,join,room,invites,pending.invite,pending.connection,nonce,owner,epoch,body]
+  return JSON.stringify({...body,seat:await fingerprint(seat)})
 }
 
 function sendCamp(send){
@@ -574,7 +589,8 @@ export class CoopSession{
   // Use a separate private slot for each authorised seat. No invitation
   // or connection is written verbatim in either the key or the value.
   async #campKey(){
-    return campClaimKey(this,this.#campSeat,worldIdentity(this.settings))
+    const scope=campClaimScope(this,this.#campSeat,worldIdentity(this.settings))
+    return 'elsewhere3d.camp.'+(await fingerprint(scope)).join('.')
   }
   #clearCamp(id){
     const saved=this.#lastCamp
