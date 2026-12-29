@@ -3,7 +3,14 @@ import {Worker} from 'node:worker_threads'
 // Each simulation has a bounded lifetime. The gateway owns socket epochs,
 // backpressure and the one durable writer across all live rooms.
 export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}){
-  const checkpoints=store.openCheckpoints(room.id,room.revision,committed,failure)
+  // Only the private simulation port can name an acknowledged seat epoch.
+  // A replacement socket cannot authorise its predecessor's profile save.
+  function currentHost(request){
+    const ws=current(request)
+    return request.role==='host'&&ws?.room===room&&ws.slot===room.slots.get('host')&&
+      ws.slot.role==='host'&&ws.loaded&&ws.simReady&&ws.readyState===1
+  }
+  const checkpoints=store.openCheckpoints(room.id,room.revision,committed,failure,currentHost)
   let worker,stopping,done,timer,failed=false,nextReport=0
   try{
     worker=new Worker(new URL('./simulation.mjs',import.meta.url),{
@@ -81,7 +88,10 @@ export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}
     const ws=current(m)
     if(!ws)return
     if(m.op==='frame')return send(ws,m.raw)
-    if(m.message.type==='ready')ws.simReady=true
+    if(m.message.type==='ready'){
+      ws.simReady=true
+      if(m.role==='host')checkpoints.rejoin?.({role:m.role,epoch:m.epoch})
+    }
     send(ws,m.message)
   })
   return {

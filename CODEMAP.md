@@ -141,7 +141,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Run the dedicated world | [gateway](tools/dedicated-room.mjs) → [simulation](tools/simulation.mjs) → [engine](tools/world-engine.mjs) → [atlas worker](tools/terrain-worker.mjs) → [shared entities](src/shared-state.js) → [client frames](src/server-frame.js) | [real sockets](tests/dedicated-room.test.mjs) · [engine](tests/world-engine.test.mjs) · [actions](tests/server-actions.test.mjs) · [construction and cars](tests/shared-state.test.mjs) |
 | Check competing claims | [loopback clients](tools/net-sockets.mjs) → [starting saves](tools/net-stage.mjs) → [barricades, car boots and passenger seats](tools/net-contention.mjs) → [online backup](tools/net-recovery.mjs) | [claim decisions](tests/net-contention.test.mjs) · [shared state](tests/shared-state.test.mjs) |
 | Verify passenger travel | [socket harness](tools/net-sockets.mjs) → [starting saves](tools/net-stage.mjs) → [road journey](tools/net-road.mjs) → [controller](tools/net-road-control.mjs) → [vehicle inputs](src/server-actions.js) → [client replicas](tools/net-road-replicas.mjs) → [movement history](src/prediction.js) | [steering and braking](tests/net-road-control.test.mjs) · [passengers](tests/shared-state.test.mjs) · [rollback](tests/net-prediction.test.mjs) |
-| Save a dedicated room | [capture](src/shared-state.js) → [private channel](tools/checkpoint-service.mjs) → [preparation worker](tools/checkpoint-worker.mjs) → [validation and encoding](tools/checkpoint-codec.mjs) → [SQLite transaction](tools/world-store.mjs) → [WAL maintenance](tools/checkpoint-wal.mjs) | [ordering and rollback](tests/shared-state.test.mjs) · [readers and fallback](tests/checkpoint-wal.test.mjs) · [shutdown](tests/dedicated-room.test.mjs) |
+| Save a dedicated room | [capture](src/shared-state.js) → [private channel](tools/checkpoint-service.mjs) → [preparation worker](tools/checkpoint-worker.mjs) → [validation and encoding](tools/checkpoint-codec.mjs) → [optional host crew copy](src/room-ledger.js) → [SQLite transaction](tools/world-store.mjs) → [WAL maintenance](tools/checkpoint-wal.mjs) | [ordering and rollback](tests/shared-state.test.mjs) · [readers and fallback](tests/checkpoint-wal.test.mjs) · [shutdown](tests/dedicated-room.test.mjs) |
 | Recover a trapped survivor | [pause](src/panels.js) → [controls](src/main.js) → [recovery](src/recovery.js) → [clearance](src/space.js) → [authority](src/server-actions.js) | [recovery](tests/recovery.test.mjs) |
 | Check new starting points | [spawn](src/spawn.js) → [mission](src/relay.js) → [arrival](src/arrival.js) → [route probe](src/walking-route.js) → [choice](src/main.js) | [arrival](tests/arrival.test.mjs) · [seed sample](tools/sample-starts.mjs) |
 | Tune a relay after travelling | [journal](src/panels.js) → [candidate and dismount](src/relay.js) → [check both walks](src/arrival.js) → [commit](src/relay.js) | [retuning and blocked paths](tests/relocation.test.mjs) |
@@ -843,11 +843,12 @@ Game rules and checks for A-INPUT.A02.
 
 Game rules and checks for A-SAVE.B02.
 
-- **Source** [room ledger](src/room-ledger.js)
+- **Source** [Host crew checkpoint and private profile copy](src/room-ledger.js)
 - **Source** [bind](src/world-depth/save/client/bind.js)
 - **Tests** [crew restore room.test](tests/crew-restore-room.test.mjs)
 - **Tests** [isolated](tests/fixtures/save-boundaries/isolated.mjs)
 - **Tests** [Earlier crew saves for copy and recovery](tests/fixtures/save-boundaries/crew-history.json)
+- **Tests** [Dedicated process interruption and room rejoin](tests/fixtures/save-boundaries/crew-room.mjs)
 - **Tests** [legacy](tests/fixtures/save-boundaries/legacy.json)
 - **Tests** [operations](tests/fixtures/save-boundaries/operations.mjs)
 - **Tests** [web store](tests/fixtures/save-boundaries/web-store.mjs)

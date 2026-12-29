@@ -1,3 +1,5 @@
+import {spawnSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -757,4 +759,47 @@ test('A prior crew checkpoint only resumes through an explicit new slot on this 
     try{await migrate(earlier.seed,dir,earlier)}
     finally{rmSync(dir,{recursive:true,force:true})}
   }
+})
+
+// Deliberately interrupt the isolated writer after the host's room save.
+// The next process must use only the previously committed private records.
+async function coldCrew(seed){
+  const dir=mkdtempSync(join(tmpdir(),'crew-publication-'))
+  try{
+    const world=new World(seed,options)
+    const live=openRoom(world)
+    const initial=checkpoint(dir,live.room,0)
+    const legacy=openWorldStore(dir,1,true)
+    try{assert.equal(await legacy.readCrew('crew',initial),null)}
+    finally{legacy.close()}
+    const source=fileURLToPath(new URL('./fixtures/save-boundaries/crew-room.mjs',import.meta.url))
+    function child(phase){
+      const processResult=spawnSync(process.execPath,[source,dir,phase],
+        {encoding:'utf8',timeout:120000,windowsHide:true})
+      assert.equal(processResult.status,phase==='publish'?73:0,
+        processResult.error?.message||processResult.stderr)
+      const out=JSON.parse(processResult.stdout)
+      assert.equal(out.phase,phase)
+      return out
+    }
+    const first=child('publish')
+    assert.equal(first.prior,0)
+    assert.equal(first.seq,1)
+    const again=child('recover')
+    assert.equal(again.seed,seed)
+    assert.equal(again.crew,live.host.partner.id)
+    assert.equal(again.digest,first.digest)
+    assert.equal(again.revision,first.revision)
+    assert.equal(again.rejoined,true)
+    assert.equal(again.events,3)
+    assert.equal(again.writes,1)
+    assert.equal(again.beans,2)
+    return again
+  }finally{rmSync(dir,{recursive:true,force:true})}
+}
+
+test('The dedicated owner recovers a private host transfer after a process interruption',async()=>{
+  const a=await coldCrew('0'),b=await coldCrew('00')
+  assert.notEqual(a.crew,b.crew)
+  assert.notEqual(a.digest,b.digest)
 })
