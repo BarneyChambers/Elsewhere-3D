@@ -580,6 +580,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.A07
+
+Game rules and checks for A-ARC.A07.
+
+- **Source** [order](src/world-depth/arc/owner/order.js)
 ### World depth resume a fitted commuter after a lost reply or a neighbouring shift
 
 Game rules and checks for resume a fitted commuter after a lost reply or a neighbouring shift.
