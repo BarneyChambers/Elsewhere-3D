@@ -627,6 +627,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.A11
+
+Game rules and checks for A-ARC.A11.
+
+- **Source** [allocation](src/world-depth/arc/owner/allocation.js)
 ### World depth A-CASH.A09
 
 Game rules and checks for A-CASH.A09.
