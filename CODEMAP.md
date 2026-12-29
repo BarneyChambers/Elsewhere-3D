@@ -617,6 +617,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-STREAM.K01
+
+Game rules and checks for A-STREAM.K01.
+
+- **Source** [contract](src/world-depth/stream/contract.js)
 ### World depth A-HOST.B07
 
 Game rules and checks for A-HOST.B07.
