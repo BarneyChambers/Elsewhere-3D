@@ -490,6 +490,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ID.B05
+
+Game rules and checks for A-ID.B05.
+
+- **Source** [unavailable](src/world-depth/id/client/unavailable.js)
 ### World depth Calendar, resident and household recovery
 
 Game rules and checks for Calendar, resident and household recovery.
