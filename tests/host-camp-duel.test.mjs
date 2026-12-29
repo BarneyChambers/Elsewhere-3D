@@ -5,6 +5,8 @@ import {mkdtemp,readFile,writeFile,rm,rmdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {createHash} from 'node:crypto'
+import {spawnSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 import {worldIdentity} from '../Elsewhere/src/world-contract.js'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
@@ -57,7 +59,7 @@ function grantsFor(world,owner,binding){
   return state
 }
 
-function arena(world,checkpoint,dedicated=false){
+function arena(world,checkpoint,dedicated=false,invites){
   const {seed,home}=world,settings={seed,mode:'explore',nonce:0}
   const shared=new SharedState(settings,checkpoint?.shared)
   const land=new Land(world).generate(...home.p.map(tile),0)
@@ -92,7 +94,7 @@ function arena(world,checkpoint,dedicated=false){
     ws.onopen()
     assert.equal(sent.at(-1).type,'join')
     const config={...settings,generator:GENERATOR_ID}
-    read({type:'welcome',room:room.id,role:actor,game:config,dedicated:true,durable:true,
+    read({type:'welcome',room:room.id,role:actor,game:config,dedicated:true,durable:true,invites,
       generator:GENERATOR_ID,worldId:worldIdentity(config),online:3})
     assert.equal(online.state,'online')
     online.prepare(game)
@@ -507,7 +509,11 @@ async function compare(seed,order,file){
   return {seed,order,first,second}
 }
 
-if(workerData?.campCheck)parentPort.postMessage(await run(workerData))
+const clientProcess=process.argv[2]==='--private-camp'
+if(clientProcess){
+  const [,,,seed,role,file,phase]=process.argv
+  await privatePickup(seed,role,file,phase==='take')
+}else if(workerData?.campCheck)parentPort.postMessage(await run(workerData))
 else test('the generated camp wall survives a cold room restart in both world orders at 250 ms RTT',async t=>{
   const observations=new Map()
   const trips=[['0',guests],['00',guests.slice().reverse()]]
@@ -728,7 +734,7 @@ function checkDedicatedSession(world,order){
   }finally{for(const c of Object.values(clients))c.online.finish()}
 }
 
-if(!workerData?.campCheck)test('dedicated Explore sessions settle the actor-only receipt after the inventory frame',t=>{
+if(!workerData?.campCheck&&!clientProcess)test('dedicated Explore sessions settle the actor-only receipt after the inventory frame',t=>{
   for(const [seed,order] of [['0',guests],['00',guests.toReversed()]])
     t.diagnostic(JSON.stringify(checkDedicatedSession(new World(seed,options),order)))
 })
@@ -820,7 +826,7 @@ function checkDedicatedDelivery(world){
   }finally{for(const c of Object.values(clients))c.online.finish()}
 }
 
-if(!workerData?.campCheck)test('dedicated kit delivery survives reconnect, missing pack and a view change',()=>{
+if(!workerData?.campCheck&&!clientProcess)test('dedicated kit delivery survives reconnect, missing pack and a view change',()=>{
   for(const seed of ['0','00'])checkDedicatedDelivery(new World(seed,options))
 })
 
@@ -949,7 +955,7 @@ function lostDedicatedPickup(world,change,retryLost=false,restart=false){
   }finally{for(const c of Object.values(clients))c.online.finish()}
 }
 
-if(!workerData?.campCheck)test('a dedicated survivor recovers a lost pickup once after a matching reconnect',()=>{
+if(!workerData?.campCheck&&!clientProcess)test('a dedicated survivor recovers a lost pickup once after a matching reconnect',()=>{
   for(const seed of ['0','00']){
     const world=new World(seed,options)
     loseBothReplies(world)
@@ -961,4 +967,104 @@ if(!workerData?.campCheck)test('a dedicated survivor recovers a lost pickup once
     lostDedicatedPickup(world,{role:'guest2'})
     lostDedicatedPickup(world,{invites:['other room']})
   }
+})
+
+// The browser's private storage follows the seat, not the world save. The
+// second process gets only the public save and a fresh welcome.
+async function privatePickup(seed,actor,file,first){
+  const saved=first?null:await readFile(file,'utf8')
+  const {world,progress}=first?{world:new World(seed,options)}:await restoreWorld(saved,options)
+  if(!first)validateGroup({seed,nonce:0,mode:'explore'},progress.personal,progress.shared)
+  const invites=['a'.repeat(32),'b'.repeat(32)]
+  const other=guests.find(candidate=>candidate!==actor)
+  const open=async codes=>{
+    const scene=arena(world,progress,false,codes)
+    scene.before=scene.room.shared.checkpointGroup()
+    await Promise.all(guests.map(role=>scene.clients[role].online.waitReady()))
+    return scene
+  }
+  const close=scene=>guests.forEach(role=>scene.clients[role].online.finish())
+  if(first){
+    const scene=await open(invites)
+    const {clients,actors,room,owner}=scene,{game,online}=clients[actor]
+    assert.equal(localStorage.length,0)
+    const settle=async()=>{
+      for(let n=0;online.awaitingCommand&&n<200;n++)await delay(5)
+      assert.equal(online.monitor.pending.size,0)
+    }
+    // A failed private write cannot leave a committed wall or a stuck pack.
+    const proto=Object.getPrototypeOf(localStorage),write=proto.setItem
+    try{
+      proto.setItem=()=>{throw Error('No storage')}
+      assert.equal(pickup(game,'pack',online),'Waiting for supplies')
+      await settle()
+      assert.equal(online.commandResult.reason,'pickup_unavailable')
+      assert.equal(stock(owner),1)
+      assert.equal(room.state.committed.length,0)
+      assert.equal(localStorage.length,0)
+    }finally{proto.setItem=write}
+
+    // Lose the socket as soon as the host commits, before the reply.
+    let storedAtCommit=false
+    const ws=online.ws
+    Object.defineProperty(ws,'readyState',{configurable:true,get(){
+      if(room.state.committed.length)return 3
+      if(stock(owner)===1&&localStorage.length===1)storedAtCommit=true
+      return 1
+    }})
+    assert.equal(pickup(game,'pack',online),'Waiting for supplies')
+    assert.equal(stock(owner),1)
+    await settle()
+    assert.ok(storedAtCommit)
+    assert.equal(online.commandResult.reason,'not_connected')
+    assert.equal(room.state.committed.length,1)
+    assert.equal(wall(actors[actor]),1)
+    assert.equal(wall(game),0)
+    const bytes=await saveWorld(world,{progress:{...room.shared.checkpointGroup(),host:room.state}})
+    const key=localStorage.key(0)
+    for(const value of [bytes,key,localStorage.getItem(key)])for(const code of invites)
+      assert.ok(!value.includes(code))
+    await writeFile(file,bytes,{flag:'wx'})
+    Object.defineProperty(ws,'readyState',{value:3,writable:true})
+    close(scene)
+    assert.equal(localStorage.length,1)
+    return
+  }
+
+  const wrong=await open([invites[0],'c'.repeat(32)])
+  assert.equal(wrong.clients[actor].online.commandResult,null)
+  assert.equal(wall(wrong.clients[actor].game),0)
+  assert.equal(localStorage.length,1)
+  close(wrong)
+  const scene=await open(invites)
+  const {room,clients}=scene
+  const {game,online}=clients[actor]
+  const result=online.commandResult
+  assert.ok(result?.ok,result?.reason)
+  assert.deepEqual(result.receipt,room.state.committed[0].receipt)
+  assert.equal(wall(game),1)
+  assert.equal(wall(clients[other].game),0)
+  assert.equal(clients[other].online.commandResult,null)
+  assert.deepEqual(room.state,progress.host)
+  assert.deepEqual(room.shared.checkpointGroup(),scene.before)
+  assert.equal(localStorage.length,0)
+  close(scene)
+  const again=await open(invites)
+  assert.equal(again.clients[actor].online.commandResult,null)
+  close(again)
+}
+
+if(!workerData?.campCheck&&!clientProcess)test('a cold co-located client restores only its own pending camp receipt',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'elsewhere-private-camp-'))
+  try{
+    for(const [seed,actor] of [['0','guest'],['00','guest2']]){
+      for(const phase of ['take','resume']){
+        const result=spawnSync(process.execPath,[
+          '--experimental-webstorage','--localstorage-file='+join(dir,seed+'.db'),
+          fileURLToPath(import.meta.url),'--private-camp',seed,actor,join(dir,seed+'.json'),phase
+        ],{encoding:'utf8',windowsHide:true})
+        assert.equal(result.status,0,result.error?.message||result.stderr)
+      }
+    }
+  }finally{await rm(dir,{recursive:true,force:true})}
 })

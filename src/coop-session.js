@@ -17,7 +17,7 @@ import {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {NetworkMonitor} from './network-monitor.js'
-import {bindApplyCommand,bindRoomCamp,sameCampSeat,retainCampTake,sameCampTake} from './world-depth/host/client/bind.js'
+import {bindApplyCommand,bindRoomCamp,sameCampSeat,retainCampTake,sameCampTake,campClaimKey,campRecord} from './world-depth/host/client/bind.js'
 import {runId} from './saves.js'
 import {campSeat,campTake} from './world-depth/host/owner/camp.js'
 import {MovementHistory} from './prediction.js'
@@ -90,19 +90,15 @@ export function guestJoin(room,worlds){
   }catch{return null}
 }
 
-// This is a private client checkpoint, never a field in saveWorld. Compare
-// a browser fingerprint of the original seat on recovery. It confers no
-// authority; the live room must independently confirm the grant and receipt.
-async function campRecord(saved){
-  const {input,data,pending,origin,join,room,invites,nonce,owner,epoch}=saved
-  const body={v:1,generation:pending.generation,input,data}
-  const seat=[origin,join,room,invites,pending.invite,pending.connection,nonce,owner,epoch,body]
-  const bytes=new TextEncoder().encode(JSON.stringify(seat))
-  const hash=await globalThis.crypto.subtle.digest('SHA-256',bytes)
-  return JSON.stringify({...body,seat:Array.from(new Uint8Array(hash))})
+function sendCamp(send){
+  const deliver=send()
+  if(deliver)queueMicrotask(deliver)
 }
 
 export class CoopSession{
+  #campStore
+  #campSeat
+  #recovering
   #lastCamp
   get lastCamp(){
     return this.#lastCamp&&{input:structuredClone(this.#lastCamp.input)}
@@ -116,8 +112,16 @@ export class CoopSession{
     this.state='connecting'
     this.monitor=new NetworkMonitor()
     this.commandGeneration=0
-    if(camp)this.camp=campSeat(camp,(session,retry,data,pending)=>
-      session===this&&sameCampTake(this.#lastCamp,this,retry,data,pending))
+    if(camp){
+      this.camp=campSeat(camp,(session,retry,data,pending)=>
+        session===this&&sameCampTake(this.#lastCamp,this,retry,data,pending))
+      const {owner,epoch}=camp.room.state
+      this.#campSeat=[owner,epoch,camp.connection]
+      // Headless hosts without Web Storage retain their in-memory path.
+      // A denied or failed browser write must not dispatch the pickup.
+      try{this.#campStore=globalThis.localStorage??(globalThis.window?null:undefined)}
+      catch{this.#campStore=null}
+    }
     this.remotes=new Map()
     this.seq=this.attempts=0
     this.writeSeq=this.writeAfter=0
@@ -371,7 +375,7 @@ export class CoopSession{
     if(ready(this.ws))this.ws.send('{"type":"load"}')
   }
   async waitReady(){
-    if(this.simReady||!this.dedicated)return
+    if(this.simReady||!this.dedicated)return this.#recovering
     if(this.state==='closed')throw Error(this.problem)
     const ok=await new Promise(resolve=>{
       const timeout=setTimeout(()=>resolve(false),120000)
@@ -379,6 +383,7 @@ export class CoopSession{
     })
     this.loaded=null
     if(!ok)throw Error(this.problem||'The world server took too long to load. Reopen your world.')
+    return this.#recovering
   }
   regroup(point,trip,hint){
     if(!this.simReady||!ready(this.ws)||this.destination||this.unconfirmedArrival)return null
@@ -458,6 +463,8 @@ export class CoopSession{
       }
     }
     if(camp&&!result.pending){
+      if(!offline&&!replaced&&(result.ui==='clear'||result.reason==='pickup_unavailable'))
+        this.#clearCamp(request.input.id)
       if(changedSeat)this.#lastCamp=null
       this.resumeCamp=!waiting.campRetry&&!changedSeat&&(offline||result.reason==='refresh_required')
     }
@@ -564,6 +571,57 @@ export class CoopSession{
       return campTake(data,this.game)
     return !!this.camp&&(campTake(data,this.game)||this.camp.owns(data))
   }
+  // Use a separate private slot for each authorised seat. No invitation
+  // or connection is written verbatim in either the key or the value.
+  async #campKey(){
+    return campClaimKey(this,this.#campSeat,worldIdentity(this.settings))
+  }
+  #clearCamp(id){
+    const saved=this.#lastCamp
+    if(!saved?.entry||saved.input.id!==id)return
+    const {key,record}=saved.entry
+    try{
+      if(this.#campStore.getItem(key)===record)this.#campStore.removeItem(key)
+    }catch{} // An uncleared record can only request the same receipt.
+    delete saved.entry
+  }
+  async #writeCamp(send){
+    const waiting=this.awaitingCommand,saved=this.#lastCamp
+    try{
+      const [key,record]=await Promise.all([this.#campKey(),this.checkpointCampTake()])
+      if(this.awaitingCommand!==waiting||this.#lastCamp!==saved)return
+      if(!record||this.#campStore.getItem(key)!==null)throw Error('Pickup record unavailable')
+      this.#campStore.setItem(key,record)
+      if(this.#campStore.getItem(key)!==record)throw Error('Pickup record unavailable')
+      saved.entry={key,record}
+    }catch{
+      if(this.awaitingCommand===waiting){
+        this.#lastCamp=null
+        this.awaitingCommand=null
+        this.commandResult={ok:false,ui:'reset',reason:'pickup_unavailable'}
+        this.monitor.settle(waiting.seq,this.commandResult)
+        this.refresh?.('hostCommand')
+        waiting.game.message('Could not save this pickup. Check local storage before retrying.')
+      }
+      return
+    }
+    sendCamp(send)
+  }
+  async #readCamp(){
+    const ws=this.ws,game=this.game
+    try{
+      const key=await this.#campKey()
+      if(this.ws!==ws||this.game!==game)return
+      const record=this.#campStore.getItem(key)
+      if(!record)return
+      // Only restoreCampTake can authenticate this record against the
+      // newly welcomed live seat. A missing receipt cannot make a take.
+      const send=await this.restoreCampTake(record)
+      if(!send)return
+      this.#lastCamp.entry={key,record}
+      sendCamp(send)
+    }catch{} // Keep an unreadable claim separate from the public save.
+  }
   // Retain before dispatch, independently from the public world. A repeat
   // never rolls forward the original connection or creates another record.
   async checkpointCampTake(){
@@ -640,14 +698,15 @@ export class CoopSession{
     }
   }
   dispatchCampTake(data,retry){
+    if(this.#recovering||this.durable&&!retry&&this.#campStore===null)return false
     const send=this.prepareCampTake(data,retry)
     if(!send)return false
-    const deliver=send()
-    if(deliver)queueMicrotask(deliver)
+    if(this.durable&&!retry&&this.#campStore)this.#writeCamp(send)
+    else sendCamp(send)
     return true
   }
   command(data){
-    if(!this.dedicated||!this.game||!data||!this.simReady||!ready(this.ws)||this.suspended)return false
+    if(this.#recovering||!this.dedicated||!this.game||!data||!this.simReady||!ready(this.ws)||this.suspended)return false
     if(this.ownsCampTake(data))return this.remoteCamp?this.sendRoomCamp(data):this.dispatchCampTake(data)
     if(this.ws.bufferedAmount>262144){
       this.ws.close(4000,'Action queue congested')
@@ -659,7 +718,7 @@ export class CoopSession{
     return true
   }
   input(input,paused,now){
-    if(!this.dedicated||!this.game||!this.simReady||!ready(this.ws)||this.suspended)return
+    if(this.#recovering||!this.dedicated||!this.game||!this.simReady||!ready(this.ws)||this.suspended)return
     // A short mounted click can begin and end between two 25 Hz packets.
     // Flush both changes, then keep a held burst on the usual cadence.
     const triggers=paused?0:(input.mountFire?1:0)+(input.mountHeavy?2:0)
@@ -728,6 +787,12 @@ export class CoopSession{
     if(this.durable&&ready(this.ws)&&this.state==='online'){
       this.ws.send('{"type":"active"}')
       this.recoverRoomCamp()
+      // Restore before controls or menu commands can consume the first
+      // sequence. A reconnect instead uses the retained in-memory request.
+      if(this.#campStore&&!this.#recovering&&!this.seq&&this.commandGeneration===1&&
+          this.dedicated&&this.camp.current(this)){
+        this.#recovering=this.#readCamp().finally(()=>{this.#recovering=null})
+      }
     }
   }
   get saveStatus(){

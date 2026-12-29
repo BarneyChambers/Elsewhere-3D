@@ -40,6 +40,28 @@ export function bindApplyCommand(game,state,packet,context){
   return {...result,pending:result.ui==='keep'}
 }
 
+// This is a private client checkpoint, never a field in saveWorld. Compare
+// a browser fingerprint of the original seat on recovery. It confers no
+// authority. The live room must independently confirm the grant and receipt.
+async function fingerprint(value){
+  const bytes=new TextEncoder().encode(JSON.stringify(value))
+  return Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes)))
+}
+
+export async function campRecord(saved){
+  const {input,data,pending,origin,join,room,invites,nonce,owner,epoch}=saved
+  const body={v:1,generation:pending.generation,input,data}
+  const seat=[origin,join,room,invites,pending.invite,pending.connection,nonce,owner,epoch,body]
+  return JSON.stringify({...body,seat:await fingerprint(seat)})
+}
+
+// A new guest, invitation, world or hosting epoch gets a different
+// local key. Keep the public room identity out of the storage key.
+export async function campClaimKey(session,seat,world){
+  const scope=[seat,session.origin,session.hello.room,session.room,session.invites,session.role,world]
+  return 'elsewhere3d.camp.'+(await fingerprint(scope)).join('.')
+}
+
 // Keep private transport values local. Only the actual button fields and
 // typed request may enter a client recovery record.
 export function retainCampTake(waiting,data,session){
