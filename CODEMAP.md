@@ -603,6 +603,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.B07
+
+Game rules and checks for A-HOST.B07.
+
+- **Source** [secondary](src/world-depth/host/client/secondary.js)
 ### World depth A-SAVE.A07
 
 Game rules and checks for A-SAVE.A07.
