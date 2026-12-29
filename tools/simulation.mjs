@@ -16,6 +16,7 @@ import {Grid} from './population-grid.mjs'
 // position, inventory, entities, ownership or a saved revision.
 const {settings,shared,saves}=workerData
 const state=new SharedState(settings,shared)
+if(workerData.household)state.restoreHousehold(workerData.household)
 const engine=new WorldEngine(settings,{bind:(role,g)=>state.bind(role,g)})
 const clients=new Map(),inputs=new Map(),lastPersonal=new Map()
 const send=message=>parentPort.postMessage(message)
@@ -61,7 +62,7 @@ function persist(){
     dirty=false
   }
 }
-function committed({token,ok,prepareMs,writeMs}){
+function committed({token,ok,prepareMs,writeMs,household}){
   if(!preparing||preparing.token!==token)return
   net.checkpointId=token
   net.checkpointOk=ok
@@ -70,6 +71,7 @@ function committed({token,ok,prepareMs,writeMs}){
   net.prepareMs=prepareMs
   net.writeMs=writeMs
   if(ok){
+    if(household||state.chapter)state.restoreHousehold(household)
     lastShared=preparing.shared
     for(const [role,p] of Object.entries(preparing.personal))lastPersonal.set(role,p)
   }else nextAuto=performance.now()+5000

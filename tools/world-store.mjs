@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util'
 import {chmodSync,mkdirSync} from 'node:fs'
 import {randomBytes} from 'node:crypto'
 import {join} from 'node:path'
@@ -6,11 +7,22 @@ import {validateCheckpoint} from '../src/coop-save.js'
 import {restoreState,validSeat} from '../src/shared-state.js'
 import {prepareCheckpoint} from './checkpoint-codec.mjs'
 import {checkpointService,walMaintenance} from './checkpoint-service.mjs'
+import {bindMoveChapter} from '../src/world-depth/arc/client/bind.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 export {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
+
+// A recovered destination is new evidence for the original move, never a
+// licence to replace it. The issue tick may advance on retry. Both frames
+// are separately checked by the chapter owner against the same saved state.
+function samePausedMove(held,offered){
+  const prior=held.context.command,next=offered?.context?.command
+  return !!next&&['id','actor','payer','world','kind','target','revision'].every(k=>prior[k]===next[k])&&
+    isDeepStrictEqual(prior.payload,next.payload)&&isDeepStrictEqual(held.input,offered.input)
+}
 
 // One database per dedicated server. Credentials for the host and live seats
 // never go to disk. Invitations are durable bearer keys, one per guest.
-export function openWorldStore(directory,capacity,dedicated=false){
+export function openWorldStore(directory,capacity,dedicated=false,householdProvider){
   if(!Number.isSafeInteger(capacity)||capacity<1||capacity>10000)
     throw Error('MAX_WORLDS must be an integer from 1 to 10000.')
   mkdirSync(directory,{recursive:true,mode:0o700})
@@ -65,6 +77,78 @@ export function openWorldStore(directory,capacity,dedicated=false){
   const memberIdentify=db.prepare('UPDATE world_members SET profile=? WHERE room=? AND seat=?')
   const memberProfile=db.prepare('SELECT profile FROM world_members WHERE room=? AND seat=?')
   const memberSave=db.prepare('UPDATE world_members SET personal=? WHERE room=? AND seat=?')
+  // Only a locally configured host can opt a dedicated room in. The private
+  // checkpoint never enters the public world settings, per-seat payload or
+  // shared welcome. A provider must authorize every read independently.
+  const campaign=dedicated&&typeof householdProvider==='function'
+  let readChapter,writeChapter
+  if(campaign){
+    db.exec('CREATE TABLE IF NOT EXISTS household_chapters (room TEXT PRIMARY KEY NOT NULL REFERENCES worlds(room), checkpoint TEXT NOT NULL)')
+    readChapter=db.prepare('SELECT w.game,w.revision,c.checkpoint FROM worlds w LEFT JOIN household_chapters c ON c.room=w.room WHERE w.room=?')
+    writeChapter=db.prepare('INSERT INTO household_chapters(room,checkpoint) VALUES (?,?) ON CONFLICT(room) DO UPDATE SET checkpoint=excluded.checkpoint')
+  }
+  function chapter(room,revision,operation){
+    if(!campaign)return null
+    try{
+      const row=readChapter.get(room)
+      if(!row||row.revision!==revision)return null
+      const game=JSON.parse(row.game),{seed,mode,nonce}=game
+      if(game.generator!==undefined&&game.generator!==GENERATOR_ID)return null
+      const stored=JSON.parse(row.checkpoint)
+      if(row.checkpoint!==null&&(!stored||typeof stored!=='object'))return null
+      if(!stored&&operation==='resume')return null
+      if(stored&&(stored.seed!==seed||stored.mode!==mode||stored.nonce!==nonce||stored.room!==room||
+        stored.generator!==GENERATOR_ID||!Number.isSafeInteger(stored.revision)||
+        stored.revision<1||stored.revision>revision||!stored.arc||
+        (stored.arc.revision===0?(!stored.refusal||stored.receipt!==null):
+          stored.receipt?.revision!==stored.arc.revision)))return null
+      // A pause preserves the earlier accepted chapter. Check the rejected
+      // frame again before asking the owner to resume or retry that chapter.
+      const paused=stored?.refusal
+      if(paused){
+        const reply=bindMoveChapter({seed,mode,nonce,household:stored.household,savedGenerator:GENERATOR_ID,
+          arc:stored.arc,arcFrame:stored.pausedFrame,refusal:paused})
+        if(reply.ok||reply.reason!=='missing_destination'||reply.publicReturn!==stored.arc.publicReturn)return null
+      }
+      const selected=householdProvider({operation,room,revision,game,arc:stored&&structuredClone(stored.arc),
+        refusal:paused?structuredClone(paused):null})
+      if(!selected||!Object.hasOwn(selected,'household')||!Object.hasOwn(selected,'arcFrame'))return null
+      const {household,arcFrame}=selected
+      const arc=stored?stored.arc:selected.arc
+      if(!stored&&arc?.revision!==0||stored&&stored.household!==household)return null
+      const selection={household,nonce,savedGenerator:GENERATOR_ID,arc,arcFrame}
+      const result=bindMoveChapter({seed,mode,...selection})
+      if(operation==='resume'){
+        // A fresh, authorised read cannot publish a pending transition.
+        if(arcFrame?.input?.next||result.fresh)return null
+        if(paused){
+          if(!result.ok&&(result.reason!=='missing_destination'||result.publicReturn!==arc.publicReturn))return null
+          if(result.ok&&result.receipt.action!=='resume')return null
+          return structuredClone({...selection,refusal:paused,arcFrame:stored.pausedFrame})
+        }
+        return result.ok&&result.receipt.action==='resume'?structuredClone(selection):null
+      }
+      if(paused&&!samePausedMove(stored.pausedFrame,arcFrame))return null
+      if(!result.ok){
+        if(result.reason!=='missing_destination'||!arcFrame?.input?.next||
+          !result.publicReturn||result.publicReturn!==arc.publicReturn||result.events.length)return null
+        const refusal={reason:result.reason,field:result.receipt.field,publicReturn:result.publicReturn,
+          commandId:arcFrame.context.command.id}
+        // No state advance and no new effects. Even a first, unplaced home
+        // must preserve its original public return across a cold save.
+        return JSON.stringify({room,seed,mode,nonce,generator:GENERATOR_ID,household,revision:revision+1,
+          arc,receipt:stored?.receipt??null,events:stored?.events??[],refusal,pausedFrame:arcFrame})
+      }
+      if(!result.fresh)return null
+      // Publish the owner's state, acknowledgement and events together.
+      // Never replay these events on restore. A read emits no new events.
+      return JSON.stringify({room,seed,mode,nonce,generator:GENERATOR_ID,household,revision:revision+1,
+        arc:result.next,receipt:result.receipt,events:result.events})
+    }catch{
+      // Loss of the optional provider must not prevent legacy world saves.
+      return null
+    }
+  }
   function transaction(write){
     db.exec('BEGIN IMMEDIATE')
     try{write();db.exec('COMMIT')}
@@ -99,14 +183,18 @@ export function openWorldStore(directory,capacity,dedicated=false){
     }
     // An absent seat retains its save. An explicit null records death.
     for(const role of ['host','guest'])args.push(Number(Object.hasOwn(rows,role)),rows[role]?.text??null)
+    const proposed=chapter(roomId,revision,'checkpoint')
     transaction(()=>{
       if(!commit.run(...args,sharedText,Date.now(),roomId,revision).changes)
         throw Error('Stale dedicated checkpoint.')
       for(const row of extra)if(!memberSave.run(...row).changes)throw Error('Unknown survivor.')
+      if(proposed)writeChapter.run(roomId,proposed)
     })
     return revision+1
   }
   return {
+    // Separate from load(), whose result can be delivered to remote seats.
+    readHousehold:(room,revision)=>chapter(room,revision,'resume'),
     close(){service.close();wal?.close();db.close()},
     has:key=>!!exists.get(key),
     member:key=>dedicated?memberByInvite.get(key):undefined,

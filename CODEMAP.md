@@ -581,6 +581,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.B02
+
+Game rules and checks for A-ARC.B02.
+
+- **Source** [bind](src/world-depth/arc/client/bind.js)
+- **Source** [places](src/world-depth/arc/client/places.js)
 ### World depth A-ARC.A07
 
 Game rules and checks for A-ARC.A07.

@@ -7,7 +7,8 @@ export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}
   let worker,stopping,done,timer,failed=false,nextReport=0
   try{
     worker=new Worker(new URL('./simulation.mjs',import.meta.url),{
-      workerData:{settings:room.game,shared:JSON.parse(room.sharedText),hz,snapHz,metrics,saves:checkpoints.port},
+      workerData:{settings:room.game,shared:JSON.parse(room.sharedText),hz,snapHz,metrics,saves:checkpoints.port,
+        household:store.readHousehold?.(room.id,room.revision)},
       transferList:[checkpoints.port],resourceLimits:{maxOldGenerationSizeMb:heapMb},env:{NODE_ENV:'production'}})
   }catch(error){checkpoints.close();throw error}
   const sockets=()=>[...room.slots.values()].map(slot=>slot.socket).filter(Boolean)
@@ -43,7 +44,8 @@ export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}
     }
     // A room cannot send the next capture or finish shutdown until this
     // revision has either reached SQLite or failed without changing it.
-    if(token)worker.postMessage({op:'committed',token,ok,prepareMs,writeMs})
+    if(token)worker.postMessage({op:'committed',token,ok,prepareMs,writeMs,
+      household:ok?store.readHousehold?.(room.id,revision):null})
     const now=performance.now()
     if(metrics&&(!ok||now>=nextReport)){
       console.log(JSON.stringify({event:'checkpoint',ok,revision:room.revision,seats,prepareMs,writeMs,wal}))

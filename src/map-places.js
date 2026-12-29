@@ -1,3 +1,4 @@
+import {householdMap} from './world-depth/arc/client/places.js'
 import {soloDeposits} from './world-depth/cash/client/deposit.js'
 import {airframes} from './airframes.js'
 import {boatMarker,locateBoats} from './boats/locations.js'
@@ -26,12 +27,58 @@ export const placeGroups={
 const valid=p=>Number.isFinite(p?.[0])&&Number.isFinite(p?.[1])
 const homeName=home=>home?.where?'Home · '+home.where:'Home'
 
-function campPlaces(g,add){
+function homePlaces(g,add){
   add(homeName(g.homePin),g.homePin?.p)
-  for(const [i,site] of (g.postRun?.posts||[]).entries())
-    add((i?'Relief post':'Home post')+' · '+site.name,site.p)
+  // The public doorway is [x, height, z]. Keep the personal pin
+  // separate and leave the player free to choose whether to travel there.
+  const destination=householdMap(g)?.destination,at=destination?.at
+  if(!at)return
+  // Distant known doors can be off the loaded map. Once this block streams
+  // in, a missing, moved or converted entrance cannot stand in for the home.
+  const p=[at[0],at[2]],sector=g.space?.get?.(p)
+  if(sector&&!sector.doors?.some(d=>d.id===destination.siteId&&d.kind==='home'&&!d.store&&
+    d.p[0]===p[0]&&d.p[1]===p[1]&&d.y===at[1]))return
+  add('Household home',p)
+}
+
+function parkedCar(g,v,add,prefix=''){
+  if(!v?.id||v.id===g.driving||!v.parked||v.tow||v.rolling||g.driverOf?.(v.id))return
+  const name=prefix+carName(v)+' · '+registration(v)
+  const walk=!g.driving&&dist2(v.p,g.p)<=180**2
+  add(name,v.p,walk?{name,p:v.p.slice(),parked:v.id,mode:'walk',floor:0}:undefined)
+}
+
+// Resolve links against the current, already visible world. A missing
+// vehicle or unloaded stop has no replacement at the household doorway.
+function householdPlaces(g,links,add){
+  if(g.vehicles){
+    const car=drivenCars(g).find(v=>v.id===links.vehicle)
+    parkedCar(g,car,add,'Household vehicle · ')
+  }
+  // One lift ID covers several floors. Only mark its pavement entrance.
+  for(const sector of g.space?.sectors?.values()||[]){
+    const stop=sector.fixtures?.find(f=>f.type==='transit'&&f.id===links.freeRoam&&
+      f.level===0&&valid(f.p)&&g.space.get(f.p)===sector)
+    if(stop){
+      add('Free-roam return · '+stop.name,stop.p)
+      break
+    }
+  }
+}
+
+function campPlaces(g,add){
+  homePlaces(g,add)
+  const links=householdMap(g)
+  if(links)householdPlaces(g,links,add)
+  for(const [i,site] of (g.postRun?.posts||[]).entries()){
+    const job=links&&(g.serverReplica||g.householdDispatch)&&links.jobBoard==='post/'+site.no
+    add((job?'Household jobs · ':'')+(i?'Relief post':'Home post')+' · '+site.name,site.p)
+  }
   const a=g.partner
-  if(a&&!a.ride)add(a.name+(a.health===0?' · Needs help':''),a.p)
+  if(a&&!a.ride){
+    const crew=links&&a.joined&&a.id===links.companion&&links.available.includes(a.id)
+    add((crew?'Household companion · ':'')+a.name+(a.health===0?' · Needs help':''),a.p)
+  }
   if(g.peer&&!g.peer.dead)add(g.peer.name||'Teammate',g.peer.p)
   // An unrecruited survivor's pack address is still a story reveal.
   if(a?.joined){
@@ -56,12 +103,7 @@ function vehiclePlaces(g,labels,add){
   if(rescue&&rescue.id!==g.driving)add('Roadside return'+(rescue.v?' · '+registration(rescue.v):''),rescue.p)
   // Distant machines must already be in the survivor's Motor book. Use
   // the live position, never the generated parking stand or a boot cache.
-  if(g.vehicles)for(const v of drivenCars(g)){
-    if(!v.id||v.id===g.driving||v.id===rescue?.id||!v.parked||v.tow||v.rolling||g.driverOf?.(v.id))continue
-    const name=carName(v)+' · '+registration(v)
-    const walk=!g.driving&&dist2(v.p,g.p)<=180**2
-    add(name,v.p,walk?{name,p:v.p.slice(),parked:v.id,mode:'walk',floor:0}:undefined)
-  }
+  if(g.vehicles)for(const v of drivenCars(g))if(v.id!==rescue?.id)parkedCar(g,v,add)
   for(const b of locateBoats(g))add(b.plan.name+(b.boarding&&!g.swimming&&!g.helm?' · Dry landing':''),boatMarker(g,b))
   for(const v of g.planes?.values()||[]){
     if(!v.modified||v===g.pilot||v.airborne||Math.abs(v.v)>.78||g.driverOf?.(v.id))continue
@@ -126,7 +168,7 @@ export function mapPlaces(g,center,objective,labels,pinName,group='nearby',comma
     add(objective.title||'Objective',objective.p)
     add(pinName||'Current waypoint',g.marker)
     if(g.partner&&!g.partner.ride)add(g.partner.name,g.partner.p)
-    add(homeName(g.homePin),g.homePin?.p)
+    homePlaces(g,add)
     if(soloDeposits(g))
       for(const item of g.space?.depositMachines||[])add('Deposit terminal · '+item.site.branch,item.stand)
     for(const note of g.fieldNotes||[])add(note.text,note.p)
