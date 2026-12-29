@@ -1,3 +1,4 @@
+import {districtPlaces} from './world-depth/id/client/district-walk.js'
 import {householdMap} from './world-depth/arc/client/places.js'
 import {soloDeposits} from './world-depth/cash/client/deposit.js'
 import {airframes} from './airframes.js'
@@ -21,6 +22,7 @@ export const placeGroups={
   vehicles:{name:'Vehicles',hint:'Look for parked vehicles on this map or in your Motor book.'},
   supplies:{name:'Supply returns',hint:'Drop supplies, place a storage crate or find a letter with a parcel address.'},
   military:{name:'Military areas',hint:'No confirmed posts nearby. Try World atlas → Places → Nearby → Military areas. Search up to 80 km.'},
+  districts:{name:'Visited districts',hint:'On foot in Explore, check your position to remember a district.'},
   journal:{name:'Notes and photos',hint:'Use Field notes to save a place, or keep a photo in your album.'}
 }
 
@@ -157,7 +159,9 @@ export function mapPlaces(g,center,objective,labels,pinName,group='nearby',comma
     for(const trip of returnTrips(g))add(trip.label,trip.p,trip)
     return places
   }
-  if(group==='camp')campPlaces(g,add)
+  if(group==='districts'){
+    for(const visit of districtPlaces(g))add(visit.name,visit.p)
+  }else if(group==='camp')campPlaces(g,add)
   else if(group==='vehicles')vehiclePlaces(g,labels,add)
   else if(group==='supplies')supplyPlaces(g,add)
   else if(group==='military')militaryPlaces(g,add,commands)

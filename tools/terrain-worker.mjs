@@ -1,6 +1,7 @@
 import {parentPort,workerData} from 'node:worker_threads'
 import {createWorld} from '../Elsewhere/src/world.js'
 import {chooseSpawn} from '../src/spawn.js'
+import {districtDirections} from '../src/world-depth/reg/client/directions.js'
 import {Land} from '../src/tiles.js'
 import {packSectorObstacles} from '../src/sector-packet.js'
 import {departures,arrival} from '../src/transit.js'
@@ -53,7 +54,8 @@ parentPort.on('message',request=>{
     if(request.seed!==undefined&&request.seed!==seed||
        request.planKey!==undefined&&request.planKey!==planKey)throw Error('Terrain world mismatch.')
     const {op,point,i,j}=request
-    const data=op==='start'?{...chooseSpawn(atlas,nonce,point),seed}:op==='board'?destination(request):sector(i,j)
+    const data=op==='districts'?districtDirections(atlas,request,'host')
+      :op==='start'?{...chooseSpawn(atlas,nonce,point),seed}:op==='board'?destination(request):sector(i,j)
     // postMessage clones even on the first visit so later requests always
     // receive an untouched sector, never a transferred, detached buffer.
     // Preserve the original envelope for unkeyed diagnostic clients.

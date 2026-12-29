@@ -1,4 +1,5 @@
 import {parentPort,workerData} from 'node:worker_threads'
+import {roomVisits} from '../src/world-depth/id/owner/room-visits.js'
 import {WorldEngine} from './world-engine.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {roomCampAction,roomCampReply} from '../src/world-depth/host/owner/room-camp.js'
@@ -22,7 +23,7 @@ const engine=new WorldEngine(settings,{bind:(role,g)=>state.bind(role,g)})
 const clients=new Map(),inputs=new Map(),lastPersonal=new Map()
 const send=message=>parentPort.postMessage(message)
 const emit=(c,message)=>send({op:'emit',role:c.role,epoch:c.epoch,message})
-const ready=c=>emit(c,{type:'ready',...settings.mode==='explore'&&{campVersion:1}})
+const ready=c=>emit(c,{type:'ready',...settings.mode==='explore'&&{campVersion:1,districtVersion:1}})
 const {hz=30,snapHz=10,metrics=false}=workerData
 const dt=1/hz
 let serial=0,nextReport=0
@@ -44,7 +45,21 @@ function fail(error){
   console.error('Simulation stopped',error?.name,line)
   send({op:'failure'})
 }
-function persist(){
+// Never block movement during a survey or send an optimistic map entry.
+// Stage the new trail only in a detached personal checkpoint. The previous
+// trail stays live until the gateway acknowledges this exact snapshot.
+const visit=roomVisits({terrain:engine.terrain,send:emit,
+  current:c=>!stopped&&clients.get(c.role)===c,
+  async save(c,book,current){
+    if(preparing)await preparing.promise
+    if(!current()||preparing||campCommit)return false
+    const district={game:c.g,role:c.role,book}
+    persist(district)
+    if(preparing?.district!==district)return false
+    return preparing.promise
+  }
+})
+function persist(district){
   // At most one isolated graph is in flight. Save requests arriving during
   // preparation stay grouped for the next revision while physics continues.
   if(stopped||preparing)return
@@ -56,9 +71,14 @@ function persist(){
     if(campCommit&&(snapshot?.shared.roomCamp?.receipt.id!==campCommit.id||
        !snapshot.personal[campCommit.role]?.bag.wall))throw Error('Missing camp pickup in checkpoint.')
     if(!snapshot)return
+    if(district){
+      const player=snapshot.personal[district.role]
+      if(!player)return
+      player.districtStops=district.book
+    }
     const token=++checkpointId
     saves.postMessage({token,...snapshot,requests})
-    preparing={token,began,campCommit,...snapshot,...Promise.withResolvers()}
+    preparing={token,began,district,campCommit,...snapshot,...Promise.withResolvers()}
     lastCommit=performance.now()
     preparing.captureMs=+(lastCommit-began).toFixed(2)
     nextAuto=lastCommit+12000
@@ -84,8 +104,10 @@ function committed({token,ok,prepareMs,writeMs,household}){
     lastShared=preparing.shared
     for(const [role,p] of Object.entries(preparing.personal))lastPersonal.set(role,p)
   }else nextAuto=performance.now()+5000
+  const {district}=preparing
+  if(ok&&district)district.game.districtStops=district.book
   const captured=preparing.campCommit
-  preparing.resolve()
+  preparing.resolve(ok)
   preparing=null
   if(captured){
     // Never broadcast a speculative bag, event or acknowledgement. A
@@ -360,6 +382,10 @@ function receive(m){
       // browser already waits for a reply before issuing its next request.
       if(saveRequests.has(c.role))emit(c,{type:'saveError',seq:m.seq,message:'Save already in progress.'})
       else saveRequests.set(c.role,{role:c.role,epoch:c.epoch,seq:m.seq})
+    }else if(m.op==='districts'||m.op==='districtCommit'){
+      visit(c,m).catch(()=>{
+        if(!stopped&&clients.get(m.role)===c&&c.epoch===m.epoch)emit(c,{type:'districts',seq:m.seq,book:null})
+      })
     }else if(c.active&&m.op==='controls'){
       const data=readControls(m.data)
       if(!data||m.seq<=c.seq)return

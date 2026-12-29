@@ -30,6 +30,7 @@ import {karstMouth} from './karst.js'
 import {plungePool} from './falls.js'
 import {localEditions,printEditions} from './print-editions.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
+import {homeCensus} from './world-depth/reg/client/census.js'
 import {cityAt,streetDistrict,streetPaving} from './regions.js'
 import {holidayTraffic} from './caravan.js'
 import {openParking} from './parking.js'
@@ -553,8 +554,13 @@ class Sector {
     out.paving=streetPaving(this)
     if(this.kerbRuns?.length)out.kerbRuns=new Float32Array(this.kerbRuns)
     if(this.district){
-      const {key,lang,metro}=this.district
-      out.census={town:key,language:lang,metro}
+      const {key,lang,metro,center}=this.district
+      // Only the capital's own sector carries its region. Adjacent
+      // districts and older worlds keep their local address language.
+      const home=center&&this.owns(center)&&this.world.home
+      const survey=home&&this.district===cityAt(this.world,home.id,home.p)&&homeCensus(this.world)
+      out.census=survey?.ok?{town:key,language:survey.language,metro,region:survey.region,planKey:survey.planKey}:
+        {town:key,language:lang,metro}
       if(this.district.shire){
         const {name,center,radius}=this.district
         out.village={name,center,radius}

@@ -1,3 +1,5 @@
+import {viewSeed,viewWorldKey} from '../Elsewhere/app/view-link.js'
+import {checkFootprints,districtNote,districtTarget} from './world-depth/id/client/district-walk.js'
 import {clamp,dist,readableDistance} from './geo.js'
 import {mapPlaces,placeGroups} from './map-places.js'
 import {facingText,relativePlace} from './map-bearing.js'
@@ -47,6 +49,7 @@ export function mapControls(floorKey){
         <select id="mapGroup" aria-label="Place list">${Object.entries(placeGroups).map(([key,row])=>
           '<option value="'+key+'">'+esc(row.name)+'</option>').join('')}</select>
         <button type="button" class="button" id="mapCommand" data-map="commands" hidden>Find Command within 80 km</button>
+        <button type="button" class="button" id="mapDistrict" data-map="district" hidden>Check where I am</button>
         <select id="mapPlace" aria-label="Choose a place" aria-describedby="mapSelection"></select>
         <div class="note" id="mapSelection"></div>
         <div class="mapNudge">
@@ -60,6 +63,8 @@ export function mapControls(floorKey){
   </div>`
 }
 
+const districtRetry='Room connection interrupted. Check visited districts again after reconnecting.'
+
 export class MapControls{
   constructor(map){
     this.map=map
@@ -68,6 +73,15 @@ export class MapControls{
   }
   bind(canvas,schedule){
     this.schedule=schedule
+    const m=this.map,session=m.app.online
+    this.unwatchDistricts=session?.watchDistricts?.(()=>{
+      if(this.group!=='districts'||m.app.online!==session||m.app.map!==m||m.app.panelId!=='map')return
+      this.stopSearch()
+      m.preview=null
+      this.commandNote=districtRetry
+      m.draw()
+      this.announce(districtRetry)
+    })
     canvas.onkeydown=e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing||e.defaultPrevented)return
       const action=keys[bindings.resolve('mapFocus',e)?.code]
@@ -87,6 +101,7 @@ export class MapControls{
         this.map.preview=null
         this.map.draw()
         this.announce(this.listSummary(),160)
+        if(this.group==='districts'&&(this.map.g.districtStops||this.map.app.online))return this.findDistrict(false)
       }
     }
     if(choices)choices.onchange=()=>{
@@ -101,6 +116,7 @@ export class MapControls{
     }
   }
   dispose(){
+    this.unwatchDistricts?.()
     clearTimeout(this.speech)
     this.stopSearch()
     const controls=$('mapControls')
@@ -116,7 +132,10 @@ export class MapControls{
   }
   position(visual=false){
     const m=this.map
-    return 'Centre · '+relativePlace(m.g.p,m.center)+(visual?'\n':' · ')+readableDistance(m.w/m.k)+' across · '+facingText(m.g.camYaw)
+    const census=!m.onFloor&&m.g.space?.get?.(m.center)?.census
+    const seed=census?.region&&viewSeed(m.g.seed)
+    const region=seed&&census.planKey===viewWorldKey(seed)?' · '+census.region:''
+    return 'Centre · '+relativePlace(m.g.p,m.center)+region+(visual?'\n':' · ')+readableDistance(m.w/m.k)+' across · '+facingText(m.g.camYaw)
   }
   announce(text,delay=0){
     clearTimeout(this.speech)
@@ -156,6 +175,40 @@ export class MapControls{
     this.request=null
     this.commandNote=''
     if(busy&&this.map.app.map===this.map&&this.map.app.panelId==='map')this.updatePin()
+  }
+  async findDistrict(remember=true){
+    const m=this.map,{g,app}=m,world=app.world,online=app.online
+    if(m.onFloor||this.group!=='districts'||m.searching)return
+    const request=this.request=m.searching={}
+    const active=()=>this.request===request&&m.searching===request&&app.map===m&&
+      app.panelId==='map'&&app.world===world&&m.g===g&&app.game===g&&!m.onFloor&&app.online===online&&this.group==='districts'
+    const marker=g.marker,target=districtTarget(g)
+    this.commandNote='Checking your district visits…'
+    this.updatePin()
+    this.announce(this.commandNote)
+    let note
+    try{
+      note=app.online?await app.checkDistrictVisits(g,remember,active):await checkFootprints(g,world,remember,active)
+    }catch{note='Could not verify visited districts. Try again.'}
+    if(!active()){
+      if(this.request===request)this.stopSearch()
+      return
+    }
+    this.stopSearch()
+    const visits=mapPlaces(g,m.center,{},[],'','districts')
+    const nearby=visits.find(v=>dist(g.p,v.p)>.8)
+    const saved=target&&marker===g.marker&&visits.find(v=>dist(marker,v.p)<.01)
+    this.restoreKey=(target?saved:nearby??visits[0])?.key??''
+    if(!note||online?.state==='retry')note=districtRetry
+    this.commandNote=note+(saved?' Saved destination '+saved.name+'.':target?
+      ' Waypoint kept. Choose a checked visit before walking.':nearby?' Nearest other visit · '+nearby.name+' · '+nearby.location:'')
+    m.draw()
+    this.announce(this.commandNote+this.districtLabel())
+  }
+  districtLabel(){
+    if(this.group!=='districts'||this.request)return ''
+    const text=districtNote(this.map.g,this.selectedPlace())
+    return text?' \u00b7 '+text:''
   }
   // Opening a result is a preview. Never replace a route or pull the
   // camera back if the player has already moved on to another action.
@@ -210,6 +263,18 @@ export class MapControls{
   }
   updatePin(){
     const place=this.selectedPlace(),resume=$('mapResume')
+    const district=$('mapDistrict'),pin=$('mapPinPlace')
+    if(district){
+      district.hidden=this.group!=='districts'
+      const busy=!!this.request&&this.map.searching===this.request
+      district.textContent=busy?'Checking visits…':'Check where I am'
+      district.setAttribute('aria-busy',String(busy))
+    }
+    if(pin){
+      const walk=this.group==='districts'
+      pin.textContent=walk?'Walk here':'Pin place'
+      pin.setAttribute?.('aria-label',walk?'Walk to selected district':'Pin selected place')
+    }
     const command=$('mapCommand')
     if(command){
       command.hidden=this.group!=='military'
@@ -236,7 +301,8 @@ export class MapControls{
     if($('mapSelection')){
       const info=place?(this.map.preview?'Viewing · ':'')+place.name+' · '+place.location+(place.trip?.note?' · '+place.trip.note:''):
         this.places.length&&this.group==='nearby'?'':this.listSummary()
-      update('mapSelection',esc(this.group==='military'&&this.commandNote||info))
+      const label=(this.group==='military'||this.group==='districts')&&this.commandNote||info
+      update('mapSelection',esc(label+this.districtLabel()))
     }
   }
   zoom(next){
@@ -252,6 +318,9 @@ export class MapControls{
   }
   act(action){
     const m=this.map
+    if(action==='district')return this.findDistrict()
+    if(this.group==='districts'&&this.request&&(action==='place'||action==='pin'))
+      return this.announce(this.commandNote)
     if(action==='commands')return this.findCommand()
     this.stopSearch()
     if(m.onFloor){
@@ -269,7 +338,11 @@ export class MapControls{
       this.schedule()
       this.announce(this.position(),240)
     }else if(action==='in'||action==='out')this.zoom(m.zoom*(action==='in'?1.35:1/1.35))
-    else if(action==='pin')m.pin(m.center,m.preview?.trip?.name||m.preview?.name)
+    else if(action==='pin'){
+      const place=this.selectedPlace()
+      if(this.group==='districts'&&place&&dist(m.center,place.p)<.001)return m.walkDistrict(place)
+      m.pin(m.center,m.preview?.trip?.name||m.preview?.name)
+    }
     else if(action==='clear')m.clearPin()
     else if(action==='home'){
       this.cancelPreview()
@@ -280,6 +353,7 @@ export class MapControls{
       const place=this.selectedPlace()
       if(!place){this.announce('No place selected. Move the map or use Pin centre.');return}
       if(action==='resume')return m.resumeTrip(place.trip)
+      if(action==='place'&&this.group==='districts')return m.walkDistrict(place)
       m.center=place.p.slice()
       if(action==='preview'){
         m.preview=place

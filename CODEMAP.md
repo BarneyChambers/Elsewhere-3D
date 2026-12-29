@@ -1023,6 +1023,18 @@ Game rules and checks for reopen a surveyed map point at its saved world and lak
 Game rules and checks for A-REG.B01.
 
 - **Source** [receive](src/world-depth/reg/client/receive.js)
+
+### World depth A-REG.B02
+
+Open the Field Map to record a visit. The worker or room verifies the player’s position before adding a private pin. Reopening a save checks the path again in case the entrance has moved. A pin alone grants no travel or service.
+
+- **Source** [Read the capital census](src/world-depth/reg/client/census.js), [place its districts](src/world-depth/reg/client/home.js) and [bind the atlas result](src/world-depth/reg/client/bind.js)
+- **Source** [Verify a footprint](src/world-depth/id/client/check-districts.js), [record a visit](src/world-depth/id/client/visited.js) and [confirm it in a room](src/world-depth/id/owner/room-visits.js)
+- **Source** [Restore the room map](src/world-depth/id/client/room-map.js), [read return directions](src/world-depth/reg/client/directions.js) and [walk the last stretch](src/world-depth/id/client/district-walk.js)
+- **Source** [Measure approaches and verify committed addresses](src/world-depth/reg/client/access.js)
+- **Tests** [Original and obstructed public routes](tests/fixtures/district-stops.json)
+- **Tests** [Discovery, blocked approach, retry and cold return](tests/world-depth-district-map.test.mjs)
+
 ### World depth A-SAVE.A06
 
 Game rules and checks for A-SAVE.A06.

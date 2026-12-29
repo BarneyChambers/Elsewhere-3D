@@ -58,6 +58,7 @@ import {knownProfile,profiles} from './horde-rules.js'
 import {drawGunner} from './mount-hud.js'
 import {mountKey,mountButton,freeMount,readMount} from './mount-controls.js'
 import {GamePointer,reconcileMouse,bindHudTaps} from './game-pointer.js'
+import {checkRoomVisits} from './world-depth/id/client/room-map.js'
 import {CoopSession,inviteRoom,guestJoin} from './coop-session.js'
 import {liveSource,menuAction,keyAction} from './server-actions.js'
 import {roadAction,roadSupply} from './road-recovery-panel.js'
@@ -285,6 +286,9 @@ class App{
     $('home').inert=false;$('home').hidden=false;$('panel').hidden=$('hud').hidden=$('loading').hidden=true
     mainMenu(this.saved,this.settings);update('messages','')
     document.title='Elsewhere 3D'
+  }
+  checkDistrictVisits(g,remember,current){
+    return checkRoomVisits(this.online,g,remember,current)
   }
   async lobby(room=null){
     if(this.online?.state==='closed')this.online=null

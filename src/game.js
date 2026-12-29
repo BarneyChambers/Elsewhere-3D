@@ -1478,6 +1478,7 @@ export class Game extends Survival{
     if(atDestination(this)){
       const site=this.routePlan?.p===this.route&&this.routePlan?.ground
       if(site==='road')this.message(roadArrival(this,this.routePlan),5.5,'road')
+      else if(site==='district')this.message('Visited district · reserved ground')
       else if(site==='gather')this.message(gatherArrival(this,keyName('journal')),5.5)
       else this.message(site?'Check the ground · '+keyName('journal')+' → '+(site==='post'?'Posts':'Camp workbench'):'Waypoint reached')
       this.marker=null;this.route=this.directions=null

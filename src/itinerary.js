@@ -198,7 +198,7 @@ export function routeIntent(g){
   }
   const plan=currentJourney(g) || (g.route && g.routePlan?.p===g.route && g.routePlan)
   // Daily yields and the chosen material are a temporary field quote.
-  if(!plan?.p?.length||plan.ground==='gather')return
+  if(!plan?.p?.length||plan.ground==='gather'||plan.ground==='district')return
   let mode=plan.mode
   const stepFree=plan.access==='wheelchair'
   if(mode==='indoor')mode=stepFree?'wheelchair':'walk'

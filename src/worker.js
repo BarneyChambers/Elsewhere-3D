@@ -99,6 +99,10 @@ self.onmessage=async ({data:q})=>{
       data=lookUpShops(world,q.p)
     }else if(op==='airport'){
       data=findAirfield(world,q.p,q.terminal,q.departed)??null
+    }else if(op==='districts'){
+      source=world
+      const {districtDirections}=await import('./world-depth/reg/client/directions.js')
+      data=districtDirections(source,q)
     }else if(op==='commands'){
       data=searchCommands(land,q.p)
     }else if(op==='garage'){

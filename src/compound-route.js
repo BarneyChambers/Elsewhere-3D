@@ -200,11 +200,12 @@ export function laneGuide(g,cue){
     n.obstacle=obstruction(g,from,p[i])
   }
   if(n.obstacle)return {...cue,arrow:'!',next:n.obstacle,preview:false,blocked:true,
-    text:trail==='road'?'Walk blocked · '+keyName('journal')+' → Cars':
+    text:trail==='district'?'Walk blocked · '+keyName('map')+' to recheck':
+      trail==='road'?'Walk blocked · '+keyName('journal')+' → Cars':
       trail==='gather'?'Trail blocked · '+keyName('journal')+' → Trades':trail?'Trail blocked · '+keyName('journal')+' to recheck':
       'Lane blocked · '+keyName('map')+' to replan'}
   if(trail&&i===p.length-1){
-    const title=trail==='road'?roadTitle(g.routePlan.road.job):trail==='gather'?g.routePlan.pick.label:
+    const title=trail==='district'?'Visited district':trail==='road'?roadTitle(g.routePlan.road.job):trail==='gather'?g.routePlan.pick.label:
       trail==='camp'?'Camp site':'Pennant site'
     const metres=dist(g.p,p[i])
     return {...cue,arrow:'◆',next:p[i],preview:false,title,metres,text:title+' · '+Math.ceil(metres)+' m'}

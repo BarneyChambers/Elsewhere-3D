@@ -9,6 +9,7 @@ import {validList} from './shopping.js'
 import {validKeepsakes} from './souvenirs.js'
 import {validStories} from './neighbourhood/records.js'
 import {validBoxes} from './letterbox/records.js'
+import {validDistrictStops} from './world-depth/id/client/visited.js'
 import {validNotes} from './field-log.js'
 import {validOccupationBook,validRecoveries} from './infected-notes.js'
 import {validPhotoFrame,printLimit,validPrint} from './photo-stamp.js'
@@ -543,6 +544,7 @@ function validate(state,seed,cache,local=false){
   if(state.localStories!==undefined)check(state.mode!=='horde'&&validStories(state.localStories,point),'local stories')
   if(state.trailBoxes!==undefined)check(state.mode!=='horde'&&validBoxes(state.trailBoxes,point,state.mode),'trail boxes')
   check(validDeposits(state),'deposit account')
+  if(state.districtStops!==undefined)check(validDistrictStops(state.districtStops,state.seed),'visited districts')
   if(state.fieldNotes!==undefined)check(validNotes(state.fieldNotes,point),'field notes')
   if(state.occupationBook!==undefined)check(validOccupationBook(state.occupationBook),'infected field guide')
   if(state.occupationRewards!==undefined)check(validRecoveries(state.occupationRewards),'specialist rewards')

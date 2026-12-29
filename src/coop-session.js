@@ -1,3 +1,4 @@
+import {clearDistrictVisits} from './world-depth/id/client/district-walk.js'
 import {clearGuide} from './world-depth/arc/client/places.js'
 import {CoopWorld} from './coop-world.js'
 import {checkpoint,restoreCheckpoint,applyShared} from './coop-save.js'
@@ -138,6 +139,8 @@ export class CoopSession{
       if(this.ws!==socket)return
       clearGuide(this.game)
       this.ws=null
+      this.resetDistricts()
+      this.districtVersion=0
       this.failDestination=null
       this.simReady=false
       this.destination?.(null)
@@ -235,6 +238,7 @@ export class CoopSession{
         }
         this.change()
       }else if(m.type==='ready'&&this.dedicated){
+        this.districtVersion=m.districtVersion
         this.simReady=true
         this.loaded?.(true)
         if(this.game&&!this.suspended)this.active()
@@ -256,6 +260,12 @@ export class CoopSession{
           }
         }
         catch{return this.finish('Could not apply the server update. Reopen the world.')}
+      }else if(m.type==='districtOffer'||m.type==='districts'){
+        const request=this.districtRequest
+        if(request&&m.seq===request.seq){
+          if(m.type==='districtOffer')request.confirm()
+          else request.finish(m)
+        }
       }else if(m.type==='destination'){
         this.destination?.(m.point)
       }else if(m.type==='leader'){
@@ -533,7 +543,17 @@ export class CoopSession{
     }})
     this.lastPose=null;this.nextPose=0
   }
+  watchDistricts(onLost){
+    this.districtLost=onLost
+    return ()=>{if(this.districtLost===onLost)this.districtLost=null}
+  }
+  resetDistricts(){
+    this.districtRequest?.finish(null)
+    clearDistrictVisits(this.game)
+    this.districtLost?.()
+  }
   suspend(){
+    this.resetDistricts()
     clearGuide(this.game)
     this.suspended=true
     if(this.game){this.game.ridePeer=this.game.peer=null;this.game.peers=[]}
@@ -541,6 +561,7 @@ export class CoopSession{
     this.lastPose=null;this.nextPose=0
   }
   detach(){
+    this.resetDistricts()
     clearGuide(this.game)
     this.unconfirmedArrival=null
     this.world?.dispose()

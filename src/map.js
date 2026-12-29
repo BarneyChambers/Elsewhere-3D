@@ -5,6 +5,7 @@ import {MapControls,mapControls,mapHint,relativePlace} from './map-controls.js'
 import {bindFieldGesture} from './field-gesture.js'
 import {bindFieldLayout} from './field-layout.js'
 import {stairLabel} from './crew/meet-guide.js'
+import {districtWalk} from './world-depth/id/client/district-walk.js'
 import {departure,rememberTrip} from './map-return.js'
 import {parkWalk} from './road-trail.js'
 import {bindFloor,bunkerPlan,drawFloor,floorKey,floorTools} from './bunker-plan.js'
@@ -353,6 +354,8 @@ export class FieldMap{
       'Walk blocked · Select the vehicle again':'Parked vehicle · '+readableDistance(remaining)+' on foot'
     if(plan.ground==='road')return g.directions?.blocked?'Walk blocked · Check Journal → Cars':
       'Roadside · '+readableDistance(remaining)+' on foot · Journal → Cars for the next stop'
+    if(plan.ground==='district')return g.directions?.blocked?'Walk blocked · Check Visited districts again':
+      'Visited district · '+readableDistance(remaining)+' on foot'
     if(plan.ground==='gather')return g.directions?.blocked?'Trail blocked · Check Journal → Trades':
       plan.pick.label+' · '+readableDistance(remaining)+' on foot · Journal → Trades to gather'
     if(plan.ground&&g.directions?.blocked)return 'Trail blocked · Check the ground again in the journal'
@@ -512,10 +515,35 @@ export class FieldMap{
     if($('routestatus'))this.controls.announce(this.renderStatus())
     this.layout?.result()
   }
+  walkDistrict(place){
+    const {g}=this
+    if(this.onFloor||this.controls.selectedPlace()!==place)return
+    const {plan,error}=districtWalk(g,place)
+    if(!plan)return this.routeFeedback(error)
+    const start=departure(g)
+    this.clearAddress()
+    this.mode='walk';this.floorTarget=0
+    const choice=$('fieldmode'),floor=$('fieldfloor')
+    if(choice)choice.value=this.mode
+    if(floor){floor.hidden=false;floor.value='0'}
+    this.center=place.p.slice()
+    this.pinName=place.name
+    g.marker=place.p.slice()
+    this.setRoute(plan,start)
+    this.draw()
+    this.controls.announce('Walking to '+place.name+'. '+this.status())
+  }
   async navigate(regional=false){
     const {app,g}=this,world=app.world
+    if(this.controls.group==='districts'&&this.controls.request)
+      return this.controls.announce(this.controls.commandNote)
     const place=this.controls.selectedPlace()
     this.controls.stopSearch()
+    if(this.controls.group==='districts'){
+      if(place)return this.walkDistrict(place)
+      return this.routeFeedback(g.marker?'Choose a verified district visit. Waypoint kept.':
+        'Check your position on foot or choose a visited district.')
+    }
     if(place&&(!g.marker||dist(place.p,g.marker)>.01)){
       this.center=place.p.slice()
       this.pin(place.p,place.trip?.name||place.name)

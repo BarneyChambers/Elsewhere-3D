@@ -1,0 +1,36 @@
+import {publishDistrictVisits,clearDistrictVisits} from './district-walk.js'
+import {validDistrictStops} from './visited.js'
+
+// Only a confirmed, personal host reply can populate the online list.
+// A replacement socket or a closed map cannot confirm a late survey.
+export async function checkRoomVisits(session,g,remember,current){
+  if(!current())return
+  clearDistrictVisits(g)
+  const socket=session.ws
+  const active=()=>current()&&g===session.game&&socket===session.ws&&socket?.readyState===1&&
+    session.dedicated&&session.simReady&&session.districtVersion===1&&!session.suspended&&g.mode==='explore'
+  if(!active())return 'Visited districts need a connected Explore room with district support.'
+  session.districtRequest?.finish(null)
+  const seq=session.districtSeq=(session.districtSeq??0)+1
+  const answer=await new Promise(resolve=>{
+    const timer=setTimeout(()=>finish(null),30000)
+    const finish=message=>{
+      if(session.districtRequest?.seq!==seq)return
+      clearTimeout(timer)
+      session.districtRequest=null
+      resolve(message)
+    }
+    session.districtRequest={seq,finish,confirm(){
+      if(!active()||!remember)return finish(null)
+      try{socket.send(JSON.stringify({type:'districtCommit',seq}))}catch{finish(null)}
+    }}
+    try{socket.send(JSON.stringify({type:'districts',seq,remember}))}catch{finish(null)}
+  })
+  if(!active())return current()?'Room connection interrupted. Check visited districts again after reconnecting.':undefined
+  if(!answer||!validDistrictStops(answer.book,g.seed)||
+     answer.here!==null&&!answer.book.rows.some(row=>row.role===answer.here)||
+     !publishDistrictVisits(g,answer.book,active,answer.guide))
+    return 'Could not confirm this visit. Check again on clear ground.'
+  if(!remember)return 'Checked your visited districts.'
+  return answer.here?'Visited '+answer.here+' · reserved ground.':'No district confirmed at your feet.'
+}

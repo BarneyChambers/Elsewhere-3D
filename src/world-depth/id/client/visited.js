@@ -1,0 +1,64 @@
+import {viewWorldKey} from '../../../../Elsewhere/app/view-link.js'
+import {districtBriefs,requiredRoles,countyFunctions} from '../../../../Elsewhere/src/world-depth/reg/contract.js'
+
+// The player's footprints, in the player's own coordinates. Never serialize
+// a placement, proof, private binding, route or unvisited district list.
+const only=(value,fields)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&
+  Object.keys(value).length===fields.length&&fields.every(key=>Object.hasOwn(value,key))
+const role=id=>typeof id==='string'&&Object.hasOwn(districtBriefs,id)
+const dense=(values,max)=>Array.isArray(values)&&values.length<=max&&Object.keys(values).length===values.length&&
+  Array.from(values).every(value=>value!==undefined)
+export const footPosition=p=>dense(p,3)&&p.length===3&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<=2**39)
+
+// Copy only the collision footprint used by Game.reindex. No camp IDs,
+// stock, occupancy or records leave the game. The dedicated simulation
+// takes this snapshot from its own player, never from the socket.
+export function districtBarriers(game){
+  return (game.structures??[]).filter(b=>b.w&&b.h>.33)
+    .map(({p,y,u,w,d,h})=>[p[0],y,p[1],u[0],u[1],w,d,h])
+}
+
+export function validDistrictBarriers(rows){
+  return rows===undefined||Array.isArray(rows)&&Array.from(rows).every(row=>
+    dense(row,8)&&row.length===8&&row.every(Number.isFinite)&&
+    footPosition(row.slice(0,3))&&Math.abs(Math.hypot(row[3],row[4])-1)<.01&&
+    row.slice(5).every(n=>n>=.01&&n<=128)&&row[7]>.33)&&Object.keys(rows).length===rows.length
+}
+
+export function sameDistrictBarriers(game,rows){
+  const live=districtBarriers(game)
+  return live.length===rows.length&&live.every((row,i)=>row.every((v,j)=>v===rows[i][j]))
+}
+
+export function validDistrictStops(book,seed){
+  if(!only(book,['planKey','rows'])||!dense(book.rows,requiredRoles.length))return false
+  try{if(book.planKey!==viewWorldKey(seed))return false}catch{return false}
+  return book.rows.every(r=>only(r,['role','at'])&&role(r.role)&&footPosition(r.at))&&
+    new Set(book.rows.map(r=>r.role)).size===book.rows.length
+}
+
+// The book remains a personal list of positions. A guide is ephemeral
+// and covers exactly the confirmed subset of this request, in this world.
+export function districtGuide(guide,key,roles){
+  if(guide===undefined)return true // retained client or empty selection
+  const ids=new Set(roles)
+  const label=s=>typeof s==='string'&&s.length>0&&s.length<=128
+  return only(guide,['planKey','region','language','rows'])&&guide.planKey===key&&
+    label(guide.region)&&label(guide.language)&&ids.size>0&&dense(guide.rows,ids.size)&&
+    guide.rows.length===ids.size&&guide.rows.every(row=>
+      only(row,['role','countyFunction','width','heading','metres','road',
+        'reservationEligible','travelEligible'])&&ids.delete(row.role)&&
+      row.reservationEligible===true&&row.travelEligible===false&&
+      countyFunctions.includes(row.countyFunction)&&row.width===6&&
+      ['east','west','north','south'].includes(row.heading)&&typeof row.road==='boolean'&&
+      Number.isFinite(row.metres)&&row.metres>0)
+}
+
+export function districtReply(task,answer){
+  return validDistrictStops(task.stops,task.seed)&&
+    (only(answer,['known','here'])||only(answer,['known','here','guide']))&&
+    (answer.here===null||footPosition(task.foot)&&role(answer.here))&&
+    dense(answer.known,task.stops.rows.length)&&new Set(answer.known).size===answer.known.length&&
+    answer.known.every(id=>task.stops.rows.some(row=>row.role===id))&&
+    districtGuide(answer.guide,task.stops.planKey,answer.here?[...answer.known,answer.here]:answer.known)
+}
