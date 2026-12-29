@@ -529,6 +529,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth host command recovery
+
+Game rules and checks for host command recovery.
+
+- **Tests** [host command schema.test](tests/host-command-schema.test.mjs)
 ### World depth A-HOST.A01
 
 Game rules and checks for A-HOST.A01.
