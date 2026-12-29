@@ -539,6 +539,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CASH.B01
+
+Game rules and checks for A-CASH.B01.
+
+- **Source** [receive](src/world-depth/cash/client/receive.js)
 ### World depth A-CLOCK.B05
 
 Game rules and checks for A-CLOCK.B05.
