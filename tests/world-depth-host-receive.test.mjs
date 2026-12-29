@@ -518,6 +518,7 @@ test('two guests see one committed pickup across reversed arrival, a lost reply 
   }
 })
 
+import {focusApplyCommand} from '../src/world-depth/host/client/focus.js'
 import {intentApplyCommand} from '../src/world-depth/host/client/intent.js'
 import {SharedState,restoreState} from '../src/shared-state.js'
 
@@ -586,7 +587,15 @@ async function lostAcknowledgements(row){
   const retry={type:'retry'}
   const outbox=guests.map((guest,index)=>{
     const ctx=at(guest,26,old.pending[index])
-    const again=intentApplyCommand(old.state,retry,ctx)
+    const {world,target,otherTargets}=old.state
+    const items=[otherTargets[0].id,target.id]
+    const list={world,parent:'camp',selected:target.id,items}
+    const missing=focusApplyCommand(old.state,retry,ctx,{...list,items:items.slice(0,1)})
+    assert.equal(missing.reason,'selection_removed')
+    assert.deepEqual(missing.focus,{id:'camp',index:-1,explanation:'selection_removed',pendingId:null})
+    assert.ok(missing.next===old.state&&!missing.events.length&&!missing.send&&!missing.pending)
+    const again=focusApplyCommand(old.state,retry,ctx,list)
+    assert.deepEqual(again.focus,{id:target.id,index:1,explanation:null,pendingId:ctx.pending.input.id})
     assert.equal(again.ui,'pending',again.reason)
     assert.equal(again.next,old.state)
     assert.deepEqual(again.events,[])
