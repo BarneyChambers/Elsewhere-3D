@@ -511,6 +511,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CASH.K02
+
+Game rules and checks for A-CASH.K02.
+
+- **Source** [examples](src/world-depth/cash/examples.json)
+- **Tests** [world depth cash contract.test](tests/world-depth-cash-contract.test.mjs)
 ### World depth A-PACK.K02
 
 Game rules and checks for A-PACK.K02.
