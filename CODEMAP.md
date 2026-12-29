@@ -601,6 +601,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-CASH.B04
+
+Game rules and checks for A-CASH.B04.
+
+- **Source** [intent](src/world-depth/cash/client/intent.js)
 ### World depth A-INPUT.A04
 
 Game rules and checks for A-INPUT.A04.
