@@ -1,4 +1,4 @@
-import {bindResolveRole} from './world-depth/id/client/bind.js'
+import {beforeStation,stationBinding,saveStation} from './world-depth/id/client/station.js'
 import {departureProblem} from './reunion.js'
 import {setDownCompanion,together} from './company.js'
 import {paidLeg} from './crew/passbook.js'
@@ -70,9 +70,11 @@ function currentPlan(w){
   return key
 }
 
-export function departures(w,fixture){
+export function departures(w,fixture,consumer='atlas'){
+  if(!fixture.viewing&&!fixture.metro)beforeStation(w,fixture)
   const point={}
-  const board=stationBoard(w,fixture,point)
+  const board=stationBoard(w,fixture,point,consumer)
+  if(point.role)board.stationRole=point.role
   const planKey=board.trips.length?currentPlan(w):null
   // The civic area is often much larger than a station. Preserve the
   // printed departure name for a real return to an earlier stop, including
@@ -83,11 +85,13 @@ export function departures(w,fixture){
     // The fixture may be an entrance or a particular platform. Preserve
     // that actual departure point across a worker restart or interrupted load.
     t.boarding={schema:1,planKey,id:fixture.id,p:point.p.slice()}
+    if(point.role?.role===fixture.id&&point.role.canonicalRole===board.id)
+      t.boarding.roleClaim=saveStation(point.role)
   }
   return board
 }
 
-function stationBoard(w,fixture,point){
+function stationBoard(w,fixture,point,consumer){
   if(fixture.viewing)return {name:fixture.name,kind:fixture.service,trips:[]}
   if(fixture.metro){
     const town=fixture.town===w.home.id?w.home:findSites(w,centerBox(fixture.p,55000),2).find(t=>t.id===fixture.town)
@@ -103,7 +107,8 @@ function stationBoard(w,fixture,point){
   // never the approximate hint the caller used to find it.
   if(!locationPair(entry.p?.[0]))throw Error(expiredTrip)
   point.p=entry.p[0]
-  const {id,legacy}=bindResolveRole(w,entry)
+  const {id,legacy,receipt}=stationBinding(w,entry,fs,consumer,fixture.roleClaim)
+  point.role=receipt
   const st=fs.find(f=>f.id===id)||(legacy?entry:null)
   if(!st)throw Error('missing_required_role')
   const t=st.tags,trips=[]
@@ -185,7 +190,17 @@ export function arrival(w,ticket){
   // IDs can recur at completely different positions in another seed.
   // Resolve the selected service again, including its direction and cost.
   // Never use a supplied destination as a fallback after a stale reply.
-  const board=departures(w,{id:from.id,p:from.p})
+  const claimed=Object.hasOwn(from,'roleClaim')
+  if(claimed&&from.roleClaim?.receipt?.role!==from.id)throw Error(expiredTrip)
+  let board
+  try{
+    board=departures(w,{id:from.id,p:from.p,...(claimed&&{roleClaim:from.roleClaim})})
+  }catch(error){
+    // The boarding address belongs to the old trip. Preserve its recovery
+    // instruction while retaining the structured station refusal for clients.
+    if(!claimed||error?.code!=='binding_conflict'||error.field!=='station.entry')throw error
+    throw Object.assign(Error(expiredTrip,{cause:error}),{code:error.code,field:error.field,view:error.view})
+  }
   const fields=['origin','id','line','kind','platform','sign','ride','stops','metres','minutes',
     'name','from','ref','via','direction']
   const to=board.trips.find(t=>fields.every(k=>t[k]===ticket[k])&&

@@ -505,6 +505,18 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth Replay station requests after a restore and compare both workers with the public inspector
+
+Game rules and checks for Replay station requests after a restore and compare both workers with the public inspector.
+
+- **Source** [station](src/world-depth/id/client/station.js)
+- **Tests** [role generated stations.test](tests/role-generated-stations.test.mjs)
+- **Tests** [role secondary publication.test](tests/role-secondary-publication.test.mjs)
+- **Tests** [role station workers.test](tests/role-station-workers.test.mjs)
+- **Tests** [role sync publication.test](tests/role-sync-publication.test.mjs)
+- **Tests** [station observer](tests/station-observer.mjs)
+- **Tests** [station recovery](tests/station-recovery.mjs)
 ### World depth A-ID.B06
 
 Game rules and checks for A-ID.B06.

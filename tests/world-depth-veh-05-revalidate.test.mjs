@@ -123,6 +123,19 @@ function changedTrip(){
       assert.throws(()=>arrival(world,altered),reopen)
       assert.deepEqual(altered,prior)
     }
+    if(ticket.boarding.roleClaim){
+      const shifted=copy(ticket)
+      shifted.boarding.p[0]+=11
+      assert.throws(()=>arrival(world,shifted),error=>{
+        assert.match(error.message,reopen)
+        assert.equal(error.code,'binding_conflict')
+        assert.equal(error.field,'station.entry')
+        assert.equal(error.view.action,'refresh_selection')
+        assert.equal(error.cause.code,error.code)
+        return true
+      })
+      assert.deepEqual(ticket,before)
+    }
     const changed={seed,generatorId:'changed',query(){assert.fail('queried a retired world')}}
     assert.throws(()=>arrival(changed,ticket),reopen)
     const next={...changed,generatorId:GENERATOR_ID,worldPlan:{version:2,key:ticket.boarding.planKey,seed}}

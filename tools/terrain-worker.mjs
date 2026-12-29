@@ -35,7 +35,7 @@ function sector(i,j){
 }
 
 function destination({fixture,ticket}){
-  const trip=departures(atlas,fixture).trips.find(t=>t.id===ticket.id&&t.line===ticket.line)
+  const trip=departures(atlas,fixture,'host').trips.find(t=>t.id===ticket.id&&t.line===ticket.line)
   if(!trip)return null
   const p=arrival(atlas,trip)
   const start=chooseSpawn(atlas,nonce,p)
@@ -59,5 +59,5 @@ parentPort.on('message',request=>{
     // Preserve the original envelope for unkeyed diagnostic clients.
     const world=request.planKey!==undefined||workerData.planKey!==undefined?{seed,planKey}:{}
     parentPort.postMessage({id,data,generator:GENERATOR_ID,...world})
-  }catch(error){parentPort.postMessage({id,error:error.message})}
+  }catch(error){parentPort.postMessage({id,error:error.message,...(error.view&&{view:error.view})})}
 })

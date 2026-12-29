@@ -62,7 +62,7 @@ self.onmessage=async ({data:q})=>{
       if(blocks){data.blocks=blocks;files.push(blocks.buffer)}
       if(data.sheet)files.push(data.sheet)
     }else if(op==='departures'){
-      data=departures(world,q.fixture)
+      data=departures(world,q.fixture,'worker')
     }else if(op==='board'){
       const point=arrival(world,q.trip)
       data=chooseSpawn(world,q.nonce,point)
@@ -118,7 +118,7 @@ self.onmessage=async ({data:q})=>{
       if(q.seed!==undefined&&q.seed!==data.seed)throw Error('World identity mismatch.')
       source=data
     }else if(op==='details'){
-      data=inspect(world,q.p,land)
+      data=inspect(world,q.p,land,q.selection)
     }else throw Error('Unknown world request')
     const end=performance.now()
     const cost=[(generated??end)-start,end-(generated??end)]
@@ -126,6 +126,6 @@ self.onmessage=async ({data:q})=>{
     const planKey=viewWorldKey(source.seed,source.generatorId)
     if(!helper&&op!=='open')primary=true
     self.postMessage({id,data,generator:GENERATOR_ID,planKey,cost},files)
-  }catch(err){self.postMessage({id,error:err.message,trace:err.stack})}
+  }catch(err){self.postMessage({id,error:err.message,trace:err.stack,...(err.view&&{view:err.view})})}
 }
 

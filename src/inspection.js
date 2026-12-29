@@ -1,3 +1,4 @@
+import {beforeStation,stationBinding,stationFeature} from './world-depth/id/client/station.js'
 import {islandAt} from '../Elsewhere/src/isles.js'
 import {fieldSurvey} from '../Elsewhere/app/field-survey.js'
 import {karstSurvey} from './karst.js'
@@ -100,7 +101,8 @@ function postDirectory(land,p,id){
   return {station:camp.code+' · '+camp.name,buildings:[...new Set(camp.lots.map(l=>names[l.type]))].join(' · ')}
 }
 
-export function inspect(world,p,land){
+export function inspect(world,p,land,selection){
+  if(selection)beforeStation(world,selection)
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
   // The logical stop and platform live below the street. Give both the
@@ -194,6 +196,17 @@ export function inspect(world,p,land){
       ...(arrival&&{arrival}),...(post&&{post})})
   }
   features.sort((a,b)=>a.rank-b.rank||a.d-b.d)
+  for(const item of features.slice(0,42)){
+    const entry=fs.find(f=>f.id===item.id&&stationFeature(f))
+    if(!entry)continue
+    // A lift at the boundary of the inspected area can have its station
+    // just outside the box. Read that placement from this same World.
+    const all=fs.some(f=>f.id===entry.transit.station)?fs:world.query(centerBox(entry.p[0],192),19)
+    const prior=selection?.id===item.id?selection.roleClaim:undefined
+    item.stationRole=stationBinding(world,entry,all,'inspector',prior).receipt
+  }
+  if(selection&&!features.slice(0,42).some(f=>f.id===selection.id&&f.stationRole))
+    throw Error('missing_required_role')
   let campus,port
   let utility
   if(works){
