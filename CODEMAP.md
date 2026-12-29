@@ -627,6 +627,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.B09
+
+Game rules and checks for A-HOST.B09.
+
+- **Source** [release](src/world-depth/host/client/release.js)
 ### World depth A-CASH.A09
 
 Game rules and checks for A-CASH.A09.
