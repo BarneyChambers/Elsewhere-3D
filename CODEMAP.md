@@ -523,6 +523,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth calendar interruption on accessible platforms
+
+Game rules and checks for calendar interruption on accessible platforms.
+
+- **Tests** [world depth clock sync.test](tests/world-depth-clock-sync.test.mjs)
 ### World depth A-CLOCK.B06
 
 Game rules and checks for A-CLOCK.B06.
