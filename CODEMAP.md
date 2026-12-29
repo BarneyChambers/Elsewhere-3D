@@ -610,6 +610,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-SAVE.B06
+
+Game rules and checks for A-SAVE.B06.
+
+- **Source** [sync](src/world-depth/save/client/sync.js)
 ### World depth A-CASH.A08
 
 Game rules and checks for A-CASH.A08.
