@@ -7,7 +7,7 @@ import {validateLocalCheckpoint,validateSurvivor} from './survivor-save.js'
 import {attemptMark,replaySet,replaySource} from './replay-start.js'
 import {tripState} from './postcards.js'
 import {bindRestoreLedger} from './world-depth/save/client/bind.js'
-import {secondaryRestoreLedger} from './world-depth/save/client/secondary.js'
+import {secondaryRestoreLedger,recoverSecondaryLedger} from './world-depth/save/client/secondary.js'
 
 // A slow catalogue, file read or export may finish after the player has
 // left the menu and even returned to another instance of the same screen.
@@ -208,7 +208,7 @@ export async function readNativeCopy(text,seed){
 // A storage owner can supply the original native file, the independently
 // published {active,slot,digest} and an input frame. Migrated checkpoints
 // also retain migrations on that marker. Never take authority from the archive.
-async function readLedgerBackup(data,source){
+async function readLedgerBackup(data,source,current){
   requireGameWorld(data)
   const {seed,progress,camera}=data
   const point=[camera.x,camera.y]
@@ -278,13 +278,31 @@ async function readLedgerBackup(data,source){
   if(Object.hasOwn(source,'secondary')){
     const retained=value(source,'secondary')
     const journal=value(retained,'journal'),id=value(retained,'id')
-    const secondary=secondaryRestoreLedger(journal,{id,input:frame.input},frame.context)
+    const operation={id,input:frame.input}
+    let secondary=recoverSecondaryLedger(journal,operation,frame.context,frame.mode==='host'?ledger:null)
     if(!secondary.ok)return problem(secondary.reason,'source.secondary')
     const verified=secondary.next.ledger
     if(secondary.send||!secondary.receipt||!sameProgress(secondary.receipt,ledger.receipt)||
        verified.active!==index||!sameProgress(verified.slots[index],slot)||
        !sameProgress(verified.migrations,state.migrations))
       return problem('checkpoint_conflict','source.secondary')
+    if(secondary.replace){
+      // Only storage can compare and replace the entire previous journal.
+      // Close and reopen it before handing out a survivor. If the write was
+      // durable but its reply was lost, a later open reads the old receipt.
+      const replace=value(retained,'replaceJournal'),reopen=value(retained,'readJournal')
+      if(typeof replace!=='function'||typeof reopen!=='function')
+        return problem('checkpoint_conflict','source.secondary.journal')
+      if(!current())return
+      try{
+        if(await replace(secondary.replace,secondary.next)!==true)
+          return problem('checkpoint_conflict','source.secondary.journal')
+        const recovered=secondaryRestoreLedger(await reopen(),operation,frame.context)
+        if(!recovered.ok||recovered.send||!sameProgress(recovered.receipt,ledger.receipt)||
+          !sameProgress(recovered.next,secondary.next))return problem('checkpoint_conflict','source.secondary.journal')
+        secondary=recovered
+      }catch{return problem('journal_unavailable','source.secondary.journal')}
+    }
     return {...selected.candidate,ledger,secondary}
   }
   return {...selected.candidate,ledger}
@@ -306,7 +324,7 @@ export async function readBackup(file,current,source){
     Object.hasOwn(source,'launch')&&Reflect.ownKeys(source).length===2
   const preview=migrating?await migrationCopy(data,text,
     Object.getOwnPropertyDescriptor(source,'original').value,
-    Object.getOwnPropertyDescriptor(source,'launch').value):await readLedgerBackup(data,source)
+    Object.getOwnPropertyDescriptor(source,'launch').value):await readLedgerBackup(data,source,current)
   if(current())return preview
 }
 

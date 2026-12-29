@@ -24,7 +24,8 @@ import {intentRestoreLedger} from '../src/world-depth/save/client/intent.js'
 import {secondaryRestoreLedger} from '../src/world-depth/save/client/secondary.js'
 import {syncRestoreLedger} from '../src/world-depth/save/client/sync.js'
 import {openWorldStore} from '../tools/world-store.mjs'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
+import {checkMapCopy} from '../src/recovery.js'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
@@ -154,6 +155,8 @@ function openProfile(dir,name){
     key:i=>db.prepare('SELECT id FROM entries ORDER BY id LIMIT 1 OFFSET ?').get(i)?.id??null
   }
   return {records:new Records(undefined,storage),close:()=>db.close(),
+    replaceJournal:(before,after)=>db.prepare("UPDATE entries SET text=? WHERE id='journal' AND text=?")
+      .run(JSON.stringify(after),JSON.stringify(before)).changes===1,
     read:key=>JSON.parse(storage.getItem(key)),write:(key,value)=>storage.setItem(key,JSON.stringify(value))}
 }
 
@@ -259,9 +262,88 @@ async function stage(dir,live,request,text){
   })
 }
 
+// Reopen both databases after the marker won the race. Only the storage
+// owner can replace an unchanged destination journal. The original host
+// reply is durable too, so recovery needs neither a seat nor a new order.
+async function recoverPublished(dir,world){
+  const {archive,source}=await use(dir,'lead',async p=>{
+    const {state,copies,baseFile,context,marker}=reopen(p)
+    const {request,reply}=p.read('pending')
+    return {archive:await file(world,state,copies),
+      source:{baseFile,published:marker,frame:{mode:'host',input:request,context,result:reply}}}
+  })
+  const readJournal=()=>use(dir,'copy',q=>q.read('journal'))
+  const journal=await readJournal(),{id}=journal.pending
+  const seq=source.published.slot.seq
+  assert.equal(active(journal.ledger).seq,seq-1)
+  assert.equal(journal.pending.input.seq,seq)
+  assert.equal(journal.ledger.active,1-source.published.active)
+  let writes=0
+  const replaceJournal=(before,after)=>use(dir,'copy',q=>{
+    assert.ok(Object.isFrozen(before)&&Object.isFrozen(after))
+    const changed=q.replaceJournal(before,after)
+    if(changed)writes++
+    return changed
+  })
+  const secondary={id,journal,replaceJournal,readJournal}
+  const open=overrides=>read(archive,{...source,secondary,...overrides})
+  async function refused(overrides,reason){
+    const denied=await open(overrides)
+    assert.equal(denied.saved,undefined)
+    assert.equal(denied.ledger.reason,reason)
+  }
+  const {input,context}=source.frame
+  await refused({frame:{mode:'local',input,context}},'checkpoint_conflict')
+  await refused({secondary:{id,journal}},'checkpoint_conflict')
+  const wrong=wire(source.frame)
+  wrong.result.nativeDigest=digest('other native survivor')
+  await refused({frame:wrong},'native_conflict')
+  const damaged=wire(journal)
+  damaged.pending.expectedRevision--
+  await refused({secondary:{...secondary,journal:damaged}},'revision_conflict')
+  await refused({secondary:{...secondary,replaceJournal(){throw Error('storage is full')}}},'journal_unavailable')
+  assert.equal(writes,0)
+  assert.deepEqual(await readJournal(),journal)
+  const replay=async()=>open({secondary:{...secondary,journal:await readJournal()}})
+  let loaded
+  if(seq===7)loaded=await open()
+  else{
+    // A second cut, after the durable replacement and before readback,
+    // must not grant a duplicate visit on the next open.
+    await refused({secondary:{...secondary,readJournal(){throw Error('readback lost')}}},'journal_unavailable')
+    loaded=await replay()
+  }
+  assert.ok(loaded.saved,loaded.ledger.reason)
+  assert.equal(loaded.secondary.send,false)
+  assert.deepEqual(loaded.secondary.events,[])
+  const confirmed=await readJournal()
+  assert.deepEqual(loaded.secondary.next,confirmed)
+  assert.equal(confirmed.pending,null)
+  assert.equal(confirmed.completed.length,journal.completed.length+1)
+  assert.deepEqual(confirmed.completed.slice(0,-1),journal.completed)
+  assert.deepEqual(confirmed.completed.at(-1).receipt,source.frame.result.receipt)
+  assert.deepEqual(confirmed.ledger,source.frame.result.next)
+  assert.deepEqual(active(confirmed.ledger),source.published.slot)
+  assert.deepEqual(loaded.saved.cache[loaded.saved.partner.id],{beans:2,bandage:1})
+  assert.equal(loaded.saved.fieldNotes?.length??0,seq===8?1:0)
+  // Another importer holding the earlier journal loses the conditional
+  // write. Reopening with the confirmed receipt performs no second write.
+  await refused({},'checkpoint_conflict')
+  const again=await replay()
+  assert.deepEqual(again.saved,loaded.saved)
+  assert.deepEqual(again.secondary,loaded.secondary)
+  assert.equal(writes,1)
+  assert.deepEqual(await readJournal(),confirmed)
+  await use(dir,'lead',p=>assert.deepEqual(p.read('published'),source.published))
+  if(seq===7)await use(dir,'copy',q=>q.write('published7',confirmed))
+  return {seq,previous:active(journal.ledger).seq,writes,receipts:confirmed.completed.length,
+    visits:loaded.saved.fieldNotes?.length??0,acknowledged:again.secondary.receipt.seq}
+}
+
 async function publish(dir,live){
   const {world,room,host}=live
-  await use(dir,'lead',async p=>{
+  const interrupted=Error('Published before the second journal was durable')
+  await assert.rejects(use(dir,'lead',async p=>{
     const {state,context,copies}=reopen(p)
     const {request,receipt}=p.read('pending')
     const operation={id:request.receipts[0],input:request}
@@ -287,11 +369,9 @@ async function publish(dir,live){
     assert.deepEqual(settled.next.ledger,next)
     assert.deepEqual(settled.events,[])
     p.write('published',published(next,candidate))
-    await use(dir,'copy',q=>{
-      q.write('journal',settled.next)
-      if(receipt.seq===7)q.write('published7',settled.next)
-    })
-  })
+    throw interrupted
+  }),error=>error===interrupted)
+  const recovery=await recoverPublished(dir,world)
   return use(dir,'lead',async p=>{
     const {state,copies,context}=reopen(p)
     const {request,receipt,reply:late}=p.read('pending')
@@ -308,7 +388,7 @@ async function publish(dir,live){
     assert.deepEqual(result.events,[])
     assert.deepEqual(result.view,inspect(state,context).view)
     p.write('accepted'+request.seq,{receipt,request,reply})
-    return {saved:opened.saved,receipt,request,reply,sync:result.sync}
+    return {saved:opened.saved,receipt,request,reply,sync:result.sync,recovery}
   })
 }
 
@@ -529,7 +609,7 @@ async function exercise(seed,dir){
   assert.deepEqual(final.guest.cache[other],{beans:1,bandage:1})
   assert.equal(final.guest.fieldNotes,undefined)
   const replies=await history(dir,final,copy,cold.host,done)
-  return {seed,binding:context.binding,approaches,accepted:accepted.sync,copy,done:done.sync,replies}
+  return {seed,binding:context.binding,approaches,accepted:accepted.sync,copy,done:done.sync,replies,recovery:[accepted.recovery,done.recovery]}
 }
 
 async function observe(seed){
@@ -559,4 +639,122 @@ test('new crew consumers reconcile real host checkpoints and keep an interrupted
     assert.deepEqual({...again,copy:{...again.copy,id:row.copy.id}},row)
   }
   console.log('CREW_CONSUMER',JSON.stringify([...first,...reverse]))
+})
+
+// Captured from the immediately preceding generator with native Records,
+// exportRun and a joined crew. Preserve the exact storage and backup bytes
+// so relabelling a current survivor cannot satisfy the copy checks.
+async function migrate(seed,dir,earlier){
+  const world=new World(seed,options)
+  const {lead,source,record,backup,version,trip}=earlier
+  assert.equal(earlier.seed,seed)
+  assert.notEqual(version,GENERATOR_ID)
+  const old=JSON.parse(record).state
+  assert.equal(old.savedGenerator,version)
+  assert.equal(old.partner.id,earlier.crew)
+  assert.equal(old.partner.joined,true)
+  assert.equal(runId(old),lead)
+  await use(dir,'copy',p=>p.records.storage.setItem(source,record))
+  // Reject even an authentic portable document at the wrong generator.
+  await assert.rejects(read(backup),e=>e.code==='DIFFERENT_GENERATOR')
+  const launch=await use(dir,'copy',async p=>{
+    const [entry]=await p.records.list(lead)
+    const {saved,changed}=await readCheckpoint(p.records,entry)
+    assert.equal(changed,true)
+    assert.deepEqual(saved,old)
+    assert.throws(()=>exportRun(saved),/matching game version/)
+    assert.equal(p.records.storage.getItem(source),record)
+    return copyStart(saved,false)
+  })
+  assert.equal(launch.seed,seed)
+  assert.ok(launch.mapCopy)
+  const copy=runId(launch.saved)
+  assert.notEqual(copy,lead)
+  const portable=await exportRun(launch.saved)
+  const accepted=await read(portable,{original:record,launch:wire(launch)})
+  assert.ok(accepted.saved,accepted.problem)
+  assert.deepEqual(accepted.saved,wire(launch.saved))
+  assert.deepEqual(accepted.migrations,[{copy,from:JSON.stringify([version,seed,'world',1]),
+    to:JSON.stringify([GENERATOR_ID,seed,'world',1]),sourceDigest:digest(record),targetDigest:digest(portable)}])
+  const bad=wire(launch)
+  bad.saved.cache[earlier.crew].beans++
+  const refused=await read(portable,{original:record,launch:bad})
+  assert.equal(refused.saved,undefined)
+  assert.match(refused.problem,/Keep the original/)
+  const profileCopy=profile(world,accepted.saved,portable,accepted.migrations)
+  const {state,context}=profileCopy
+  const {world:planKey,schema,seq,baseDigest}=active(state)
+  const frame={mode:'local',input:{world:planKey,schema,seq,lead:copy,baseDigest,changes:[],receipts:[]},context}
+  const marker=published(state,portable)
+  const archive=await file(world,state,[portable,null])
+  const grant={baseFile:portable,published:marker,frame}
+  const opening=await read(archive,grant)
+  assert.ok(opening.saved,opening.problem)
+  assert.deepEqual(opening.saved,accepted.saved)
+  assert.deepEqual(opening.ledger.next.migrations,accepted.migrations)
+  const wrong=wire(grant)
+  wrong.published.migrations[0].sourceDigest=digest(backup)
+  const rejected=await read(archive,wrong)
+  assert.equal(rejected.saved,undefined)
+  assert.equal(rejected.ledger.reason,'checkpoint_conflict')
+  assert.equal(rejected.ledger.receipt.field,'published.migrations')
+  await use(dir,'copy',p=>p.write('migration',{archive,grant}))
+  async function restore(saved,mapCopy){
+    const w=new World(seed,options)
+    const start={...chooseSpawn(w,saved.nonce,saved.p),seed}
+    const game=new Game(start,{mode:saved.mode,nonce:saved.nonce,saved,testKit:false,slot:saved.slot})
+    game.integrate(new Land(w).generate(...start.p.map(tile),0,game.mode,'coarse',game.nonce))
+    game.readyAtSpawn(true)
+    if(mapCopy)checkMapCopy(game,mapCopy)
+    assert.equal(game.dead,false)
+    assert.equal(runId(game),copy)
+    await restoredTrip(game,trip)
+    assert.deepEqual(game.cache[game.partner.id],earlier.cargo)
+    return game
+  }
+  const game=await use(dir,'copy',async p=>{
+    const durable=p.read('migration')
+    const recovered=await read(durable.archive,durable.grant)
+    assert.deepEqual(recovered.ledger.next.migrations,accepted.migrations)
+    assert.equal(p.records.storage.getItem(source),record)
+    return restore(recovered.saved,launch.mapCopy)
+  })
+  assert.ok(writeNote(game,'Trail','Visit with '+game.partner.name,undefined,game.partner.p))
+  assert.equal(game.fieldNotes.length,1)
+  await use(dir,'copy',async p=>{
+    const result=await p.records.put(game.snapshot())
+    assert.ok(result.checkpoint)
+    assert.equal(p.records.storage.getItem(source),record)
+  })
+  const result=await use(dir,'copy',async p=>{
+    const [entry]=await p.records.list(copy)
+    const {saved,changed}=await readCheckpoint(p.records,entry)
+    assert.equal(changed,false)
+    assert.equal(saved.savedGenerator,GENERATOR_ID)
+    const again=await restore(saved)
+    assert.equal(again.fieldNotes.length,1)
+    assert.deepEqual(again.fieldNotes,game.fieldNotes)
+    const [prior]=await p.records.list(lead)
+    const retained=await readCheckpoint(p.records,prior)
+    assert.equal(retained.changed,true)
+    assert.deepEqual(retained.saved,old)
+    assert.equal(p.records.storage.getItem(source),record)
+    return {seed,original:lead,crew:again.partner.id,route:again.route,metres:trip.metres,cargo:again.cache[again.partner.id],
+      migrations:opening.ledger.next.migrations,storedVisits:again.fieldNotes.length,originalDigest:digest(record),
+      portableRefusal:'DIFFERENT_GENERATOR',staleLog:rejected.ledger.reason,preserved:true}
+  })
+  return result
+}
+
+test('A prior crew checkpoint only resumes through an explicit new slot on this generator',async()=>{
+  const path=new URL('./fixtures/save-boundaries/crew-history.json',import.meta.url)
+  const archive=JSON.parse(readFileSync(path,'utf8'))
+  assert.equal(archive.generator,'347f57073d8d1af3e48d064e0d8a59be1cb1ca8d06120e215076c7aa0887b5f3')
+  assert.deepEqual(archive.samples.map(r=>r.seed),['00','0'])
+  for(const earlier of archive.samples){
+    assert.equal(earlier.version,archive.generator)
+    const dir=mkdtempSync(join(tmpdir(),'crew-history-'))
+    try{await migrate(earlier.seed,dir,earlier)}
+    finally{rmSync(dir,{recursive:true,force:true})}
+  }
 })

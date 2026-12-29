@@ -847,6 +847,7 @@ Game rules and checks for A-SAVE.B02.
 - **Source** [bind](src/world-depth/save/client/bind.js)
 - **Tests** [crew restore room.test](tests/crew-restore-room.test.mjs)
 - **Tests** [isolated](tests/fixtures/save-boundaries/isolated.mjs)
+- **Tests** [Earlier crew saves for copy and recovery](tests/fixtures/save-boundaries/crew-history.json)
 - **Tests** [legacy](tests/fixtures/save-boundaries/legacy.json)
 - **Tests** [operations](tests/fixtures/save-boundaries/operations.mjs)
 - **Tests** [web store](tests/fixtures/save-boundaries/web-store.mjs)

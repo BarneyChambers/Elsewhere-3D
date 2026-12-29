@@ -77,3 +77,26 @@ export function secondaryRestoreLedger(state, input, context, response) {
   // above leaves the original checkpoint and unsupported export untouched.
   return capture(checked)
 }
+
+// The importer has reopened the marker and verified the host's native
+// digest. If publication outlived this profile, match that exact reply
+// against the pending operation on the old slot. No resend, local preview
+// or historical lookup may authorise a replacement.
+export function recoverSecondaryLedger(state, input, context, published) {
+  const current = secondaryRestoreLedger(state,input,context)
+  if (!current.ok || current.send || current.receipt || !published) return current
+  if (!portable(published)) return refusal(state,'invalid_checkpoint','published')
+  const {ok,next,events,reason,receipt,staged,nativeDigest} = published
+  const prior = current.next
+  if (!ok || staged !== false || typeof nativeDigest !== 'string' || !/^[0-9a-f]{64}$/.test(nativeDigest) ||
+      !prior.pending?.input.changes.length || published.published !== 1-prior.ledger.active ||
+      next?.active !== published.published || next.slots?.[next.active]?.shared?.role !== 'crew-pack')
+    return refusal(state,'checkpoint_conflict','published')
+
+  // Intent verifies the complete transition, including the retained slot,
+  // the migration log, the expected revision and the full typed receipt.
+  const reply = {id:input.id,result:{ok,next,events,reason,receipt}}
+  const settled = secondaryRestoreLedger(prior,input,context,reply)
+  if (!settled.ok) return {...settled,next:state}
+  return Object.freeze({...settled,replace:prior})
+}
