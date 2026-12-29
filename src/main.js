@@ -1,3 +1,4 @@
+import {leaveDeposit,operateDeposit} from './deposit-control.js'
 import {stationWait,stationRevision,pinMeeting} from './reunion.js'
 import {crewMeetCommand} from './crew/meet-panel.js'
 import {pressWear} from './household/swap.js'
@@ -872,6 +873,7 @@ class App{
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
     this.treated=this.circuitResult=null
     if(id==='pack'&&this.panelId!=='pack')this.packScope=null
+    if(id==='deposit')this.depositNotice=''
     this.data=data;this.selected=id==='pack'||id==='craft'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
     this.recipeSearch='';this.recipeHistory=[];this.mealFilter=data?.mealFilter;this.sewingFilter=data?.sewingFilter
     this.craftChoice=id==='craft'&&data?.recipeCount?{key:this.selected,count:data.recipeCount,view:'recipe'}:null
@@ -959,6 +961,7 @@ class App{
       $('panel').querySelector('[data-do="removeRun:'+index+'"]')?.focus()
       return
     }
+    if(this.panelId==='deposit')leaveDeposit(this.game)
     if(this.panelId==='multiplayer')this.leaveRoom()
     if(this.panelId==='new')this.fitting.clear()
     this.photo?.dispose();this.photo=null
@@ -1075,6 +1078,17 @@ class App{
     if(raw==='cancelLoad'){this.progress.stop();return}
     if(this.opening||this.loading||this.panelId==='saving')return
     const [cmd,k,dye]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
+    if(cmd==='deposit'){
+      if(this.panelId!=='deposit'||dye!==undefined)return
+      const result=operateDeposit(this,k)
+      this.depositNotice=result.message
+      if(result.reason==='access_denied'){
+        this.close()
+        g.message(result.message,5)
+      }
+      else panel(this)
+      return
+    }
     if(cmd==='studyItem'||cmd==='finishItem'||cmd==='unpickItem'){
       const gallery=itemStudyState(this,k)
       if(cmd==='unpickItem'){

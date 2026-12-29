@@ -1,3 +1,4 @@
+import {depositPanel} from './deposit-panel.js'
 import {firstPortion,packAt} from './food/freshness.js'
 import {equipmentComparison} from './equipment-comparison.js'
 import {groundName} from './stock/loose.js'
@@ -817,6 +818,7 @@ export function panel(app){
     case 'pack':return inventory(app)
     case 'craft':title='Crafting';body=renderCraft(app,g);size='wide';break
     case 'garage':title=app.data.pump.name;tag=g.town+'  /  Self service';body=roadReturnButton(g,g.driving)+rescueTools(app)+garagePanel(app);size='wide garage';break
+    case 'deposit':title='Deposit terminal';body=depositPanel(g,app.data?.site,app.depositNotice);size='wide exchange';break
     case 'exchange':title='Neighbourhood exchange';body=counterPanel(g);size='wide exchange';break
     case 'alarm':title='Pocket watch';body=alarmPanel(g);break
     case 'journal':{

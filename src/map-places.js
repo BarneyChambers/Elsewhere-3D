@@ -1,3 +1,4 @@
+import {soloDeposits} from './world-depth/cash/client/deposit.js'
 import {airframes} from './airframes.js'
 import {boatMarker,locateBoats} from './boats/locations.js'
 import {isLamp} from './camp-light.js'
@@ -126,6 +127,8 @@ export function mapPlaces(g,center,objective,labels,pinName,group='nearby',comma
     add(pinName||'Current waypoint',g.marker)
     if(g.partner&&!g.partner.ride)add(g.partner.name,g.partner.p)
     add(homeName(g.homePin),g.homePin?.p)
+    if(soloDeposits(g))
+      for(const item of g.space?.depositMachines||[])add('Deposit terminal · '+item.site.branch,item.stand)
     for(const note of g.fieldNotes||[])add(note.text,note.p)
     // Keep the walking-scale list short in a dense city. Categories above
     // can find a known stop even if it has fallen out of this window.
