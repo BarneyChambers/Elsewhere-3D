@@ -499,6 +499,15 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth Interruptions during resident promotion, animation and travel
+
+Game rules and checks for Interruptions during resident promotion, animation and travel.
+
+- **Tests** [resident intent](tests/helpers/resident-intent.mjs)
+- **Tests** [resident pose](tests/helpers/resident-pose.mjs)
+- **Tests** [resident pose recovery.test](tests/resident-pose-recovery.test.mjs)
+- **Tests** [world depth life intent.test](tests/world-depth-life-intent.test.mjs)
 ### World depth A-LIFE.B04
 
 Game rules and checks for A-LIFE.B04.

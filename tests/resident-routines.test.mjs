@@ -18,6 +18,9 @@ import {motionReference} from '../tools/human/benchmark.mjs'
 import {motionClips} from '../src/stride.js'
 import {createLibrary,HumanAvatar} from '../src/human/avatar.js'
 import {StreetActors} from '../src/street-actors.js'
+import {resolveRole as lookup} from '../Elsewhere/src/world-depth/resolve.js'
+import {routinePresentation} from './helpers/resident-pose.mjs'
+import {routineRequests,continuity} from './helpers/resident-intent.mjs'
 
 const read=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'))
 const {cases}=read('../src/world-depth/clock/examples.json')
@@ -175,7 +178,7 @@ function register(world,selected){
     const {home,job}=row,person=bindings[i]
     const binding={schema:1,planKey,role:person.role,entity:person.id}
     const checked=resolveRole({planKey},{...binding,level:0,slot:i},{pair,plan,
-      lookup:(p,name)=>p.bindings.find(e=>e.role===name)})
+      lookup})
     assert(checked.ok,checked.reason)
     assert.deepEqual(checked.receipt.at,person.at)
     assert.equal(checked.receipt.siteId,home.door)
@@ -442,13 +445,16 @@ async function cohort(seed,fit,savedDay){
     const report={seed,day:day+1,tiles:tileOrder.length,order:digest(tileOrder),pairs:summary.pairs,
       assignments:digest(selected),identities:digest(state.residents),looks:digest(people.map(p=>p.look)),
       stages,motion,refusals}
+    const {display,finish}=routinePresentation(street)
+    const intents=routineRequests(state,people,inputs,digest)
     const local=i=>({entry:people[i].entry,world,network,features})
     const frames=()=>people.map(p=>[frame(p),p.entry.routine])
     const snapshot=()=>digest(frames())
     const bodySeal=()=>digest(frames().map(([{points,skin,...f},r])=>[f,r]))
     const run=(i,ctx,expected,duplicate=false)=>{
       const payload=ctx.command.payload
-      const owner=chooseRoutine(state,payload,ctx)
+      const issued=duplicate?null:intents.issue(state,ctx,progress?.pending)
+      const owner=chooseRoutine(state,payload,issued?.pending??ctx)
       assert(owner.ok,[ctx.command.id,owner.reason,owner.receipt.field].join(' '))
       if(duplicate){
         assert.equal(owner.next,state)
@@ -459,7 +465,8 @@ async function cohort(seed,fit,savedDay){
         assert.equal(owner.events[0].cause,ctx.command.id)
         assert.equal(owner.events[0].subjects[0],payload.resident)
       }
-      const decision=street.presentRoutine(local(i),state,owner,ctx)
+      const ready=intents.deliver(i,state,ctx,owner,issued)
+      const decision=display(local(i),state,owner,ready)
       assert(decision.ok,[ctx.command.id,decision.reason,decision.receipt?.field].join(' '))
       assert.deepEqual(decision.receipt,owner.receipt)
       assert.deepEqual(decision.events,[])
@@ -469,6 +476,7 @@ async function cohort(seed,fit,savedDay){
       stable(decision.receipt,state.residents[i])
       const observed=frame(people[i])
       checkPosition(decision,observed,local(i),selected[i])
+      intents.observe(i,observed,decision,state.residents[i],ctx)
       state=owner.next
       last[i]=ctx
       return {observed,decision}
@@ -489,7 +497,7 @@ async function cohort(seed,fit,savedDay){
     const reject=(i,ctx,owner,reason,field)=>{
       const old=snapshot(),history=digest(state)
       for(let retry=0;retry<2;retry++){
-        const denied=street.presentRoutine(local(i),state,owner,ctx)
+        const denied=display(local(i),state,owner,ctx)
         assert.equal(denied.ok,false)
         assert.equal(denied.reason,reason)
         assert.equal(denied.receipt.field,field)
@@ -564,7 +572,7 @@ async function cohort(seed,fit,savedDay){
     try{
       assert.notEqual(second.entry.avatar,original.avatar)
       assert.equal(second.look,people[0].look)
-      const denied=street.presentRoutine({...local(0),entry:second.entry},state,retry,ctx)
+      const denied=display({...local(0),entry:second.entry},state,retry,ctx)
       assert.equal(denied.reason,'duplicate_resident')
       assert.equal(denied.next,state)
       assert.deepEqual(denied.events,[])
@@ -582,7 +590,7 @@ async function cohort(seed,fit,savedDay){
       assert.ok(replay.ok)
       assert.deepEqual(replay.receipt,promoted)
       assert.deepEqual(replay.events,[])
-      const warm=street.presentRoutine(local(0),changed,replay,ctx)
+      const warm=display(local(0),changed,replay,ctx)
       assert.ok(warm.ok)
       assert.deepEqual(warm.pose.at,near[0].decision.pose.at)
       assert.equal(snapshot(),beforeRetry)
@@ -600,7 +608,7 @@ async function cohort(seed,fit,savedDay){
       assert.equal(person.entry.mount.visible,true)
     }
     const rebased=snapshot()
-    const same=street.presentRoutine(local(0),state,retry,ctx)
+    const same=display(local(0),state,retry,ctx)
     assert.deepEqual(same,near[0].decision)
     assert.equal(snapshot(),rebased)
     view.origin=[0,0]
@@ -652,7 +660,8 @@ async function cohort(seed,fit,savedDay){
     report.promotion.asleep=sleep[0].observed.root
     if(!reopen){
       const future=advance(clock,DAY+mid)
-      const pending=request(state,future,0,inputs[0],'1-far','far')
+      const outgoing=request(state,future,0,inputs[0],'1-far','far')
+      const {pending}=intents.issue(state,outgoing)
       const current=snapshot()
       const proposal=chooseRoutine(state,inputs[0],pending)
       assert(proposal.ok)
@@ -676,6 +685,7 @@ async function cohort(seed,fit,savedDay){
     }
     report.commands=state.revision-before
     report.history=state.history.length
+    intents.finish(report,state)
     report.clock={start:fresh.clock.gameMs,gameMs:clock.gameMs,tick:clock.tick}
     assert.equal(report.commands,reopen?182:160)
     assert.equal(report.history,reopen?342:160)
@@ -691,7 +701,7 @@ async function cohort(seed,fit,savedDay){
     assert.equal(original.mount.parent,null)
     // Even temporarily reattaching the retired mount cannot resurrect it.
     view.scene.add(original.mount)
-    const stale=street.presentRoutine(local(0),state,duplicate,latest)
+    const stale=display(local(0),state,duplicate,latest)
     assert.equal(stale.reason,'stale_rig')
     assert.equal(stale.next,state)
     assert.deepEqual(stale.events,[])
@@ -700,7 +710,7 @@ async function cohort(seed,fit,savedDay){
     const priorChildren=view.scene.children.slice()
     for(const entry of [{...original},{...original,routine:undefined},
                         {...original,avatar:undefined},{...original,mount:otherMount}]){
-      const refused=street.presentRoutine({...local(0),entry},state,duplicate,latest)
+      const refused=display({...local(0),entry},state,duplicate,latest)
       assert.equal(refused.reason,'stale_rig')
       assert.equal(refused.next,state)
       assert.deepEqual(refused.events,[])
@@ -720,6 +730,7 @@ async function cohort(seed,fit,savedDay){
       assert.equal(street.releaseRoutine(entry),false)
     }
     report.unloaded=people.length
+    finish(report,digest)
     return {report,checkpoint}
   }finally{rig.close()}
 }
@@ -740,6 +751,7 @@ async function residentDay(previous){
         assert.equal(a.cut.calculated,b.recovered)
         assert.equal(a.stages.sleep.actors,b.stages.restored.actors)
         assert.deepEqual(b.stages.diverted.activity,{work:17,visit:1,recover:2})
+        b.continuity=continuity(a,b)
       }
       rows.push(next)
     }
@@ -749,9 +761,14 @@ async function residentDay(previous){
   }finally{bank.dispose()}
 }
 
-test('twenty fitted residents keep their identities across two days, closure and a cold reload',async()=>{
+test('twenty fitted residents keep their identities across two days, closure and a cold reload',async t=>{
   // Discard every scene, street graph and avatar between phases. Only JSON travels.
   const first=await residentDay()
   const second=await residentDay(JSON.parse(JSON.stringify(first)))
   assert.deepEqual([...first,...second].map(r=>r.report.seed),['0','00','00','0'])
+  for(const {report:r} of second){
+    t.diagnostic(JSON.stringify({seed:r.seed,history:r.history,redirected:r.stages.diverted.activity,
+      residents:r.continuity.map(([id,identity,sleep,reopened,day1,day2,resumed,reused,retries])=>
+        [id,identity.slice(0,12),sleep===reopened,day1,day2,resumed,reused,retries])}))
+  }
 })
