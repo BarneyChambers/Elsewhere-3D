@@ -8,6 +8,8 @@ import {resolveRole as lookup} from '../Elsewhere/src/world-depth/resolve.js'
 import identities from '../Elsewhere/src/world-depth/id/examples.json' with {type:'json'}
 import calendars from '../src/world-depth/clock/examples.json' with {type:'json'}
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
+import {limitsChooseRoutine as limits} from '../src/world-depth/life/owner/limits.js'
+import {resumeChooseRoutine as resume} from '../src/world-depth/life/owner/resume.js'
 import {orderChooseRoutine as order} from '../src/world-depth/life/owner/order.js'
 import {evaluateChooseRoutine as evaluate} from '../src/world-depth/life/owner/evaluate.js'
 import {commitChooseRoutine as commit} from '../src/world-depth/life/owner/commit.js'
@@ -281,6 +283,179 @@ function bindingDecisions(state,{host,rows}){
   assert.deepEqual(blocked.events,[])
 }
 
+
+// A08 is a read-only limit check. A07 and A09 return a proposed host
+// transition. Compare just their shared placement and reservation facts.
+function tripLimits(state,{rows,host},duration){
+  const command=rows[1].command,input=command.payload,day=86400000
+  const world=(budget,shift=input.shift,route=input.route)=>{
+    const current={...state,budget:{...state.budget,far:budget}}
+    const payload={...input,shift,route}
+    const ctx={...host,command:{...command,payload:copy(payload)}}
+    const checked=limits(current,payload,ctx)
+    const ordered=order(current,payload,ctx)
+    const resumed=resume(current,payload,ctx)
+    assert.deepEqual(resumed,ordered)
+    assert.deepEqual(checked.events,[])
+    if(checked.ok){
+      assert.equal(resumed.ok,true)
+      for(const [field,value] of Object.entries(checked.record))assert.deepEqual(value,resumed.receipt[field],field)
+    }else{
+      assert.equal(ordered.next,current)
+      assert.deepEqual(ordered.events,[])
+      assert.equal(ordered.reason,checked.reason)
+      assert.equal(ordered.receipt.field,checked.receipt.field)
+    }
+    return checked
+  }
+  const denied=(result,reason,path)=>{
+    assert.equal(result.ok,false)
+    assert.equal(result.reason,reason)
+    assert.equal(result.receipt.field,path)
+  }
+  for(const budget of [1,Number.MAX_SAFE_INTEGER]){
+    const exact={start:duration,end:day-duration}
+    assert.deepEqual(world(budget,exact).record.shift,exact)
+    denied(world(budget,{...exact,start:duration-1}),'travel_outside_day','input.shift')
+    denied(world(budget,{...exact,end:exact.end+1}),'travel_outside_day','input.shift')
+  }
+  denied(world(0),'tier_full','context.tier')
+  denied(world(Number.MAX_SAFE_INTEGER+1),'invalid_budget','state.budget')
+  denied(world(1,{start:0,end:day+1}),'invalid_window','input.shift.end')
+  denied(world(1,input.shift,[]),'invalid_route','input.route')
+  denied(world(1,input.shift,Array(257).fill(input.route[0])),'invalid_route','input.route')
+}
+
+function checkpointTrip(state,{host,rows}){
+  const chosen=order(state,rows,host)
+  const {command}=rows.find(row=>row.command.id===chosen.receipt.commandId)
+  const input=command.payload
+  const context={...host,command,phase:'inspect',binding:[{...host.binding,role:'stale'},host.binding]}
+  const preview=resume(state,input,context)
+  assert.equal(preview.next,state)
+  assert.deepEqual(preview.events,[])
+  assert.deepEqual(preview.receipt,chosen.receipt)
+  assert.equal(preview.pending.revision,state.revision)
+  assert.deepEqual(preview.pending.context.binding,host.binding)
+  assert.deepEqual(preview.pending.context.command,command)
+  assert.deepEqual(Object.keys(preview.pending).sort(),['context','input','revision','version'])
+  assert.notEqual(preview.pending.input.route,input.route)
+  const saved=copy(preview.pending)
+  assert.deepEqual(resume(state,saved.input,{...saved.context,pending:saved}),chosen)
+  return saved
+}
+
+function resumeTrip({state,pending},previous,promote,near){
+  const enter=(s=state,p=pending,changes={})=>resume(s,pending.input,{...pending.context,...changes,pending:p})
+  const before=copy({state,pending})
+  const mid=enter()
+  assert.deepEqual(mid.next,previous)
+  assert.equal(mid.events.length,1)
+  const preview=checkpointTrip(mid.next,promote)
+  const next=resume(mid.next,preview.input,{...preview.context,pending:preview})
+  assert.deepEqual(next.next,near.next)
+  assert.deepEqual(next.events,near.events)
+  assert.deepEqual(next.receipt,near.receipt)
+  const retry=enter(next.next)
+  assert.equal(retry.next,next.next)
+  assert.deepEqual(retry.receipt,mid.receipt)
+  assert.deepEqual(retry.events,[])
+  const refused=(answer,reason,field)=>{
+    assert.deepEqual(answer,{ok:false,next:state,events:[],reason,receipt:{field}})
+    assert.equal(answer.next,state)
+  }
+  refused(enter(state,{...pending,version:2}),'unknown_version','context.pending.version')
+  refused(enter(state,{...pending,revision:state.revision+1}),'stale_revision','context.pending.revision')
+  refused(enter(state,{...pending,cached:mid.receipt}),'invalid_pending','context.pending')
+  refused(enter(state,pending,{weather:'storm'}),'pending_mismatch','context.pending.context')
+  refused(enter(state,pending,{generation:state.generation+1}),'stale_generation','context.generation')
+  // Recompute after the workplace closes. Never hydrate a cached reservation.
+  const closed=copy(state)
+  closed.places[1].open=false
+  const diverted=enter(closed)
+  assert.equal(diverted.receipt.redirected,true)
+  assert.equal(diverted.receipt.place,pending.input.fallback)
+  assert.deepEqual(diverted.next.routines,[diverted.receipt])
+  assert.equal(diverted.receipt.resident,mid.receipt.resident)
+  assert.deepEqual({state,pending},before)
+}
+
+function rejectLossyRoutes(state,{host,rows}){
+  const command=rows[1].command
+  const input=copy(command.payload)
+  const clean=resume(state,input,{...host,command,phase:'inspect'}).pending
+  const before=copy({state,host,rows,clean})
+  let reads=0
+  const edits=[
+    route=>Object.setPrototypeOf(route,null),
+    route=>Object.setPrototypeOf(route,Object.assign(Object.create(Array.prototype),{
+      toJSON(){reads++;return []}
+    })),
+    route=>Object.setPrototypeOf(route,Object.assign(Object.create(Array.prototype),{
+      *[Symbol.iterator](){reads++;yield 'missing'}
+    })),
+    ...[memo=>memo,memo=>memo.shift].flatMap(select=>[
+      (route,memo)=>Object.defineProperty(select(memo),'toJSON',{value(){reads++;return null}}),
+      (route,memo)=>Object.setPrototypeOf(select(memo),{toJSON(){reads++;return null}}),
+      (route,memo)=>Object.defineProperty(select(memo),'hidden',{value:1}),
+      (route,memo)=>{
+        const record=select(memo),name=Object.keys(record)[0],value=record[name]
+        Object.defineProperty(record,name,{get(){reads++;return value}})
+      }
+    ]),
+    route=>{route.note='unrecorded'},
+    route=>Object.defineProperty(route,'hidden',{value:'unrecorded'}),
+    route=>{route[Symbol('key')]=true},
+    route=>Object.defineProperty(route,'toJSON',{value(){reads++;return []}}),
+    (route,memo)=>Object.defineProperty(memo,'route',{enumerable:false}),
+    (route,memo)=>Object.defineProperty(memo,'route',{get(){reads++;return route}}),
+    route=>{delete route[0]},
+    route=>Object.defineProperty(route,'0',{enumerable:false}),
+    route=>{const value=route[0];Object.defineProperty(route,'0',{get(){reads++;return value}})},
+    route=>{const value=route[0];delete route[0];Object.setPrototypeOf(route,Object.assign(Object.create(Array.prototype),{0:value}))}
+  ]
+  for(const edit of edits){
+    for(const field of ['input','command','stored input','stored command']){
+      const request=copy(input),ctx={...host,command:copy(command),pending:copy(clean)}
+      const memo={input:request,command:ctx.command.payload,'stored input':ctx.pending.input,
+        'stored command':ctx.pending.context.command.payload}[field]
+      edit(memo.route,memo)
+      const answers=[order(state,request,ctx),resume(state,request,ctx),resume(state,request,{...ctx,phase:'inspect'})]
+      const {command:single,...rankedHost}=ctx
+      const ranked=[{priority:1,command:{...single,payload:field==='input'?request:single.payload}}]
+      answers.push(order(state,ranked,rankedHost))
+      if(!field.startsWith('stored')){
+        answers.push(limits(state,request,ctx),commit(state,request,ctx))
+        const {pending,...plain}=ctx
+        answers.push(resume(state,request,{...plain,phase:'inspect'}))
+      }
+      for(const result of answers){
+        assert.equal(result.ok,false,field)
+        assert.equal(result.next,state)
+        assert.deepEqual(result.events,[])
+        assert.equal(Object.hasOwn(result,'pending'),false)
+      }
+      assert.equal(reads,0)
+    }
+  }
+  // A changing command must not publish one ID and save a different request.
+  for(const key of ['payload','id']){
+    const live=copy(command)
+    const bad=key==='payload'?{...input,route:[]}:'another-decision'
+    Object.defineProperty(live,key,{get(){return ++reads>=4?bad:command[key]}})
+    const ctx={...host,command:live}
+    for(const result of [limits(state,input,ctx),commit(state,input,ctx),order(state,input,ctx),
+      resume(state,input,ctx),resume(state,input,{...ctx,phase:'inspect'})]){
+      assert.equal(result.ok,false,key)
+      assert.equal(result.next,state)
+      assert.deepEqual(result.events,[])
+      assert.equal(Object.hasOwn(result,'pending'),false)
+    }
+    assert.equal(reads,0)
+  }
+  assert.deepEqual({state,host,rows,clean},before)
+}
+
 // Keep both waves separate so that the second pass cannot reuse a World,
 // traffic cache, owner decision, or already materialised resident.
 async function exercise(){
@@ -288,12 +463,16 @@ async function exercise(){
   for(const control of streets){
     const [seed]=control
     const street=survey(new World(seed,{cacheScale:.2}),control,false)
-    const {state,request,departure,mid}=household(street)
+    const {state,request,departure,mid,duration}=household(street)
     const depart=request(state,0,'depart',departure,'far')
+    tripLimits(state,depart,duration)
+    rejectLossyRoutes(state,depart)
     select(state,depart)
     bindingDecisions(state,depart)
     const start=decide(street,state,depart,'travel')
-    const far=decide(street,start.next,request(start.next,0,'mid',mid,'far'),'travel')
+    const middle=request(start.next,0,'mid',mid,'far')
+    const uncommitted={state:start.next,pending:checkpointTrip(start.next,middle)}
+    const far=decide(street,start.next,middle,'travel')
     const promote=request(far.next,0,'promote',mid)
     // One slot per tier. No second adult can take the occupied far slot.
     refused(far.next,request(far.next,1,'rival',mid,'far'),'tier_full','context.tier')
@@ -305,7 +484,7 @@ async function exercise(){
     const disrupted=copy(far.next)
     disrupted.edges[0].legal=false
     refused(disrupted,promote,'invalid_edge','input.route[0]')
-    const bytes=await saveWorld(street.world,{progress:{state:far.next,promote}})
+    const bytes=await saveWorld(street.world,{progress:{state:far.next,promote,uncommitted}})
     const interrupted=decide(street,far.next,promote,'travel')
     assert.deepEqual(interrupted.placement,far.placement)
     pending.set(seed,{bytes,interrupted,depart,start:start.receipt})
@@ -321,6 +500,7 @@ async function exercise(){
     assert.deepEqual(state.edges,edges)
     const near=decide(street,state,promote,'travel')
     assert.deepEqual(near,interrupted)
+    resumeTrip(restored.progress.uncommitted,state,promote,near)
     assert.equal(near.next.routines.length,1)
     assert.equal(near.receipt.tier,'near')
     const previous=state.routines[0]

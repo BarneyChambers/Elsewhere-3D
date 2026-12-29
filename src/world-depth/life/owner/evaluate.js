@@ -9,7 +9,8 @@ const record = value => value !== null && typeof value === 'object' && !Array.is
 function snapshot(value, stack = new Set()) {
   if (value === null || ['string', 'boolean', 'number', 'undefined'].includes(typeof value)) return value
   const array = Array.isArray(value)
-  if ((!array && (!record(value) || ![Object.prototype, null].includes(Object.getPrototypeOf(value)))) ||
+  if ((array && Object.getPrototypeOf(value) !== Array.prototype) ||
+      (!array && (!record(value) || ![Object.prototype, null].includes(Object.getPrototypeOf(value)))) ||
       stack.has(value) || stack.size >= 64) throw Error('Invalid routine snapshot')
   stack.add(value)
   const rows = []
@@ -21,7 +22,9 @@ function snapshot(value, stack = new Set()) {
     const item = snapshot(field.value, stack)
     rows.push(array ? item : [name, item])
   }
-  if (array && rows.length !== value.length) throw Error('Sparse routine list')
+  if ((array && rows.length !== value.length) || Reflect.ownKeys(value).length !== rows.length + (array ? 1 : 0)) {
+    throw Error('Invalid routine snapshot')
+  }
   stack.delete(value)
   return Object.freeze(array ? rows : Object.fromEntries(rows))
 }

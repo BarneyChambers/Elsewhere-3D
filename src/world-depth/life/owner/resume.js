@@ -7,16 +7,23 @@ import { commitChooseRoutine } from './commit.js'
 const version = 1
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const copy = value => JSON.parse(JSON.stringify(value))
-const keys = (value, names) => record(value) && Object.keys(value).length === names.length &&
-  names.every(name => Object.hasOwn(value, name))
+const data = (value, name) => {
+  const field = Object.getOwnPropertyDescriptor(value, name)
+  return field?.enumerable && Object.hasOwn(field, 'value')
+}
+const keys = (value, names) => record(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value)) &&
+  Reflect.ownKeys(value).length === names.length &&
+  names.every(name => data(value, name))
 
 // Compare portable records independent of insertion order. Array order is
 // significant for a walk and for the host's eligible binding candidates.
 function same(a, b) {
   if (a === b) return true
   if (Array.isArray(a)) {
-    return Array.isArray(b) && a.length === b.length &&
-      a.every((item, index) => Object.hasOwn(b, index) && same(item, b[index]))
+    // Array length alone cannot detect a hidden field or a missing edge.
+    return Array.isArray(b) && Object.getPrototypeOf(b) === Array.prototype &&
+      a.length === b.length && Reflect.ownKeys(b).length === b.length + 1 &&
+      a.every((item, index) => data(b, index) && same(item, b[index]))
   }
   if (!record(a) || !record(b)) return false
   const names = Object.keys(a)
@@ -61,7 +68,7 @@ export function resumeChooseRoutine(state, input, context) {
   const saved = facts(context, receipt)
   if (resuming) {
     const pending = context.pending
-    if (!record(pending) || pending.version !== version) {
+    if (!record(pending) || !data(pending, 'version') || pending.version !== version) {
       return refuse('unknown_version', 'context.pending.version')
     }
     if (!keys(pending, ['version', 'revision', 'input', 'context'])) {

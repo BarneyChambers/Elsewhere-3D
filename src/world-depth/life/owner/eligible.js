@@ -45,7 +45,9 @@ export function eligibleChooseRoutine(state, input, context) {
   if (!record(input) || !Object.hasOwn(input, 'resident') || !Array.isArray(state.residents)) {
     return schemaChooseRoutine(state, input, context)
   }
-  const person = state.residents.find(row => field(row, 'resident') === input.resident)
+  const resident = field(input, 'resident')
+  if (resident === undefined) return schemaChooseRoutine(state, input, context)
+  const person = state.residents.find(row => field(row, 'resident') === resident)
   if (!person) return refuse('unknown_resident', 'input.resident')
   // A missing generation belongs only to an untracked world. Check each
   // candidate before find can select it, including when generation is zero.
