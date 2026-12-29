@@ -575,6 +575,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.A14
+
+Game rules and checks for A-LIFE.A14.
+
+- **Source** [repair](src/world-depth/life/owner/repair.js)
 ### World depth A-ARC.A06
 
 Game rules and checks for A-ARC.A06.
