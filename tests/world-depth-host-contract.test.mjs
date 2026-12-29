@@ -416,3 +416,37 @@ test('current host and archive have independent saved requests and refuse a mixe
   }
   assert.deepEqual(readFileSync(fixture),original)
 })
+
+import {commitApplyCommand} from '../src/world-depth/host/owner/commit.js'
+import {refuseApplyCommand} from '../src/world-depth/host/owner/refuse.js'
+
+test('the published room answers its winning command once and refuses a competing guest after restart',()=>{
+  for(const fixtureRow of JSON.parse(readFileSync(fixture)).cases){
+    const current=hostRequest(fixtureRow,new World(fixtureRow.seed))
+    const {state,input,context}=current
+    const before=reload(current)
+    const first=commitApplyCommand(state,input,context)
+    assert.equal(first.ok,true,first.reason)
+    assert.deepEqual(current,before)
+    assert.deepEqual(first,receive(current))
+    assert.equal(first.receipt,first.next.committed[0].receipt)
+    assert.equal(first.events[0],first.next.committed[0].event)
+    const published=reload(first.next)
+    const rival=guest(current,1)
+    const denied=refuseApplyCommand(published,rival.input,rival.context)
+    assert.equal(denied.reason,'stale_revision')
+    assert.equal(denied.next,published)
+    assert.deepEqual(denied.events,[])
+    assert.deepEqual(denied.receipt,applyCommand(published,rival.input,rival.context).receipt)
+    const conflict=refuseApplyCommand(published,current.alternate.input,current.alternate.context)
+    assert.equal(conflict.reason,'id_conflict')
+    assert.deepEqual(conflict.receipt.prior,first.receipt)
+    assert.equal(conflict.next,published)
+    const retry=commitApplyCommand(published,{...input,tick:26},{...context,tick:26})
+    assert.equal(retry.ok,true,retry.reason)
+    assert.equal(retry.next,published)
+    assert.deepEqual(retry.events,[])
+    assert.deepEqual(retry.receipt,first.receipt)
+    assert.deepEqual(published,first.next)
+  }
+})
