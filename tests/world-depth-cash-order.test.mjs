@@ -15,6 +15,7 @@ import {tradable,localCounter,countersNearby,marketDay,costOf,quote,buyOrder} fr
 import {listLimit,targetLimit,targetCount,validList,editList,shoppingPlan} from '../src/shopping.js'
 import {counterOrder,checkout} from '../src/stock/checkout.js'
 import {postLedger} from '../src/world-depth/cash/contract.js'
+import {syncPostLedger} from '../src/world-depth/cash/client/sync.js'
 import example from '../src/world-depth/cash/examples.json' with {type:'json'}
 
 import {orderPostLedger} from '../src/world-depth/cash/owner/order.js'
@@ -272,17 +273,59 @@ async function stage(seed,pair,run,ordered){
   const survivor=await exportRun(validateLocalCheckpoint(copy(g.snapshot()),seed))
   const paid=run(held.next,lock,host)
   assert.ok(paid.ok,paid.reason)
+  // Capture the first publication before its acknowledgement is lost.
+  const server=await saveWorld(world,{progress:paid.next,compact:true})
   const reverse=run(paid.next,{...lock,state:'reverse'},{...host,expectedRevision:paid.next.revision})
   assert.ok(reverse.ok,reverse.reason)
   same(read(shop,item),before)
   return {seed,buyer,seller,walk,item,quantity,order,input,denial,tie,readings,live,
-    stale,repriced,negative,pending,accounts,checkpoint,survivor,paid,reverse}
+    stale,repriced,negative,pending,accounts,checkpoint,survivor,paid,reverse,server}
 }
 
 async function reopen(bytes,pair,seed){
   const {world,progress}=await restoreWorld(bytes,options)
   assert.equal(world.seed,seed)
   return enter(world,pair,validateLocalCheckpoint(progress,seed))
+}
+
+// The client still has its hold. Only the restored host has the sale.
+// Rebuild the native counter view without another posting or checkout.
+function rejoin(client,reserve,lock,host,retry,original){
+  const before=copy(client),{pair,identity}=host
+  const {planKey,schema,role,entity,slot}=identity
+  const projected={planKey,schema,role,entity,slot}
+  const packet=copy({pair,identity:projected,result:retry})
+  const held=syncPostLedger(client,reserve,{...host,expectedRevision:0})
+  assert.ok(held.ok,held.reason)
+  same([held.view.status,purse(held.next),held.events],['pending',[40,28],[]])
+  assert.equal(held.next,client)
+  function reject(wire,reason,field){
+    const response=syncPostLedger(client,lock,host,wire)
+    same(response,{ok:false,next:client,reason,events:[],receipt:{field}})
+    assert.equal(response.next,client)
+  }
+  reject(undefined,'awaiting_ack','packet')
+  reject({...packet,identity},'version_conflict','packet.identity')
+  reject({...packet,identity:{...projected,entity:reserve.source}},'version_conflict','packet.identity.entity')
+  for(const [field,damage] of [
+    ['receipt',x=>x.receipt.lines[0].amount++],['next',x=>x.next.accounts[0].posted++],
+    ['events',x=>x.events.push({type:'ledger.commit',request:lock.request,revision:1})]
+  ]){
+    const altered=copy(packet)
+    damage(altered.result)
+    reject(altered,'result_conflict','packet.result.'+field)
+  }
+  const result=syncPostLedger(client,lock,host,packet)
+  assert.ok(result.ok,result.reason)
+  assert.notEqual(result.next,packet.result.next)
+  same(result.next,retry.next)
+  same(result.receipt,original.receipt)
+  same(result.view.identity,projected)
+  same([result.view.status,purse(result.next),result.events],['settled',[28,28],[]])
+  same(syncPostLedger(copy(result.next),lock,host),result)
+  same(syncPostLedger(result.next,lock,host,{...packet,result:original}),result)
+  same(client,before)
+  return result.view
 }
 
 async function recover(record,pair,run){
@@ -319,11 +362,15 @@ async function recover(record,pair,run){
   same([after.stock,after.need,after.units,after.traded],[0,0,quantity,quantity])
   same(wallet.stock,[{item,quantity}])
   const final=await reopen(await exportRun(validateSurvivor(copy(g.snapshot()),seed)),pair,seed)
-  const joined=(await restoreWorld(await saveWorld(world,{progress:paid.next,compact:true}),options)).progress
+  const joined=(await restoreWorld(record.server,options)).progress
   same(joined,paid.next)
   const retry=run(joined,lock,host)
   same(retry,{...paid,events:[]})
   assert.equal(retry.next,joined)
+  const view=rejoin(state,input,lock,host,retry,record.paid)
+  same([view.payer.posted,view.payer.ownedUnits,view.counterparty.posted,view.counterparty.availableUnits],
+    [after.coins,after.units,after.float,after.stock])
+  same(joined,record.paid.next)
   same(refused(run,joined,{...lock,amount:13},host),changed)
   const repeated=checkout(final.g,order.key)
   assert.equal(repeated,false)
@@ -340,7 +387,7 @@ async function recover(record,pair,run){
     wrongShape={name:error.name,message:error.message}
     return error instanceof TypeError
   })
-  return {seed,buyer,seller,walk,item,quantity,input,denial,tie,readings,live,wrongShape,
+  return {seed,buyer,seller,walk,item,quantity,input,denial,tie,readings,live,wrongShape,view,
     checkout:{stale,repriced,negative,purchased,repeated},
     ledger:{lock,changed,blocked,held:purse(state),paid:purse(joined),receipt:retry.receipt,
       receipts:joined.receipts.length,retryEvents:retry.events,reverse:reverse.receipt,
@@ -381,6 +428,7 @@ test('two independently created shop orders retain the same walk, purchase and r
         const key=JSON.stringify([ticket,seed])
         if(reference.has(key))same(row,reference.get(key))
         else reference.set(key,copy(row))
+        t.diagnostic('CASH_REJOIN '+JSON.stringify({ticket,seed,created,buyer,seller,walk,view:row.view}))
         t.diagnostic('CASH_COMPAT '+JSON.stringify({ticket,seed,created,inputs,readings,wrongShape,
           buyer:buyer.entity,seller:seller.entity,distance:walk.distance,item,quantity,tie,ledger,checkout}))
       }
