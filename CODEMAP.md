@@ -473,6 +473,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.B05
+
+Game rules and checks for A-LIFE.B05.
+
+- **Source** [unavailable](src/world-depth/life/client/unavailable.js)
 ### World depth A-LIFE.B02
 
 Game rules and checks for A-LIFE.B02.
