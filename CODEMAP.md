@@ -618,6 +618,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-DIRECT.K01
+
+Game rules and checks for A-DIRECT.K01.
+
+- **Source** [contract](src/world-depth/direct/contract.js)
 ### World depth A-STREAM.K01
 
 Game rules and checks for A-STREAM.K01.
