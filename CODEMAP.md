@@ -553,6 +553,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ARC.A03
+
+Game rules and checks for A-ARC.A03.
+
+- **Source** [eligible](src/world-depth/arc/owner/eligible.js)
 ### World depth A-ARC.A02
 
 Game rules and checks for A-ARC.A02.
