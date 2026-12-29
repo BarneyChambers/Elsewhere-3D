@@ -633,6 +633,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LAB.A02
+
+Game rules and checks for A-LAB.A02.
+
+- **Tools** [read](tools/world-depth/lab/owner/read.js)
 ### World depth A-TRIP.K01
 
 Keep the same guest, fare, cargo and locked S1 stop through two interrupted journeys.
