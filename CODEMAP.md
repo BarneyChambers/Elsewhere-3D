@@ -558,6 +558,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.A03
+
+Game rules and checks for A-HOST.A03.
+
+- **Source** [eligible](src/world-depth/host/owner/eligible.js)
 ### World depth A-HOST.A02
 
 Game rules and checks for A-HOST.A02.
