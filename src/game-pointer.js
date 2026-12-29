@@ -1,3 +1,8 @@
+import {freeMount} from './mount-controls.js'
+import {lookViewer} from './door-view/observe.js'
+import {gunSight} from './weapon-design.js'
+import {takeCamera} from './benchmark-camera.js'
+import {clamp} from './geo.js'
 import {releaseFocus} from './field-state.js'
 
 // HUD overlays pass mouse drags through to the world. On touchscreens,
@@ -51,6 +56,49 @@ export function reconcileMouse(app,buttons=0){
   }
 }
 
+// A refused request and a pointerlockerror can report the same failure.
+// Keep the in-progress drag and keyboard intent. Only the hint is new.
+export function bindCaptureHint(app){
+  const {pointer}=app
+  pointer.onDenied=()=>{
+    if(app.playing&&app.settings.hints&&!pointer.returning&&pointer.foreground)
+      app.game.message('Mouse capture unavailable. Drag on the scene to look around.',5)
+  }
+  pointer.page.addEventListener('pointerlockerror',()=>{
+    // A page event carries no request ID. During a newer request with
+    // its own promise, only that promise can deny the new gesture.
+    if(!pointer.pending?.promise)pointer.denied()
+  })
+}
+
+export function pressSceneMouse(app){
+  if(app.pointer.locked)return true
+  if(!app.dragOnly&&app.settings.captureMouse)app.pointer.request()
+  app.dragging=true
+  app.dragDistance=0
+  return false
+}
+
+export function moveSceneMouse(app,e){
+  const {canvas,page}=app.pointer
+  if(app.graphicsLost||!app.playing||app.shortcuts.active)return
+  const optics=app.game.gunner?.sight
+  const look=app.pointer.canLook(e.target)||optics&&e.target===canvas&&page.activeElement===canvas&&app.pointer.foreground
+  if(!app.dragging&&!look)return
+  reconcileMouse(app,e.buttons)
+  if(!app.dragging&&!look)return
+  if(Math.abs(e.movementX)>520||Math.abs(e.movementY)>520)return
+  takeCamera(app.benchmark,e.movementX,e.movementY)
+  if(app.settings.fps||app.benchmark||app.online?.dedicated)app.input.mouseAt=e.timeStamp
+  if(app.dragging)app.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
+  const g=app.game,k=.0024*app.settings.sensitivity*(optics?(g.gunner.zoom?.285:.59):g.glasses?1/g.glasses:g.firstPerson?Math.min(.49,1/(gunSight(g)?.magnification||1)):g.focus?.59:1)
+  if(lookViewer(g,e.movementX*k*.4,e.movementY*k*.4))return
+  if(optics&&(e.movementX||e.movementY))freeMount(g)
+  if(!optics&&g.pilot&&app.input.yoke.move(g.pilot,e.movementX,e.movementY,app.keys.has('KeyW'),app.settings))return
+  g.camYaw+=e.movementX*k
+  g.pitch=clamp(g.pitch+e.movementY*k,g.flight?-1.566:-1.03,g.flight||optics?1.566:1.25);app.lookAt=performance.now()
+}
+
 // A permission result may arrive after the player switches apps, opens a
 // menu, or returns to the tab. Only the requesting play session may use it.
 export class GamePointer{
@@ -102,14 +150,22 @@ export class GamePointer{
     const pending=this.pending={}
     this.requested=true
     this.requestedAt=performance.now()
+    this.reported=false
+    const deny=()=>this.denied(pending)
     try{
-      this.canvas.requestPointerLock()?.catch(()=>{
-        if(this.pending===pending)this.cancel()
-      })
-    }catch{
-      // Dragging the canvas still works if the browser refuses capture.
-      this.cancel()
-    }
+      const result=this.canvas.requestPointerLock()
+      if(result?.catch){
+        pending.promise=true
+        result.catch(deny)
+      }
+    }catch{deny()}
+  }
+  denied(pending=this.pending){
+    if(this.locked||pending!==this.pending)return
+    this.cancel()
+    if(this.reported)return
+    this.reported=true
+    this.onDenied?.()
   }
   cancel(){
     this.pending=null

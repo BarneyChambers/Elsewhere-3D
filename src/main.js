@@ -57,7 +57,7 @@ import {PlayClock,input,discardControls} from './play-clock.js'
 import {knownProfile,profiles} from './horde-rules.js'
 import {drawGunner} from './mount-hud.js'
 import {mountKey,mountButton,freeMount,readMount} from './mount-controls.js'
-import {GamePointer,reconcileMouse,bindHudTaps} from './game-pointer.js'
+import {GamePointer,reconcileMouse,bindHudTaps,bindCaptureHint,pressSceneMouse,moveSceneMouse} from './game-pointer.js'
 import {CoopSession,inviteRoom,guestJoin} from './coop-session.js'
 import {liveSource,menuAction,keyAction} from './server-actions.js'
 import {roadAction,roadSupply} from './road-recovery-panel.js'
@@ -1028,9 +1028,6 @@ class App{
   clearControls(){this.shortcuts.close(false);lowerViewer(this.game);discardControls(this)}
   release(){
     this.pointer.release()
-  }
-  lock(){
-    if(!this.dragOnly&&this.settings.captureMouse)this.pointer.request()
   }
   error(e){
     if(this.panelId==='error'||this.loading&&this.progress.stop(e))return
@@ -2108,12 +2105,7 @@ class App{
     })
     for(const type of ['gamepadconnected','gamepaddisconnected'])
       addEventListener(type,e=>this.wheel.deviceChanged(e.gamepad?.index))
-    document.addEventListener('pointerlockerror',()=>{
-      if(this.pointer.locked)return
-      this.pointer.cancel()
-      if(this.playing&&this.settings.hints&&!this.pointer.returning)
-        this.game.message('Mouse capture unavailable. Drag on the scene to look around.',5)
-    })
+    bindCaptureHint(this)
     document.addEventListener('pointerlockchange',()=>{
       // Continue a held press as soon as capture succeeds. In drag mode the
       // existing mouse-up threshold still separates a tap from a camera pan.
@@ -2480,8 +2472,7 @@ class App{
       if(!this.playing)return
       if(lowerViewer(this.game))return
       this.audio.unlock()
-      const locked=this.pointer.locked
-      if(!locked){this.lock();this.dragging=true;this.dragDistance=0}
+      const locked=pressSceneMouse(this)
       if(this.game.placement){
         if(e.button===0){
           if(locked)this.place()
@@ -2533,24 +2524,7 @@ class App{
     addEventListener('mouseout',e=>{
       if(!e.relatedTarget&&!this.pointer.locked)reconcileMouse(this)
     })
-    addEventListener('mousemove',e=>{
-      if(this.graphicsLost||!this.playing||this.shortcuts.active)return
-      const optics=this.game.gunner?.sight
-      const look=this.pointer.canLook(e.target)||optics&&e.target===canvas&&document.activeElement===canvas&&this.pointer.foreground
-      if(!this.dragging&&!look)return
-      reconcileMouse(this,e.buttons)
-      if(!this.dragging&&!look)return
-      if(Math.abs(e.movementX)>520||Math.abs(e.movementY)>520)return
-      takeCamera(this.benchmark,e.movementX,e.movementY)
-      if(this.settings.fps||this.benchmark||this.online?.dedicated)this.input.mouseAt=e.timeStamp
-      if(this.dragging)this.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
-      const g=this.game,k=.0024*this.settings.sensitivity*(optics?(g.gunner.zoom?.285:.59):g.glasses?1/g.glasses:g.firstPerson?Math.min(.49,1/(gunSight(g)?.magnification||1)):g.focus?.59:1)
-      if(lookViewer(g,e.movementX*k*.4,e.movementY*k*.4))return
-      if(optics&&(e.movementX||e.movementY))freeMount(g)
-      if(!optics&&g.pilot&&this.input.yoke.move(g.pilot,e.movementX,e.movementY,this.keys.has('KeyW'),this.settings))return
-      g.camYaw+=e.movementX*k
-      g.pitch=clamp(g.pitch+e.movementY*k,g.flight?-1.566:-1.03,g.flight||optics?1.566:1.25);this.lookAt=performance.now()
-    })
+    addEventListener('mousemove',e=>moveSceneMouse(this,e))
   }
   controls(dt){
     const g=this.game,down=k=>this.keys.has(k)

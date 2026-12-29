@@ -6,8 +6,9 @@ import {receiveDescribeAction} from './receive.js'
 
 // Route by the offered action first. Missing scene data is a refusal
 // within this route, never permission to interact through another one.
+// A late input can outlive the game on return to the title screen.
 export function ownsBoardingInput(g,offer){
-  return (offer?.action==='transit'||offer?.action==='helm')&&g.mode==='explore'&&!g.helm&&
+  return (offer?.action==='transit'||offer?.action==='helm')&&g?.mode==='explore'&&!g.helm&&
     !g.serverReplica&&!g.trafficReplica&&!g.metroParty&&!g.coopWorld
 }
 

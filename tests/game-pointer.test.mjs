@@ -1,16 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {GamePointer,reconcileMouse,bindHudTaps} from '../src/game-pointer.js'
+import {GamePointer,reconcileMouse,bindHudTaps,bindCaptureHint,pressSceneMouse} from '../src/game-pointer.js'
 
 // Pure state model. These tests never touch a real browser, cursor or window.
 function fixture(){
   const activation={isActive:true}
   const state={focus:true,requests:0,releases:0}
-  const page={
+  const page=Object.assign(new EventTarget(),{
     hidden:false,hasFocus:()=>state.focus,pointerLockElement:null,
     exitPointerLock(){state.releases++;this.pointerLockElement=null},
     defaultView:{navigator:{userActivation:activation}}
-  }
+  })
   const canvas={ownerDocument:page,requestPointerLock(){state.requests++}}
   return {state,activation,page,canvas,pointer:new GamePointer(canvas)}
 }
@@ -88,6 +88,47 @@ test('a delayed rejection cannot revoke a newer foreground permission',async()=>
   assert.equal(pointer.requested,true)
   pointer.cancel()
   assert.equal(pointer.requested,false)
+})
+
+test('a single denied drag reports once, stale callbacks and unattended clicks stay silent',async()=>{
+  const {canvas,pointer,page,state}=fixture()
+  const hints=[]
+  const app={game:{message:(...row)=>hints.push(row)},pointer,playing:true,
+    dragOnly:true,settings:{hints:true,captureMouse:true}}
+  bindCaptureHint(app)
+  pressSceneMouse(app)
+  assert.ok(app.dragging)
+  assert.equal(state.requests,0)
+  app.dragOnly=false
+  let reject
+  canvas.requestPointerLock=()=>new Promise((_,deny)=>{reject=deny})
+  const error=()=>page.dispatchEvent(new Event('pointerlockerror'))
+  for(const first of ['event','promise']){
+    pressSceneMouse(app)
+    const stale=reject
+    pointer.release()
+    pressSceneMouse(app)
+    stale(Error('previous drag'))
+    await Promise.resolve()
+    assert.ok(pointer.requested)
+    assert.equal(hints.length,0)
+    if(first==='event'){
+      error()
+      assert.ok(pointer.requested)
+      assert.equal(hints.length,0)
+    }
+    reject(Error('denied'))
+    await Promise.resolve()
+    if(first==='promise')error()
+    assert.deepEqual(hints.splice(0),[['Mouse capture unavailable. Drag on the scene to look around.',5]])
+    assert.equal(pointer.requested,false)
+    assert.ok(app.dragging)
+  }
+  app.settings.hints=false
+  pressSceneMouse(app)
+  reject(Error('denied'))
+  await Promise.resolve()
+  assert.equal(hints.length,0)
 })
 
 function gesture(){

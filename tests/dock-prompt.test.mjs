@@ -29,6 +29,8 @@ import {departures} from '../src/transit.js'
 import {settingsContent} from '../src/panels.js'
 import {loadEffort} from '../src/effort.js'
 import {PlayClock,discardControls} from '../src/play-clock.js'
+import {GamePointer,bindCaptureHint,pressSceneMouse,moveSceneMouse} from '../src/game-pointer.js'
+import {loadDisplay} from '../src/display-options.js'
 import {replayDockInput,validDockInput} from '../src/boats/dock-history.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {Records,runId} from '../src/saves.js'
@@ -231,7 +233,7 @@ function mappedApp(g,dockMode,dockTiming=1){
     }
     return answer
   }
-  return {app,press,release,advance}
+  return {app,press,release,advance,target}
 }
 
 async function dockSave(records,g){
@@ -298,6 +300,57 @@ function reloadAtHelm(g,saved,tiles){
   }
 }
 
+// Only the device is simulated. Use the game's live drag, message,
+// binding and boarding paths during the same uncommitted key press.
+async function deniedDrag(app,target){
+  const g=app.game,offer=choiceIntent(g),held=app.input
+  const page=Object.assign(new EventTarget(),{activeElement:target,hasFocus:()=>true,pointerLockElement:null})
+  target.ownerDocument=page
+  app.pointer=new GamePointer(target)
+  app.shortcuts={active:false}
+  Object.assign(app.settings,loadDisplay({textScale:200,hudScale:200}),{captureMouse:true,hints:true,sensitivity:1})
+  bindCaptureHint(app)
+  const turns=[]
+  for(const mode of ['promise','event']){
+    let calls=0
+    target.requestPointerLock=()=>{
+      calls++
+      if(mode==='promise')return Promise.reject(new Error('denied'))
+    }
+    const previous=g.messages.at(-1)
+    assert.equal(pressSceneMouse(app),false)
+    assert.ok(app.pointer.requested)
+    if(mode==='event')page.dispatchEvent(new Event('pointerlockerror'))
+    await Promise.resolve()
+    assert.equal(calls,1)
+    assert.equal(app.pointer.requested,false)
+    assert.equal(page.pointerLockElement,null)
+    const hint=g.messages.at(-1)
+    assert.notEqual(hint,previous)
+    assert.equal(hint.text,'Mouse capture unavailable. Drag on the scene to look around.')
+    assert.equal(hint.until,g.time+5)
+    const yaw=g.camYaw
+    const drag=(movementX,buttons)=>moveSceneMouse(app,{target,movementX,movementY:0,buttons})
+    drag(12,1)
+    const turn=g.camYaw-yaw
+    assert.ok(Math.abs(turn-.0288)<1e-10)
+    drag(-12,1)
+    drag(12,0)
+    assert.equal(app.dragDistance,24)
+    assert.ok(Math.abs(g.camYaw-yaw)<1e-10)
+    assert.ok(!app.dragging&&!held.tap&&!held.primary)
+    g.updateContext()
+    assert.equal(choiceIntent(g),offer)
+    assert.equal(app.input,held)
+    assert.equal(app.keys.held.get('F9'),'KeyE')
+    assert.equal(page.activeElement,target)
+    assert.ok(!g.helm&&!g.dockInput)
+    turns.push({mode,turn:Math.round(turn*1e6)/1e6,focus:page.activeElement.id})
+  }
+  assert.equal(app.settings.mute,true)
+  return {turns,text:app.settings.textScale,hud:app.settings.hudScale}
+}
+
 async function competing(seed,select){
   const {g,tiles,site,start}=atPier(seed,true)
   assert.ok(g.swimming)
@@ -315,7 +368,7 @@ async function competing(seed,select){
   const hits=g.interactionChoices.filter(o=>o.action==='helm').map(o=>
     ({id:o.item.id,gap:boatApproach(g,o.item).gap}))
   assert.deepEqual(hits.map(r=>r.id),[moored.id,move.boat.id])
-  const {app,press,release,advance}=mappedApp(g,select?1:2)
+  const {app,press,release,advance,target}=mappedApp(g,select?1:2)
   // Sample the actual midpoint of the two open gangways. Where the two
   // squared gaps are bit-identical the generated pier role sorts first.
   const shore=boatApproach(g,moored).p,launch=boatApproach(g,move.boat).p
@@ -374,6 +427,7 @@ async function competing(seed,select){
   const armed=press()
   assert.equal(armed.pending,true)
   assert.equal(armed.receipt.audio,null)
+  const pointer=await deniedDrag(app,target)
   let accepted
   if(select){
     release()
@@ -425,7 +479,7 @@ async function competing(seed,select){
   assert.equal(cold.dockInput.state.focus,'game')
   assert.deepEqual(replayDockInput(cold).events,[])
   assert.ok(validDockInput(validateSurvivor(cold.snapshot())))
-  return {seed,hits,actor:chosen.id,role:accepted.event.role,edge:accepted.event.edge,hud,map:map.name,
+  return {seed,hits,pointer,actor:chosen.id,role:accepted.event.role,edge:accepted.event.edge,hud,map:map.name,
     mode:accepted.receipt.mode,heldMs:g.dockInput.context.heldMs,saves,
     tier,equal,focused,restored:retry.next.revision,exit:cold.dockInput.state.revision,repeated:retry.events.length}
 }
