@@ -634,6 +634,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-DIRECT.K02
+
+Game rules and checks for A-DIRECT.K02.
+
+- **Source** [examples](src/world-depth/direct/examples.json)
+- **Tests** [world depth direct contract.test](tests/world-depth-direct-contract.test.mjs)
 ### World depth A-DIRECT.K01
 
 Game rules and checks for A-DIRECT.K01.
