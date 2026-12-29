@@ -6,7 +6,8 @@ import {lookViewer,lowerViewer,useViewer,viewerKey} from './door-view/observe.js
 import {bindViewerDrag} from './door-view/drag.js'
 import {GraphicsRecovery} from './graphics-recovery.js'
 import {LoadControl,launchDraft,roomStart,prepareView,stageHud,startAgain,loadProblem} from './load-control.js'
-import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
+import {cancelUse,useGameKey,releaseGameKey,sampleGameKeys} from './interaction-keys.js'
+import {cycleChoice,choiceIntent} from './interaction-choice.js'
 import {parseSurvivor,starterLook,starterSelection,saveStarterLook} from './wardrobe/identity.js'
 import {outfits} from './survivor.js'
 import {landingIssue} from './arrival.js'
@@ -85,7 +86,7 @@ import {editKeys} from './key-editor.js'
 import {controlActions} from './control-actions.js'
 import {HeldKeys,playContext,quickPackTab,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from './input-keys.js'
 import {editAction,requestCampTake} from './inventory.js'
-import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
+import {liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
 import {requestDodge,doubleDodge,effortDefaults,loadEffort} from './effort.js'
 import {ShortcutList} from './shortcut-list.js'
 import {rememberPractice} from './shortcut-practice.js'
@@ -2286,7 +2287,7 @@ class App{
           if(!['KeyW','KeyA','KeyS','KeyD','KeyM','KeyJ','KeyK','Tab','KeyI'].includes(key))return
         }
       }
-      if(key==='Escape'&&cancelChoice(g))return
+      if(key==='Escape'&&cancelUse(g))return
       if(action.id==='jump'&&!$('hud').hidden&&sightBank(this))return
       this.input.effort.press(g,key,this.settings,raw.shortcut||raw.shiftKey&&bindings.map.get(action.id).includes('Shift+'+raw.code))
       if(!g.driving&&!g.flight&&!g.pilot&&!g.helm&&!g.board){
@@ -2368,14 +2369,7 @@ class App{
         if(key==='KeyR'&&!e.shiftKey){recoverVehicle(g,g.vehicles[g.driving]);return}
         if(['KeyV','KeyT','KeyX','BracketLeft','BracketRight'].includes(key))return
       }
-      if(key==='KeyE'){
-        const driving=g.driving
-        g.interact(e.shiftKey,offer)
-        // The handbrake and jump share Space. E can arrive between
-        // the last braking tick and key-up, before controls sample it.
-        if(driving&&!g.driving)this.input.jump=false
-        if(g.pilot||g.helm){this.input=input();this.lookAt=-Infinity}
-      }
+      if(key==='KeyE')useGameKey(this,{command:e,offer,action,raw})
       if(key==='KeyK'&&!g.benchmark){
         if(e.shiftKey&&g.mode==='explore'&&!g.driving&&!g.flight){
           g.walkView=!g.walkView
@@ -2438,11 +2432,7 @@ class App{
       }
       if(id==='map')$('fieldmap')?.focus()
     }
-    const release=e=>{
-      const code=this.keys.release(e.code)
-      if(code&&this.playing)this.input.effort.release(this.game,code,this.settings)
-      if(code==='KeyY'&&this.playing&&!this.game.driving&&!this.game.pilot&&!this.game.helm)liftFocus(this.game,'key',e.timeStamp)
-    }
+    const release=e=>releaseGameKey(this,e)
     this.shortcuts=new ShortcutList(this,$('shortcutList'),press,release)
     addEventListener('keyup',e=>{this.shortcuts.up(e);release(e)})
     addEventListener('pointerdown',()=>{this.shortcuts.pending=null},true)
@@ -2563,13 +2553,9 @@ class App{
     })
   }
   controls(dt){
-    const g=this.game,down=k=>this.keys.has(k),i=this.input
-    if(!g.pilot&&!g.helm)holdFocus(g,performance.now())
-    i.w=down('KeyW');i.a=down('KeyA');i.s=down('KeyS');i.d=down('KeyD')
-    i.run=down('ShiftLeft')||down('ShiftRight')
-    i.slow=down('KeyZ')
-    i.rise=down('Space')||!g.pilot&&down('KeyE')
-    i.sink=down('KeyC')||!g.pilot&&down('KeyQ')
+    const g=this.game,down=k=>this.keys.has(k)
+    const i=sampleGameKeys(this,{down,dt,target:document.activeElement})
+    if(!i)return
     const car=g.driving&&!g.board&&!g.flight&&!this.benchmark&&g.vehicles[g.driving]
     const pad=i.pad=this.wheel.read((car||g.helm)&&document.hasFocus()&&(car||g.helm))
     if(pad?.used){
