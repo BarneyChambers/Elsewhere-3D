@@ -615,6 +615,14 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LIFE.A17
+
+Game rules and checks for A-LIFE.A17.
+
+- **Source** [index](src/world-depth/life/owner/index.js)
+- **Source** [public](src/world-depth/life/owner/public.js)
+- **Tests** [world depth life owner.test](tests/world-depth-life-owner.test.mjs)
 ### World depth A-HOST.A10
 
 Game rules and checks for A-HOST.A10.
