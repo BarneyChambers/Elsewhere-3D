@@ -124,6 +124,7 @@ export class Space{
     this.panelPhase=panelPhase
     this.waterClock=minutes
     this.wetlands=new Set()
+    this.depositMachines=new Set()
     this.sectors=new Map()
     this.slots=new Map()
     this.buildings=new Map()
@@ -153,6 +154,7 @@ export class Space{
   add(d){
     if(this.sectors.has(d.key))this.remove(d.key)
     this.sectors.set(d.key,d)
+    if(d.depositMachine)this.depositMachines.add(d.depositMachine)
     if(d.seafloor)this.seas.add(d)
     if(d.underground?.length)this.metroSectors.add(d)
     const layers=roadLayers(d)
@@ -299,6 +301,7 @@ export class Space{
     this.seas.delete(old)
     this.metroSectors.delete(old)
     this.roadLayers.delete(old)
+    if(old.depositMachine)this.depositMachines.delete(old.depositMachine)
     this.sectors.delete(k)
     this.slots.delete(key(tile(old.origin[0]),tile(old.origin[1])))
     this.buildings.clear()

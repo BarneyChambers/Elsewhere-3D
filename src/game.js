@@ -1,3 +1,4 @@
+import {depositChoice} from './deposit-control.js'
 import {leaveMount} from './mount-aim.js'
 import {mountedStep,resupplyMount} from './mounted-weapons.js'
 import {restoreMount} from './mount-core.js'
@@ -784,6 +785,8 @@ export class Game extends Survival{
     if(this.room)offerPicture(this,view,choices)
     else if(this.postRun)offerPost(this,push)
     if(this.trailBoxes&&!this.room)offerBox(this,view,choices)
+    const terminal=depositChoice(this,view)
+    if(terminal)choices.push(terminal)
     this.prompt=resolveChoices(this,choices,pin)
   }
   // Live key presses include an offer. Direct simulation actions without a
@@ -819,6 +822,7 @@ export class Game extends Survival{
     }
     this.prompt=f;this.pinnedChoice=null;this.lastSearch=null
     const obj=f.item
+    if(f.action==='deposit'){this.onPanel('deposit',obj);return true}
     if(f.action==='corner')return readPicture(this,obj)
     if(f.action==='letterbox')return readBox(this,obj)
     if(f.action==='post'){this.onPanel('journal',{group:'Posts'});return true}

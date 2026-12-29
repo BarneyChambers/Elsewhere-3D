@@ -1,3 +1,4 @@
+import {validDeposits} from './world-depth/cash/client/deposit.js'
 import {validMount} from './mount-core.js'
 import {validExpiry} from './food/freshness.js'
 import {isBike,hasSidecar} from './cycles/catalogue.js'
@@ -541,6 +542,7 @@ function validate(state,seed,cache,local=false){
   if(state.keepsakes!==undefined)check(validKeepsakes(state.keepsakes,point),'keepsakes')
   if(state.localStories!==undefined)check(state.mode!=='horde'&&validStories(state.localStories,point),'local stories')
   if(state.trailBoxes!==undefined)check(state.mode!=='horde'&&validBoxes(state.trailBoxes,point,state.mode),'trail boxes')
+  check(validDeposits(state),'deposit account')
   if(state.fieldNotes!==undefined)check(validNotes(state.fieldNotes,point),'field notes')
   if(state.occupationBook!==undefined)check(validOccupationBook(state.occupationBook),'infected field guide')
   if(state.occupationRewards!==undefined)check(validRecoveries(state.occupationRewards),'specialist rewards')

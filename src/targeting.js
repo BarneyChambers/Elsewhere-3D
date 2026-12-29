@@ -145,6 +145,10 @@ export function objectTarget(g,view,item,action,range){
       g.space.cast(view.p,view.y,p,y+.18,.012,item.id)>.988))return {tier:2,score:d-.28*toward,d}
     return
   }
+  if(action==='deposit'){
+    const {width,height,depth}=item.collision
+    return visibleHit(g,view,item,d,boxDepth(view,p,y,normal(item.facing),width,height,depth))
+  }
   if(item.type==='shower'){
     if(!reachesShower(g,item))return
     return visibleHit(g,view,item,d,boxDepth(view,p,y-.593,item.u,.374,1.209,.179))

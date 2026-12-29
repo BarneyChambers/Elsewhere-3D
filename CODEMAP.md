@@ -663,6 +663,20 @@ Game rules and checks for A-HOST.A03.
 Game rules and checks for A-HOST.A02.
 
 - **Source** [read](src/world-depth/host/owner/read.js)
+
+### World depth place a playable bank terminal and recover reserved coins
+
+Game rules and checks for place a playable bank terminal and recover reserved coins.
+
+- **Source** [deposit control](src/deposit-control.js)
+- **Source** [deposit machine](src/deposit-machine.js)
+- **Source** [deposit panel](src/deposit-panel.js)
+- **Source** [deposit](src/world-depth/cash/client/deposit.js)
+- **Source** [deposit](src/world-depth/id/client/deposit.js)
+- **Tests** [deposit gameplay.test](tests/deposit-gameplay.test.mjs)
+- **Tests** [deposit machine.test](tests/deposit-machine.test.mjs)
+- **Tests** [role deposit site.test](tests/role-deposit-site.test.mjs)
+- **Tests** [terminal deposit.test](tests/terminal-deposit.test.mjs)
 ### World depth A-ARC.A04
 
 Game rules and checks for A-ARC.A04.
