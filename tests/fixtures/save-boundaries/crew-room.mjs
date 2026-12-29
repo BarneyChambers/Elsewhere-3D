@@ -10,8 +10,9 @@ import {openCrewCopy} from '../../../src/room-ledger.js'
 import {startRoom} from '../../../tools/dedicated-room.mjs'
 
 const [dir,phase]=process.argv.slice(2)
-assert.ok(dir&&['publish','recover','hold','damaged','restore','acquire','fresh'].includes(phase))
+assert.ok(dir&&['publish','recover','hold','damaged','restore','acquire','fresh','movement','retry'].includes(phase))
 const held=phase==='hold'||phase==='damaged'
+const damaged=phase==='movement'||phase==='retry'
 // Damage only the old approval in this isolated room. Repair the exact
 // bytes only after the primary write and the untouched journal are proven.
 function damageApproval(seed){
@@ -100,7 +101,7 @@ function send(ws,packet){
     assert.equal(packet.crewStatus,undefined)
     assert.equal(packet.worldSaved,undefined)
   }
-  if(packet.type==='saveError')assert.ok((held&&cut||phase==='fresh'&&packet.crewStatus==='unsupported')&&ws===host)
+  if(packet.type==='saveError')assert.ok((damaged||held&&cut||phase==='fresh'&&packet.crewStatus==='unsupported')&&ws===host)
   assert.notEqual(packet.type,'error')
   if(packet.type==='saved')events++
   inbox.push({ws,...packet})
@@ -122,6 +123,48 @@ async function save(ws,seq,type='saved'){
   return reply
 }
 try{
+  if(damaged){
+    // Exercise the real action while secondary evidence is unavailable.
+    // An interrupted copy cannot stand in for another transfer.
+    const prior=row(),capture=retained()
+    await load(host,saved)
+    const verify=async(seq,count)=>{
+      const reply=await save(host,seq,'saveError')
+      assert.equal(reply.crewStatus,'incomplete')
+      assert.ok(reply.worldSaved)
+      const primary=store.load('crew','host')
+      assert.equal(primary.revision,reply.revision)
+      assert.equal(primary.personal.cache[id].beans,count)
+      assert.equal(primary.personal.bag.beans??0,(personal.bag.beans??0)+2-count)
+      assert.deepEqual(row(),prior)
+      assert.equal(retained(),capture)
+      assert.equal(writes,0)
+    }
+    if(phase==='movement'){
+      sim.post(host,'action',{seq:1,data:{cmd:'contactAction',k:'packs',source:id}})
+      sim.post(host,'action',{seq:2,data:{cmd:'take',k:'beans',source:id,count:1}})
+      await verify(1,1)
+      sim.post(host,'action',{seq:3,data:{cmd:'stow',k:'beans',source:id,count:1}})
+    }
+    await verify(2,2)
+    if(phase==='retry'){
+      // A repair can start while this session is open. Even an unchanged
+      // simulation checkpoint must not overwrite what the other writer did.
+      const db=new DatabaseSync(join(dir,'worlds.sqlite'))
+      try{
+        const read=db.prepare("SELECT entries FROM crew_stows WHERE room='crew'")
+        const change=db.prepare("UPDATE crew_stows SET entries=? WHERE room='crew' AND entries=?")
+        const entries=read.get().entries
+        assert.equal(change.run('[null]',entries).changes,1)
+        await verify(3,2)
+        assert.equal(change.run(entries,'[null]').changes,1)
+      }finally{db.close()}
+    }
+    writeSync(1,JSON.stringify({phase,revision:room.revision,writes}))
+    await sim.stop()
+    store.close()
+    process.exit(0)
+  }
   if(first){
     await load(host,saved)
     await save(host,1)

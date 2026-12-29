@@ -4,6 +4,7 @@ import {randomBytes} from 'node:crypto'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {validateCheckpoint} from '../src/coop-save.js'
+import {items} from '../src/items.js'
 import {restoreState,validSeat} from '../src/shared-state.js'
 import {prepareCheckpoint} from './checkpoint-codec.mjs'
 import {checkpointService,walMaintenance} from './checkpoint-service.mjs'
@@ -18,6 +19,26 @@ function samePausedMove(held,offered){
   const prior=held.context.command,next=offered?.context?.command
   return !!next&&['id','actor','payer','world','kind','target','revision'].every(k=>prior[k]===next[k])&&
     isDeepStrictEqual(prior.payload,next.payload)&&isDeepStrictEqual(held.input,offered.input)
+}
+
+// Only the room's private simulation produces these rows. A withdrawal can
+// retire a tail of the history, but two retained moves cannot cover the same
+// unit. Never infer a missing move from the difference between two bags.
+function validStows(rows,host){
+  if(!Array.isArray(rows))return false
+  if(!rows.length)return true
+  const entity=host?.partner?.id
+  if(typeof entity!=='string'||!entity.endsWith('/host'))return false
+  const last=new Map()
+  for(const row of rows){
+    if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==6)return false
+    const {cargo,from,to,held,left}=row
+    if(row.entity!==entity||typeof cargo!=='string'||!Object.hasOwn(items,cargo)||
+       ![from,to,held,left].every(n=>Number.isSafeInteger(n)&&n>=0)||
+       from<(last.get(cargo)??0)||to<=from||to-from!==held-left)return false
+    last.set(cargo,to)
+  }
+  return true
 }
 
 // One database per dedicated server. Credentials for the host and live seats
@@ -176,6 +197,18 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
     replaceCrew=db.prepare(`UPDATE crew_copies SET journal=? WHERE room=? AND profile=?
       AND revision=? AND approval=? AND journal=? AND EXISTS(SELECT 1 FROM worlds WHERE room=? AND revision=?)`)
   }
+  // The optional journal must not prevent the primary room from opening.
+  // Only a missing row starts empty. Leave damaged bytes for a cold repair
+  // and never hand an unchecked list to the simulation's action handler.
+  function movementHistory(room){
+    try{
+      const text=getStows.get(room)?.entries
+      if(text===undefined)return {rows:[]}
+      const rows=JSON.parse(text)
+      const host=rows?.length?JSON.parse(seats.host.load.get(room).personal):null
+      if(validStows(rows,host))return {rows,text}
+    }catch{/* The ordinary room and its previous copy remain available. */}
+  }
   function accessCrew(room,revision,operation){
     if(!crew)return
     try{
@@ -236,10 +269,16 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
     if(op.room!==room||op.game!==row.game||op.profile!==profile||op.cargo!==cargo||
        op.prior!==row.accepted||!Number.isSafeInteger(op.revision)||op.revision<=row.accepted||
        op.revision>revision+1)return
+    // Pre-history retries have no stows field. A damaged modern capture
+    // must never fall back to that older bag-difference check.
+    const host=JSON.parse(op.host)
+    if(Object.hasOwn(op,'stows')){
+      if(!validStows(op.stows,host))return
+    }else if(getStows.get(room))return
     const previous=row.approval!==null?await resumeCrew(room,revision,live):null
     if(row.approval!==null&&!previous||!live())return
     const {prepareCrewCopy}=await import('../src/room-ledger.js')
-    const candidate=await prepareCrewCopy(game,JSON.parse(op.host),JSON.parse(op.shared),cargo,previous,op.stows)
+    const candidate=await prepareCrewCopy(game,host,JSON.parse(op.shared),cargo,previous,op.stows)
     if(!candidate||!live())return
     const before=previous?JSON.stringify(previous.journal):null
     return ()=>{
@@ -263,7 +302,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
   }
   async function retryCrew(room,revision,live){
     const text=getRetry.get(room)?.capture
-    if(!text)return
+    if(text===undefined)return
     try{
       const op=JSON.parse(text)
       if(op.revision>revision)return 'incomplete'
@@ -329,7 +368,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
   }
   // Private to this writer. Only the validated codec above or its worker
   // can supply rows. Check live membership and revision at commit time.
-  function write(roomId,revision,record,{rows,sharedText},change,stows){
+  function write(roomId,revision,record,{rows,sharedText},commitCrew){
     const args=[],extra=[]
     for(const [role,row] of Object.entries(rows)){
       const index=Number(role.slice(5))
@@ -345,9 +384,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
         throw Error('Stale dedicated checkpoint.')
       for(const row of extra)if(!memberSave.run(...row).changes)throw Error('Unknown survivor.')
       if(proposed)writeChapter.run(roomId,proposed)
-      if(crew&&stows&&Object.hasOwn(rows,'host'))putStows.run(roomId,JSON.stringify(rows.host?stows:[]))
-      if(change?.retry)putRetry.run(...change.retry)
-      publishCrew(change)
+      commitCrew?.()
     })
     return revision+1
   }
@@ -421,11 +458,15 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
     openCheckpoints(roomId,revision,notify,fail,currentHost){
       const game=JSON.parse(forCheckpoint(roomId,revision).game)
       let open=true,warming
+      const movement=crew&&movementHistory(roomId)
+      const retained=()=>movement&&getStows.get(roomId)?.entries===movement.text
       // A returning host can settle a prior publication without another
       // player action. Keep the result private and never block room entry.
       function rejoin(request,warn){
-        const live=()=>open&&currentHost?.(request)===true
-        if(!crew||!live())return
+        const active=()=>open&&currentHost?.(request)===true
+        if(!crew||!active())return
+        if(!retained())return warn?.('incomplete')
+        const live=()=>active()&&retained()
         warming=(async()=>{
           let status
           try{
@@ -441,14 +482,30 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
         if(warming)await warming
         if(!open)return
         const host=crew&&prepared?.rows.host&&requests.find(r=>r.role==='host')
-        const live=()=>open&&!!host&&currentHost?.(host)===true
+        const live=()=>open&&!!host&&currentHost?.(host)===true&&retained()
         const began=performance.now()
         let ok=false,crewStatus
         if(prepared)try{
-          const approve=live()?await stageCrew(roomId,revision,prepared,live,stows):null
+          const track=crew&&Object.hasOwn(prepared.rows,'host')
+          const available=track&&movement&&(!prepared.rows.host||
+            validStows(stows,stows?.length?JSON.parse(prepared.rows.host.text):null))
+          const approve=available&&live()?await stageCrew(roomId,revision,prepared,live,stows):null
           if(!open)return
-          const change=approve?.()
-          revision=write(roomId,revision,forCheckpoint(roomId,revision),prepared,change,stows)
+          let change=approve?.(),text
+          revision=write(roomId,revision,forCheckpoint(roomId,revision),prepared,()=>{
+            if(!track)return
+            // Compare the retained history under the same SQLite write lock
+            // as the room. A competing repair still owns its exact bytes.
+            if(!available||!retained()){
+              change={status:'incomplete'}
+              return
+            }
+            text=JSON.stringify(prepared.rows.host?stows:[])
+            putStows.run(roomId,text)
+            if(change?.retry)putRetry.run(...change.retry)
+            publishCrew(change)
+          })
+          if(text!==undefined)movement.text=text
           ok=true
           crewStatus=change?.put?await settleCrew(roomId,revision,live):change?.status
           if(!open)return
@@ -459,7 +516,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
         notify({token,requests,ok,revision,...(crewStatus&&{crewStatus}),wal:wal.latest(),sharedText:ok?prepared.sharedText:undefined,
           seats:Object.keys(prepared?.rows||{}).length,prepareMs,writeMs:+(performance.now()-began).toFixed(2)})
       },fail)
-      return {port:session.port,...crew&&{crewStows:JSON.parse(getStows.get(roomId)?.entries??'[]')},rejoin,close(){open=false;session.close()}}
+      return {port:session.port,...movement&&{crewStows:movement.rows},rejoin,close(){open=false;session.close()}}
     },
     save(room,slot,{personal,shared,revision}){
       if(dedicated)return {message:'This world only accepts server checkpoints.'}

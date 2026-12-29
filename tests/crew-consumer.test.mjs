@@ -761,6 +761,49 @@ test('A prior crew checkpoint only resumes through an explicit new slot on this 
   }
 })
 
+// Damage one private input in the already interrupted room. Leave the game,
+// accepted profile and other evidence intact through a real process restart.
+function interruptHistory(dir,child,retry,seed){
+  const db=new DatabaseSync(join(dir,'worlds.sqlite'))
+  try{
+    const history=db.prepare("SELECT entries FROM crew_stows WHERE room='crew'")
+    const pending=db.prepare("SELECT capture FROM crew_retries WHERE room='crew'")
+    const saved=db.prepare("SELECT revision,guest_save FROM worlds WHERE room='crew'")
+    const before=saved.get(),entries=history.get().entries,capture=pending.get().capture
+    const [movement]=JSON.parse(entries),op=JSON.parse(capture)
+    assert.deepEqual(op.stows,[movement])
+    const other={...movement,entity:JSON.parse(before.guest_save).partner.id}
+    assert.notEqual(other.entity,movement.entity)
+    const change=db.prepare("UPDATE crew_stows SET entries=? WHERE room='crew' AND entries=?")
+    if(!retry){
+      const store=openWorldStore(dir,1,true,undefined,()=>({profile:'second-profile',cargo:'beans'}))
+      try{
+        for(const bad of [null,{},[null],[other],[movement,movement],[{...movement,left:movement.held}],
+          [{...movement,to:1.5}],[{...movement,cargo:'missing item'}],[{...movement,extra:0}]]){
+          const bytes=JSON.stringify(bad)
+          assert.equal(change.run(bytes,entries).changes,1)
+          const opened=store.openCheckpoints('crew',before.revision)
+          try{assert.equal(opened.crewStows,undefined)}
+          finally{opened.close()}
+          assert.equal(change.run(entries,bytes).changes,1)
+        }
+      }finally{store.close()}
+    }
+    const replace=retry?db.prepare("UPDATE crew_retries SET capture=? WHERE room='crew' AND capture=?"):change
+    const original=retry?capture:entries
+    const damaged=retry?(seed==='0'?'':JSON.stringify({...op,stows:[other]})):(seed==='0'?'{':'[null]')
+    assert.equal(replace.run(damaged,original).changes,1)
+    const result=child(retry?'retry':'movement')
+    assert.ok(result.revision>before.revision)
+    assert.equal(result.writes,0)
+    assert.equal(history.get().entries,retry?entries:damaged)
+    assert.equal(pending.get().capture,retry?damaged:capture)
+    // Give only the original bytes back. The next fresh host must settle
+    // the preserved operation exactly once, even after the room advanced.
+    assert.equal(replace.run(original,damaged).changes,1)
+  }finally{db.close()}
+}
+
 // Deliberately interrupt the isolated writer after the host's room save.
 // The next process must use only the previously committed private records.
 async function coldCrew(seed,hold=null,acquire=false){
@@ -788,6 +831,7 @@ async function coldCrew(seed,hold=null,acquire=false){
       assert.equal(failed.primary,2)
       assert.equal(failed.secondary,1)
       assert.equal(failed.status,'incomplete')
+      interruptHistory(dir,child,hold==='damaged',seed)
       const again=child('restore')
       assert.equal(again.accepted,failed.retained)
       assert.equal(again.crew,live.host.partner.id)
@@ -819,7 +863,7 @@ test('The dedicated owner recovers a private host transfer after a process inter
   assert.notEqual(a.digest,b.digest)
 })
 
-test('A failed crew preparation retains the exact split capture across a cold restart',async()=>{
+test('A damaged movement history or retry preserves the primary room and exact pending crew capture across restarts',async()=>{
   for(const fault of ['hold','damaged']){
     const a=await coldCrew('0',fault),b=await coldCrew('00',fault)
     assert.notEqual(a.crew,b.crew)
