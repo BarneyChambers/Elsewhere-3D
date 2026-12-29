@@ -496,6 +496,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth Generated station visibility and re-entry
+
+Game rules and checks for Generated station visibility and re-entry.
+
+- **Tests** [role visibility.test](tests/role-visibility.test.mjs)
 ### World depth Household transaction recovery
 
 Game rules and checks for Household transaction recovery.
