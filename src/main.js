@@ -618,6 +618,10 @@ class App{
       }
       this.online.attach(g,reason=>{
         if(this.game===g&&this.data?.gather?.pending&&receiveGathering(this))return panel(this)
+        if(reason==='exchange'){
+          if(this.game===g&&this.panelId==='exchange')panel(this)
+          return
+        }
         if(reason==='forecourts'){
           if(this.game===g&&this.panelId==='garage')panel(this)
           return
@@ -1490,6 +1494,10 @@ class App{
       const c=countersNearby(g)[Number(k)]
       if(c){g.marker=c.p.slice();g.route=null;this.show('map')}
     }else if((cmd==='buy'||cmd==='sell'||cmd==='buyList')&&this.panelId==='exchange'){
+      // A dedicated single-line checkout has already been sent above.
+      // Only the matching server frame may change the local pack or till.
+      if(g.serverReplica&&g.counterVersion===1&&
+        (cmd==='buy'||cmd==='buyList'&&k?.startsWith('room.')))return
       if(cmd==='buyList'?checkout(g,k):exchange(g,k,cmd==='sell',dye))this.save()
       else this.audio.play('deny')
       panel(this)

@@ -1,4 +1,6 @@
 import {counterOrder} from './stock/checkout.js'
+import {purchaseKey,roomMarket} from './stock/counter-binding.js'
+import {soloCounter} from './world-depth/cash/client/bind.js'
 import {dyeName} from './wardrobe/fabric-picker.js'
 import {stamp,packStamp} from './inventory-art.js'
 import {items} from './items.js'
@@ -32,7 +34,8 @@ export function counterPanel(g){
     const count=sell?lot.count:ticket.shelf[k]
     const hue=lot?.dye?'<small>'+esc(dyeName(lot.dye))+'</small>':''
     const price=amount+(amount===1?' coin':' coins')
-    return `<button class="marketLine${featured?' premium':''}" data-do="${sell?'sell':'buy'}:${k}${lot?.key?':'+lot.key:''}" ${error?'disabled':''}>
+    const token=!sell&&(soloCounter(g)||roomMarket(g))?purchaseKey(g,f,ticket,k):lot?.key
+    return `<button class="marketLine${featured?' premium':''}" data-do="${sell?'sell':'buy'}:${k}${token?':'+token:''}" ${error?'disabled':''}>
       ${sell?packStamp(g,k,item.icon,undefined,lot.dye):stamp(k,item.icon)}
       <span>${esc(item.name)}${hue}<small>${esc(error||(featured?'Wanted today':(sell?'Sell':'Buy')+' one · '+count+(sell?' spare':' left')))}</small></span>
       <b>${price}</b>

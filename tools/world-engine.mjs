@@ -40,7 +40,8 @@ class Terrain{
            !validWorldResult(request,data,true))
           throw Error('The terrain worker returned unexpected data.')
         if(data?.solids?.boxes)data.solids=unpackObstacles(data.solids)
-        request.resolve(data)
+        // Forward the verified envelope, never identity from a shop action.
+        request.resolve(request.op==='start'?{...data,generator:reply.generator,planKey:reply.planKey}:data)
       }catch(error){request.reject(error)}
     })
     worker.on('error',error=>this.close(error))
@@ -144,7 +145,8 @@ function joinClock(g,room){
 }
 
 export class WorldEngine{
-  constructor(settings,{bind,terrain}={}){
+  constructor(settings,{bind,terrain,marketFiles}={}){
+    this.marketFiles=marketFiles
     this.settings=settings
     this.bind=bind
     this.terrain=terrain||new Terrain(settings)
@@ -261,7 +263,7 @@ export class WorldEngine{
     try{
       const start=await this.terrain.ask('start',{point:saved?.p})
       const {mode,nonce}=this.settings
-      const g=new Game(start,{mode,nonce,saved,outfit:profile.outfit,human:profile.human})
+      const g=new Game(start,{mode,nonce,saved,outfit:profile.outfit,human:profile.human,marketFiles:this.marketFiles})
       if(validDNA(profile.dna))g.dna=profile.dna
       // Resolve all async terrain work before binding the new player. A
       // cancelled load must never mutate live world references.

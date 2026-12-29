@@ -1,0 +1,378 @@
+import {GENERATOR_ID} from '../../Elsewhere/src/revision.js'
+import {counterQuote,retainedMarket} from './counter-owner.js'
+import {hash} from '../geo.js'
+import {costOf} from './prices.js'
+import {roomFor} from '../packing.js'
+import {change} from '../items.js'
+import {packAt,spoil} from '../food/freshness.js'
+import {soloCounter,stageCounterPurchase,snapshotCounterPurchase,counterSeat,ledgerBuyer,registeredCounterSeat} from '../world-depth/cash/client/bind.js'
+import {postLedger} from '../world-depth/cash/contract.js'
+
+// CASH owns the closed orders. The native bag owns spendable coins and the
+// daily ticket owns current stock. Eating, selling and banking can all change
+// those values between two purchases. Never restore them from old receipts.
+const journals=new WeakMap()
+const settling=new WeakMap()
+const approved=new WeakMap()
+export const boundCounter=g=>!retainedMarket(g)||journals.has(g)
+export const settlingCounter=g=>settling.has(g)
+const world=g=>JSON.stringify([GENERATOR_ID,g.seed,'world',1])
+const owner=(g,role=counterSeat(g))=>JSON.stringify([world(g),g.mode,g.nonce,...role?[role]:[]])
+export const roomMarket=g=>counterSeat(g)||(g?.serverReplica&&g.counterVersion===1&&g.roadSeat)
+
+const own=Object.hasOwn
+const fields=['request','wallet','source','sink','item','quantity','amount','state','reason','role','slot',
+  'expectedRevision','revision','reservedAt','lines']
+function closed(record,keys){
+  return record&&typeof record==='object'&&!Array.isArray(record)&&
+    [null,Object.prototype].includes(Object.getPrototypeOf(record))&&Reflect.ownKeys(record).length===keys.length&&
+    keys.every(key=>{
+      const field=Object.getOwnPropertyDescriptor(record,key)
+      return field?.enumerable&&own(field,'value')
+    })
+}
+function list(rows){
+  if(!Array.isArray(rows)||Reflect.ownKeys(rows).length!==rows.length+1)return false
+  for(let i=0;i<rows.length;i++){
+    const field=Object.getOwnPropertyDescriptor(rows,i)
+    if(!field?.enumerable||!own(field,'value'))return false
+  }
+  return true
+}
+function opening(receipt,day){
+  let parts
+  try{parts=JSON.parse(receipt.request)}catch{return}
+  const count=parts?.[4]
+  if(Number.isInteger(count)&&count>=1&&count<=4&&
+    receipt.request===JSON.stringify([receipt.source,receipt.sink,day,receipt.item,count]))return count
+}
+
+// Each day has at most six lines of four units. A restock opens a new
+// book. Earlier receipts remain read-only, including after a cold load.
+export function validCounterJournal(g,role){
+  if(!own(g,'counterJournal'))return !('counterJournal' in g)
+  const descriptor=Object.getOwnPropertyDescriptor(g,'counterJournal')
+  const journal=descriptor?.value
+  if(!descriptor?.enumerable||!closed(journal,['schema','kind','latest','books'])||
+    journal.schema!==1||journal.kind!=='counter-purchase'||!list(journal.books)||!journal.books.length||
+    !['explore','survival'].includes(g.mode)||!g.trades)return false
+  const source=owner(g,role),seen=new Map()
+  let units=0
+  for(const book of journal.books){
+    if(!closed(book,['sink','day','revision','pending','receipts'])||typeof book.sink!=='string'||
+      !book.sink||!own(g.trades,book.sink)||!Number.isSafeInteger(book.day)||
+      book.day<=(seen.get(book.sink)??0)||
+      !list(book.pending)||book.pending.length||!list(book.receipts)||!book.receipts.length||
+      book.receipts.length>24||book.revision!==2*book.receipts.length)return false
+    seen.set(book.sink,book.day)
+    const ticket=g.trades[book.sink],left=new Map()
+    if(!ticket?.shelf||ticket.day<book.day)return false
+    for(const [i,r] of book.receipts.entries()){
+      if(!closed(r,fields)||r.wallet!=='purse'||r.source!==source||r.sink!==book.sink||
+        r.state!=='commit'||r.reason!=='purchase'||r.role!=='counter'||r.slot!==0||
+        r.expectedRevision!==2*i+1||r.reservedAt!==2*i||r.revision!==2*i+2||
+        typeof r.item!=='string'||r.item==='coins'||!Number.isInteger(r.quantity)||r.quantity<1||
+        !Number.isSafeInteger(r.amount)||r.amount<=0||r.amount!==costOf(r.item)*r.quantity||
+        !list(r.lines)||r.lines.length!==2||!r.lines.every(line=>closed(line,['wallet','amount'])))return false
+      const [debit,credit]=r.lines
+      if(debit.wallet!=='purse'||debit.amount!==-r.amount||credit.wallet!=='till'||credit.amount!==r.amount)return false
+      const count=opening(r,book.day)
+      if(!count||count>(left.get(r.item)??4)||r.quantity>count)return false
+      left.set(r.item,count-r.quantity)
+      units+=r.quantity
+    }
+    // A later mixed basket may have removed more, never put stock back.
+    if(ticket.day===book.day)for(const [item,count] of left)
+      if(!own(ticket.shelf,item)||ticket.shelf[item]>count)return false
+  }
+  return journal.latest===journal.books.at(-1).receipts.at(-1).request&&
+    Number.isSafeInteger(g.stats?.traded)&&g.stats.traded>=units
+}
+
+export function restoreCounterJournal(g,saved,role){
+  if(!own(saved,'counterJournal'))return
+  if(!validCounterJournal(saved,role))throw Error('Invalid survivor data for counter purchases')
+  const journal=structuredClone(saved.counterJournal)
+  for(const book of journal.books){
+    Object.freeze(book.pending)
+    Object.freeze(book.receipts)
+    for(const receipt of book.receipts){
+      for(const line of receipt.lines)Object.freeze(line)
+      Object.freeze(receipt.lines)
+      Object.freeze(receipt)
+    }
+  }
+  journals.set(g,journal)
+}
+// A solo snapshot freezes the purse and pack. Preserve the matching
+// world stock too, without cloning every container on each checkpoint.
+// On the next write split the live indexes once and detach just the rows
+// the transfer will edit. Keep the actual drop objects used for reach.
+const retainedStock=new WeakMap()
+export function writableStock(g,key){
+  const touched=retainedStock.get(g)
+  if(!touched||touched.has(key)||!soloCounter(g))return
+  if(!touched.size){
+    g.cache={...g.cache}
+    g.storedExpiry={...g.storedExpiry}
+    g.storedFabrics={...g.storedFabrics}
+    g.drops=g.drops.slice()
+  }
+  touched.add(key)
+  if(key!==undefined)for(const ledger of [g.cache,g.storedExpiry,g.storedFabrics]){
+    if(own(ledger,key))ledger[key]=structuredClone(ledger[key])
+  }
+}
+
+// The dedicated book belongs only to its authenticated personal row. It
+// never accompanies the merchant shelf into another seat or a solo save.
+export function seatCounterBook(g){
+  if(counterSeat(g))return journals.get(g)
+}
+export function saveCounterJournal(g,state){
+  finishPurchase(g)
+  const capture=snapshotCounterPurchase(g,registeredCounterSeat(g)?undefined:journals.get(g))
+  // Selecting a spare temporarily puts its colour first. A save before
+  // payment must still show the original worn garment and spare order.
+  const entry=settling.get(g)
+  if(capture?.bag&&entry?.restore&&!entry.done)capture.fabrics=structuredClone(entry.fabrics)
+  if(capture?.bag)retainedStock.set(g,new Set())
+  if(capture?.counterJournal)state.counterJournal=capture.counterJournal
+  return capture
+}
+export const lastCounterReceipt=g=>ledgerBuyer(g)?journals.get(g)?.books.at(-1).receipts.at(-1):undefined
+// Native mixed orders, sales and retained counters share the snapshot
+// boundary with single purchases. They keep their mutable daily ticket
+// and must neither append a single-line receipt nor replace an older one.
+export function publishCounterExchange(g,counter,ticket,delta,units,move,notify){
+  if(settling.has(g))return false
+  const {id}=counter,{trades,bag,fabrics}=g,active=trades[id]
+  const {day,float,wanted,shelf}=ticket,stock={...shelf},before={...bag}
+  // Food can expire during the native room check, even when a sale is
+  // refused. Spoilage by itself is neither payment nor a partial exchange.
+  const ready=packAt(g)
+  const moved=()=>!samePack(g.bag,before)&&(ready===g||!samePack(g.bag,ready.bag))
+  const bought=Object.keys(delta).filter(k=>k!=='coins'&&delta[k]>0)
+  const expected=expectedPack(g,delta),undo=packRollback(g)
+  const entry={done:false,fabrics,finish(){
+    if(entry.done||!moved())return
+    if(!samePack(g.bag,expected)){
+      undo()
+      throw Error('Incomplete counter exchange')
+    }
+    if(g.bag!==bag||g.trades!==trades||trades[id]!==active||g.day!==day||
+      ticket.day!==day||ticket.float!==float||ticket.wanted!==wanted||
+      ticket.shelf!==shelf||!samePack(shelf,stock)){
+      undo()
+      return
+    }
+    entry.restore?.()
+    for(const k of bought)shelf[k]-=delta[k]
+    ticket.float-=delta.coins
+    trades[id]=ticket
+    g.stats.traded=(g.stats.traded||0)+units
+    entry.done=true
+    notify(bought)
+  }}
+  settling.set(g,entry)
+  try{
+    const ok=move(restore=>{
+      entry.restore=restore
+      return g.exchange(delta)
+    })
+    if(!ok&&!entry.done&&moved())undo()
+  }finally{
+    try{entry.finish()}
+    finally{settling.delete(g)}
+  }
+  return entry.done
+}
+
+// A snapshot can run between the native exchange and its acknowledgement.
+// Complete the staged publication once, before the survivor is serialized.
+// Never replay the pack operation. A refusal leaves the previous book alone.
+function finishPurchase(g){
+  const entry=settling.get(g)
+  if(!entry)return
+  if(entry.finish)return entry.finish()
+  const {purchase,journal,before,notify}=entry
+  const {item,quantity,sink,amount}=purchase.receipt
+  const coins=g.bag.coins??0,count=g.bag[item]??0
+  if(samePack(g.bag,entry.approval.inventory))return
+  if(coins!==before.coins-amount||count!==entry.expected[item]){
+    entry.undo()
+    throw Error('Incomplete counter exchange')
+  }
+  // A checkpoint can enter here inside the bag callback. Discard the
+  // unpublished exchange if the live merchant or payer has changed.
+  if(!currentOffer(g,entry.approval)||!samePack(g.bag,entry.expected)){
+    entry.undo()
+    return
+  }
+  // The retained preview stays read-only. The game needs its own mutable
+  // ticket so later native sales and baskets can still update this shop.
+  g.trades[sink]={...purchase.ticket,shelf:{...purchase.ticket.shelf}}
+  g.stats.traded=before.traded+quantity
+  journals.set(g,journal)
+  settling.delete(g)
+  entry.done=true
+  notify()
+}
+// A native exchange can stop between applying the debit and putting
+// the item in the bag. Preserve pack metadata and discovery side effects
+// as well, so a partial purchase cannot teach a shortcut or earn a souvenir.
+function packRollback(g){
+  const keys=['bag','order','actionBar','perishable','fabrics','loaded','deck','equip','keepsakes',
+    'loan','loanCount','stats','messages','records']
+  const prior=structuredClone(Object.fromEntries(keys.filter(k=>own(g,k)).map(k=>[k,g[k]])))
+  return ()=>{
+    for(const k of keys){
+      if(!own(prior,k))delete g[k]
+      else if(Array.isArray(g[k])&&Array.isArray(prior[k]))g[k].splice(0,g[k].length,...prior[k])
+      else if(g[k]&&prior[k]&&typeof g[k]==='object'&&typeof prior[k]==='object'){
+        for(const name of Object.keys(g[k]))if(!own(prior[k],name))delete g[k][name]
+        Object.assign(g[k],prior[k])
+      }else g[k]=prior[k]
+    }
+  }
+}
+
+function samePack(bag,expected){
+  const keys=Object.keys(expected)
+  return Object.keys(bag).length===keys.length&&keys.every(k=>own(bag,k)&&bag[k]===expected[k])
+}
+
+// A native exchange settles expired provisions before applying its delta.
+// Project that same change on detached counts, never on the survivor.
+function expectedPack(g,delta){
+  const bag={...g.bag},times={...g.perishable}
+  for(const id in times)spoil(bag,times,id,g.clock)
+  for(const [id,n] of Object.entries(delta))change(bag,id,n)
+  return bag
+}
+
+function currentOffer(g,approval){
+  const {counter,ticket,trades,active,shelf,receipt,bag}=approval
+  const {sink,item,quantity,amount}=receipt
+  if(g.trades!==trades||trades[sink]!==active||active?.shelf!==shelf||active?.day>g.day||
+    g.bag!==bag||journals.get(g)!==approval.journal)return false
+  // Ask the same live placement and price owner again. A provisional
+  // marketDay may generate a fresh object until its first sale is posted.
+  const now=liveQuote(g,counter,ticket,item,quantity)
+  return now.ok&&now.context.price===amount&&now.ticket.wanted===ticket.wanted
+}
+
+export function publishCounterPurchase(g,purchase,exchange,notify){
+  const approval=approved.get(purchase)
+  if(settling.has(g)||approval?.member!==g)return false
+  approved.delete(purchase)
+  if(!currentOffer(g,approval)||!samePack(g.bag,approval.inventory)||
+    roomFor(packAt(g),purchase.delta))return false
+  const {sink,request}=purchase.receipt,{revision,pending,receipts}=purchase.next
+  const day=purchase.ticket.day
+  const books=journals.get(g)?.books.filter(book=>book.sink!==sink||book.day!==day)??[]
+  books.push({sink,day,revision,pending:Object.freeze([...pending]),receipts:Object.freeze([...receipts])})
+  const journal={schema:1,kind:'counter-purchase',latest:request,books}
+  const before={coins:g.bag.coins??0,traded:g.stats.traded??0}
+  const entry={purchase,approval,journal,before,notify,done:false,
+    expected:expectedPack(g,purchase.delta),undo:packRollback(g)}
+  settling.set(g,entry)
+  try{exchange()}
+  finally{
+    try{finishPurchase(g)}
+    finally{settling.delete(g)}
+  }
+  return entry.done
+}
+
+function intent(source,sink,day,item,quantity,price,count){
+  // Compact button freshness only. The owner verifies the full identities.
+  return [day,hash(JSON.stringify([source,sink]),0).toString(36),item+'~'+quantity+'~'+price,count].join('.')
+}
+export function purchaseKey(g,counter,ticket,item,quantity=1){
+  const role=roomMarket(g)
+  const key=intent(owner(g,role||undefined),counter.id,ticket.day,item,quantity,costOf(item),ticket.shelf[item])
+  return role?'room.'+key:key
+}
+function activeBook(g,sink,day){
+  return journals.get(g)?.books.find(book=>book.sink===sink&&book.day===day)
+}
+
+// A lost acknowledgement must read the original transaction, even when
+// the purchased item was used or a different order has since settled.
+export function retryCounterPurchase(g,counter,ticket,key){
+  if(!ledgerBuyer(g)||!counter||ticket.day!==g.day||typeof key!=='string')return
+  if(counterSeat(g)){
+    if(!key.startsWith('room.'))return
+    key=key.slice(5)
+  }
+  const day=Number(key.split('.',1)[0])
+  if(!Number.isSafeInteger(day)||day<1||day>g.day)return
+  const book=activeBook(g,counter.id,day)
+  if(!book)return
+  const r=book.receipts.find(row=>intent(row.source,row.sink,book.day,row.item,row.quantity,
+    row.amount/row.quantity,opening(row,book.day))===key)
+  if(!r||r.source!==owner(g))return
+  const binding=resolvePurchase(g,counter,ticket,r.item,r.quantity,r.amount,book)
+  if(!binding.state)return
+  const {state,input,context}=binding
+  const answer=postLedger(state,{...input,request:r.request,state:'commit'},
+    {...context,expectedRevision:r.expectedRevision})
+  if(answer.ok&&answer.next===state&&!answer.events.length)return answer
+}
+
+// trade supplies the current reachable fixture, today's untouched ticket and
+// a checked price. Stage both operations synchronously. No hold or partially
+// filled order enters a legacy save if final pack publication fails.
+export function stageLocalPurchase(g,counter,ticket,item,quantity,amount) {
+  const binding=resolvePurchase(g,counter,ticket,item,quantity,amount)
+  if(!binding.state)return binding
+  if(settling.has(g))return {ok:false,reason:'exchange_in_progress'}
+  const active=g.trades[counter.id]
+  if(active?.day>ticket.day||journals.get(g)?.books.some(b=>b.sink===counter.id&&b.day>ticket.day))
+    return {ok:false,reason:'market_day_conflict'}
+  const result=stageCounterPurchase(g,counter,binding.ticket,item,quantity,amount,binding)
+  // Native sales and mixed orders mutate an open ticket in place without
+  // advancing CASH. Remember the authoritative pre-sale values separately.
+  if(!result.ok)return result
+  // Seal only the newly proposed values that can reach the bag, daily
+  // ticket or journal. No existing native ticket or pack is frozen.
+  const {next}=result
+  for(const value of [next.pending,next.receipts,next,result])
+    Object.freeze(value)
+  approved.set(result,{member:g,journal:journals.get(g),counter,receipt:result.receipt,
+    trades:g.trades,active,shelf:active?.shelf,bag:g.bag,inventory:{...g.bag},
+    ticket:{...binding.ticket,shelf:{...binding.ticket.shelf}}})
+  return result
+}
+function liveQuote(g,counter,ticket,item,quantity){
+  const fail=reason=>({ok:false,reason})
+  if(!ledgerBuyer(g)||g.dead||g.trainTrip)return fail('access_denied')
+  if(g.generator!==undefined&&g.generator!==GENERATOR_ID||
+    g.savedGenerator!==undefined&&g.savedGenerator!==GENERATOR_ID)return fail('version_conflict')
+  if(!Number.isSafeInteger(g.nonce)||g.nonce<0||g.loan==='coins')return fail('invalid_payer')
+  return counterQuote(g,counter,ticket,item,quantity)
+}
+function resolvePurchase(g,counter,ticket,item,quantity,amount,history) {
+  const quoted=liveQuote(g,counter,ticket,item,quantity)
+  if(!quoted.ok)return quoted
+  ticket=quoted.ticket
+  const {payer:source,target:sink,identity:{planKey}}=quoted.context
+  // The native bag already excludes any coins held by the bank. This
+  // transaction owns only its spendable pocket and the affected stack.
+  const coins=g.bag.coins??0,owned=g.bag[item]??0
+  const stock=Object.entries(ticket.shelf).filter(([,n])=>n!==0).map(([item,quantity])=>({item,quantity}))
+  const current=history??activeBook(g,sink,ticket.day)
+  const state={planKey,revision:current?.revision??0,pending:current?.pending??[],receipts:current?.receipts??[],accounts:[
+    {id:'purse',owner:source,posted:coins,available:coins,capacity:owned+quantity,
+      stock:owned?[{item,quantity:owned}]:[]},
+    {id:'till',owner:sink,posted:ticket.float,available:ticket.float,
+      capacity:stock.reduce((sum,row)=>sum+row.quantity,0),stock}
+  ]}
+  // A counter never restocks the same day. Each successful purchase uses
+  // the next position in this item's opening stock, even after a reload.
+  const request=JSON.stringify([source,sink,ticket.day,item,ticket.shelf[item]])
+  const input={request,wallet:'purse',source,sink,item,quantity,amount,state:'reserve'}
+  const context={...quoted.context,expectedRevision:state.revision}
+  return {state,input,context,ticket}
+}

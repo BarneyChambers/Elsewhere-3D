@@ -2,6 +2,9 @@ import {parentPort,workerData} from 'node:worker_threads'
 import {WorldEngine} from './world-engine.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {roomCampAction,roomCampReply} from '../src/world-depth/host/owner/room-camp.js'
+import {roomCounterAction} from '../src/stock/room-counter.js'
+import {counterSeat} from '../src/world-depth/cash/client/bind.js'
+import {counterFiles} from './counter-release.mjs'
 import {action,readControls} from '../src/server-actions.js'
 import {queueMountInput,sampleMount} from '../src/mount-wire.js'
 import {encodeFrame,refreshAfterAction} from '../src/server-frame.js'
@@ -18,11 +21,12 @@ import {Grid} from './population-grid.mjs'
 const {settings,shared,saves}=workerData
 const state=new SharedState(settings,shared)
 if(workerData.household)state.restoreHousehold(workerData.household)
-const engine=new WorldEngine(settings,{bind:(role,g)=>state.bind(role,g)})
+const engine=new WorldEngine(settings,{marketFiles:counterFiles(),bind:(role,g)=>state.bind(role,g)})
 const clients=new Map(),inputs=new Map(),lastPersonal=new Map()
 const send=message=>parentPort.postMessage(message)
 const emit=(c,message)=>send({op:'emit',role:c.role,epoch:c.epoch,message})
-const ready=c=>emit(c,{type:'ready',...settings.mode==='explore'&&{campVersion:1}})
+const ready=c=>emit(c,{type:'ready',...settings.mode==='explore'&&{campVersion:1},
+  ...counterSeat(c.g)&&{counterVersion:1}})
 const {hz=30,snapHz=10,metrics=false}=workerData
 const dt=1/hz
 let serial=0,nextReport=0
@@ -31,10 +35,10 @@ let last=performance.now(),elapsed=0,tick=0,dirty=false,lastCommit=last,nextAuto
 let stopped=false
 const saveRequests=new Map()
 let preparing,lastShared=shared,checkpointId=0
-// The kit has one non-replenishing wall. Hold that single transition until
-// the gateway confirms its world and personal inventory together. Ordinary
-// checkpoints still run in the background.
-let campCommit
+// Hold a wall or paid purchase until the gateway confirms its shared
+// stock and personal inventory in the same checkpoint. Ordinary saves
+// still run in the background.
+let pendingTransfer
 function fail(error){
   if(stopped)return
   stopped=true
@@ -53,19 +57,26 @@ function persist(){
   const began=performance.now()
   try{
     const snapshot=state.captureGroup()
-    if(campCommit&&(snapshot?.shared.roomCamp?.receipt.id!==campCommit.id||
-       !snapshot.personal[campCommit.role]?.bag.wall))throw Error('Missing camp pickup in checkpoint.')
+    if(pendingTransfer?.purchase){
+      const {role,purchase:r,after}=pendingTransfer
+      const player=snapshot?.personal[role],market=snapshot?.shared.roomTrades?.[r.sink]
+      if(player?.roomCounter?.journal.latest!==r.request||player.roomCounter.seat!==role||
+        (player.bag.coins??0)!==after.coins||player.bag[r.item]!==after.quantity||
+        market?.float!==after.till||market.shelf[r.item]!==after.stock)
+        throw Error('Missing counter transfer in checkpoint.')
+    }else if(pendingTransfer&&(snapshot?.shared.roomCamp?.receipt.id!==pendingTransfer.id||
+       !snapshot.personal[pendingTransfer.role]?.bag.wall))throw Error('Missing camp pickup in checkpoint.')
     if(!snapshot)return
     const token=++checkpointId
     saves.postMessage({token,...snapshot,requests})
-    preparing={token,began,campCommit,...snapshot,...Promise.withResolvers()}
+    preparing={token,began,pendingTransfer,...snapshot,...Promise.withResolvers()}
     lastCommit=performance.now()
     preparing.captureMs=+(lastCommit-began).toFixed(2)
     nextAuto=lastCommit+12000
     dirty=false
   }catch(error){
     send({op:'invalid',requests})
-    if(campCommit)return fail(error)
+    if(pendingTransfer)return fail(error)
     console.error('Server checkpoint rejected',error.name,error.stack?.split('\n')[1]?.trim().slice(-140))
     nextAuto=performance.now()+5000
     dirty=false
@@ -84,19 +95,20 @@ function committed({token,ok,prepareMs,writeMs,household}){
     lastShared=preparing.shared
     for(const [role,p] of Object.entries(preparing.personal))lastPersonal.set(role,p)
   }else nextAuto=performance.now()+5000
-  const captured=preparing.campCommit
+  const captured=preparing.pendingTransfer
   preparing.resolve()
   preparing=null
   if(captured){
     // Never broadcast a speculative bag, event or acknowledgement. A
     // rejected write leaves the previous checkpoint authoritative.
-    if(!ok)return fail(Error('Camp checkpoint rejected.'))
-    campCommit=null
+    if(!ok)return fail(Error('Transfer checkpoint rejected.'))
+    pendingTransfer=null
     captured.resolve()
-  }else if(campCommit)persist() // an earlier snapshot was already in flight
+  }else if(pendingTransfer)persist() // an earlier snapshot was already in flight
 }
 function disconnect(c){
   delete c.campReply
+  delete c.counterReply
   if(c.g){
     state.unbind(c.role)
     engine.remove(c.role)
@@ -143,7 +155,8 @@ function display(c,grid=samples()){
   })
   near.sort((a,b)=>a.d-b.d)
   const message={type:'frame',tick,seq:c.applied||0,held:c.held||0,actionAck:c.actionAck||0,
-    decisions:c.decisions?.splice(0),...c.campReply&&{campReply:c.campReply},net}
+    decisions:c.decisions?.splice(0),...c.campReply&&{campReply:c.campReply},
+    ...c.counterReply&&{counterReply:c.counterReply},net}
   let tail=''
   if(clients.size<=2){
     message.peer=near[0]?.v||null
@@ -196,7 +209,7 @@ function display(c,grid=samples()){
 function idle(g){return {input:{},paused:true,camYaw:g.camYaw,pitch:g.pitch}}
 function simulate(){
   const now=performance.now()
-  if(campCommit){last=now;return}
+  if(pendingTransfer){last=now;return}
   if(saveRequests.size&&now-lastCommit>=100)persist()
   const gap=(now-last)/1000
   if(gap>4*dt)net.late++
@@ -270,6 +283,7 @@ async function lifecycle(m){
     // from a superseded connection cannot evict the replacement.
     if(c?.g){
       delete c.campReply
+      delete c.counterReply
       Object.assign(c,{epoch,seq:0,applied:0,actionAck:0,held:0,decisions:[],active:false,frame:{}})
       inputs.delete(role)
       ready(c)
@@ -323,9 +337,9 @@ function receive(m){
   if(stopped)return
   if(m.op==='committed')return committed(m)
   // Keep the next authenticated actions, explicit saves and seat changes
-  // in transport order while the initial wall checkpoint is outstanding.
-  if(campCommit){
-    campCommit.promise.then(()=>receive(m)).catch(fail)
+  // in transport order while a transaction checkpoint is outstanding.
+  if(pendingTransfer){
+    pendingTransfer.promise.then(()=>receive(m)).catch(fail)
     return
   }
   if(['load','leave','stop','regroup'].includes(m.op)){
@@ -334,6 +348,7 @@ function receive(m){
       const current=clients.get(m.role)
       if(current?.epoch===m.epoch){
         delete current.campReply
+        delete current.counterReply
         current.active=false
         inputs.delete(m.role)
       }
@@ -347,7 +362,9 @@ function receive(m){
   const c=clients.get(m.role)
   if(!c?.g||c.epoch!==m.epoch||c.travelling)return
   try{
-    if(m.op==='campAck'){
+    if(m.op==='counterAck'){
+      if(c.counterReply?.seq===m.seq)delete c.counterReply
+    }else if(m.op==='campAck'){
       // Only the socket epoch that requested this exact command can clear
       // its frame copy. Keep the durable world receipt for explicit retries.
       if(c.campReply?.seq===m.seq)delete c.campReply
@@ -378,8 +395,10 @@ function receive(m){
       // The outer failure handler must retire that simulation before any
       // frame or later checkpoint can publish an incomplete transfer.
       const camp=roomCampAction(state,c.role,m.data,tick,Math.round(c.g.clock*60000))
+      const sale=!camp&&!marked&&roomCounterAction(state,c.role,m.data)
       try{
-        const ok=camp?camp.ok:!marked&&!!action(c.g,m.data)
+        const ok=camp?camp.ok:sale?sale.ok:!marked&&!!action(c.g,m.data)
+        if(sale)c.counterReply={seq:m.seq,...sale}
         if(marked)c.campReply=roomCampReply(c.role,m.seq,camp?.decision,camp?.supplies)
         trackPeer(c.g)
         c.actionAck=m.seq
@@ -389,15 +408,20 @@ function receive(m){
         refreshAfterAction(c.frame,m.data)
       }
       catch(error){
-        if(camp)return fail(error)
+        if(camp||sale)return fail(error)
         emit(c,{type:'error',message:'That action was invalid. Reopen the world.'})
         return
       }
       state.sync()
-      if(camp?.decision?.result.events.length){
-        campCommit={role:c.role,id:camp.decision.input.id,...Promise.withResolvers()}
+      if(sale?.ok&&!sale.replayed){
+        const {receipt:r}=sale,market=c.g.trades[r.sink]
+        pendingTransfer={role:c.role,purchase:r,...Promise.withResolvers(),
+          after:{coins:c.g.bag.coins??0,quantity:c.g.bag[r.item],till:market.float,stock:market.shelf[r.item]}}
         persist()
-      }else if(camp?.supplies||!camp&&m.data.cmd!=='shot')dirty=true
+      }else if(camp?.decision?.result.events.length){
+        pendingTransfer={role:c.role,id:camp.decision.input.id,...Promise.withResolvers()}
+        persist()
+      }else if(camp?.supplies||!camp&&!sale&&m.data.cmd!=='shot')dirty=true
     }
   }catch(error){fail(error)}
 }

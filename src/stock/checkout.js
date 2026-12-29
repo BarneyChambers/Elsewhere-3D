@@ -1,8 +1,11 @@
 import {dist,hash} from '../geo.js'
+import {packAt} from '../food/freshness.js'
 import {shoppingPlan} from '../shopping.js'
 import {roomFor} from '../packing.js'
 import {marketDay,localCounter,costOf,buyOrder} from '../trade.js'
 import {nearbyOffers} from './offers.js'
+import {soloCounter} from '../world-depth/cash/client/bind.js'
+import {purchaseKey,retryCounterPurchase,roomMarket} from './counter-binding.js'
 
 // A target for coins is a reserve. Purchases never assume the player
 // will sell something else along the way to finance the next stop.
@@ -50,15 +53,34 @@ function receipt(day,key,lines){
 
 export function counterOrder(g,counter,ticket=marketDay(g,counter)){
   if(!g.shopping?.length)return
-  const plan=shoppingPlan(g),needs=requested(plan)
+  const pack=packAt(g),plan=shoppingPlan(pack),needs=requested(plan)
   const offers=Object.entries(ticket.shelf).map(([id,count])=>({id,count,price:costOf(id)}))
   const {reserve,available}=budget(g,plan)
   const order=select(offers,needs,available)
   if(!order.units)return
   const change={coins:-order.total}
   for(const {id,n} of order.lines)change[id]=n
-  return {...order,reserve,available,change,error:roomFor(g,change),
-    key:receipt(ticket.day,counter.id,order.lines)}
+  const seat=roomMarket(g),tracked=seat||soloCounter(g)
+  let key
+  if(tracked&&order.lines.length===1){
+    const {id,n}=order.lines[0]
+    key=purchaseKey(g,counter,ticket,id,n)
+  }else{
+    // Dropping the purchases can recreate the same list after rejoining.
+    // Bind every displayed line to its opening stock. Keep a mixed order
+    // distinct from the single-product room receipt protocol.
+    const site=seat?JSON.stringify([g.seed,g.mode,g.nonce,seat,counter.id]):counter.id
+    key=receipt(ticket.day,site,order.lines)
+    if(tracked)key+='.'+order.lines.map(({id})=>ticket.shelf[id]).join('~')
+  }
+  return {...order,reserve,available,change,error:roomFor(pack,change),key}
+}
+
+// Preserve the action's boolean contract. A recovered acknowledgement is a
+// successful receipt read, but it must not trigger a second save or sound.
+export function checkoutReceipt(g,key){
+  const f=localCounter(g)
+  if(f&&typeof key==='string')return retryCounterPurchase(g,f,marketDay(g,f),key)
 }
 
 export function checkout(g,key){
@@ -66,6 +88,7 @@ export function checkout(g,key){
   if(!f||typeof key!=='string')return false
   const ticket=marketDay(g,f),proposal=counterOrder(g,f,ticket)
   if(!proposal||proposal.key!==key||proposal.error){
+    if(retryCounterPurchase(g,f,ticket,key))return false
     g.message(proposal?.error||'List or offer changed')
     return false
   }

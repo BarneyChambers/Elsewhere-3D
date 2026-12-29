@@ -7,6 +7,9 @@ import {adoptRoomClock,applyShared,restoreCheckpoint} from './coop-save.js'
 import {validateSurvivor,validateSurvivors} from './survivor-save.js'
 import {gameFormat} from './game.js'
 import {infectedSnapshot} from './horde.js'
+import {verifiedCounterOwner} from './stock/counter-owner.js'
+import {attachCounterSeat} from './world-depth/cash/client/bind.js'
+import {seatCounterBook,validCounterJournal,restoreCounterJournal} from './stock/counter-binding.js'
 import {reserveParcel} from './stock/parcels.js'
 import {withInjury} from './population.js'
 import {clearScar,rememberScar,mergeMask,scarRows} from './raid-state.js'
@@ -41,7 +44,7 @@ const refs=[...stores,'exchangePapers','parcelOrders','killed','injuredInfected'
   'crashed','salvaged','doorDamage','harvest','taps','fridges','floorSupply','unlit','finishedShelves','brokenPanes']
 const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
   'shelter','livestock','boats','raids']
-const allowed=new Set([...worldKeys,'version','seed','nonce','mode','roomLures','roomCamp'])
+const allowed=new Set([...worldKeys,'version','seed','nonce','mode','roomLures','roomCamp','roomTrades'])
 const legacy=new WeakMap()
 const loaded=new WeakMap()
 const savedActors=new WeakMap()
@@ -85,11 +88,13 @@ function verifyShared(game,s){
       alarms.set(seat,{count:(prior?.count??0)+1,left})
     }
   }
+  if(Object.hasOwn(s,'roomTrades'))check(s.mode!=='horde'&&s.roomTrades&&
+    !Array.isArray(s.roomTrades)&&typeof s.roomTrades==='object')
   unique(s.structures);unique(s.drops)
   check(validStores(s,id=>!crew(id)))
   // A world may outlive both characters. Even when neither has a living
   // survivor to validate against, run the native inventory/transport checks.
-  validateSurvivor({...s,format:gameFormat,town:'World',p:[0,0],yaw:0,camYaw:0,pitch:0,time:0,
+  validateSurvivor({...s,trades:s.roomTrades,format:gameFormat,town:'World',p:[0,0],yaw:0,camYaw:0,pitch:0,time:0,
     health:100,stats:{kills:0,searched:0,built:0,crafted:0,distance:0,driven:0},
     bag:{},equip:{},records:[],enemies:[]},game.seed)
   return roomCampRecord(game,s)
@@ -389,6 +394,7 @@ function rememberLegacy(saved,personal,old=personal){
 // it. An absent second player keeps their original save until they next join.
 export function restoreState(game,personal,shared){
   check(!personal||!Object.hasOwn(personal,'roomCamp'))
+  if(personal&&Object.hasOwn(personal,'roomCounter'))check(personal.worldFormat===2&&shared?.roomTrades)
   if(personal?.roadLife&&personal.vehicles)personal={...personal,roadLife:streets(personal.vehicles,personal.roadLife)}
   if(!shared||shared.version===1){
     const saved=restoreCheckpoint(game,personal,shared)
@@ -421,7 +427,7 @@ export function restoreState(game,personal,shared){
     return validateSurvivor(saved,game.seed)
   }
   const saved=structuredClone(combine(game,personal,shared))
-  loaded.set(saved.structures,{alarms:structuredClone(shared.roomLures),roomCamp})
+  loaded.set(saved.structures,{alarms:structuredClone(shared.roomLures),roomCamp,roomCounter:personal.roomCounter})
   return validateSurvivor(normalize(saved),game.seed)
 }
 
@@ -431,6 +437,16 @@ function combine(game,personal,shared){
   check(validStores(personal,crew))
   const saved={...personal}
   delete saved.worldFormat
+  if(shared.roomTrades){
+    check(!Object.hasOwn(saved,'counterJournal'))
+    saved.trades=shared.roomTrades
+    if(Object.hasOwn(personal,'roomCounter')){
+      const entry=personal.roomCounter
+      check(entry&&validSeat(entry.seat)&&Object.keys(entry).length===2&&
+        validCounterJournal({...saved,counterJournal:entry.journal},entry.seat))
+      delete saved.roomCounter
+    }
+  }
   // An empty room list is authoritative too. An absent survivor may
   // still have a personal checkpoint from before room alarms existed.
   if(shared.roomLures!==undefined)delete saved.lures
@@ -449,6 +465,7 @@ export function validateGroup(game,personal,shared){
   for(const [role,p] of Object.entries(personal)){
     check(validSeat(role))
     if(p===null)continue
+    if(p.roomCounter)check(p.roomCounter.seat===role)
     check(p.worldFormat===2&&validStores(p,id=>crew(id)&&id.endsWith('/'+role)))
     if(p.driving||p.pilot||p.vehicles){
       restoreState(game,p,shared)
@@ -548,6 +565,9 @@ export class SharedState{
   constructor(settings,shared,arc,arcFrame){
     this.settings=identity(settings)
     this.initial=shared
+    // Existing worlds keep their per-survivor markets. New room shelves
+    // become authoritative once a verified dedicated worker opens them.
+    this.markets=shared?structuredClone(shared.roomTrades??null):undefined
     roomCampRecord(this.settings,shared)
     this.games=new Map()
     this.boatParty=new BoatParty(this.games)
@@ -601,6 +621,7 @@ export class SharedState{
   }
   bind(role,g){
     check(validSeat(role)&&!this.games.has(role))
+    const entry=loaded.get(g.structures)?.roomCounter
     let arrival=legacy.get(g.structures)
     const old=arrival?.old
     let alarms
@@ -707,6 +728,14 @@ export class SharedState{
     }
     g.driverOf=id=>this.driverOf(id)
     g.roadSeat=role
+    if(this.markets!==null&&g.seatId===role&&g.mode!=='horde'&&verifiedCounterOwner(g)){
+      check(!entry||entry.seat===role)
+      this.markets??={}
+      this.body.roomTrades=g.trades=this.markets
+      check(attachCounterSeat(g,this,role))
+      if(entry)restoreCounterJournal(g,{seed:g.seed,mode:g.mode,nonce:g.nonce,trades:g.trades,
+        stats:g.stats,counterJournal:entry.journal},role)
+    }else check(!this.markets)
     g.roadOccupied=id=>{
       for(const player of this.games.values())if(player.board?.id===id||player.rideBoard?.id===id||
         player.partner?.ride===id||player.partner?.board?.id===id||player!==g&&player.roadWork?.plan.v.id===id)return true
@@ -925,6 +954,7 @@ export class SharedState{
   worldSnapshot(g,raw){
     const shared={version:2,...this.settings}
     if(this.body.roomCamp)shared.roomCamp=this.body.roomCamp
+    if(this.body.roomTrades)shared.roomTrades=this.body.roomTrades
     for(const key of worldKeys)if(raw[key]!==undefined)shared[key]=raw[key]
     shared.serial=g.serial
     // Store durations, not absolute personal times. A new survivor can
@@ -993,6 +1023,11 @@ export class SharedState{
     let personal=null
     if(!g.dead&&g.health>0){
       personal={...raw,worldFormat:2}
+      if(this.body.roomTrades){
+        delete personal.trades
+        const journal=seatCounterBook(g)
+        if(journal)personal.roomCounter={seat:role,journal}
+      }
       for(const key of [...worldKeys,'slot','prints','pilot','driving','helm','lures'])delete personal[key]
       for(const key of stores)personal[key]=select(g[key],id=>crew(id)&&id.endsWith('/'+role))
       if(g.trainTrip)personal=structuredClone(personal)

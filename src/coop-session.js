@@ -6,6 +6,7 @@ import {controls} from './server-actions.js'
 import {applyFrame} from './server-frame.js'
 import {confirmLift,resumeJourney} from './itinerary.js'
 import {dist2} from './geo.js'
+import {counterRequest,reconnectCounter,confirmCounter} from './stock/room-receipt.js'
 import {confirmedWait} from './reunion.js'
 import {receiptAck} from './forecourt/channel.js'
 import {attachShooting} from './shot-network.js'
@@ -235,6 +236,7 @@ export class CoopSession{
         }
         this.change()
       }else if(m.type==='ready'&&this.dedicated){
+        this.counterVersion=m.counterVersion===1?1:undefined
         this.simReady=true
         this.loaded?.(true)
         if(this.game&&!this.suspended)this.active()
@@ -252,6 +254,8 @@ export class CoopSession{
             this.peers(m,now)
             if(this.simReady&&this.unconfirmedArrival)confirmArrival(this,m.data)
             confirmLift(this.game,m.data)
+            if(m.counterReply)confirmCounter(this,m.counterReply)
+            else if(this.counterVersion===1&&m.data.trades)this.refresh?.('exchange')
             if(confirmedWait(this.replica,m))this.refresh?.('crewWait')
           }
         }
@@ -367,6 +371,9 @@ export class CoopSession{
       this.ws.close(4000,'Action queue congested')
       return false
     }
+    const counter=counterRequest(this,data,this.seq+1)
+    if(counter===false)return false
+    if(counter)this.waitingCounter=counter
     this.monitor.action(++this.seq,data)
     this.sendPacket({type:'action',seq:this.seq,
       data:{...data,camYaw:this.game.camYaw%(Math.PI*2),pitch:this.game.pitch}})
@@ -434,7 +441,10 @@ export class CoopSession{
       this.replica={refresh:this.refresh,panel:this.panel,prediction:new MovementHistory()}
       if(this.game)attachShooting(this.game,data=>this.command(data))
     }
-    if(this.durable&&ready(this.ws)&&this.state==='online')this.ws.send('{"type":"active"}')
+    if(this.durable&&ready(this.ws)&&this.state==='online'){
+      this.ws.send('{"type":"active"}')
+      if(this.dedicated)reconnectCounter(this)
+    }
   }
   get saveStatus(){
     if(this.state!=='online')return 'Offline · waiting for the world server'
@@ -541,6 +551,7 @@ export class CoopSession{
     this.lastPose=null;this.nextPose=0
   }
   detach(){
+    this.waitingCounter=this.counterReceipt=null
     clearGuide(this.game)
     this.unconfirmedArrival=null
     this.world?.dispose()

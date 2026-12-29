@@ -665,6 +665,21 @@ Game rules and checks for A-CASH.B07.
 Game rules and checks for A-HOST.B09.
 
 - **Source** [release](src/world-depth/host/client/release.js)
+
+### World depth A-CASH.B02
+
+Reconcile shop inventory and wallets after a lost reply, a room restart or an interrupted trade.
+
+- **Source** [counter binding](src/stock/counter-binding.js)
+- **Source** [counter owner](src/stock/counter-owner.js)
+- **Source** [room counter](src/stock/room-counter.js)
+- **Source** [room receipt](src/stock/room-receipt.js)
+- **Source** [bind](src/world-depth/cash/client/bind.js)
+- **Source** [counter](src/world-depth/id/client/counter.js)
+- **Tests** [host shared checkout](tests/host-shared-checkout.test.mjs)
+- **Tests** [world depth cash checkout](tests/world-depth-cash-checkout.test.mjs)
+- **Tools** [counter release](tools/counter-release.mjs)
+
 ### World depth A-CASH.A09
 
 Game rules and checks for A-CASH.A09.

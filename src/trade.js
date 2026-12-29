@@ -8,7 +8,12 @@ import {companies} from './companies.js'
 import {items} from './items.js'
 import {storedCount,roomFor} from './packing.js'
 import {pocketLots} from './wardrobe/pocket-lots.js'
+import {packAt} from './food/freshness.js'
 import {withDye} from './wardrobe/fabric-stack.js'
+import {boundCounter,settlingCounter,stageLocalPurchase,publishCounterPurchase,
+  publishCounterExchange,purchaseKey,retryCounterPurchase} from './stock/counter-binding.js'
+import {ledgerBuyer} from './world-depth/cash/client/bind.js'
+export {lastCounterReceipt} from './stock/counter-binding.js'
 
 // Neighbourhood exchanges have a fixed opening float, a request and a few
 // lines of stock. The machine can't restock by unloading a tile or a save.
@@ -69,12 +74,23 @@ export function quote(g,ticket,k,selling=false,dye){
   }else if(dye!==undefined||!saleProduct(items[k]))error='Unavailable'
   else if(!(ticket.shelf[k]>0))error='Sold out'
   else if(!(g.bag.coins>=amount))error='Need '+(amount-(g.bag.coins||0))+' more'
-  return {amount,delta,error:error||roomFor(g,delta),...lot?.key&&{key:lot.key}}
+  return {amount,delta,error:error||roomFor(selling?g:packAt(g),delta),...lot?.key&&{key:lot.key}}
 }
 export function exchange(g,k,selling=false,dye){
   const counter=localCounter(g)
   if(!counter)return false
-  const current=marketDay(g,counter),{delta,error,key}=quote(g,current,k,selling,dye)
+  const current=marketDay(g,counter)
+  // A solo buy button carries the observed offer in the same optional
+  // action segment used by sales for dye. Untagged direct buys remain
+  // separate intentions and every sale retains its original dye semantics.
+  if(!selling&&ledgerBuyer(g)&&dye!==undefined){
+    if(dye!==purchaseKey(g,counter,current,k)){
+      if(!retryCounterPurchase(g,counter,current,dye))g.message('List or offer changed')
+      return false
+    }
+    dye=undefined
+  }
+  const {delta,error,key}=quote(g,current,k,selling,dye)
   if(error){g.message(error);return false}
   return settle(g,counter,current,delta,k,1,selling,key)
 }
@@ -95,16 +111,33 @@ export function buyOrder(g,counter,lines){
 }
 
 function settle(g,counter,current,delta,k,units,selling,key){
-  if(!withDye(g,k,key,()=>g.exchange(delta)))return false
-  if(!selling)for(const [id,n] of Object.entries(delta)){
-    if(id==='coins')continue
-    current.shelf[id]-=n
-    // Buying a letter from a counter earns the same lead as picking one up.
-    transcribe(g,counter,id)
+  // A sale or mixed basket must not interleave a snapshot of a solo
+  // purchase with the corresponding inventory exchange.
+  if(settlingCounter(g))return false
+  // A previous day may be inspected after rewinding Exploration time.
+  // Never replace a more recent ticket, including on sales and mixed orders.
+  if(g.trades[counter.id]?.day>current.day){
+    g.message('Return to the latest trading day')
+    return false
   }
-  current.float-=delta.coins
-  g.trades[counter.id]=current
-  g.stats.traded=(g.stats.traded||0)+units
+  let purchase
+  if(!selling&&delta[k]===units&&ledgerBuyer(g)&&boundCounter(g)){
+    const error=roomFor(packAt(g),delta)
+    if(error){g.message(error);return false}
+    purchase=stageLocalPurchase(g,counter,current,k,units,-delta.coins)
+    if(!purchase.ok){
+      g.message(purchase.reason==='balance_overflow'?'Till full':'Purchase unavailable')
+      return false
+    }
+    delta=purchase.delta
+    if(!publishCounterPurchase(g,purchase,()=>g.exchange(delta),()=>transcribe(g,counter,k)))return false
+  }else{
+    const move=run=>withDye(g,k,key,run)
+    // Buying a letter earns the same lead as picking one up.
+    if(!publishCounterExchange(g,counter,current,delta,units,move,ids=>{
+      for(const id of ids)transcribe(g,counter,id)
+    }))return false
+  }
   g.sound(selling?'stow':'take',null,1,undefined,{item:k})
   const amount=Math.abs(delta.coins),name=units===1?items[k].name:units+' items'
   g.message((selling?'Sold ':'Bought ')+name+'  ·  '+amount+(amount===1?' coin':' coins'))

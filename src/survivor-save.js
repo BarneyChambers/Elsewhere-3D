@@ -1,5 +1,6 @@
 import {validDeposits} from './world-depth/cash/client/deposit.js'
 import {validMount} from './mount-core.js'
+import {validCounterJournal} from './stock/counter-binding.js'
 import {validExpiry} from './food/freshness.js'
 import {isBike,hasSidecar} from './cycles/catalogue.js'
 import {readOrder,seedLabel} from './coach/catalogue.js'
@@ -486,6 +487,7 @@ function validate(state,seed,cache,local=false){
   check(record(state),'the save file')
   if(state.format!==gameFormat)throw Error('Unsupported survivor format. Use the version of Elsewhere 3D that created this save.')
   check(freeOfSessionState(state),'session state')
+  check(validCounterJournal(state),'counter purchases')
   const copy=checkTree(state,undefined,cache?.depths,local)
   check(text(seed)&&seed===state.seed&&seed===seed.trim()&&seed.length<=80&&!/[\r\n]/.test(seed),'world seed')
   check(['survival','explore','horde'].includes(state.mode),'game mode')
