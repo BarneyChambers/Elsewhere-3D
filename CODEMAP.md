@@ -572,6 +572,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.A05
+
+Game rules and checks for A-HOST.A05.
+
+- **Source** [refuse](src/world-depth/host/owner/refuse.js)
 ### World depth recover earlier routines and reconnect the calendar after a time skip
 
 Game rules and checks for recover earlier routines and reconnect the calendar after a time skip.
