@@ -763,7 +763,7 @@ test('A prior crew checkpoint only resumes through an explicit new slot on this 
 
 // Deliberately interrupt the isolated writer after the host's room save.
 // The next process must use only the previously committed private records.
-async function coldCrew(seed,hold=false,acquire=false){
+async function coldCrew(seed,hold=null,acquire=false){
   const dir=mkdtempSync(join(tmpdir(),'crew-publication-'))
   try{
     const world=new World(seed,options)
@@ -784,7 +784,7 @@ async function coldCrew(seed,hold=false,acquire=false){
       return out
     }
     if(hold){
-      const failed=child('hold')
+      const failed=child(hold)
       assert.equal(failed.primary,2)
       assert.equal(failed.secondary,1)
       assert.equal(failed.status,'incomplete')
@@ -820,14 +820,16 @@ test('The dedicated owner recovers a private host transfer after a process inter
 })
 
 test('A failed crew preparation retains the exact split capture across a cold restart',async()=>{
-  const a=await coldCrew('0',true),b=await coldCrew('00',true)
-  assert.notEqual(a.crew,b.crew)
-  assert.notEqual(a.digest,b.digest)
+  for(const fault of ['hold','damaged']){
+    const a=await coldCrew('0',fault),b=await coldCrew('00',fault)
+    assert.notEqual(a.crew,b.crew)
+    assert.notEqual(a.digest,b.digest)
+  }
 })
 
 test('A newly acquired bean can enter the private crew pack and reopen without a second transfer',async()=>{
   for(const seed of ['0','00']){
-    const next=await coldCrew(seed,false,true)
+    const next=await coldCrew(seed,null,true)
     assert.equal(next.pack,1)
     assert.deepEqual(next.next,{seq:2,beans:3,pack:0})
   }

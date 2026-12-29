@@ -10,7 +10,28 @@ import {openCrewCopy} from '../../../src/room-ledger.js'
 import {startRoom} from '../../../tools/dedicated-room.mjs'
 
 const [dir,phase]=process.argv.slice(2)
-assert.ok(dir&&['publish','recover','hold','restore','acquire','fresh'].includes(phase))
+assert.ok(dir&&['publish','recover','hold','damaged','restore','acquire','fresh'].includes(phase))
+const held=phase==='hold'||phase==='damaged'
+// Damage only the old approval in this isolated room. Repair the exact
+// bytes only after the primary write and the untouched journal are proven.
+function damageApproval(seed){
+  const db=new DatabaseSync(join(dir,'worlds.sqlite'))
+  const read=db.prepare("SELECT * FROM crew_copies WHERE room='crew'")
+  const prior=read.get(),approval=seed==='0'?'{':''
+  const alter=db.prepare(`UPDATE crew_copies SET approval=? WHERE room=? AND profile=?
+    AND revision=? AND approval=? AND journal=?`)
+  function replace(before,after){
+    assert.equal(alter.run(after,prior.room,prior.profile,prior.revision,before,prior.journal).changes,1)
+  }
+  replace(prior.approval,approval)
+  return ()=>{
+    try{
+      assert.deepEqual({...read.get()},{...prior,approval})
+      replace(approval,prior.approval)
+      assert.deepEqual(read.get(),prior)
+    }finally{db.close()}
+  }
+}
 function row(){
   const db=new DatabaseSync(join(dir,'worlds.sqlite'),{readOnly:true})
   try{
@@ -50,7 +71,7 @@ function profile({operation,room,revision}){
 const store=openWorldStore(dir,1,true,undefined,profile)
 const saved=store.load('crew','host')
 const {game,personal,shared,revision}=saved
-const id=personal.partner.id,first=phase==='publish'||phase==='hold'||phase==='acquire'
+const id=personal.partner.id,first=phase==='publish'||held||phase==='acquire'
 assert.equal(personal.partner.joined,true)
 const slot={role:'host',profile:saved.profile}
 const room={id:'crew',game,slots:new Map([['host',slot]]),revision,sharedText:JSON.stringify(shared)}
@@ -79,7 +100,7 @@ function send(ws,packet){
     assert.equal(packet.crewStatus,undefined)
     assert.equal(packet.worldSaved,undefined)
   }
-  if(packet.type==='saveError')assert.ok((phase==='hold'&&cut||phase==='fresh'&&packet.crewStatus==='unsupported')&&ws===host)
+  if(packet.type==='saveError')assert.ok((held&&cut||phase==='fresh'&&packet.crewStatus==='unsupported')&&ws===host)
   assert.notEqual(packet.type,'error')
   if(packet.type==='saved')events++
   inbox.push({ws,...packet})
@@ -116,7 +137,8 @@ try{
     sim.post(host,'action',{seq:++seq,data:{cmd:'contactAction',k:'packs',source:id}})
     sim.post(host,'action',{seq:++seq,data:{cmd:'stow',k:'beans',source:id,count:1}})
     cut=true
-    if(phase==='hold'){
+    if(held){
+      const repair=phase==='damaged'?damageApproval(game.seed):null
       const reply=await save(host,2,'saveError')
       assert.ok(reply.worldSaved)
       assert.match(reply.message,/save again/i)
@@ -126,6 +148,14 @@ try{
       assert.deepEqual(JSON.parse(op.host),primary.personal)
       assert.deepEqual(JSON.parse(op.shared),primary.shared)
       assert.equal(primary.personal.bag.beans??0,(personal.bag.beans??0)-1)
+      if(repair){
+        assert.equal(reply.crewStatus,'incomplete')
+        assert.equal(primary.revision,reply.revision)
+        assert.equal(primary.personal.cache[id].beans,2)
+        assert.equal(await store.readCrew('crew',room.revision),null)
+        assert.equal(writes,0)
+        repair()
+      }
       const previous=row()
       assert.equal(previous.accepted,prior.accepted)
       assert.equal(sequence(previous.journal),0)
