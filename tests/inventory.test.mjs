@@ -6,7 +6,8 @@ import {items,contents} from '../src/items.js'
 import {fits,incomingSpace,packing,roomFor,slotLimit,storedCount,placeStack} from '../src/packing.js'
 import {equipmentComparison} from '../src/equipment-comparison.js'
 import {withinReach,vicinity,takeNearby,collectNearby} from '../src/vicinity.js'
-import {inventory} from '../src/inventory.js'
+import {inventory,requestCampTake} from '../src/inventory.js'
+import {menuAction} from '../src/server-actions.js'
 import {panel} from '../src/panels.js'
 import {actionSlots} from '../src/hud.js'
 import {stamp,packStamp} from '../src/inventory-art.js'
@@ -797,4 +798,31 @@ test('choosing the spare jacket changes the worn fabric without adding storage o
   assert.deepEqual(g.fabrics[id],blue)
   assert.deepEqual(g.storedFabrics[g.drops.at(-1).id][id],ivory)
   assert(!html().includes('data-inv="shade:'))
+})
+
+test('a room-owned Search waits for one host result and leaves other loot on its original path',()=>{
+  const game=world({mode:'explore'})
+  const source={id:'camp/kit'}
+  game.cache[source.id]={wall:1,fire:1}
+  const before=structuredClone({bag:game.bag,cache:game.cache})
+  const single=menuAction('take','wall',source,1)
+  const bulk=menuAction('all','supplies',source)
+  for(const accepted of [true,false]){
+    const sent=[],notes=[]
+    const offer=message=>message?.source===source.id&&(message.cmd==='all'||message.cmd==='take'&&message.k==='wall')
+    const app={game,online:{ownsCampTake:offer,command(message){sent.push(message);return accepted}}}
+    const request=message=>requestCampTake(app,message,text=>notes.push(text))
+    for(const other of [null,menuAction('stow','wall',source),menuAction('take','fire',source),
+      menuAction('take','wall',{id:'other'})])assert.equal(request(other),false)
+    assert.equal(request(single),true)
+    assert.equal(request(bulk),true)
+    assert.deepEqual(sent,[single,bulk])
+    assert.equal(sent[0].count,1)
+    assert.equal(sent[1].k,'supplies')
+    assert.deepEqual(notes,Array(2).fill(accepted?'Waiting for supplies':'Pickup unavailable'))
+    assert.deepEqual({bag:game.bag,cache:game.cache},before)
+  }
+  for(const online of [undefined,{command(){assert.fail('ordinary pickup was sent early')}}]){
+    assert.equal(requestCampTake({game,online},single,()=>assert.fail('no room owner')),false)
+  }
 })

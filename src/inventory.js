@@ -272,6 +272,14 @@ export function editAction(app,index,id,source,one){
     g.messages.at(-1)!==before?g.messages.at(-1).text:'Choose equipment or an item you can use.'
 }
 
+// A room-owned pickup waits for its host frame. A refused or pending
+// request is still handled here and must not become a local second take.
+export function requestCampTake(app,message,notify){
+  if(!app.online?.ownsCampTake?.(message))return false
+  notify(app.online.command(message)?'Waiting for supplies':'Pickup unavailable')
+  return true
+}
+
 export function inventory(app,previousClick){
   const host=document.getElementById('panel'),g=app.game
   const restore=preparePanel(host,'pack')

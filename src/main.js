@@ -84,7 +84,7 @@ import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
 import {controlActions} from './control-actions.js'
 import {HeldKeys,playContext,quickPackTab,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from './input-keys.js'
-import {editAction} from './inventory.js'
+import {editAction,requestCampTake} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
 import {requestDodge,doubleDodge,effortDefaults,loadEffort} from './effort.js'
 import {ShortcutList} from './shortcut-list.js'
@@ -1234,7 +1234,12 @@ class App{
     if(cmd==='pit'||cmd==='counterParts')return exchangeCommand(this,cmd,k,panel,menuAction)
     if(cmd==='roadWork'||cmd==='road')return roadAction(this,cmd,k,panel,menuAction)
     if(cmd==='gatherWalk')return gatheringAction(this,k,panel,tradeAction,menuAction)
-    if(g&&this.online?.dedicated&&cmd!=='closet'&&cmd!=='crewWait'&&cmd!=='campWork')this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data,amount,dye))
+    let campPickup=false
+    if(g&&this.online?.dedicated&&cmd!=='closet'&&cmd!=='crewWait'&&cmd!=='campWork'){
+      const message=menuAction(cmd,k,cmd==='motors'?this.motors:this.data,amount,dye)
+      campPickup=moving&&requestCampTake(this,message,text=>g.message(text))
+      if(!campPickup)this.online.command(message)
+    }
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
       this.audio.play(cmd==='close'||cmd==='resume'?'back':'ui')
@@ -1747,12 +1752,15 @@ class App{
     }else if(cmd==='service'){
       if(this.data?.vehicle&&g.serviceVehicle(k,this.data)){this.save();panel(this)}
     }else if(moving){
-      const c=live
-      if(cmd==='all')takeContainer(g,c,k)
-      else if(cmd==='dress')putOnSet(g,c,k)
-      else if(!moveAmount(g,c,k,amount??1,cmd==='stow')&&!g.coopWorld?.pending?.size)g.sound('deny')
-      if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}
-      else panel(this)
+      // A room receipt still reaches the open menu and its live region.
+      if(!campPickup){
+        const c=live
+        if(cmd==='all')takeContainer(g,c,k)
+        else if(cmd==='dress')putOnSet(g,c,k)
+        else if(!moveAmount(g,c,k,amount??1,cmd==='stow')&&!g.coopWorld?.pending?.size)g.sound('deny')
+        if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}
+        else panel(this)
+      }
     }else if((cmd==='keyboard'||cmd==='practiceKeys')&&this.panelId==='settings'){
       const restore=rememberSettings($('panel'),cmd)
       const practice=rememberPractice($('panel'))
