@@ -635,9 +635,10 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 ### World depth A-TRIP.K01
 
-Game rules and checks for A-TRIP.K01.
+Keep the same guest, fare, cargo and locked S1 stop through two interrupted journeys.
 
 - **Source** [contract](src/world-depth/trip/contract.js)
+- **Tests** [Generated station trip and saved passenger](tests/world-depth-trip-handoff.test.mjs)
 ### World depth A-STREAM.K02
 
 Game rules and checks for A-STREAM.K02.
