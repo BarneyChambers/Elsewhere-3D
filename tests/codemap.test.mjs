@@ -46,9 +46,15 @@ test('the paired code map resolves the 3D gitlink, file inventory, routes, refer
   const topics=trails.filter(t=>t.topic)
   assert.equal(topics.length,100)
   assert.equal(topics.filter(t=>t.status==='Visit').length,100)
-  for(const {steps,card,status,shelf} of topics){
-    assert.deepEqual(steps.map(i=>files[i].kind),['Source','Source','Source','Source','Tests','Tests'])
-    assert.deepEqual(steps.map(i=>files[i].repo),['atlas','atlas','game','game','atlas','game'])
+  for(const {number,steps,card,status,shelf} of topics){
+    const route=[...steps]
+    if(number===52){
+      // Multi-level streets also traces turn directions on the upper road.
+      assert.equal(route[2],id('atlas/src/routing.js'))
+      route.splice(2,1)
+    }
+    assert.deepEqual(route.map(i=>files[i].kind),['Source','Source','Source','Source','Tests','Tests'])
+    assert.deepEqual(route.map(i=>files[i].repo),['atlas','atlas','game','game','atlas','game'])
     assert.equal(!!card,status==='Visit')
     assert.equal(!!shelf,!!card)
   }
