@@ -15,6 +15,8 @@ import {rackMark,rackBatch} from './camp/rack-model.js'
 import {openStreet} from './underworld-cut.js'
 import {portalIndices} from './mountain-pass.js'
 import {humanLights} from './human/lighting.js'
+import {availableHumans} from './human/library.js'
+import {humanSample} from './human/arrival.js'
 import * as THREE from 'three'
 import {T,Batch,STRIDE} from './mesh.js'
 import {syncShower,clearShower} from './shower-water.js'
@@ -692,6 +694,7 @@ export class View {
     this.debris=new RoadDebris(this)
     this.halos=new LampHalos(this.uniforms)
     this.scene.add(this.halos)
+    if(availableHumans())this.humanSample=humanSample(this.uniforms)
     this.prepareSurfaces()
     this.resize()
   }
@@ -756,6 +759,7 @@ export class View {
     try{
       gl.setRenderTarget(this.frame)
       gl.compile(group,cam)
+      if(this.humanSample)gl.compile(this.humanSample,cam)
       gl.setRenderTarget(null)
       gl.compile(this.effect,this.ortho)
     }finally{
@@ -825,6 +829,7 @@ export class View {
           gl.compile(scene,cam)
           gl.compile(sample,cam)
           if(restore){
+            if(this.humanSample)gl.compile(this.humanSample,cam)
             gl.setRenderTarget(null)
             gl.compile(this.effect,this.ortho)
           }
@@ -845,6 +850,7 @@ export class View {
       try{
         gl.setRenderTarget(this.frame)
         gl.render(sample,cam)
+        if(this.humanSample)gl.render(this.humanSample,cam)
       }finally{
         gl.setRenderTarget(previous)
       }

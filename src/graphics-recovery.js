@@ -20,6 +20,7 @@ function releaseBindings(view,app){
     materials.add(m)
     uniforms(m.uniforms)
     texture(m.map)
+    texture(m.userData?.hmGrain?.value)
   }
   function visit(mesh){
     geometry(mesh.geometry)
@@ -40,7 +41,7 @@ function releaseBindings(view,app){
   }
   // Include invisible batches and off-screen studios using this renderer.
   // The fitting room has a different WebGL context and owns its resources.
-  for(const root of [view.scene,view.effect,view.eyeView?.scene,view.player?.root,view.friend?.root,
+  for(const root of [view.scene,view.effect,view.humanSample,view.eyeView?.scene,view.player?.root,view.friend?.root,
     app?.weaponStudio?.scene,app?.packStage?.actor?.root,app?.yardPreview?.scene])root?.traverse?.(visit)
   for(const entry of view.peerView?.entries?.values()||[])entry.actor?.root?.traverse(visit)
   // Warmup uploads these through temporary meshes before the first outfit

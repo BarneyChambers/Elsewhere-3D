@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {BoxGeometry,LessDepth,LessEqualDepth,MeshBasicMaterial,Scene,Skeleton,SkinnedMesh,Vector3} from 'three'
 import {FittingRoom} from '../src/wardrobe/live.js'
 import {View} from '../src/renderer.js'
+import {humanSample} from '../src/human/arrival.js'
 import {GraphicsRecovery} from '../src/graphics-recovery.js'
 import {StairShade} from '../src/stair-shade.js'
 import {BoatView} from '../src/boats/view.js'
@@ -234,6 +235,71 @@ for(const parallel of [true,false])test('the first outfit transfer cannot trigge
     assert.equal(people.fittings.pending.size,0)
     assert.equal(people.fittings.cache.size,0)
   }
+})
+
+for(const parallel of [true,false])test('prepare both character distances before the first transfer, parallel='+parallel,async t=>{
+  const {view,previous}=firstFrame(parallel)
+  view.effect=new Scene()
+  view.uniforms.inPack={value:0}
+  const group=view.humanSample=humanSample(view.uniforms)
+  const meshes=group.children.filter(m=>m.isMesh),first=meshes[0]
+  t.after(()=>{
+    for(const mesh of meshes)mesh.material.dispose()
+    first.geometry.dispose()
+    first.skeleton.dispose()
+    first.material.map.dispose()
+  })
+  assert.equal(group.parent,null)
+  assert.equal(group.children.filter(m=>m.isHemisphereLight).length,1)
+  assert.equal(group.children.filter(m=>m.isDirectionalLight).length,1)
+  assert.deepEqual(meshes.map(m=>m.material.customProgramCacheKey()),[
+    'hm-skin-3','hm-skin-3-mid','outfit-v2-cloth','outfit-v2-eyes','outfit-v2-mouth','outfit-v2-hair','equipment-v1'
+  ].map(key=>key+'-world-v1'))
+  for(const mesh of meshes){
+    assert(mesh.isSkinnedMesh&&!mesh.frustumCulled&&mesh.boundingSphere)
+    assert.equal(mesh.geometry.getAttribute('position'),undefined)
+    assert.equal(mesh.skeleton,first.skeleton)
+    assert.equal(mesh.skeleton.bones.length,0)
+    assert.notEqual(mesh.skeleton,view.player.mesh.skeleton)
+    const {material}=mesh
+    assert.equal(!!material.map,material.name!=='Fitted equipment')
+    assert.equal(material.vertexColors,material.name!=='HM08 skin')
+    assert.equal(material.alphaTest>0,material.name==='HM08 hair')
+  }
+  const events=[]
+  for(const op of ['compile','render']){
+    const original=view.gl[op]
+    view.gl[op]=function(root){
+      if(root===group){
+        assert.equal(this.target,view.frame)
+        events.push(op)
+      }
+      original.call(this,root)
+    }
+  }
+  const expected=parallel?['compile','render']:['render']
+  view.prepareSurfaces()
+  assert.deepEqual(events,expected.slice(0,-1))
+  await view.preparePrograms(()=>false,'explore')
+  assert.deepEqual(events,expected.slice(0,-1))
+  await view.preparePrograms(()=>true,'explore')
+  await view.preparePrograms(()=>true,'explore')
+  assert.deepEqual(events,expected)
+  assert.equal(view.gl.target,previous)
+  assert.equal(view.scene.children.length,0)
+  first.skeleton.computeBoneTexture()
+  const seen=new Set()
+  const resources=[first.material.map,first.material.userData.hmGrain.value,first.skeleton.boneTexture,first.geometry]
+  for(const resource of resources)resource.addEventListener('dispose',event=>{
+    if(event.contextLost)seen.add(resource)
+  })
+  const state=new GraphicsRecovery(()=>Promise.resolve())
+  state.suspend(view)
+  assert.deepEqual(seen,new Set(resources))
+  await state.restore(current=>state.warm(view,'explore',current))
+  assert.deepEqual(events,[...expected,...expected])
+  assert.equal(view.gl.target,previous)
+  assert.equal(group.parent,null)
 })
 
 test('a peaceful start skips infected fittings and a later survival game prepares them',async()=>{
