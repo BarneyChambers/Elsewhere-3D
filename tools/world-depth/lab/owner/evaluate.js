@@ -1,36 +1,54 @@
 import {schemaCaptureRun} from './schema.js'
 
-// Isolate a decoded checkpoint without changing the caller's object. Inspect
-// data descriptors first. On an invalid branch keep the original value for
-// the schema's own rejection, including its precise field and prior receipt.
+// Copy descriptors before reading any field. Leave foreign objects intact for
+// the schema to reject. A shared reference or cycle must survive inspection
+// without invoking an accessor or freezing any caller-owned object.
 function checkpoint(root) {
-  const copies=new Map()
-  function visit(item,depth) {
-    if(!item||typeof item!=='object')return item
-    if(copies.has(item))return copies.get(item)
-    const array=Array.isArray(item)
-    if(depth>24||Object.getPrototypeOf(item)!==Object.getPrototypeOf(array?[]:{}))return item
-    const copy=array?[]:{}
-    copies.set(item,copy)
-    const keys=Reflect.ownKeys(item)
-    if(array)copy.length=item.length
-    for(const key of keys){
-      if(array&&key==='length')continue
-      const d=Object.getOwnPropertyDescriptor(item,key)
-      if(Object.hasOwn(d,'value'))d.value=visit(d.value,depth+1)
-      Object.defineProperty(copy,key,d)
-    }
-    return Object.freeze(copy)
+  const originals=[]
+  const copies=[]
+  const pending=[]
+
+  function isolate(value) {
+    if(value===null||typeof value!=='object')return value
+    const array=Array.isArray(value)
+    if(Object.getPrototypeOf(value)!==Object.getPrototypeOf(array?[]:{}))return value
+    const index=originals.indexOf(value)
+    if(index!==-1)return copies[index]
+    const target=array?[]:{}
+    originals.push(value)
+    copies.push(target)
+    pending.push({value,target,array})
+    return target
   }
-  return visit(root,0)
+
+  const prior=isolate(root)
+  while(pending.length){
+    const {value,target,array}=pending.pop()
+    if(array)target.length=value.length
+    for(const key of Reflect.ownKeys(value)){
+      if(array&&key==='length')continue
+      const descriptor=Object.getOwnPropertyDescriptor(value,key)
+      if(Object.hasOwn(descriptor,'value'))descriptor.value=isolate(descriptor.value)
+      Object.defineProperty(target,key,descriptor)
+    }
+    Object.freeze(target)
+  }
+  return prior
 }
 
-// The accepted schema still owns the clock, trace, manifest and run key.
-// A new result proposes a whole version. Neither that version nor its events
-// are published here. Inspections, refusals and retries retain the prior.
+// The schema and contract own authority, history, configuration, measurement
+// and replay identity. Evaluate against a private frozen prior. A successful
+// commit already contains the contract's detached command, receipt and event.
+// No-op results retain the original state identity, including old retries.
 export function evaluateCaptureRun(state,input,context) {
   const prior=checkpoint(state)
-  const proposed=schemaCaptureRun(prior,input,context)
-  const next=proposed.next===prior?state:proposed.next
-  return Object.freeze({...proposed,next,events:Object.freeze(proposed.events)})
+  const proposal=schemaCaptureRun(prior,input,context)
+  const next=proposal.next===prior?state:proposal.next
+  return Object.freeze({
+    ok:proposal.ok,
+    next,
+    events:Object.freeze(proposal.events),
+    reason:proposal.reason,
+    receipt:proposal.receipt
+  })
 }
