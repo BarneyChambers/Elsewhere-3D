@@ -17,6 +17,10 @@ import {writeNote,recallNote} from '../src/field-log.js'
 import {gameFormat,runId} from '../src/saves.js'
 import {backupBody,copyStart,readBackup} from '../src/run-session.js'
 import {restoreLedger} from '../src/world-depth/save/contract.js'
+import {releaseRestoreLedger} from '../src/world-depth/save/client/release.js'
+import {progressRestoreLedger as progress} from '../src/world-depth/save/client/progress.js'
+import {fallbackRestoreLedger as report} from '../src/world-depth/save/client/fallback.js'
+import examples from '../src/world-depth/save/examples.json' with {type:'json'}
 
 const current=()=>true
 const digest=text=>createHash('sha256').update(text).digest('hex')
@@ -231,5 +235,196 @@ test('a missing lead or interrupted base digest cannot select a replacement save
     assert.equal(reply.published,null)
     assert.equal(reply.receipt.recovery,'preserve_original')
     assert.deepEqual(reply.events,[])
+  }
+})
+
+// The local session owns request identity. Only the host result is wire data.
+function issue(state,reader,{mode,input,context}){
+  return Object.freeze({reader,slot:active(state),mode,input,context})
+}
+
+// A listener can publish eight while the request still acknowledges seven.
+// The report must use the reconciled publication and stop on profile exit.
+function checkListener(cut,complete,{input,context},anchor){
+  const owner=releaseRestoreLedger()
+  let notify,removed=0
+  const updates=[]
+  const handle=owner.attach('copy',cut,input,context,
+    receive=>{notify=receive;return ()=>{removed++}},
+    (profile,result)=>{
+      const frame={mode:'local',input,context}
+      const view=compareReports(result.next,frame,anchor)
+      updates.push([profile,view.shared.seq,view.receipt.seq,view.owner.visits])
+    })
+  assert.equal(handle.ok,true)
+  const reply=wire(restoreLedger(complete,input,context))
+  assert.equal(notify(complete,input,reply).ok,true)
+  assert.equal(notify(complete,input,reply).ok,true)
+  assert.equal(notify(cut,input,wire(restoreLedger(cut,input,context))).ok,true)
+  assert.equal(handle.exit(),true)
+  assert.equal(removed,1)
+  assert.equal(notify(complete,input,reply),false)
+  assert.deepEqual(updates,[['copy',8,7,1]])
+}
+
+// Contract boundary only. Native backups in this test start at six.
+function checkWideSequence(base,envelope,source,anchor){
+  const [state,input,context]=wire([base,envelope,source])
+  const last='18446744073709551615'
+  active(state).seq=context.base.seq='18446744073709551614'
+  input.seq=input.changes[0].seq=last
+  input.receipts[0]=input.changes[0].id=JSON.stringify([anchor.lead,input.changes[0].target,last])
+  const frame={mode:'local',input,context}
+  const staged=compareReports(state,frame,anchor)
+  assert.equal(staged.shared.seq,'18446744073709551614')
+  assert.equal(staged.receipt.seq,last)
+  const complete=wire(restoreLedger(state,input,context).next)
+  assert.equal(compareReports(complete,frame,anchor).shared.seq,last)
+  const request=issue(complete,anchor,frame)
+  const resolved=progress(complete,request,anchor,{request})
+  assert.equal(resolved.status,'resolved')
+  assert.equal(resolved.shared.seq,last)
+}
+
+function compareReports(state,frame,anchor){
+  const full=report(state,frame,anchor,anchor,1)
+  const low=report(state,frame,anchor,anchor,0)
+  if(!full.ok){
+    assert.deepEqual(full,low)
+    assert.equal(full.shared,null)
+    assert.equal(full.owner,null)
+    assert.equal(full.sourceId,undefined)
+    return full
+  }
+  const {detail,rows,...facts}=full
+  assert.equal(detail,'full')
+  assert.equal(low.detail,'condensed')
+  assert.deepEqual(low,{...facts,detail:'condensed'})
+  assert.deepEqual(rows.map(row=>row.value),[low.shared.seq,low.receipt.seq,low.owner.visits,low.shared.schema].map(String))
+  assert.equal(low.sourceId,anchor.baseDigest)
+  assert.ok(JSON.stringify(low).length<JSON.stringify(full).length)
+  assert.equal(JSON.stringify(low).includes('slots'),false)
+  assert.equal(JSON.stringify(low).includes(anchor.lead),false)
+  return low
+}
+
+test('A-SAVE.B11 and B12 select only the current profile and separate a delayed receipt from the loaded slot',async t=>{
+  for(const seed of ['0','00']){
+    const {world,baseFile,cargo,visit,state,context,seven,eight}=await profile(seed)
+    const anchor=Object.freeze({seed,lead:context.lead,baseDigest:digest(baseFile)})
+    const host=(slot,input,text)=>({mode:'host',input,context,
+      result:{...wire(restoreLedger(slot,input,context)),nativeDigest:digest(text)}})
+    const publish=host(state,seven,cargo)
+    const start=issue(state,anchor,publish)
+    const proposed=progress(state,start,anchor,{request:start,result:publish.result})
+    assert.equal(proposed.status,'pending')
+    assert.equal(proposed.shared.seq,6)
+    assert.equal(proposed.receipt.seq,7)
+    assert.equal(proposed.local.action,'verify_staged_copy')
+    assert.equal(compareReports(state,publish,anchor).shared.seq,6)
+    const accepted=wire(publish.result.next)
+    const complete=wire(restoreLedger(accepted,eight,context).next)
+    const cut={...complete,active:accepted.active}
+    const before=wire(cut)
+    const copies=[visit,cargo]
+    const file=await archive(world,cut,copies)
+    const frame=host(cut,seven,cargo)
+    const source={baseFile,frame,published:published(cut,cargo)}
+    const readback=await read(file,source)
+    assert.equal(readback.ledger.published,cut.active)
+    assert.deepEqual(active(readback.ledger.next).receipts,seven.receipts)
+    const second=copyStart(readback.saved,false)
+    assert.notEqual(runId(second.saved),anchor.lead)
+    assert.equal(second.saved.cache[context.binding.entity].beans,context.base.shared.count+1)
+    assert.deepEqual(second.saved.fieldNotes??[],[])
+    const latest=issue(cut,anchor,frame)
+    const old={request:start,result:publish.result}
+    const current={request:latest,result:wire(frame.result)}
+    assert.equal(progress(cut,null,anchor).status,'idle')
+    assert.equal(progress(cut,null,anchor,old).status,'superseded')
+    const paint={frame:7,last:6}
+    assert.equal(progress(cut,latest,anchor,null,paint).cosmetic,false)
+    assert.equal(progress(cut,latest,anchor,null,{frame:10,last:6}).cosmetic,true)
+    assert.equal(progress(cut,latest,anchor,null,{frame:-1,last:null}).cosmetic,false)
+    for(const order of [[old,current],[current,old]]){
+      const visible=[]
+      for(const delivery of order){
+        const result=progress(cut,latest,anchor,delivery,paint)
+        assert.deepEqual(result.events,[])
+        if(delivery===current){
+          assert.equal(result.status,'resolved')
+          assert.equal(result.local.action,'verify_published_file')
+          visible.push(result.shared.seq)
+        }else{
+          assert.equal(result.status,'superseded')
+          assert.equal(result.local,null)
+        }
+      }
+      assert.deepEqual(visible,[7])
+    }
+    // Reopening the same bytes still replaces the local session. Do not
+    // touch the stale result or rebind it to an equivalent new dispatch.
+    const expired={request:latest,get result(){return assert.fail('expired callback')}}
+    assert.equal(progress(cut,latest,{...anchor},expired).status,'superseded')
+    assert.equal(progress(cut,issue(cut,anchor,frame),anchor,expired).status,'superseded')
+    assert.equal(progress(complete,latest,anchor,expired).status,'superseded')
+    const missing=progress(cut,latest,anchor,{request:latest})
+    assert.equal(missing.status,'rejected')
+    assert.equal(missing.reason,'result_mismatch')
+    const altered=wire(frame.result)
+    active(altered.next).shared.count++
+    assert.equal(progress(cut,latest,anchor,{request:latest,result:altered}).reason,'result_mismatch')
+    const secondary=compareReports(cut,frame,anchor)
+    assert.deepEqual(secondary.shared,{schema:1,seq:7})
+    assert.equal(secondary.owner.visits,0)
+    const delayed=host(complete,seven,visit)
+    checkListener(cut,complete,delayed,anchor)
+    checkWideSequence(state,seven,context,anchor)
+    const projection=compareReports(complete,delayed,anchor)
+    assert.equal(projection.shared.seq,8)
+    assert.equal(projection.receipt.seq,7)
+    assert.equal(projection.owner.visits,1)
+    for(const budget of [-1,1.5,NaN,Infinity,'1',null]){
+      assert.equal(report(cut,frame,anchor,anchor,budget).reason,'invalid_budget')
+    }
+    const gap=wire(eight)
+    gap.seq=gap.changes[0].seq=9
+    for(const [input,reason] of [[gap,'sequence_gap'],[{...seven,schema:3},'unknown_schema'],
+      [{...seven,world:seven.world+' '},'foreign_world']]){
+      const failed={mode:'local',input,context}
+      const request=issue(cut,anchor,failed)
+      const denial=progress(cut,request,anchor,{request},paint)
+      assert.equal(denial.status,'rejected')
+      assert.equal(denial.reason,reason)
+      assert.equal(denial.receipt.recovery,'open_pinned_version')
+      assert.equal(denial.shared,null)
+      assert.equal(compareReports(cut,failed,anchor).reason,reason)
+    }
+    assert.deepEqual(cut,before)
+    assert.equal((await read(file,source)).ledger.receipt.seq,7)
+    assert.deepEqual((await read(file,source)).saved,readback.saved)
+    assert.equal(digest(baseFile),context.baseDigest)
+    if(process.env.ELSEWHERE_SAVE_VECTORS==='1')t.diagnostic('SAVE_PROFILE '+JSON.stringify({seed,state,context,seven,eight,anchor,
+      cargo:digest(cargo),visit:digest(visit),published:secondary.shared.seq,
+      visits:projection.owner.visits,companion:readback.saved.partner.name}))
+  }
+})
+
+test('a historical generator and a private reader expose neither slots nor a source digest',()=>{
+  for(const {seed,state,input,context} of examples.cases){
+    const anchor={seed,lead:context.lead,baseDigest:context.baseDigest}
+    const local={mode:'local',input,context}
+    assert.notEqual(context.generator,GENERATOR_ID)
+    const request=issue(state,anchor,local)
+    assert.equal(progress(state,request,anchor,{request}).reason,'foreign_world')
+    assert.equal(compareReports(state,local,anchor).reason,'foreign_world')
+    const untrusted={get mode(){return assert.fail('unbound reader')}}
+    for(const budget of [0,1]){
+      const hidden=report(state,untrusted,anchor,{...anchor},budget)
+      assert.equal(hidden.reason,'private_restore')
+      assert.equal(hidden.sourceId,undefined)
+      assert.equal(hidden.shared,null)
+      assert.equal(hidden.owner,null)
+    }
   }
 })
