@@ -676,6 +676,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-TRIP.A08
+
+Game rules and checks for A-TRIP.A08.
+
+- **Source** [limits](src/world-depth/trip/owner/limits.js)
 ### World depth A-LAB.A11
 
 Game rules and checks for A-LAB.A11.
