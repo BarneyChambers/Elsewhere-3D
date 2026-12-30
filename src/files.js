@@ -1,5 +1,5 @@
 import {unpackObstacles} from './sector-packet.js'
-import {validWorldReply,validWorldResult} from './worker-contract.js'
+import {validWorldReply,validWorldRequest,validWorldResult} from './worker-contract.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 
@@ -173,6 +173,14 @@ export class Generator {
       const restarting=!this.worker
       if(restarting)this.connect()
       const id=++this.next
+      // Match a delayed U1 result to the road and snap points that left
+      // this window, even if a caller moves the pin while the worker runs.
+      let lane
+      if(op==='route'&&params.upperRoads!==undefined){
+        if(!validWorldRequest({...params,op,id}))throw Error('Invalid world request.')
+        const {a,b,upperRoads}=params
+        lane={a:[a[0],a[1]],b:[b[0],b[1]],upperRoads:{...upperRoads}}
+      }
       const timer=setTimeout(()=>{
         // On the first timeout there is no accepted world yet. Keep the
         // original bootstrap seed for a helper restarting directly at a tile.
@@ -180,7 +188,8 @@ export class Generator {
         this.disconnect(timeout(op))
       },this.deadline)
       const p=op==='commands'&&Array.isArray(params.p)?params.p.slice(0,2):undefined
-      this.waiting.set(id,{resolve,reject,timer,op,requireKey,i:params.i,j:params.j,p,seed:params.seed,planKey:params.planKey,mode:params.mode,sent:performance.now()})
+      this.waiting.set(id,{resolve,reject,timer,op,requireKey,...lane,i:params.i,j:params.j,p,
+        seed:params.seed,planKey:params.planKey,mode:params.mode,sent:performance.now()})
       try{this.worker.postMessage({...params,op,id})}
       catch(err){clearTimeout(timer);this.waiting.delete(id);reject(err)}
     })
