@@ -341,8 +341,8 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
     }
     if(!ws.simReady||!room.sim)return reject(ws,'Wait for the world to finish loading.')
     if(m.type==='active'&&ws.activations(0))return room.sim.post(ws,'active')
-    if(m.type==='campAck'&&integer(m.seq)&&m.seq>0&&m.seq<=ws.command)
-      return room.sim.post(ws,'campAck',{seq:m.seq})
+    if((m.type==='campAck'||m.type==='counterAck')&&integer(m.seq)&&m.seq>0&&m.seq<=ws.command)
+      return room.sim.post(ws,m.type,{seq:m.seq})
     if(m.type==='save'&&integer(m.seq)&&m.seq>ws.saved){
       if(!ws.saves(0))return send(ws,{type:'saveError',seq:m.seq,message:'Please wait a moment before saving again.'})
       ws.saved=m.seq

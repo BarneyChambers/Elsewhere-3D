@@ -3,6 +3,9 @@ import {roomVisits} from '../src/world-depth/id/owner/room-visits.js'
 import {WorldEngine} from './world-engine.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {roomCampAction,roomCampReply} from '../src/world-depth/host/owner/room-camp.js'
+import {roomCounterAction} from '../src/stock/room-counter.js'
+import {counterSeat} from '../src/world-depth/cash/client/bind.js'
+import {counterFiles} from './counter-release.mjs'
 import {action,readControls} from '../src/server-actions.js'
 import {localCounter} from '../src/trade.js'
 import {queueMountInput,sampleMount} from '../src/mount-wire.js'
@@ -39,14 +42,15 @@ function perform(c,data){
 }
 const state=new SharedState(settings,shared)
 if(workerData.household)state.restoreHousehold(workerData.household)
-const engine=new WorldEngine(settings,{bind(role,g){
+const engine=new WorldEngine(settings,{marketFiles:counterFiles(),bind(role,g){
   if(!state.body&&workerData.openingTrades)g.trades=workerData.openingTrades
   return state.bind(role,g)
 }})
 const clients=new Map(),inputs=new Map(),lastPersonal=new Map()
 const send=message=>parentPort.postMessage(message)
 const emit=(c,message)=>send({op:'emit',role:c.role,epoch:c.epoch,message})
-const ready=c=>emit(c,{type:'ready',...settings.mode==='explore'&&{campVersion:1,districtVersion:1}})
+const ready=c=>emit(c,{type:'ready',...settings.mode==='explore'&&{campVersion:1,districtVersion:1},
+  ...counterSeat(c.g)&&{counterVersion:1}})
 const {hz=30,snapHz=10,metrics=false}=workerData
 const dt=1/hz
 let serial=0,nextReport=0
@@ -91,11 +95,21 @@ function persist(district){
   const began=performance.now()
   try{
     const snapshot=state.captureGroup()
-    if(pendingTransfer){
+    if(pendingTransfer?.purchase){
+      const {role,purchase:r,after}=pendingTransfer
+      const player=snapshot?.personal[role],market=snapshot?.shared.roomTrades?.[r.sink]
+      const journal=player?.roomCounter?.journal,lines=r.order??[r]
+      const saved=journal?.books.at(-1)?.receipts.slice(-lines.length)
+      if(journal?.latest!==r.request||player.roomCounter.seat!==role||
+        (player.bag.coins??0)!==after.coins||market?.float!==after.till||
+        lines.some(({item,request},i)=>saved?.[i]?.request!==request||
+          player.bag[item]!==after.items[i].quantity||market.shelf[item]!==after.items[i].stock))
+        throw Error('Missing counter transfer in checkpoint.')
+    }else if(pendingTransfer){
       const {role,receipt,counter,coins,float}=pendingTransfer
       const player=snapshot?.personal[role]
       if(counter){
-        if(!player||(player.bag.coins??0)!==coins||snapshot.shared.trades[counter]?.float!==float)
+        if(!player||(player.bag.coins??0)!==coins||(snapshot.shared.roomTrades??snapshot.shared.trades)[counter]?.float!==float)
           throw Error('Missing trade in checkpoint.')
       }else if(!player?.bag.wall||snapshot.shared.roomCamp?.receipt.id!==receipt)
         throw Error('Missing camp pickup in checkpoint.')
@@ -133,7 +147,12 @@ function committed({token,ok,prepareMs,writeMs,household}){
     if(household||state.chapter)state.restoreHousehold(household)
     lastShared=preparing.shared
     for(const [role,p] of Object.entries(preparing.personal))lastPersonal.set(role,p)
-  }else nextAuto=performance.now()+5000
+  }else{
+    // Roll back absent seats before an already waiting transfer can
+    // capture the room again. Connected players keep their live books.
+    for(const role of Object.keys(preparing.personal))state.restoreDepartedOrders(role,lastShared)
+    nextAuto=performance.now()+5000
+  }
   const {district}=preparing
   if(ok&&district)district.game.districtStops=district.book
   const captured=preparing.pendingTransfer
@@ -149,8 +168,11 @@ function committed({token,ok,prepareMs,writeMs,household}){
 }
 function disconnect(c){
   delete c.campReply
+  delete c.counterReply
   if(c.g){
     state.unbind(c.role)
+    // A synchronous capture failure leaves no commit callback.
+    if(!preparing)state.restoreDepartedOrders(c.role,lastShared)
     engine.remove(c.role)
   }
   clients.delete(c.role)
@@ -195,7 +217,16 @@ function display(c,grid=samples()){
   })
   near.sort((a,b)=>a.d-b.d)
   const message={type:'frame',tick,seq:c.applied||0,held:c.held||0,actionAck:c.actionAck||0,
-    decisions:c.decisions?.splice(0),...c.campReply&&{campReply:c.campReply},net}
+    decisions:c.decisions?.splice(0),...c.campReply&&{campReply:c.campReply},
+    net}
+  // Read only this buyer's counts from the same committed simulation
+  // state as the pack channel, including a late receipt after rejoining.
+  const reply=c.counterReply
+  if(reply){
+    const r=reply.receipt
+    message.counterReply=reply.ok?{...reply,frame:data.seq,inventory:[c.g.bag.coins??0,
+      ...(r.order??[r]).map(row=>c.g.bag[row.item]??0)]}:reply
+  }
   let tail=''
   if(clients.size<=2){
     message.peer=near[0]?.v||null
@@ -322,6 +353,7 @@ async function lifecycle(m){
     // from a superseded connection cannot evict the replacement.
     if(c?.g){
       delete c.campReply
+      delete c.counterReply
       Object.assign(c,{epoch,seq:0,applied:0,actionAck:0,held:0,decisions:[],active:false,frame:{}})
       inputs.delete(role)
       ready(c)
@@ -331,7 +363,7 @@ async function lifecycle(m){
     const client={role,epoch,profile:m.profile,phase:serial++*snapHz%hz,seq:0,active:false,frame:{}}
     clients.set(role,client)
     const personal=lastPersonal.has(role)?lastPersonal.get(role):m.personal
-    const saved=restoreState(settings,personal,lastShared??m.shared)
+    const saved=restoreState(settings,personal,lastShared??m.shared,role)
     const g=await engine.add(role,m.profile,saved)
     client.g=g
     inputs.delete(role)
@@ -386,6 +418,7 @@ function receive(m){
       const current=clients.get(m.role)
       if(current?.epoch===m.epoch){
         delete current.campReply
+        delete current.counterReply
         current.active=false
         inputs.delete(m.role)
       }
@@ -399,7 +432,9 @@ function receive(m){
   const c=clients.get(m.role)
   if(!c?.g||c.epoch!==m.epoch||c.travelling)return
   try{
-    if(m.op==='campAck'){
+    if(m.op==='counterAck'){
+      if(c.counterReply?.seq===m.seq)delete c.counterReply
+    }else if(m.op==='campAck'){
       // Only the socket epoch that requested this exact command can clear
       // its frame copy. Keep the durable world receipt for explicit retries.
       if(c.campReply?.seq===m.seq)delete c.campReply
@@ -435,9 +470,11 @@ function receive(m){
       // frame or later checkpoint can publish an incomplete transfer.
       const camp=roomCampAction(state,c.role,m.data,tick,Math.round(c.g.clock*60000))
       const trading=['buy','buyList','sell'].includes(m.data?.cmd)
-      let ok
+      let ok,sale
       try{
-        ok=camp?camp.ok:!marked&&!!perform(c,m.data)
+        sale=!camp&&!marked&&roomCounterAction(state,c.role,m.data)
+        if(sale)c.counterReply={seq:m.seq,...sale}
+        ok=camp?camp.ok:sale?sale.ok:!marked&&!!perform(c,m.data)
         if(marked)c.campReply=roomCampReply(c.role,m.seq,camp?.decision,camp?.supplies)
         trackPeer(c.g)
         c.actionAck=m.seq
@@ -452,15 +489,21 @@ function receive(m){
         return
       }
       state.sync()
-      if(camp?.decision?.result.events.length){
-        pendingTransfer={role:c.role,receipt:camp.decision.input.id,...Promise.withResolvers()}
+      if(sale?.ok&&!sale.replayed){
+        const {receipt:r}=sale,market=c.g.trades[r.sink]
+        pendingTransfer={role:c.role,purchase:r,...Promise.withResolvers(),
+          after:{coins:c.g.bag.coins??0,till:market.float,items:(r.order??[r]).map(({item})=>
+            ({quantity:c.g.bag[item],stock:market.shelf[item]}))}}
         persist()
-      }else if(ok&&trading){
+      }else if(!sale&&ok&&trading){
         const counter=localCounter(c.g).id
         pendingTransfer={role:c.role,counter,coins:c.g.bag.coins??0,float:c.g.trades[counter].float,
           ...Promise.withResolvers()}
         persist()
-      }else if(camp?.supplies||!camp&&m.data.cmd!=='shot')dirty=true
+      }else if(camp?.decision?.result.events.length){
+        pendingTransfer={role:c.role,receipt:camp.decision.input.id,...Promise.withResolvers()}
+        persist()
+      }else if(camp?.supplies||!camp&&!sale&&m.data.cmd!=='shot')dirty=true
     }
   }catch(error){fail(error)}
 }

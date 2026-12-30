@@ -22,6 +22,8 @@ import {campOffer,salvagePart,riveted} from './camp/state.js'
 import {visibleCamp,isLamp,lamps} from './camp-light.js'
 import {gameFormat} from './saves.js'
 import {atDestination,boardingGuide,currentJourney,walkFromStand,upperRoadAt} from './itinerary.js'
+import {restoreCounterJournal,writableStock} from './stock/counter-binding.js'
+import {openCounterOwner,acceptCounterSites} from './stock/counter-owner.js'
 import {stairCue} from './crew/meet-guide.js'
 import {fallingBikes,letGo} from './cycles/parking.js'
 import {mountBike,quickMount,saddleRoute,cancelLift} from './cycles/mount.js'
@@ -150,7 +152,7 @@ export class Game extends Survival{
     this.minutes=value
     if(this.space?.setWaterClock(value))this.navVersion++
   }
-  constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',human,testKit=defaultCombatKit(mode),siege=false,hordeProfile,rules=standardRules}={}){
+  constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',human,testKit=defaultCombatKit(mode),siege=false,hordeProfile,rules=standardRules,marketFiles=globalThis.GAME_FILES}={}){
     super()
     this.space=new Space(this.clock,(id,open)=>doorPhase(this,id,open));this.enemies=[];this.metroClears=saved?.metroClears??[];this.horde=new Horde(this)
     this.injuredInfected={...saved?.injuredInfected}
@@ -192,6 +194,7 @@ export class Game extends Survival{
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
     if(saved){
       for(const k of fields)if(Object.hasOwn(saved,k))this[k]=saved[k]
+      restoreCounterJournal(this,saved)
       const navigation=saved.upperDrive??saved.navigation
       if(navigation&&this.marker)this.resumeRoute={...navigation,marker:this.marker}
       for(const v of Object.values(this.vehicles)){
@@ -260,6 +263,23 @@ export class Game extends Survival{
     resetBreath(this)
     cancelField(this)
     if(!benchmark&&(saved?.human||human))equipHuman(this,saved?saved.human:human,saved?.humanState)
+    openCounterOwner(this,start,marketFiles)
+  }
+  addDrop(...args){
+    writableStock(this)
+    return super.addDrop(...args)
+  }
+  stockContainer(f){
+    writableStock(this,f.id)
+    return super.stockContainer(f)
+  }
+  prepareTransfer(key){
+    writableStock(this,key)
+    super.prepareTransfer(key)
+  }
+  checkStorage(key){
+    if(this.storedExpiry[key])writableStock(this,key)
+    super.checkStorage(key)
   }
   indexBarricades(){
     for(const b of this.structures){
@@ -282,6 +302,7 @@ export class Game extends Survival{
     this.space.add(d)
     attachGathering(this,d)
     attachMotel(this,d)
+    acceptCounterSites(this,d)
     this.traffic.attach(d)
     this.raids.attach(d)
     // Align existing saves with regenerated geometry, including parked cars.

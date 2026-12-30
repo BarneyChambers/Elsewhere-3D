@@ -9,6 +9,7 @@ import {applyFrame} from './server-frame.js'
 import {counterReceipt,interruptCounter} from './stock/counter-receipt.js'
 import {confirmLift,resumeJourney} from './itinerary.js'
 import {dist2} from './geo.js'
+import {counterRequest,reconnectCounter,confirmCounter} from './stock/room-receipt.js'
 import {confirmedWait} from './reunion.js'
 import {receiptAck} from './forecourt/channel.js'
 import {attachShooting} from './shot-network.js'
@@ -303,6 +304,7 @@ export class CoopSession{
       }else if(m.type==='ready'&&this.dedicated){
         const first=!this.simReady
         this.districtVersion=m.districtVersion
+        this.counterVersion=m.counterVersion===1?1:undefined
         this.remoteCamp=!this.camp&&m.campVersion===1&&this.settings?.mode==='explore'
         this.simReady=true
         this.loaded?.(true)
@@ -330,6 +332,8 @@ export class CoopSession{
             this.peers(m,now)
             if(this.simReady&&this.unconfirmedArrival)confirmArrival(this,m.data)
             confirmLift(this.game,m.data)
+            if(m.counterReply)confirmCounter(this,m.counterReply)
+            else if(this.counterVersion===1&&m.data.trades)this.refresh?.('exchange')
             if(confirmedWait(this.replica,m))this.refresh?.('crewWait')
           }
         }
@@ -763,6 +767,9 @@ export class CoopSession{
       this.ws.close(4000,'Action queue congested')
       return false
     }
+    const counter=counterRequest(this,data,this.seq+1)
+    if(counter===false)return false
+    if(counter)this.waitingCounter=counter
     this.monitor.action(++this.seq,data)
     this.sendPacket({type:'action',seq:this.seq,
       data:{...data,camYaw:this.game.camYaw%(Math.PI*2),pitch:this.game.pitch}})
@@ -803,7 +810,7 @@ export class CoopSession{
     }
   }
   restore(){
-    if(this.dedicated)return restoreState(this.settings,this.personal,this.shared)
+    if(this.dedicated)return restoreState(this.settings,this.personal,this.shared,this.role)
     return this.durable?restoreCheckpoint(this.settings,this.personal,this.shared):null
   }
   prepare(g){
@@ -840,6 +847,7 @@ export class CoopSession{
     if(this.durable&&ready(this.ws)&&this.state==='online'){
       this.ws.send('{"type":"active"}')
       this.recoverRoomCamp()
+      if(this.dedicated)reconnectCounter(this)
       // Restore before controls or menu commands can consume the first
       // sequence. A reconnect instead uses the retained in-memory request.
       if(this.#campStore&&!this.#recovering&&!this.seq&&this.commandGeneration===1&&
@@ -971,6 +979,7 @@ export class CoopSession{
   detach(){
     interruptCounter(this.replica)
     this.resetDistricts()
+    this.waitingCounter=this.counterReceipt=null
     this.roomRecovery=null
     clearGuide(this.game)
     this.resolveCommand(null,true)

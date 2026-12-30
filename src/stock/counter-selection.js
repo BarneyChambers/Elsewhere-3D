@@ -1,4 +1,6 @@
 import {localCounter,countersNearby,marketDay,quote,saleLots} from '../trade.js'
+import {boundCounter,purchaseKey,roomMarket} from './counter-binding.js'
+import {soloCounter} from '../world-depth/cash/client/bind.js'
 import {counterOrder} from './checkout.js'
 
 // Encode parts separately from the colon-delimited menu command. JSON also
@@ -32,7 +34,8 @@ export function counterOffer(g,f,ticket,cmd,k,dye,amount,detail){
 }
 
 export function currentOffer(g,message){
-  const {cmd,k,dye,source,offer}=message
+  const {cmd,k,source,offer}=message
+  let {dye}=message
   if(typeof offer!=='string'||!offer||typeof k!=='string'||!k)return false
   const f=localCounter(g)
   if(!f||f.id!==source)return false
@@ -47,6 +50,10 @@ export function currentOffer(g,message){
     const order=counterOrder(g,f,ticket)
     return !!order&&!order.error&&order.key===k&&offer===counterOffer(g,f,ticket,cmd,k,dye,order.total,order.reserve)&&
       terms(order.total,order.units,order.change)
+  }
+  if(cmd==='buy'&&dye!==undefined){
+    if(!(soloCounter(g)&&boundCounter(g)||roomMarket(g))||dye!==purchaseKey(g,f,ticket,k))return false
+    dye=undefined
   }
   if(cmd!=='buy'&&cmd!=='sell'||cmd==='buy'&&dye!==undefined)return false
   const line=quote(g,ticket,k,cmd==='sell',dye)

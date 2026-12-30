@@ -136,7 +136,7 @@ export function menuAction(cmd,k,data,count,dye){
   if(!menu.has(cmd))return null
   const message={cmd,k}
   if(cmd==='counterParts')return {...message,source:data?.pump?.id}
-  if(cmd==='sell'&&dye!==undefined)message.dye=dye
+  if((cmd==='sell'||cmd==='buy'&&typeof dye==='string'&&dye.startsWith('room.'))&&dye!==undefined)message.dye=dye
   if((cmd==='take'||cmd==='stow')&&count!==undefined){
     if(!validAmount(count))return null
     message.count=count

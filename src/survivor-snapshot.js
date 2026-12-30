@@ -1,4 +1,5 @@
 import {gameFormat} from './saves.js'
+import {saveCounterJournal} from './stock/counter-binding.js'
 import {infectedSnapshot} from './horde.js'
 import {aircraftSnapshot} from './aircraft.js'
 import {boatSnapshot} from './boats/records.js'
@@ -42,6 +43,7 @@ export const fields=('seed nonce mode slot runStart postcard nightfall militaryS
 export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   if(g.trainTrip)return g.trainTrip.checkpoint
   const state={format:gameFormat,open:[...g.space.open],enemies:g.enemies.map(encodeInfected),outfit:g.outfit}
+  const counter=saveCounterJournal(g,state)
   if(Object.keys(g.injuredInfected).length)state.injuredInfected={...g.injuredInfected}
   if(g.metroClears.length)state.metroClears=g.metroClears.slice()
   if(g.dna)state.dna=g.dna
@@ -55,6 +57,9 @@ export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   for(const k of fields)if(g[k]!==undefined)state[k]=g[k]
   // A retained appointment must not inherit the coins from a later payout.
   if(g.motelJob?.paid===null)state.bag={...g.bag}
+  // The generic fields above are live references. Keep the transaction at
+  // the same instant as its journal without cloning the surrounding world.
+  if(counter)Object.assign(state,counter)
   if(g.serverReplica){
     // A distant stash, or a drop outside the sender's stock budget,
     // can have a visible shell without known contents. Never generate

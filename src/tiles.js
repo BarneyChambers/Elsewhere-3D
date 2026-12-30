@@ -1,5 +1,6 @@
 import {postMotel} from './world-depth/activities/episodes/quiet-hours.js'
 import {addDepositMachines} from './deposit-machine.js'
+import {counterPlacement} from './world-depth/id/client/counter.js'
 import {militaryFoundations} from './military-ground.js'
 import {militaryPost} from './military-plan.js'
 import {surveySea} from './seafloor.js'
@@ -366,7 +367,9 @@ class Sector {
     return true
   }
   loot(id,p,y,kind,name,room,info){
-    this.containers.push({p,y,kind,name,id,room,...info})
+    const fixture={p,y,kind,name,id,room,...info}
+    if(fixture.counter)fixture.counterPlacement=counterPlacement(this.world,fixture)
+    this.containers.push(fixture)
   }
   prop(key,p,u,y=this.h(p),tone=0xffffff,tilt=0,scale=1){
     const theta=Math.PI-Math.atan2(u[1],u[0])

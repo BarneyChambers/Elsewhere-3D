@@ -21,10 +21,17 @@ const html=await readFile(join(out,'dist/Elsewhere 3D.html'),'utf8')
 const release=html.match(/data-payload="build">"([a-f0-9]{64})"/)?.[1]
 if(!release)throw Error('Game build identifier missing.')
 await writeFile(join(out,'tools/release-id.txt'),release)
+// Carry the exact public identity already embedded in the game. The
+// standalone server has no Git checkout and accepts no identity from seats.
+const atlasPin=html.match(/window[.]GAME_FILES=\{"atlasPin":"([a-f0-9]{40})"\}/)?.[1]
+const {source,atlas,format,generator,build:buildId}=JSON.parse(await readFile(join(root,'dist/game-manifest.json'),'utf8'))
+if(buildId!==release||!atlasPin||atlas!==atlasPin)throw Error('Packaged market build mismatch.')
+const counterRelease={atlasPin,build:release,release:{source,atlas,format,generator,build:release}}
 await build({entryPoints:[join(root,'src/dna-format.mjs')],outfile:join(out,'src/dna-format.mjs'),
   platform:'node',bundle:true,format:'esm',target:'node22',minify:true,logLevel:'error'})
 await build({entryPoints:['rooms','world-store','simulation','terrain-worker','checkpoint-worker','checkpoint-wal'].map(name=>join(root,'tools',name+'.mjs')),
   outdir:join(out,'tools'),outExtension:{'.js':'.mjs'},external:['ws'],
+  define:{'globalThis.PACKAGED_COUNTER':JSON.stringify(counterRelease)},
   platform:'node',bundle:true,format:'esm',target:'node22',minify:true,logLevel:'error'})
 await copyFile(join(root,'deploy','Dockerfile'),join(out,'Dockerfile'))
 await cp(dirname(require.resolve('ws/package.json')),join(out,'node_modules','ws'),{recursive:true,dereference:true})

@@ -40,7 +40,9 @@ export async function counterCommand(app,raw,offer,render=panel){
   }else{
     const f=localCounter(g)
     const message={...menuAction(cmd,k,f,undefined,dye),offer}
-    const terms=extra===undefined&&(cmd==='sell'||dye===undefined)&&currentOffer(g,message)
+    // menuAction only forwards room purchase tokens. Check the original
+    // button locally as well, including a solo purchase or malformed token.
+    const terms=extra===undefined&&currentOffer(g,{...message,dye})
     const online=app.online
     if(online?.replica?.counterWait)return
     if(!terms)g.message('That offer changed. Check the counter and choose again.')

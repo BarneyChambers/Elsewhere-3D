@@ -83,8 +83,9 @@ export function withDye(g,id,key,move){
   if(key===dyeKey(f))return move()
   const count=g.bag[id],original=g.fabrics
   if(!selectDye(g,id,key))return false
-  try{return move()}
-  finally{
+  // A counter can checkpoint inside move. Allow it to settle the selected
+  // spare first, while leaving ordinary transfers to the usual finally.
+  const restore=()=>{
     // These grid operations move precisely one piece. Restore even the
     // order of the old swatches when a storage or reach check fails.
     if(g.bag[id]===count)g.fabrics=original
@@ -95,6 +96,8 @@ export function withDye(g,id,key,move){
       g.fabrics={...g.fabrics,[id]:combine(filtered)}
     }
   }
+  try{return move(restore)}
+  finally{restore()}
 }
 
 export function fabricForCell(g,stack,worn){
