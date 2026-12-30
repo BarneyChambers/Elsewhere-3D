@@ -8,15 +8,16 @@ import {departures,arrival} from '../src/transit.js'
 import {centerBox} from '../src/geo.js'
 import {validWorldRequest} from '../src/worker-contract.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
-import {viewWorldKey} from '../Elsewhere/app/view-link.js'
+import {seedRequest} from '../src/world-depth/start.js'
 
 // One atlas per active room. The simulation never waits synchronously for a
 // zoom-19 query. Reuse generated sectors when both survivors visit the same
 // neighbourhood, without sharing mutable door, obstacle or spawn records.
-const {seed,nonce,mode}=workerData
-const planKey=viewWorldKey(seed,workerData.generator)
-if(workerData.planKey!==undefined&&workerData.planKey!==planKey)throw Error('Terrain world mismatch.')
+if(workerData.generator!==undefined&&workerData.generator!==GENERATOR_ID)throw Error('Terrain world mismatch.')
+const {seed,planKey}=seedRequest(workerData.seed,workerData.planKey)
+const {nonce,mode}=workerData
 const atlas=createWorld(seed,{cacheScale:.21})
+if(atlas.seed!==seed||atlas.generatorId!==GENERATOR_ID)throw Error('Terrain world mismatch.')
 const land=new Land(atlas)
 const recent=new Map()
 function sector(i,j){

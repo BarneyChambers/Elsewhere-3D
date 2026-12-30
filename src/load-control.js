@@ -1,5 +1,19 @@
 import {defaultCombatKit} from './field-kit.js'
 import {runId} from './saves.js'
+import {randomSeed} from './spawn.js'
+import {submitSeed} from './world-depth/start.js'
+
+// Read the visible field again on submit. A pin belongs to an untouched
+// link, even when a replacement happens to use the very same seed.
+export function submitWorldField(app,field,example){
+  const replacement=example??(field.value===''?randomSeed():undefined)
+  return submitSeed(field,({seed})=>{
+    if(replacement!==undefined||seed!==app.seed)app.point=app.link=app.unconfirmedLink=null
+    app.seed=seed
+    const {mode,siege,point,hordeProfile}=app
+    return {seed,mode,siege,point,hordeProfile}
+  },replacement)
+}
 
 // One button remains focused as the world changes. Each job owns its own
 // signal so a late reply cannot hide the next job's progress or reopen play.

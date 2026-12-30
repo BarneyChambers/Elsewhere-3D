@@ -1,4 +1,5 @@
 import {depositPanel} from './deposit-panel.js'
+import {showcaseSeed} from './world-depth/start.js'
 import {firstPortion,packAt} from './food/freshness.js'
 import {equipmentComparison} from './equipment-comparison.js'
 import {groundName} from './stock/loose.js'
@@ -646,6 +647,7 @@ export function panel(app,change){
         ${starts}${app.mode==='horde'?hordeSettings(app.hordeProfile):''}${choices}
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" aria-describedby="spawnNote" translate="no" dir="auto" spellcheck="false" autocapitalize="off" placeholder="Random seed" value="${esc(app.unconfirmedLink||app.seed)}">${square('roll','dice','Roll a new seed')}</div>
+        ${app.online?'':`<p class="note"><button type="button" data-do="showcase" class="unpin">Start in ${esc(showcaseSeed)}</button> &nbsp; Use this example seed with your mode and gear.</p>`}
         ${app.mode==='explore'&&!app.online?'<p class="note"><button type="button" data-do="startSkiff" class="unpin">Start a sea trial</button> &nbsp; Reed Skiff in Claymoor · Separate trip</p>':''}
         <label class="testKit"><input id="exactSeed" type="checkbox" ${app.exactSeed?'checked':''}> Use exact seed text <span>Ignore links</span></label>
         <p class="note" id="spawnNote" role="status">${app.unconfirmedLink?seedLinkWarning(app.seed):app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+atlasPosition(...app.point)+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>

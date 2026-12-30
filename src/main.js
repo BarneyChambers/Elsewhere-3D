@@ -5,7 +5,8 @@ import {pressWear} from './household/swap.js'
 import {lookViewer,lowerViewer,useViewer,viewerKey} from './door-view/observe.js'
 import {bindViewerDrag} from './door-view/drag.js'
 import {GraphicsRecovery} from './graphics-recovery.js'
-import {LoadControl,launchDraft,roomStart,prepareView,stageHud,startAgain,loadProblem} from './load-control.js'
+import {showcaseSeed} from './world-depth/start.js'
+import {LoadControl,launchDraft,submitWorldField,roomStart,prepareView,stageHud,startAgain,loadProblem} from './load-control.js'
 import {cancelUse,useGameKey,releaseGameKey,sampleGameKeys} from './interaction-keys.js'
 import {cycleChoice,choiceIntent} from './interaction-choice.js'
 import {parseSurvivor,starterLook,starterSelection,saveStarterLook} from './wardrobe/identity.js'
@@ -1201,7 +1202,9 @@ class App{
       if(chooseEncounter(this,k))$('spawnNote')?.focus()
       return
     }
-    if((cmd==='adjustPopulation'||cmd==='begin')&&needsPursuit(encounters.selected(this)?.visit,this.rules)){
+    if(cmd==='showcase'&&(raw!==cmd||this.panelId!=='new'||this.online||g||this.fitting.draft||
+      !$('seed')||selectedMetro(this)||encounters.selected(this)))return
+    if((cmd==='adjustPopulation'||cmd==='begin'||cmd==='showcase')&&needsPursuit(encounters.selected(this)?.visit,this.rules)){
       const field=$('rule-population')
       field.closest('details').open=true
       field.focus()
@@ -1257,24 +1260,26 @@ class App{
     }else if(cmd==='retry'||cmd==='replayStart'||cmd==='saveReplay'){
       const start=restartRun(this,cmd,GAME_FILES.trips)
       if(start)await this.start(start)
-    }else if(cmd==='begin'){
-      if(this.unconfirmedLink&&$('seed')){
+    }else if(cmd==='begin'||cmd==='showcase'){
+      const example=cmd==='showcase'?showcaseSeed:undefined
+      if(!example&&this.unconfirmedLink&&$('seed')){
         $('seed').focus()
         $('seed').select()
         $('spawnNote').scrollIntoView({block:'nearest'})
         return
       }
-      const nonce=crypto.getRandomValues(new Uint32Array(1))[0]
       const preset=selectedMetro(this)??encounters.selected(this)
       const field=preset?null:$('seed')
-      if(field?.value&&!viewSeed(field.value)){
+      if(!preset&&!field)return
+      let run
+      try{run=preset??submitWorldField(this,field,example)}catch(error){
+        if(!['invalid_seed','invalid_entry'].includes(error.code))throw error
         field.setCustomValidity('Use 1–80 UTF-16 units with no line breaks or outer spaces.')
         field.reportValidity()
         field.setCustomValidity('')
         return
       }
-      const run=preset??{seed:viewSeed(field.value)||randomSeed(),
-        mode:this.mode,siege:this.siege,point:this.point,hordeProfile:this.hordeProfile}
+      const nonce=crypto.getRandomValues(new Uint32Array(1))[0]
       const draft=launchDraft(this,run.seed)
       if(this.exactSeed&&!preset)draft.exactSeed=true
       await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce},draft)

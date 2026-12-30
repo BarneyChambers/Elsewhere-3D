@@ -2,6 +2,7 @@ import {meetingVisit} from './world-depth/activities/episodes/courtyard.js'
 import {createWorld} from '../Elsewhere/src/world.js'
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {seedRequest} from './world-depth/start.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {planRoute} from '../Elsewhere/src/routing.js'
 import {chooseSpawn,rallyPoint} from './spawn.js'
@@ -43,9 +44,9 @@ self.onmessage=async ({data:q})=>{
       land=new Land(world)
     }
     if(op==='start'){
-      const next=createWorld(q.seed,{cacheScale:.42})
-      const planKey=viewWorldKey(next.seed,next.generatorId)
-      if(q.planKey!==undefined&&q.planKey!==planKey)throw Error('World identity mismatch.')
+      const {seed,planKey}=seedRequest(q.seed,q.planKey)
+      const next=createWorld(seed,{cacheScale:.42})
+      if(next.seed!==seed||next.generatorId!==GENERATOR_ID)throw Error('World identity mismatch.')
       const terrain=new Land(next)
       data={...chooseSpawn(next,q.nonce,q.point),seed:next.seed,generator:next.generatorId,planKey}
       world=next
