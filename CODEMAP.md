@@ -1493,9 +1493,10 @@ Game rules and checks for A-CLOCK.A07.
 - **Source** [order](src/world-depth/clock/owner/order.js)
 ### World depth recipe validation and generated placements
 
-Game rules and checks for recipe validation and generated placements.
+Inspect a recipe before publication, check its world and role bindings on return and restore the previous inventory after interruption.
 
-- **Tests** [world depth pack placements.test](tests/world-depth-pack-placements.test.mjs)
+- **Tests** [world depth pack placements.test](tests/world-depth-pack-placements.test.mjs) · [input and reply checks](tests/world-depth-pack-boundaries.test.mjs)
+- **Tools** [required input fields](tools/world-depth/pack/owner/schema.js) · [rebuild and check the response](tools/world-depth/pack/client/receive.js)
 ### World depth A-CLOCK.B04
 
 Game rules and checks for A-CLOCK.B04.
