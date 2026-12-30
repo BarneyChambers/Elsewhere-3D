@@ -11,7 +11,9 @@ export function cancelUse(g){
 // Never look up a different offer after the command has changed the scene.
 export function useGameKey(app,{command,offer,action,raw}){
   const g=app.game,driving=g.driving
-  const routed=pressDockPrompt(app,raw,offer,action.id)
+  // A resolved command can arrive without the physical key metadata.
+  // It can still use a chair, but cannot stand in for a boarding press.
+  const routed=pressDockPrompt(app,raw,offer,action?.id??null)
   if(routed===undefined)g.interact(command.shiftKey,offer)
   // Space can still be down as a car stops between samples.
   if(driving&&!g.driving)app.input.jump=false

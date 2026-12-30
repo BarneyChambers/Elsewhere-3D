@@ -27,6 +27,13 @@ test('using a remapped action keeps the selected offer and releases the brake on
   assert.equal(refresh,1)
 })
 
+test('a selected courtyard offer works with the original command and no raw key',()=>{
+  const app=player(),calls=[]
+  app.game.interact=(shift,offer)=>calls.push({shift,offer})
+  useGameKey(app,{command:{code:'KeyE',shiftKey:false},offer:'court/bench/1'})
+  assert.deepEqual(calls,[{shift:false,offer:'court/bench/1'}])
+})
+
 test('taking a helm or cockpit resets held movement before the next frame',()=>{
   for(const seat of ['pilot','helm']){
     const app=player(),old=app.input

@@ -103,6 +103,10 @@ function guardedUse(app){
     useGameKey(app,{action:{id},command:{shiftKey:false},offer,raw})
   }
   try{
+    useGameKey(app,{command:{shiftKey:false},offer})
+    useGameKey(app,{command:{shiftKey:false},offer,raw:{code:'F9',target:{id:'game'}}})
+    assert.equal(g.dockInput,old)
+    assert.deepEqual(attempts,[])
     send(true)
     g.interactionChoices=[]
     send(false)
