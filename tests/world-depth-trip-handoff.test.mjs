@@ -10,7 +10,9 @@ import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
 import {MINUTES_PER_SECOND} from '../src/climate.js'
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
-import {settleJourney} from '../src/world-depth/trip/contract.js'
+import {settleJourney as transition} from '../src/world-depth/trip/contract.js'
+import {schemaSettleJourney} from '../src/world-depth/trip/owner/schema.js'
+import {receiveSettleJourney} from '../src/world-depth/trip/client/receive.js'
 import {saveWorld,restoreWorld} from '../Elsewhere/src/saves.js'
 import {tile,dist,heading,sub,tileKey} from '../src/geo.js'
 import {action,openSource} from '../src/server-actions.js'
@@ -89,6 +91,18 @@ function packet(s,input,clock,clear=true){
   target:input.trip,kind:'settleJourney',payload:input}
  return {actor,payer,owner,epoch,authority:'host',phase:'commit',clear,command,
   binding:{schema:1,planKey,role,entity:target},clock:{gameMs,mode,tick,pending}}
+}
+
+function settleJourney(state,input,context){
+ const data=schemaSettleJourney(state,input,context)
+ assert.deepEqual(data,transition(state,input,context))
+ const {schema,planKey,role,epoch:generation}=state
+ const reply=copy({schema,planKey,role,generation,id:context.command.id,data})
+ const received=receiveSettleJourney(state,input,context,reply)
+ const {view,...result}=received
+ assert.deepEqual(result,data)
+ if(!data.events.length)assert.equal(view,undefined)
+ return received
 }
 
 function propose(s,leg,phase,clock,clear=true,reason){
@@ -204,7 +218,11 @@ async function travel(seed,reverse){
    propose(changed,leg,'reserved',clock,true,'invalid_history')
   }
   const booked=propose(state,leg,'reserved',clock,clear)
+  assert.equal(booked.view.canCancel,true)
+  assert.equal(booked.view.waitUntilMs,lockMs)
   const cancel=propose(booked.next,leg,'cancelled',clock)
+  assert.equal(cancel.view.canCancel,false)
+  assert.equal(cancel.view.waitUntilMs,null)
   assert.equal(cancel.next.stop,ticket.origin)
   assert.equal(cancel.next.active,null)
   assert.equal(cancel.next.balance,funds)
@@ -214,6 +232,7 @@ async function travel(seed,reverse){
   clock=advance(clock,lockMs,1,[depart])
   propose(booked.next,leg,'cancelled',clock,true,'committed_leg')
   const locked=propose(booked.next,leg,'locked',clock)
+  assert.equal(locked.view.canCancel,false)
   assert.equal(locked.receipt.terms.arrivalMs,arrivalMs)
   const lock={...leg,phase:'locked'},confirmation=packet(booked.next,lock,clock)
   assert.ok(startTrainTrip(g,ticket.origin,ticket))
@@ -263,6 +282,7 @@ async function travel(seed,reverse){
   advanceTrainTrip(g,3.1)
   assert.ok(!g.trainTrip.state.stopped)
   const moving=propose(retry.next,leg,'moving',clock)
+  assert.equal(moving.view.waitUntilMs,arrivalMs)
   propose(moving.next,leg,'landed',clock,true,'waiting')
   const dest=chooseSpawn(world,g.nonce,point)
   let resets=0
@@ -274,8 +294,13 @@ async function travel(seed,reverse){
   clock=advance(clock,time(g),0,[arrive])
   const alternate=propose(moving.next,leg,'landed',clock,false)
   assert.equal(alternate.next.stop,ticket.origin)
+  assert.equal(alternate.view.disruption,'alternate')
+  assert.equal(alternate.view.stop,ticket.origin)
+  assert.equal(alternate.view.returnOffer,null)
   const landed=propose(moving.next,leg,'landed',clock)
   assert.equal(landed.receipt.stop,ticket.id)
+  assert.equal(landed.view.disruption,null)
+  assert.equal(landed.view.stop,ticket.id)
   assert.equal(g.tickets[0].id,ticket.id)
   assert.equal(g.tickets[0].origin,ticket.origin)
   assert.equal(g.stats.journeys,i+1)
@@ -289,6 +314,7 @@ async function travel(seed,reverse){
   assert.deepEqual(repeat.receipt,landed.receipt)
   assert.equal(repeat.next,landed.next)
   const released=propose(landed.next,leg,'released',clock)
+  assert.equal(released.view.returnOffer,null)
   state=released.next
   assert.equal(state.active,null)
   assert.equal(state.balance,funds)
@@ -304,15 +330,21 @@ async function travel(seed,reverse){
  assert.equal(final.saved.stats.journeys,2)
  assert.deepEqual(loadId(final.saved),cargo)
  assert.deepEqual(final.saved.tickets.map(t=>t.id),[points[2].station,points[1].station])
- return {seed,reached,observations,people:state.people,cargo:state.cargo,stamps:final.saved.tickets}
+ return {seed,companion:a.name,reached,observations,people:state.people,cargo:state.cargo,stamps:final.saved.tickets}
 }
 
-async function compare(){
+async function compare(t){
  const forward=[]
  for(const seed of ['0','00'])forward.push(await travel(seed,false))
  for(const original of forward.slice().reverse()){
   const reverse=await travel(original.seed,true)
   assert.deepEqual(reverse,original)
+  const {seed,companion,people,cargo,observations}=original
+  const legs=observations.map(({ticket,arrival,alternate,steps,prior,after})=>({
+   line:ticket.line,from:ticket.origin,to:ticket.id,name:ticket.name,minutes:ticket.minutes,
+   alternate,steps,prior,after,lock:arrival.terms.lockMs,landed:arrival.gameMs
+  }))
+  t.diagnostic(JSON.stringify({seed,companion,people,cargo,legs}))
   const other=forward.find(row=>row.seed!==original.seed)
   const world=new World(original.seed,options)
   assert.throws(()=>arrival(world,other.observations[0].ticket),/Reopen departures/)
