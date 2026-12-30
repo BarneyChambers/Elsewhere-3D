@@ -1,9 +1,10 @@
 import {viewWorldKey} from '../../Elsewhere/app/view-link.js'
 import {classifyLanding} from '../../Elsewhere/src/world-depth/coast/contract.js'
 import {GENERATOR_ID} from '../../Elsewhere/src/revision.js'
-import {add,bounds,dist,dot,hash,lerp,normal,segDist2,SIZE,tile} from '../geo.js'
+import {add,bounds,dist,dot,hash,lerp,normal,SIZE,tile} from '../geo.js'
 import {boatClearance,boatFootprint,boatLanding} from '../boat-water.js'
 import {berthBlocked} from './berths.js'
+import {pierAt} from './locations.js'
 
 // This advisory is for a loaded, public pier and the hull actually there.
 // Never infer a place to land from the boat's original ID after it moves.
@@ -19,18 +20,11 @@ function station(g,b){
   return s
 }
 
-function publicPier(g,q,gate){
-  const d=g.space.get(q)
-  if(!d||d.seed!==g.seedInt||d.stages?.length)return
-  return d.waterAccess?.find(f=>f.id===gate&&f.tags.man_made==='pier'&&!f.tags.bridge&&
-    f.p.some((end,i)=>i&&segDist2(q,f.p[i-1],end)<((+f.tags.width||5)/2)**2))
-}
-
 function transfer(g,b,s){
   const {space}=g
   const landing=boatLanding(space,b.p,b.yaw,b.plan,b.id)
   if(!landing||landing.side!==-s.side)return
-  const pier=publicPier(g,landing.p,s.gate.id)
+  const pier=pierAt(g,landing.p,s.gate.id)
   if(!pier)return
   const tags=pier.tags
   if(tags.access&&!['yes','public','permissive'].includes(tags.access)||tags.foot==='no'||
@@ -44,7 +38,7 @@ function transfer(g,b,s){
     const from=p,n=Math.max(1,Math.ceil(dist(p,to)/.2))
     for(let i=1;i<=n;i++){
       const q=lerp(from,to,i/n),h=space.ground(q,y)
-      if(!publicPier(g,q,s.gate.id)||!Number.isFinite(h)||space.water(q,h)||space.room(q,h)||
+      if(!pierAt(g,q,s.gate.id)||!Number.isFinite(h)||space.water(q,h)||space.room(q,h)||
         space.solid(q,h,.35,1.85)||Math.abs(h-y)>.24||
         space.cast(p,y+.38,q,h+.38,.215)<.999||space.cast(p,y+1.27,q,h+1.27,.27)<.999)return
       const slope=(h-y)/(dist(p,q)||1)

@@ -6,6 +6,7 @@ import {button,esc} from '../icons.js'
 import {keyName} from '../control-labels.js'
 import {locateBoats,boatMarker} from './locations.js'
 import {inspectBerth,checkedStep} from './landing.js'
+import {markSurvey} from '../map-return.js'
 import {phrase} from '../message-format.js'
 
 const title=s=>s.charAt(0).toUpperCase()+s.slice(1)
@@ -55,7 +56,10 @@ function moorings(app,g,book){
   book.visits=locateBoats(g).slice(0,5)
   const release=berthRelease(app)
   book.checks=book.visits.map(b=>inspectBerth(g,b,release))
-  book.pier=inspectBerth(g,g.helm,release)??book.checks.find(Boolean)
+  const target=g.prompt?.action==='helm'?g.prompt.item:null
+  const here=target&&book.checks.find(entry=>entry?.boat===target)
+  book.pier=inspectBerth(g,g.helm,release)??here??book.checks.find(Boolean)
+  book.order??=g.helm?.order??app.lastBoat??here?.boat.order??boatOrder(g.seed,{key:'skiff'})
   book.other=book.pier?.reason&&!g.helm&&!g.swimming?book.checks.find(check=>check?.step):null
   const nearby=book.visits.length?'<div class="boatStops"><strong>Nearby and saved</strong>'+book.visits.map((b,i)=>
     button('boats:locate'+i,'Locate '+boatIndex.get(b.order.key).name+' · '+readableDistance(dist(g.p,b.p)),'pin')).join('')+'</div>':''
@@ -63,7 +67,8 @@ function moorings(app,g,book){
 }
 
 export function boatBook(app,g){
-  const book=app.boatBook??={search:'',tier:'',order:g.helm?.order??app.lastBoat??boatOrder(g.seed,{key:'skiff'})}
+  const book=app.boatBook??={search:'',tier:''}
+  const nearby=moorings(app,g,book)
   const {order}=book,t=boatIndex.get(order.key),code=boatCode(order)
   const studio='./Boat%20Yard.html'+(new URLSearchParams(globalThis.location?.search).get('capture')==='off'?'?capture=off':'')+'#boat='+code
   const solo=!app.online&&!g.benchmark&&!g.dead
@@ -91,7 +96,7 @@ export function boatBook(app,g){
     (solo?button('boats:trial','New sea trial','compass',local?'':'primary')+
       '<p class="note">Save this journey and start a separate solo Explore trip off Claymoor.</p>':
       '<p class="note">Board a moored boat at a landing or swim to the stern ladder.</p>')+
-    '</div>'+moorings(app,g,book)+'</section>'
+    '</div>'+nearby+'</section>'
 }
 
 export function boatInput(app,el){
@@ -160,6 +165,8 @@ export async function boatAction(app,key,panel){
       point=checkedStep(g,check,berthRelease(app))
       if(!point)return note(phrase('pier.changed','The pier check changed. Look again before marking a step.'))
     }
-    g.marker=point;g.route=g.routePlan=null;app.show('map',{fieldMark:true})
+    if(check||step)markSurvey(g,point,phrase('pier.pin','Dry step · {name}',{name:v.plan.name}))
+    else{g.marker=point;g.route=g.routePlan=null}
+    app.show('map',{fieldMark:true})
   }
 }

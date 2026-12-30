@@ -14,6 +14,9 @@ import {boatClearance,boatLanding} from '../src/boat-water.js'
 import {boatAction,boatBook} from '../src/boats/book.js'
 import {inspectBerth,checkedStep} from '../src/boats/landing.js'
 import {boardBoat,exitBoat} from '../src/boats/gameplay.js'
+import {atDestination} from '../src/itinerary.js'
+import {rememberTrip,returnTrips} from '../src/map-return.js'
+import {boatCode,boatOrder} from '../src/boats/catalogue.js'
 
 // The inspected pair is the committed channel with its real atlas pin.
 // Packaged play supplies the installed version and pin from separate fields.
@@ -169,20 +172,59 @@ async function inspect(seed,reverse){
   assert.ok(dist(g.marker,boat.p)>boat.plan.beam/2)
 
   assert.equal(boardBoat(g,boat),true)
+  assert.equal(atDestination(g),false,'a helm inside the three metre waypoint radius is still on the water')
+  assert.equal(atDestination({...g,marker:boat.p}),true,'an ordinary open-water waypoint still arrives')
   assert.deepEqual(inspectBerth(g,g.helm,pair).step,view.step)
   const snapshot=JSON.parse(JSON.stringify(g.snapshot()))
   const again=open(snapshot)
   assert.equal(again.helm.id,boat.id)
+  assert.deepEqual(again.marker,view.step)
+  assert.equal(atDestination(again),false)
   assert.deepEqual(inspectBerth(again,again.helm,pair).receipt,view.receipt)
   assert.equal(checkedStep(again,view,pair),undefined)
   assert.ok(exitBoat(again))
   assert.equal(again.swimming,false)
   assert.deepEqual(again.p,view.step)
   assert.equal(again.space.water(again.p),false)
+  assert.ok(atDestination(again))
+  assert.equal(atDestination({...again,swimming:true}),false)
   again.space.remove(tileAt(view.step))
   assert.equal(checkedStep(again,inspectBerth(g,g.helm,pair),pair),undefined)
   return {seed,otherStep:other?.receipt.cell??null,gate:at.gate.id,chartDepth:water.depth,berth:at.depth,reading:view.receipt,marker:g.marker,ashore:again.p}
 }
+
+test('a fresh Boat Yard shows the checked boat, keeps a chosen design and remembers the dry step by name',async()=>{
+  const previous=globalThis.GAME_FILES
+  globalThis.GAME_FILES={atlasPin:atlas,release}
+  try{
+    const {g,boat}=pier('00',false)
+    const app={game:g,panelId:'journal',group:'Boats',show(){}}
+    const paint=()=>boatBook(app,g)
+    assert.ok(paint().includes('#boat='+boatCode(boat.order)),'the first preview matches the nearby hull and finish')
+    assert.equal(app.lastBoat,undefined)
+    const chosen=boatOrder(33,{key:'skiff'})
+    app.lastBoat=chosen
+    app.boatBook=null
+    assert.ok(paint().includes('#boat='+boatCode(chosen)))
+    assert.equal(app.boatBook.pier.boat,boat)
+    await boatAction(app,'pick-trimaran',paint)
+    assert.equal(app.boatBook.order.key,'trimaran')
+    const old=g.marker=[1,2]
+    rememberTrip(g,'Old destination')
+    g.navigator={path:[old]}
+    g.resumeRoute={marker:old,mode:'walk'}
+    await boatAction(app,'step',paint)
+    assert.equal(g.navigator,null)
+    assert.equal(g.resumeRoute,null)
+    assert.ok(rememberTrip(g).includes(boat.plan.name))
+    assert.match(rememberTrip(g),/dry step/i)
+    assert.ok([...returnTrips(g)].some(trip=>trip.name==='Old destination'))
+    assert.equal(app.boatBook.order.key,'trimaran')
+  }finally{
+    if(previous===undefined)delete globalThis.GAME_FILES
+    else globalThis.GAME_FILES=previous
+  }
+})
 
 test('the Boat Yard checks a live dry pier, refusals keep the old marker and a restored helm lands on the same step',async t=>{
   const previous=globalThis.GAME_FILES

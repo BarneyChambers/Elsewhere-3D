@@ -1,4 +1,13 @@
-import {dist2} from '../geo.js'
+import {dist2,segDist2} from '../geo.js'
+
+// Read the actual walking strip of a fixed-level pier. A nearby hull,
+// a bridge and an unloaded or tidal sector are not a surveyed step.
+export function pierAt(g,q,gate){
+  const d=g.space?.get?.(q)
+  if(!d||d.seed!==g.seedInt||d.stages?.length)return
+  return d.waterAccess?.find(f=>(gate===undefined||f.id===gate)&&f.tags.man_made==='pier'&&!f.tags.bridge&&
+    f.p.some((end,i)=>i&&segDist2(q,f.p[i-1],end)<((+f.tags.width||5)/2)**2))
+}
 
 // Chart only boats the survivor could have seen locally or moved earlier.
 // Never generate a vessel, reveal a distant rarity roll, or follow a peer.

@@ -4,6 +4,7 @@ import {compoundRoute,laneGuide,sameCompound} from './compound-route.js'
 import {recoverWalk} from './ground-walk.js'
 import {resumeRoadWalk} from './road-trail.js'
 import {stairTrace} from './crew/meet-guide.js'
+import {pierAt} from './boats/locations.js'
 
 export function directionsPlan(g,world,request){
   const {b,mode,regional,floors}=request
@@ -83,6 +84,9 @@ export function confirmLift(g,frame){
 }
 export function atDestination(g){
   if(!g.marker||dist2(g.p,g.marker)>=3**2)return false
+  // A small boat sits inside the normal arrival radius. Keep a pier
+  // waypoint through boarding and reload until the survivor steps ashore.
+  if((g.helm||g.swimming)&&pierAt(g,g.marker))return false
   if(g.routePlan?.ground&&g.routePlan.p===g.route&&
     (dist2(g.p,g.marker)>.8**2||g.driving||g.passenger||g.swimming||g.room))return false
   const stop=g.partner?.passbook?.meetings?.active?.site
