@@ -108,6 +108,22 @@ test('drive the ramp, reopen, and route back to the same U1 in Return trips',asy
     g.updateGuidance()
     assert.ok(g.directions.remaining>650)
     assert.match(map.itinerary().details,/U1/)
+    // The lower road starts exactly where the exit ramp ends. The driver
+    // still has to turn, even after all four wheels leave the deck.
+    const ride=()=>new Navigation(plan.p,plan.roadbook,plan.upperRoads)
+    const exit=deck.p.at(-1),{u}=deck.transit,across=normal(u),backward=u.map(x=>-x)
+    const nav=ride()
+    assert.match(nav.guide(add(exit,u,-8),true,u,deck.id).text,/U-turn/)
+    const past=add(exit,u,3)
+    assert.match(nav.guide(past,true,u).text,/U-turn · Now/)
+    assert.match(ride().guide(past,true,u).text,/U-turn · Now/)
+    assert.match(nav.guide(add(add(exit,u,7),across,-3),true,across).text,/U-turn/)
+    const streetSide=add(add(exit,u,-6),across,-3.6)
+    assert.match(nav.guide(streetSide,true,backward).text,/Destination/)
+    assert.match(ride().guide(streetSide,true,backward).text,/Destination/)
+    const missed=ride()
+    missed.guide(add(exit,u,-8),true,u,deck.id)
+    assert.match(missed.guide(add(exit,u,20),true,u).text,/Rejoin route/)
     // The tyre is closer in plan to a later stretch on the lower street.
     // The guidance must stay on the deck even on its first projection.
     const toward=add(a,normal(deck.transit.u),-.54)

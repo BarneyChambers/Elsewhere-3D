@@ -44,6 +44,11 @@ export class Navigation{
     if(best>58**2&&!all&&this.lastDistance<58)return this.project(p,true)
     this.lastDistance=Math.sqrt(best);this.index=index;this.along=along
   }
+  rampTurn(i){
+    const p=this.path
+    if(!this.lanes||i<1||i+1>=p.length||this.lanes[i]===this.lanes[i+1])return false
+    return dot(unit(sub(p[i],p[i-1])),unit(sub(p[i+1],p[i])))<-.94
+  }
   // The outgoing centreline of a sharp turn can run through the current
   // lane. Hold the instruction through that overlap until the car is
   // travelling onto the new leg, or point back if it passes the junction.
@@ -60,7 +65,7 @@ export class Navigation{
     this.lastDistance=dist(p,nearest(p,pts[i-1],pts[i]))
     // Keep the speed and street from the approach on both map and HUD.
     this.along=Math.max(at[i-1],at[i]+Math.min(-.001,past))
-    this.missedTurn=past>6||this.lastDistance>10
+    this.missedTurn=this.rampTurn(i)?this.lastDistance>14:past>6||this.lastDistance>10
     return true
   }
   guide(p,drive=false,direction,road){
@@ -71,6 +76,11 @@ export class Navigation{
     }
     this.project(p)
     this.missedTurn=this.offLevel
+    // At the foot of U1 the lower centreline doubles back under the
+    // ramp. Reacquire the turn even on a cold start just past the joint.
+    const i=this.index-1
+    if(drive&&direction&&!this.offLevel&&!this.approach&&this.rampTurn(i)&&
+      dot(direction,sub(this.path[i+1],this.path[i]))<0)this.approach={i,previous:p.slice()}
     const held=drive&&!this.offLevel&&this.approach&&this.checkTurn(p,direction)
     const pts=this.path,at=this.at,n=pts.length
     const last=at[n-1]
@@ -79,7 +89,8 @@ export class Navigation{
       const a=heading(sub(pts[pivot],pts[pivot-1])),b=heading(sub(pts[pivot+1],pts[pivot]))
       const t=turn(a,b)
       if(Math.abs(t)>.56&&(at[pivot]>this.along+.95||held&&pivot===this.index)){
-        arrow=t>0?'↱':'↰';title=t>0?'Right':'Left'
+        if(drive&&this.rampTurn(pivot)){arrow='↶';title='U-turn'}
+        else{arrow=t>0?'↱':'↰';title=t>0?'Right':'Left'}
         break
       }
     }
