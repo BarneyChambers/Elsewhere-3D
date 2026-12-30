@@ -1091,7 +1091,14 @@ Open the Field Map to record a visit. The worker or room verifies the player’s
 - **Source** [Restore the room map](src/world-depth/id/client/room-map.js), [read return directions](src/world-depth/reg/client/directions.js) and [walk the last stretch](src/world-depth/id/client/district-walk.js)
 - **Source** [Measure approaches and verify committed addresses](src/world-depth/reg/client/access.js)
 - **Tests** [Original and obstructed public routes](tests/fixtures/district-stops.json)
-- **Tests** [Discovery, blocked approach, retry and cold return](tests/world-depth-district-map.test.mjs)
+- **Tests** [District discovery, interrupted requests, refusals and cold returns](tests/world-depth-district-map.test.mjs)
+
+### World depth A-REG.B04
+
+The Field Map matches each request to an independently measured district and a fresh role check. Retries keep their original ID. The player saves only visited positions and the pin. Reopening a save checks the route again.
+
+- **Source** [Keep the original request until the worker or room confirms the measured district](src/world-depth/reg/client/intent.js)
+- **Tests** [Walk all 28 public approaches and return in each tile order](tests/fixtures/district-circuit.mjs)
 
 ### World depth A-SAVE.A06
 

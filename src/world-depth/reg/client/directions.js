@@ -1,3 +1,4 @@
+import {requestRoute} from './home.js'
 import {checkDistrictGuide} from '../../id/client/check-districts.js'
 
 // Worker and room use precisely the same measured, permission-checked
@@ -16,6 +17,10 @@ export function districtDirections(world,task,authority){
     const {destination:{role,countyFunction},width,returnHint,reservationEligible,travelEligible}=row
     if(!roles.has(role))continue
     if(!reservationEligible||travelEligible||!returnHint)return null
+    if(task.id!==undefined){
+      const reply=requestRoute(row,task,authority)
+      if(!reply||reply.status==='waiting')return null
+    }
     rows.push({role,countyFunction,width,reservationEligible,travelEligible,...returnHint})
   }
   if(rows.length!==roles.size)return null

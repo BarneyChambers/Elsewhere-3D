@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld} from '../Elsewhere/src/world.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
-import {requiredRoles} from '../Elsewhere/src/world-depth/reg/contract.js'
+import {compileRegions,requiredRoles} from '../Elsewhere/src/world-depth/reg/contract.js'
 import {restoreWorld} from '../Elsewhere/src/saves.js'
 import {DatabaseSync} from 'node:sqlite'
 import {gameFormat,Records,runId} from '../src/saves.js'
@@ -14,7 +14,8 @@ import {Land} from '../src/tiles.js'
 import {Game} from '../src/game.js'
 import {dist,heading,sub,tile} from '../src/geo.js'
 import {input} from './fixture.mjs'
-import {homeRegions,homeRegionRequest} from '../src/world-depth/reg/client/home.js'
+import {circuit} from './fixtures/district-circuit.mjs'
+import {homeRegions,homeRegionRequest,requestRoute} from '../src/world-depth/reg/client/home.js'
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {checkDistricts} from '../src/world-depth/id/client/check-districts.js'
 import {homeCensus} from '../src/world-depth/reg/client/census.js'
@@ -34,6 +35,7 @@ import {MessageChannel,Worker} from 'node:worker_threads'
 import {setTimeout as delay} from 'node:timers/promises'
 import {SharedState} from '../src/shared-state.js'
 import {prepareCheckpoint} from '../tools/checkpoint-codec.mjs'
+import {intentCompileRegions} from '../src/world-depth/reg/client/intent.js'
 import {districtDirections} from '../src/world-depth/reg/client/directions.js'
 import {walkStep,walkingRoute} from '../src/walking-route.js'
 const pair={game:gameFormat,atlas:GENERATOR_ID,pin:GENERATOR_ID,generator:GENERATOR_ID}
@@ -469,6 +471,99 @@ async function refreshRoomWalk(g,book,guide){
   session.detach()
 }
 
+// The map's private reservation must survive an interrupted identity read.
+// Keep this next to the actual approach, checkpoint and room return below.
+function pendingVisit(world,row,g){
+  const {role,at}=row.destination,{planKey}=row
+  const foot=[g.p[0],g.y,g.p[1]],task={id:71,foot,stops:{planKey,rows:[]}}
+  assert.ok(Math.hypot(foot[0]-at[0],foot[2]-at[2])<.33)
+  const id='worker/'+task.id+'/'+role
+  assert.equal(requestRoute(copy(row),task),null)
+  assert.ok(!Object.hasOwn(world,'worldPlan'))
+  world.worldPlan=null
+  try{
+    assert.deepEqual(requestRoute(row,task),{id,status:'waiting',events:[{id,type:'compileRegions'}]})
+    assert.deepEqual(requestRoute(row,task),{id,status:'waiting',events:[]})
+    assert.equal(requestRoute(row,{...task,id:72}),null)
+    assert.equal(districtDirections(world,task),null)
+  }finally{delete world.worldPlan}
+  const confirmed=districtDirections(world,task)
+  assert.equal(confirmed.here,role)
+  assert.equal(confirmed.guide.rows[0].travelEligible,false)
+  assert.deepEqual(requestRoute(row,task),{id,status:'replayed',events:[]})
+  assert.deepEqual(districtDirections(world,task,'host'),confirmed)
+  assert.deepEqual(requestRoute(row,task,'host'),{id:'host/71/'+role,status:'replayed',events:[]})
+  for(const n of [72,73]){
+    const fresh='worker/'+n+'/'+role
+    assert.deepEqual(requestRoute(row,{...task,id:n}),
+      {id:fresh,status:'acknowledged',events:[{id:fresh,type:'compileRegions'}]})
+    if(n===72)assert.deepEqual(districtDirections(world,task),confirmed)
+  }
+  assert.equal(requestRoute(row,task),null)
+  // A lagging seat cannot replay an expired worker request. The host
+  // owns a separate sequence even when it uses the same row and number.
+  assert.deepEqual(requestRoute(row,task,'host'),{id:'host/71/'+role,status:'replayed',events:[]})
+  for(const id of [-1,NaN,0.3,Number.MAX_SAFE_INTEGER+1]){
+    assert.equal(requestRoute(row,{...task,id}),null)
+  }
+  assert.equal(requestRoute(row,task,'visitor'),null)
+}
+
+// An intact ring missing its capital is dispatchable. Capture the owner's
+// answer before opening the save and resolving the delivery independently.
+function refusedVisit(world,{planKey,destination:{role}}){
+  const request=homeRegionRequest(world),saved={planKey}
+  const offset=2*Math.ceil(world.home.r)+1
+  for(const p of request.borders[0])p[0]+=offset
+  const context={seed:world.seed,pair,role,request,payer:'worker'}
+  const call={kind:'refresh',id:'return/1',expectedRevision:0},ack={kind:'ack',id:call.id}
+  const first=intentCompileRegions({saved,pending:null,history:[]},call,context)
+  assert.deepEqual(first.events,[{type:'compileRegions',id:call.id}])
+  const command=copy(first.next.pending)
+  const read=(world,payload)=>compileRegions(saved,payload,{world,seed:world.seed,pair,resolveRole,coastalCeiling})
+  const {ok,reason,receipt}=read(world,command.payload)
+  assert.equal(reason,'insufficient_space')
+  assert.equal(receipt.field,'input.borders')
+  const observation={command,outcome:{ok,reason,receipt}}
+  return reopened=>{
+    assert.notEqual(reopened,world)
+    const state=copy(first.next)
+    const waiting=intentCompileRegions(state,call,context)
+    assert.equal(waiting.receipt.status,'waiting')
+    assert.deepEqual(waiting.events,[])
+    const deliver=command=>({command,envelope:{schema:1,result:read(reopened,command.payload)}})
+    const reply=deliver(state.pending),ctx={...context,observation,reply}
+    const crossed=copy(command)
+    for(const p of crossed.payload.borders[0])p[1]++
+    const foreign=deliver(crossed)
+    assert.deepEqual(foreign.envelope,reply.envelope)
+    const broken=copy(command.payload)
+    broken.borders[0][1][0]+=.5
+    const invalid=read(reopened,broken)
+    assert.equal(invalid.reason,'invalid_coordinate')
+    for(const [override,field] of [[{reply:foreign},'context.reply.command'],
+      [{observation:{...observation,command:crossed}},'context.observation.command'],
+      [{reply:{...reply,envelope:{schema:1,result:invalid}}},'context.reply.envelope']]){
+      const rejected=intentCompileRegions(state,ack,{...ctx,...override})
+      assert.equal(rejected.reason,'binding_conflict')
+      assert.equal(rejected.receipt.field,field)
+      assert.equal(rejected.next,state)
+      assert.deepEqual(rejected.events,[])
+    }
+    const answer=intentCompileRegions(state,ack,ctx)
+    assert.equal(answer.receipt.status,'acknowledged')
+    assert.deepEqual(answer.receipt.outcome,observation.outcome)
+    assert.equal(answer.receipt.travelEligible,false)
+    assert.equal(answer.next.saved,state.saved)
+    assert.equal(answer.next.pending,null)
+    const retry=intentCompileRegions(answer.next,call,{...context,observation})
+    assert.equal(retry.receipt.status,'replayed')
+    assert.deepEqual(retry.events,[])
+    assert.equal(retry.next,answer.next)
+    assert.deepEqual(intentCompileRegions(answer.next,ack,ctx),retry)
+  }
+}
+
 async function changedEntrance(world,r,sectors,worker){
   const db=new DatabaseSync(':memory:')
   try{return await crossing(world,r,sectors,worker,db)}
@@ -495,6 +590,8 @@ async function crossing(world,r,sectors,worker,db){
   const first=priorSurvey.reservations[0]
   const route=r.access.path.concat(first.route.slice(0,-1).reverse().map(i=>r.cells[i].slice(0,2)))
   for(const p of route.slice(1))go(g,p)
+  pendingVisit(world,first,g)
+  const checkRefusal=refusedVisit(world,first)
   await select()
   await controls.act('district')
   const recorded=await desk.reopen(g)
@@ -595,11 +692,8 @@ async function crossing(world,r,sectors,worker,db){
 
   // Travel from the real blocked entrance to the replacement public road
   // and then follow the owner's actual path to the first new reservation.
-  const to=actual.access.path[0]
-  const cross=(space,p,q,y)=>walkStep(space,p,q,y,.58)
-  const detour=walkingRoute(g.space,g.p,g.y,to,(p,y)=>dist(p,to)<.62&&cross(g.space,p,to,y)!==undefined,8000,cross)
-  assert.ok(detour.points)
-  for(const p of [...detour.points.slice(1),...actual.access.path])go(g,p)
+  const detour=reachRoad(g,actual.access.path[0])
+  for(const p of actual.access.path.slice(1))go(g,p)
   for(const index of adjusted.reservations[0].route.slice().reverse().slice(1))go(g,actual.cells[index].slice(0,2))
   await select()
   const before=await worker.ask('save',{progress:g.snapshot()})
@@ -627,7 +721,9 @@ async function crossing(world,r,sectors,worker,db){
   assert.deepEqual(durable.districtStops,pending)
   assert.ok(durable.savedAt>recorded.savedAt)
   const saved=await worker.ask('save',{progress:durable})
-  const {progress}=await restoreWorld(saved,options)
+  const {progress,world:reopenedWorld}=await restoreWorld(saved,options)
+  checkRefusal(reopenedWorld)
+  assert.ok(!Object.hasOwn(progress,'regionIntent'))
   assert.deepEqual(progress.districtStops,pending)
   const again=new Game({...start,p:progress.p},{mode:'explore',nonce:0,testKit:false,saved:progress})
   again.integrateRing(sectors.slice().reverse())
@@ -703,24 +799,46 @@ async function crossing(world,r,sectors,worker,db){
     walked,detour:detour.points.length,miss:dist(g.p,[rows[0].at[0],rows[0].at[2]])}
 }
 
+function reachRoad(g,to){
+  const cross=(space,p,q,y)=>walkStep(space,p,q,y,.58)
+  const detour=walkingRoute(g.space,g.p,g.y,to,(p,y)=>dist(p,to)<.62&&cross(g.space,p,to,y)!==undefined,8000,cross)
+  assert.ok(detour.points)
+  for(const p of [...detour.points.slice(1),to])go(g,p)
+  return detour
+}
+
 // Start from a different native World and Land for each order. Replay
 // the actual obstruction on the fresh terrain before comparing the two
 // complete surveys, including every path, elevation and public return.
-function oppositeOrder(seed,reverse,original,sectors,book,reopened){
-  const world=createWorld(seed,options)
+function oppositeOrder(world,reverse,original,sectors,book,reopened){
+  const {seed}=world
+  const first=bothCircuits(world,original,sectors,book,reopened)
+  world=createWorld(seed,options)
   const request=homeRegionRequest(world),base={planKey:viewWorldKey(seed),revision:0}
   const other=survey(world,base,request,!reverse)
   assert.deepEqual(other.sectors.map(s=>s.key),sectors.map(s=>s.key).reverse())
   assert.deepEqual(other.r,original)
   const old=homeRegions(world,'host')
   assert.deepEqual(old.reservations,book.reservations)
-  const g=new Game({seed,p:other.r.access.path[0].slice(),centre:world.home.p,town:world.home.name,yaw:0},
+  const second=bothCircuits(world,other.r,other.sectors,old,reopened)
+  assert.deepEqual(second,first)
+  return {order:sectors.map(s=>s.key),opposite:other.sectors.map(s=>s.key),first,second}
+}
+
+function bothCircuits(world,r,sectors,book,reopened){
+  const {seed}=world,request=homeRegionRequest(world)
+  const start=r.access.path[0]
+  const g=new Game({seed,p:start.slice(),centre:world.home.p,town:world.home.name,yaw:0},
     {mode:'explore',nonce:0,testKit:false})
-  g.integrateRing(other.sectors)
+  g.integrateRing(sectors)
   g.readyAtSpawn(true)
+  const open=circuit(world,g,r,book,go)
+  // The same walker completes the last step through native collision.
+  g.p=g.space.move(g.p,sub(start,g.p),g.y,.33,1.74)
+  assert.deepEqual(g.p,start)
   g.updateContext()
   assert.ok(g.give('wall'))
-  g.camYaw=heading(sub(other.r.access.path[1],g.p))
+  g.camYaw=heading(sub(r.access.path[1],g.p))
   assert.ok(g.use('wall'))
   assert.deepEqual(g.structures.at(-1),approaches[seed].wall)
   const grant=g.districtAccess()
@@ -732,6 +850,10 @@ function oppositeOrder(seed,reverse,original,sectors,book,reopened){
   assert.ok(moved.ok,moved.reason)
   assert.equal(moved.reservations.length,requiredRoles.length)
   assert.deepEqual(moved.reservations,reopened.adjusted.reservations)
+  const detour=reachRoad(g,actual.receipt.access.path[0])
+  const adjusted=circuit(world,g,actual.receipt,moved,go,{barriers:districtBarriers(g),access:grant})
+  assert.ok(sameDistrictAccess(g,grant))
+  return {open,adjusted,detour:detour.points.length,revision:grant.state.revision}
 }
 
 async function play(seed,reverse){
@@ -776,8 +898,8 @@ async function play(seed,reverse){
   const worker=await openWorker()
   try{
     const reopened=await changedEntrance(world,r,sectors,worker)
-    oppositeOrder(seed,reverse,r,sectors,book,reopened)
-    return {seed,reverse,...reopened}
+    const circuits=oppositeOrder(world,reverse,r,sectors,book,reopened)
+    return {seed,reverse,...reopened,circuits}
   }finally{worker.close()}
 }
 
@@ -795,7 +917,19 @@ async function exercise(cases){
   }
 }
 
-test('Districts verify the public plot and return to a changed entrance only after a confirmed visit',async()=>{
+test('Districts verify the public plot and return to a changed entrance only after a confirmed visit',async t=>{
   const visits=await exercise([['0',false],['00',true]])
   assert.notEqual(visits[0].guide.planKey,visits[1].guide.planKey)
+  function summary({width,visits,legs,returned}){
+    assert.ok(returned)
+    return {width,stops:visits.length,functions:new Set(visits.map(v=>v.countyFunction)).size,
+      links:legs.length,samples:legs.reduce((n,l)=>n+l.samples,0),
+      leastCoast:Math.min(...legs.map(l=>l.coast)),maxOffset:Math.max(...legs.map(l=>l.offset)),returned}
+  }
+  for(const {seed,circuits:{order,opposite,first,second}} of visits){
+    assert.deepEqual(summary(first.open),summary(second.open))
+    assert.deepEqual(summary(first.adjusted),summary(second.adjusted))
+    t.diagnostic('District walks '+JSON.stringify({seed,order,opposite,
+      open:summary(first.open),adjusted:summary(first.adjusted)}))
+  }
 })

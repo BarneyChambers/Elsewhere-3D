@@ -9,6 +9,8 @@ import {resolveRole as lookup} from '../../../../Elsewhere/src/world-depth/resol
 import {readResolveRole} from '../../../../Elsewhere/src/world-depth/id/owner/read.js'
 import {eligibleResolveRole} from '../../../../Elsewhere/src/world-depth/id/owner/eligible.js'
 import {reservePublicAccess,commitPublicAccess} from './access.js'
+import {intentCompileRegions} from './intent.js'
+import {receiveCompileRegions} from './receive.js'
 import {bindCompileRegions} from './bind.js'
 import {homeCensus,homePair,homeRegionRequest} from './census.js'
 
@@ -79,7 +81,17 @@ function surveyHome(world,authority,base,barriers,grant){
         allowed.receipt.at.some((n,i)=>n!==answer.receipt.at[i]))
         return {ok:false,next:previous,events:[],reason:'binding_conflict',receipt:{field:'world.worldPlan'}}
     }
-    identities.set(input.role,answer.receipt)
+    // Keep this immutable plan private. Later map requests must still
+    // resolve the same location through the native ID owner.
+    const read=()=>{
+      if(world.lakeStage!=='current'||Object.hasOwn(world,'roleSource')||
+        Object.hasOwn(world,'worldPlan')!==active)return null
+      const live=active?world.worldPlan:owner.plan
+      if(live?.key!==planKey||live.seed!==world.seed||live.version!==1)return null
+      const allowed=eligibleResolveRole(previous,input,{...service,plan:live})
+      return allowed.ok?readResolveRole(previous,input,{...service,plan:live}):null
+    }
+    identities.set(input.role,{identity:answer.receipt,read})
     return answer
   }
   // Keep the exact identity supplied through the atlas allocator. No
@@ -94,7 +106,7 @@ function surveyHome(world,authority,base,barriers,grant){
   const {county,origin,extensions,cells,access,addresses,pitch,expansion}=result.receipt
   const reservations=[]
   for(const role of requiredRoles){
-    const identity=identities.get(role)
+    const {identity,read}=identities.get(role)??{}
     if(!identity)return refuse('missing_required_role','input.coverage')
     const resolution={planKey,schema:1,role,county,language,origin,region,at:identity.at,
       extensions,cells,access,addresses,pitch:pitch??null,expansion:expansion??null}
@@ -105,9 +117,76 @@ function surveyHome(world,authority,base,barriers,grant){
     if(row.planKey!==planKey||row.region!==region||row.language!==language||
       row.destination.role!==role||row.destination.surface!=='ground'||row.destination.level!==0||
       !row.reservationEligible||row.travelEligible)return refuse('binding_conflict','destination')
+    const context={seed:world.seed,pair,role,request,resolution}
+    if(!retainRoute(row,state,context,{schema:1,result,identity},read))
+      return refuse('binding_conflict','source')
     reservations.push(row)
   }
   const survey=Object.freeze({ok:true,planKey,region,language,settlement,reservations:Object.freeze(reservations)})
   if(!active)cache.set(world,{key,survey})
   return survey
+}
+
+// Only the survey can attach a source to a private reservation. Retain
+// its checked decision before the map asks for a separate live reading.
+const sources=new WeakMap()
+
+function retainRoute(row,saved,context,envelope,read){
+  const {ok,reason,receipt}=receiveCompileRegions(saved,envelope,context)
+  if(!ok||receipt.destination.siteId!==row.destination.siteId)return
+  // The live delivery must not be able to rewrite what the owner measured.
+  const retained=structuredClone({saved,context})
+  sources.set(row,{...retained,result:envelope.result,read,outcome:{ok,reason,receipt},journals:new Map()})
+  return true
+}
+
+function acknowledge(source,state,context,command=state.pending){
+  const {read,result,outcome}=source
+  const observation={command:structuredClone(command),outcome}
+  const current=read()
+  if(!current?.ok)return null
+  return intentCompileRegions(state,{kind:'ack',id:command.id},{...context,
+    observation,reply:{command,envelope:{schema:1,result,identity:current.receipt}}})
+}
+
+// One correlation per transport request and verified role. Never pass
+// the journal, request or the authoritative address to the player.
+export function requestRoute(row,{id,foot},authority='worker'){
+  const source=sources.get(row)
+  if(!source||!Number.isSafeInteger(id)||id<0||!['worker','host'].includes(authority))return null
+  const {saved,outcome,journals}=source
+  // Each transport owns its own increasing request numbers. Keep the
+  // previous response for a late delivery, including when we had to
+  // finish a pending read on the way to a new request.
+  function remember(next){
+    const kept=next.history.length>2?{...next,history:next.history.slice(-2)}:next
+    journals.set(authority,kept)
+    return kept
+  }
+  const context={...source.context,payer:authority}
+  const key=authority+'/'+id+'/'+context.role
+  const trigger={kind:foot?'interaction':'refresh',id:key,expectedRevision:saved.revision??0}
+  let state=journals.get(authority)??{saved,pending:null,history:[]}
+  const recent=state.history.find(entry=>entry.command.id===key)
+  // An old delivery cannot mint a second request after its receipt retires.
+  const previous=state.pending??state.history.at(-1)?.command
+  if(!recent&&previous&&Number(previous.id.split('/')[1])>id)return null
+  if(state.pending&&state.pending.id!==key&&!recent){
+    const settled=acknowledge(source,state,context)
+    if(!settled?.ok)return null
+    state=remember(settled.next)
+  }
+  const answer=intentCompileRegions(state,trigger,recent?
+    {...context,observation:{command:recent.command,outcome}}:context)
+  if(!answer.ok)return null
+  const {events,receipt}=answer
+  if(receipt.status==='replayed'){
+    const live=acknowledge(source,state,context,recent.command)
+    return live?.ok?{id:key,status:'replayed',events}:null
+  }
+  journals.set(authority,answer.next)
+  const decision=acknowledge(source,answer.next,context)
+  if(!decision?.ok)return {id:key,status:'waiting',events}
+  remember(decision.next)
+  return {id:key,status:decision.receipt.status,events}
 }
