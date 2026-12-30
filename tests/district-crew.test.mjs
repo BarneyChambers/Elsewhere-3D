@@ -52,6 +52,7 @@ function arrival(seed,store){
 // The two socket endpoints are the only substitutes. The gateway, terrain,
 // simulation, checkpoint port and SQLite store are the production ones.
 async function session(store,run){
+  let epoch=0
   const saved=store.load('walk','host')
   const room={id:'walk',game:saved.game,slots:new Map(),revision:saved.revision,sharedText:JSON.stringify(saved.shared)}
   const inbox=[]
@@ -79,7 +80,7 @@ async function session(store,run){
   async function connect(role){
     const {profile,personal,shared}=store.load('walk',role)
     const slot={role,profile}
-    const ws=slot.socket={slot,room,epoch:role+'-'+room.revision,loaded:true,readyState:1}
+    const ws=slot.socket={slot,room,epoch:role+'-'+ ++epoch,loaded:true,readyState:1}
     room.slots.set(role,slot)
     sim.post(ws,'load',{profile,personal,shared})
     assert.equal((await expect(ws,'ready')).districtVersion,1)
@@ -94,7 +95,7 @@ async function session(store,run){
       assert.equal(reply.revision,room.revision)
       return store.readCrew('walk',room.revision)
     }
-    await run({room,post:sim.post,expect,save,host,guest})
+    await run({room,post:sim.post,expect,save,host,guest,connect,inbox})
     if(fault)throw fault
   }finally{await sim.stop()}
 }
@@ -170,4 +171,98 @@ async function crossing(seed){
 
 test('a guest district visit keeps the host pack transfer private through a room restart',async()=>{
   assert.notEqual(await crossing('0'),await crossing('00'))
+})
+
+
+// Pause only the reply from the real SQLite writer. The next socket can
+// already move, but its map must see the final result of the first save.
+async function reconnect(seed){
+  const dir=mkdtempSync(join(tmpdir(),'district-reconnect-'))
+  const open=()=>openWorldStore(dir,1,true)
+  let held,record,wait=false
+  const store=open()
+  try{
+    const {role}=arrival(seed,store)
+    const db=new DatabaseSync(join(dir,'worlds.sqlite'))
+    try{
+      db.exec(`CREATE TRIGGER refuse_visit BEFORE UPDATE OF guest_save ON worlds
+        WHEN instr(NEW.guest_save, '"districtStops"')>0
+        BEGIN SELECT RAISE(ABORT,'Interrupted visit'); END;
+        CREATE TABLE visits (book TEXT NOT NULL);
+        CREATE TRIGGER count_visits AFTER UPDATE OF guest_save ON worlds
+        WHEN json_extract(OLD.guest_save,'$.districtStops') IS NOT json_extract(NEW.guest_save,'$.districtStops')
+        BEGIN INSERT INTO visits VALUES(json_extract(NEW.guest_save,'$.districtStops')); END`)
+      const {openCheckpoints}=store
+      store.openCheckpoints=(id,rev,send,...rest)=>openCheckpoints(id,rev,packet=>{
+        if(!wait||held||packet.ok&&!store.load(id,'guest').personal.districtStops)return send(packet)
+        held={ok:packet.ok,release:()=>send(packet)}
+      },...rest)
+      await session(store,async({post,expect,connect,host,guest,inbox})=>{
+        let current=guest
+        for(const ok of [false,true]){
+          post(current,'districts',{seq:1,remember:true})
+          await expect(current,'districtOffer',1)
+          wait=true
+          post(current,'districtCommit',{seq:1})
+          post(current,'districtCommit',{seq:1})
+          const until=performance.now()+30000
+          while(!held&&performance.now()<until)await delay(10)
+          try{
+            assert.equal(held?.ok,ok)
+            const next=await connect('guest')
+            // The replacement requests a read only. Its predecessor can
+            // neither force a second commit nor receive this seat's reply.
+            post(next,'districts',{seq:2,remember:false})
+            post(current,'districtCommit',{seq:1})
+            post(host,'districts',{seq:ok?2:1,remember:false})
+            const own=await expect(host,'districts',ok?2:1)
+            assert.deepEqual(own.book.rows,[])
+            assert.equal(inbox.some(x=>x.message.type==='districts'),false,'district reply escaped the writer')
+            current=next
+          }finally{
+            wait=false
+            held?.release()
+            held=null
+          }
+          const answer=await expect(current,'districts',2)
+          const durable=store.load('walk','guest').personal.districtStops
+          assert.equal(answer.here,null)
+          assert.equal(inbox.length,0)
+          if(!ok){
+            assert.deepEqual(answer.book.rows,[])
+            assert.equal(durable,undefined)
+            db.exec('DROP TRIGGER refuse_visit')
+            current=await connect('guest')
+          }else{
+            assert.deepEqual(answer.book,durable)
+            assert.deepEqual(durable.rows.map(row=>row.role),[role])
+            record=answer
+          }
+        }
+      })
+    }finally{db.close();store.close()}
+    const fresh=open()
+    try{
+      await session(fresh,async({post,guest,expect})=>{
+        post(guest,'districts',{seq:1,remember:true})
+        const retry=await expect(guest,'districts',1)
+        assert.equal(retry.here,role)
+        assert.deepEqual(retry.book,record.book)
+        assert.deepEqual(retry.guide,record.guide)
+        post(guest,'districtCommit',{seq:1})
+        post(guest,'districts',{seq:2,remember:false})
+        assert.deepEqual(await expect(guest,'districts',2),record)
+      })
+    }finally{fresh.close()}
+    const check=new DatabaseSync(join(dir,'worlds.sqlite'),{readOnly:true})
+    try{
+      const visits=check.prepare('SELECT book FROM visits').all()
+      assert.deepEqual(visits.map(v=>JSON.parse(v.book)),[record.book])
+      return {seed,role,rejected:1,accepted:visits.length,restored:record.book.rows.length}
+    }finally{check.close()}
+  }finally{rmSync(dir,{force:true,recursive:true})}
+}
+
+test('a returning guest waits for their district write while the host can read immediately',async t=>{
+  for(const seed of ['0','00'])t.diagnostic(JSON.stringify(await reconnect(seed)))
 })

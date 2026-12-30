@@ -916,7 +916,7 @@ Recover a crew checkpoint in a separate profile and reconcile the current host.
 
 - **Source** [Restore a published change](src/world-depth/save/client/sync.js)
 - **Source** [Verify a second profile and its pending change](src/world-depth/save/client/secondary.js)
-- **Tests** [Cold profiles and room checkpoints](tests/crew-consumer.test.mjs), [a guest district visit during a private host transfer](tests/district-crew.test.mjs)
+- **Tests** [Cold profiles and room checkpoints](tests/crew-consumer.test.mjs), [a returning guest waiting for a visit and a private host transfer](tests/district-crew.test.mjs)
 
 ### World depth A-CASH.A08
 
