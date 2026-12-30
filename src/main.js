@@ -616,7 +616,12 @@ class App{
         const spot=g.space.safeSpot([g.p[0]+Math.cos(g.yaw)*1.85,g.p[1]+Math.sin(g.yaw)*1.85],.46,true,3,null,g.y)
         if(spot){g.p=spot;g.y=g.space.height(spot,g.y);g.room=g.space.room(spot,g.y);g.updateContext()}
       }
-      this.online.attach(g,reason=>{
+      this.online.attach(g,(reason,receipt)=>{
+        if(this.game===g&&this.panelId==='exchange'){
+          if(!this.online?.replica?.counterWait)panel(this,{receipt})
+          return
+        }
+        if(reason==='exchange')return
         if(this.game===g&&this.data?.gather?.pending&&receiveGathering(this))return panel(this)
         if(reason==='forecourts'){
           if(this.game===g&&this.panelId==='garage')panel(this)

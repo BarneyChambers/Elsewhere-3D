@@ -21,15 +21,15 @@ export function panelCommand(app,raw,amount,offer){
   return transfer(app,cmd,k,dye,amount)
 }
 
-// Keep the original offer through local prediction and host reconciliation.
-// A stale click cannot be resent on behalf of the next counter in reach.
+// In a dedicated room the worker commits the purchase before publishing a
+// receipt. The button may wait for that update but cannot spend locally.
 export async function counterCommand(app,raw,offer,render=panel){
   const g=app.game
   if(!g||app.opening||app.loading||app.panelId!=='exchange')return
   const [cmd,k,dye,extra]=raw.split(':')
   const prior=g.messages.at(-1)
   app.audio.unlock()
-  let traded=false
+  let receipt
   if(cmd==='counterMap'){
     if(dye===undefined&&markCounter(g,k)){
       app.audio.play('ui')
@@ -40,15 +40,24 @@ export async function counterCommand(app,raw,offer,render=panel){
   }else{
     const f=localCounter(g)
     const message={...menuAction(cmd,k,f,undefined,dye),offer}
-    if(extra!==undefined||cmd!=='sell'&&dye!==undefined||!currentOffer(g,message))
-      g.message('That offer changed. Check the counter and choose again.')
-    else if(app.online?.dedicated&&!app.online.command(message))
+    const terms=extra===undefined&&(cmd==='sell'||dye===undefined)&&currentOffer(g,message)
+    const online=app.online
+    if(online?.replica?.counterWait)return
+    if(!terms)g.message('That offer changed. Check the counter and choose again.')
+    else if(online?.dedicated){
+      if(online.replica&&online.command(message)){
+        online.replica.counterWait={...terms,seq:online.seq}
+        render(app)
+        return
+      }
       g.message('Trade was not sent. Reconnect and check the counter again.')
-    else traded=cmd==='buyList'?checkout(g,k):exchange(g,k,cmd==='sell',dye)
+    }else if(cmd==='buyList'?checkout(g,k):exchange(g,k,cmd==='sell',dye)){
+      receipt=terms
+      app.save()
+    }
   }
-  if(traded)app.save()
-  else app.audio.play('deny')
-  render(app)
+  if(!receipt)app.audio.play('deny')
+  render(app,{receipt})
   announceCommand(app,g,prior)
 }
 

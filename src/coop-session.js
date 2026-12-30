@@ -6,6 +6,7 @@ import {checkpoint,restoreCheckpoint,applyShared} from './coop-save.js'
 import {restoreState,applyState} from './shared-state.js'
 import {controls} from './server-actions.js'
 import {applyFrame} from './server-frame.js'
+import {counterReceipt,interruptCounter} from './stock/counter-receipt.js'
 import {confirmLift,resumeJourney} from './itinerary.js'
 import {dist2} from './geo.js'
 import {confirmedWait} from './reunion.js'
@@ -190,6 +191,8 @@ export class CoopSession{
       }
       this.ws=null
       this.resetDistricts()
+      const interrupted=interruptCounter(this.replica)
+      if(interrupted)this.refresh?.('exchange',interrupted)
       this.districtVersion=0
       this.resolveCommand(null,true)
       this.campDelivery=null
@@ -320,6 +323,8 @@ export class CoopSession{
           this.replica.ack=m.seq;this.replica.held=m.held
           if(this.replica.partsWait)receiptAck(this.replica.partsWait,m)
           if(applyFrame(this.game,m.data,this.replica)){
+            const receipt=counterReceipt(this.replica,m)
+            if(receipt)this.refresh?.('exchange',receipt)
             if(this.awaitingCommand?.dedicatedCamp||!this.awaitingCommand&&this.campDelivery)this.resolveRoomCamp(m)
             else this.resolveCommand(m.commandReply)
             this.peers(m,now)
@@ -953,6 +958,7 @@ export class CoopSession{
     this.districtLost?.()
   }
   suspend(){
+    interruptCounter(this.replica)
     this.resetDistricts()
     this.roomRecovery=null
     clearGuide(this.game)
@@ -963,6 +969,7 @@ export class CoopSession{
     this.lastPose=null;this.nextPose=0
   }
   detach(){
+    interruptCounter(this.replica)
     this.resetDistricts()
     this.roomRecovery=null
     clearGuide(this.game)

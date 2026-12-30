@@ -465,7 +465,7 @@ export function seedLinkWarning(seed){
     identifier(seed)+' as the seed. <button type="button" class="unpin" data-do="literalSeed">Use as seed text</button>'
 }
 
-export function panel(app){
+export function panel(app,change){
   hideBoatStage(app)
   const g=app.game,id=app.panelId,settings=app.settings
   const loc=g?g.town+'   /   Day '+pad2(g.day):'Elsewhere 3D'
@@ -826,7 +826,11 @@ export function panel(app){
     case 'craft':title='Crafting';body=renderCraft(app,g);size='wide';break
     case 'garage':title=app.data.pump.name;tag=g.town+'  /  Self service';body=roadReturnButton(g,g.driving)+rescueTools(app)+garagePanel(app);size='wide garage';break
     case 'deposit':title='Deposit terminal';body=depositPanel(g,app.data?.site,app.depositNotice);size='wide exchange';break
-    case 'exchange':title='Neighbourhood exchange';body=counterPanel(g);size='wide exchange';break
+    case 'exchange':
+      title='Neighbourhood exchange'
+      body=counterPanel(g,app.online?.replica?.counterWait,change?.receipt)
+      size='wide exchange'
+      break
     case 'alarm':title='Pocket watch';body=alarmPanel(g);break
     case 'journal':{
       title='Survivor journal';body=journal(app,g)

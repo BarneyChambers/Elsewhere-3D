@@ -3,6 +3,11 @@ import assert from 'node:assert/strict'
 import {counterPanel} from '../src/trade-panel.js'
 import {button} from './counter-button.mjs'
 import {world} from './fixture.mjs'
+import {makeFrame,applyFrame,refreshAfterAction} from '../src/server-frame.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {worldIdentity} from '../Elsewhere/src/world-contract.js'
+import {CoopSession} from '../src/coop-session.js'
+import {counterReceipt} from '../src/stock/counter-receipt.js'
 import {counterCommand} from '../src/panel-command.js'
 import {action} from '../src/server-actions.js'
 import {countersNearby,costOf} from '../src/trade.js'
@@ -85,34 +90,62 @@ const account=g=>structuredClone([g.bag,g.trades,g.shopping,g.stats.traded,g.fab
 function client(g){
   const sent=[]
   return {game:g,playing:true,panelId:'exchange',shown:null,saves:0,sent,
-    online:{dedicated:true,command(m){sent.push(structuredClone(m));return true}},
+    online:{dedicated:true,seq:7,replica:{},command(m){this.seq++;sent.push(structuredClone(m));return true}},
     audio:{unlock(){},play(){}},save(){this.saves++},show(id){this.shown=id}}
 }
 const click=(app,{cmd,offer})=>counterCommand(app,cmd,offer,()=>{})
+
+function publish(app,host){
+  const {game,online}=app,{seq,replica}=online,tx=app.tx??={}
+  const message=app.sent.at(-1)
+  assert(action(host,message))
+  assert(!action(host,message))
+  refreshAfterAction(tx,message)
+  const data=makeFrame(host,tx)
+  assert(applyFrame(game,data,replica))
+  const receipt=counterReceipt(replica,{data,decisions:[[seq,true]],actionAck:seq})
+  assert.ok(receipt&&!receipt.problem)
+  assert.equal(counterReceipt(replica,{data,decisions:[[seq,true]],actionAck:seq}),undefined)
+  assert.deepEqual(account(host),account(game))
+  return receipt
+}
+
+test('sending an order cannot change the pack, save, or announce payment before the host replies',async()=>{
+  const {g}=shopper(),app=client(g)
+  const apple=button(g,'buy:apple'),prior=account(g)
+  await click(app,apple)
+  assert.deepEqual(account(g),prior,'the client spent coins before a durable host receipt')
+  assert.equal(app.saves,0)
+  assert.equal(app.sent.length,1)
+  assert.ok(!g.messages.some(m=>m.text.startsWith('Bought ')))
+  await click(app,apple)
+  await click(app,button(g,'buy:pear'))
+  assert.equal(app.sent.length,1)
+})
 
 test('one click gives one local receipt and one matching host receipt, even with delayed duplicates',async()=>{
   const {g,f}=shopper(),host=shopper().g,app=client(g)
   const apple=button(g,'buy:apple')
   await click(app,apple)
-  assert.equal(app.saves,1)
+  assert.equal(app.saves,0)
   assert.equal(app.sent.length,1)
   const [message]=app.sent
   assert.deepEqual(message,{cmd:'buy',k:'apple',source:f.id,offer:apple.offer})
+  publish(app,host)
   assert.equal(g.bag.apple,1)
   assert.equal(g.bag.coins,40-costOf('apple'))
   assert.equal(g.trades[f.id].float,17+costOf('apple'))
-  assert(action(host,message))
   const after=account(g)
   assert.deepEqual(account(host),after)
   await click(app,apple)
-  assert.equal(app.saves,1)
+  assert.equal(app.saves,0)
   assert.equal(app.sent.length,1)
   assert(!action(host,message))
   assert.deepEqual(account(host),after)
   assert.deepEqual(account(g),after)
   await click(app,button(g,'buy:apple'))
-  assert.equal(app.saves,2)
-  assert(action(host,app.sent[1]))
+  assert.equal(app.saves,0)
+  publish(app,host)
   assert.equal(g.bag.apple,2)
   assert.deepEqual(account(host),account(g))
 })
@@ -154,9 +187,10 @@ test('a falling till must still cover the full bid before accepting a sale',asyn
   assert(!action(g,{cmd:'sell',source:f.id,k:'cloth',offer:sell.offer}))
   assert.deepEqual(account(g),prior)
   ticket.float=16
+  delete app.online
   await click(app,sell)
   assert.equal(app.saves,1)
-  assert.equal(app.sent.length,1)
+  assert.equal(app.sent.length,0)
   assert.ok(!g.bag.cloth&&g.bag.coins>40)
   assert.equal(g.bag.coins+ticket.float,56)
 })
@@ -203,15 +237,161 @@ test('a list retains its quantities and the spare jacket retains its fabric acro
   assert.deepEqual(app.sent,[])
   g.shopping.pop()
   await click(app,basket)
+  assert.match(counterPanel(g,app.online.replica.counterWait),/Waiting for the host/)
+  const receipt=publish(app,host)
+  assert.match(counterPanel(g,null,receipt),/Purchase complete\. 2 items added/)
   assert.equal(g.bag.apple,2)
-  assert(action(host,app.sent[0]))
-  assert(!action(host,app.sent[0]))
   await click(app,button(g,'sell:found_chefJacket:f3e9c8-plain'))
   assert.equal(app.sent[1].dye,'f3e9c8-plain')
-  assert(action(host,app.sent[1]))
-  assert(!action(host,app.sent[1]))
+  const sale=publish(app,host)
+  assert.match(counterPanel(g,null,sale),/Sale complete/)
+  assert.doesNotMatch(counterPanel(g,null,{...sale,day:0}),/Sale complete/)
   assert.equal(g.bag.found_chefJacket,1)
   assert.equal(g.fabrics.found_chefJacket.color,0x195388)
   assert.equal(g.stats.traded,3)
   assert.deepEqual(account(host),account(g))
+})
+
+// Only transport is in memory. Use the real join and resume handshake,
+// frame decoder, action sequence, inventory and receipt handlers.
+function room(g,t){
+  const sent=[],receipts=[],room='a'.repeat(32)
+  const settings={seed:g.seed,mode:g.mode,nonce:g.nonce,generator:GENERATOR_ID}
+  const online=new CoopSession({origin:'https://example.invalid',change(){},
+    hello:{type:'join',room,seed:g.seed,name:'Guest',outfit:'hiker'},
+    socket:()=>({readyState:1,bufferedAmount:0,send:s=>sent.push(JSON.parse(s)),close(){this.readyState=3}})})
+  t.after(()=>online.finish())
+  function open(returning=false){
+    online.connect()
+    const ws=online.ws
+    ws.onopen()
+    const receive=m=>ws.onmessage({data:JSON.stringify(m)})
+    assert.equal(sent.at(-1).type,returning?'resume':'join')
+    receive({type:'welcome',room,role:'guest',game:settings,durable:true,dedicated:true,
+      worldId:worldIdentity(settings),generator:GENERATOR_ID,online:1,token:'temporary'})
+    if(!returning){
+      online.prepare(g)
+      online.attach(g,(kind,receipt)=>{if(kind==='exchange')receipts.push(receipt)})
+      online.load()
+    }
+    assert.equal(sent.at(-1).type,'load')
+    receive({type:'ready'})
+    assert.equal(sent.at(-1).type,'active')
+    return (data,seq,decisions=[])=>receive({type:'frame',seq:0,held:0,tick:data.seq,actionAck:seq,decisions,
+      net:{hz:30},data})
+  }
+  const app=client(g)
+  app.online=online
+  return {open,online,app,receipts,actions:()=>sent.filter(x=>x.type==='action')}
+}
+
+test('a room waits for the matching action and both inventory channels before displaying a receipt',async t=>{
+  const {g}=shopper(),host=shopper().g
+  host.roadSeat='guest'
+  const {app,online,open,actions,receipts}=room(g,t)
+  const read=open(),tx={}
+  read(makeFrame(host,tx),0)
+  const prior=account(g)
+  await click(app,button(g,'buy:apple'))
+  const [{seq,data}]=actions()
+  assert.equal(seq,online.replica.counterWait.seq)
+  assert.deepEqual(account(g),prior)
+  assert(action(host,data))
+  refreshAfterAction(tx,data)
+  const update=makeFrame(host,tx)
+  const stock=update.trades
+  assert(stock&&update.pack&&update.stats)
+  delete update.trades
+  read(update,seq,[[seq,true]])
+  assert.equal(g.bag.apple,1)
+  assert.ok(online.replica.counterWait)
+  assert.deepEqual(receipts,[])
+  await click(app,button(g,'buy:pear'))
+  assert.equal(actions().length,1)
+  read({...update,trades:stock},seq,[[seq,true]])
+  assert.deepEqual(receipts,[],'a duplicate frame must not finish the trade')
+  read({...makeFrame(host,tx),trades:stock},seq)
+  assert.equal(online.replica.counterWait,undefined)
+  assert.deepEqual(account(g),account(host))
+  assert.equal(receipts.length,1)
+  assert.match(counterPanel(g,null,receipts[0]),/Purchase complete/)
+  read(makeFrame(host,tx),seq,[[seq,true]])
+  assert.equal(receipts.length,1)
+  assert.equal(app.saves,0)
+})
+
+test('a positive decision still needs the right wallet, units, stock and trade count',async()=>{
+  const {g,f}=shopper(),app=client(g)
+  await click(app,button(g,'buy:apple'))
+  const {seq,replica}=app.online
+  const data={seq:10,stats:{traded:1},trades:{[f.id]:{day:g.day}},pack:{bag:{coins:40,apple:1}}}
+  assert.equal(counterReceipt(replica,{data,actionAck:seq,decisions:[[seq,true]]}),undefined)
+  assert.equal(counterReceipt(replica,{actionAck:seq,data:{seq:11,pack:{bag:{coins:38}}}}),undefined)
+  assert.equal(counterReceipt(replica,{actionAck:seq,data:{seq:12,pack:{bag:{coins:38,apple:1}},stats:{traded:0}}}),undefined)
+  const result=counterReceipt(replica,{actionAck:seq,data:{seq:13,stats:{traded:1}}})
+  assert.ok(result&&!result.problem)
+  assert.equal(replica.counterWait,undefined)
+})
+
+test('a connection that never acknowledges the action also releases the pending button',async()=>{
+  const {g}=shopper(),app=client(g)
+  await click(app,button(g,'buy:apple'))
+  const {replica}=app.online
+  assert.equal(counterReceipt(replica,{data:{seq:9}}),undefined)
+  assert.match(counterReceipt(replica,{data:{seq:137}}).problem,/unconfirmed/)
+  assert.equal(replica.counterWait,undefined)
+  assert.equal(app.sent.length,1)
+  assert.equal(app.saves,0)
+  assert.deepEqual(g.bag,{coins:40})
+})
+
+test('a refusal or lost decision cannot be mistaken for another buyer changing the till',async t=>{
+  const {g}=shopper(),host=shopper().g
+  host.roadSeat='guest'
+  const {app,open,actions,receipts,online}=room(g,t)
+  const read=open(),tx={}
+  read(makeFrame(host,tx),0)
+  await click(app,button(g,'buy:apple'))
+  const [{seq,data}]=actions()
+  host.trades[data.source].shelf.apple=0
+  assert.equal(action(host,data),false)
+  refreshAfterAction(tx,data)
+  read(makeFrame(host,tx),seq,[[seq,false]])
+  assert.equal(g.bag.coins,40)
+  assert.match(counterPanel(g,null,receipts[0]),/host declined/)
+  assert.equal(online.replica.counterWait,undefined)
+  await click(app,button(g,'buy:pear'))
+  const next=actions()[1].seq
+  for(let i=0;i<33;i++)read(makeFrame(host,tx),next,i?[]:[[seq,true]])
+  assert.equal(receipts.length,2)
+  assert.match(receipts[1].problem,/unconfirmed/)
+  assert.equal(online.replica.counterWait,undefined)
+  assert.equal(actions().length,2)
+  assert.equal(g.bag.coins,40)
+})
+
+test('reconnect restores a saved purchase without replay or a late callback to the previous seat',async t=>{
+  const {g}=shopper(),host=shopper().g
+  host.roadSeat='guest'
+  const {app,open,actions,receipts,online}=room(g,t)
+  const old=open()
+  old(makeFrame(host),0)
+  await click(app,button(g,'buy:apple'))
+  const [{seq,data}]=actions()
+  assert(action(host,data))
+  const replica=online.replica
+  online.ws.onclose()
+  clearTimeout(online.retry)
+  assert.equal(replica.counterWait,undefined)
+  assert.match(receipts[0].problem,/unconfirmed/)
+  assert.equal(g.bag.coins,40)
+  const read=open(true)
+  assert.notEqual(online.replica,replica)
+  old(makeFrame(host,{seq:10}),seq,[[seq,true]])
+  assert.equal(g.bag.coins,40)
+  read(makeFrame(host),0)
+  assert.deepEqual(account(g),account(host))
+  assert.equal(actions().length,1)
+  assert.equal(receipts.length,1)
+  assert.equal(app.saves,0)
 })

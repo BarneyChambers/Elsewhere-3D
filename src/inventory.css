@@ -334,6 +334,8 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .marketLine b{margin-left:auto;font-weight:600;white-space:nowrap}
 .marketLine:hover:not(:disabled),.marketLine:focus-visible{background:#243e44;border-color:var(--warm)}
 .marketLine:disabled{opacity:.58;cursor:default}
+.exchange [aria-disabled="true"]{opacity:.67;cursor:progress}
+.exchange [data-counter-change]{color:var(--warm);margin-bottom:8px}
 .marketLine.premium{border-color:#faac59aa;background:#63311977}
 
 /* Printed neighbourhood adverts share the sheet painted on the shop roofs. */

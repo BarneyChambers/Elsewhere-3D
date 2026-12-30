@@ -37,14 +37,20 @@ export function currentOffer(g,message){
   const f=localCounter(g)
   if(!f||f.id!==source)return false
   const ticket=marketDay(g,f)
+  const terms=(amount,units,delta)=>{
+    const after=Object.fromEntries(Object.entries(delta).map(([id,n])=>[id,(g.bag[id]??0)+n]))
+    return {counter:counterKey(g,f),source,day:ticket.day,amount,units,after,
+      selling:cmd==='sell',traded:(g.stats?.traded??0)+units}
+  }
   if(cmd==='buyList'){
     if(dye!==undefined)return false
     const order=counterOrder(g,f,ticket)
-    return !!order&&!order.error&&order.key===k&&offer===counterOffer(g,f,ticket,cmd,k,dye,order.total,order.reserve)
+    return !!order&&!order.error&&order.key===k&&offer===counterOffer(g,f,ticket,cmd,k,dye,order.total,order.reserve)&&
+      terms(order.total,order.units,order.change)
   }
   if(cmd!=='buy'&&cmd!=='sell'||cmd==='buy'&&dye!==undefined)return false
   const line=quote(g,ticket,k,cmd==='sell',dye)
   if(line.error||line.key!==dye)return false
   const count=cmd==='buy'?ticket.shelf[k]:saleLots(g,k).find(row=>row.key===dye)?.count
-  return count>0&&offer===counterOffer(g,f,ticket,cmd,k,dye,line.amount,count)
+  return count>0&&offer===counterOffer(g,f,ticket,cmd,k,dye,line.amount,count)&&terms(line.amount,1,line.delta)
 }
