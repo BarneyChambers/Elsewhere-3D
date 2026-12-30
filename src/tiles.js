@@ -665,7 +665,9 @@ export class Land {
     const data=new Sector(this.w,this.relief,i,j,this.region(i,j),pass,mazeNonce).build(detail,pass,mode)
     // A district check may start far from the capital. Supply the atlas's
     // public settlement ID, never a caller-selected or previously saved ID.
-    if(mode==='explore'&&this.w.home?.id)data.districtRoot=this.w.home.id
+    // A near pass returns the mesh alone. Keep it identical to the mesh
+    // inside the full sector. Only sector packets participate in access.
+    if(pass!=='near'&&mode==='explore'&&this.w.home?.id)data.districtRoot=this.w.home.id
     return data
   }
 }

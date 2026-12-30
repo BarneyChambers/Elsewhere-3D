@@ -63,7 +63,12 @@ for(const {lang,seed,road,p,x,z,power} of approaches){
         assert.ok(d.lights.includes(source))
       }
     }
-    assert.ok(isDeepStrictEqual(land.generate(x,z,0,'explore','coarse').base,d.base),'coarse mesh changed')
+    const coarse=land.generate(x,z,0,'explore','coarse')
+    assert.ok(isDeepStrictEqual(coarse.base,d.base),'coarse mesh changed')
+    assert.ok(land.w.home.id)
+    assert.equal(d.districtRoot,land.w.home.id)
+    assert.equal(coarse.districtRoot,d.districtRoot)
+    assert.ok(!Object.hasOwn(d.near,'districtRoot'))
     assertNearReplay(land,x,z,d.near)
   })
 }
