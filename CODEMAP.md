@@ -678,6 +678,14 @@ Game rules and checks for A-SAVE.A12.
 
 - **Source** [overlap](src/world-depth/save/owner/overlap.js)
 
+### World depth A-REG.A07
+
+Walk all district approaches again after a plot exclusion or entrance obstruction. Return to the original site and check the preserved proposal.
+
+- **Source** [access](src/world-depth/reg/client/access.js)
+- **Tests** [region order preserved](tests/fixtures/region-order-preserved.json)
+- **Tests** [region order walk.test](tests/region-order-walk.test.mjs)
+
 ### World depth A-LAB.A03
 
 Game rules and checks for A-LAB.A03.
