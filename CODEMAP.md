@@ -717,6 +717,13 @@ A local journal import verifies the archived decision writer, retains the origin
 - **Tests** [order](tests/fixtures/save-boundaries/journal/order.js)
 - **Tests** [recovery](tests/fixtures/save-boundaries/journal/recovery.mjs)
 
+### World depth A-REG.A07
+
+Walk all district approaches again after a plot exclusion or entrance obstruction. Return to the original site and check the preserved proposal.
+
+- **Tests** [region order preserved](tests/fixtures/region-order-preserved.json)
+- **Tests** [region order walk.test](tests/region-order-walk.test.mjs)
+
 ### World depth A-LAB.A03
 
 Game rules and checks for A-LAB.A03.
