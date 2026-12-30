@@ -1934,6 +1934,7 @@ Build mesh batches, prepare texture and label atlases, shade the scene and cull 
 - **Source** [scene capture](src/scene-report.js) · [local preview](src/scene-tools.js)
 - **Docs** [scene inspection](docs/Scene-inspection.md)
 - **Tools** [scene command](tools/scene-inspector.mjs) · [synthetic example](tools/scene-example.mjs) · [scene contract](tools/scene-validation.mjs) · [run capture contract](tools/world-depth/lab/contract.js) · [replay](tools/scene-replay.mjs) · [run capture examples](tools/world-depth/lab/examples.json) · [run capture schema](tools/world-depth/lab/owner/schema.js)
+- **Tools** [proposed run](tools/world-depth/lab/owner/evaluate.js) · [refusal and retry](tools/world-depth/lab/owner/refuse.js) · [committed version](tools/world-depth/lab/owner/commit.js) · [scene binding](tools/world-depth/lab/client/bind.js) · [measured result](tools/world-depth/lab/client/present.js) · [pending request](tools/world-depth/lab/client/intent.js)
 - **Tests** [run capture exchange](tests/world-depth-lab-contract.test.mjs)
 - **Tools** [scene layers](tools/scene-layers.mjs) · [inspector page](tools/scene-view.mjs) · [inspector controls](tools/scene-client.js) · [packaged review](tools/scene-smoke.mjs)
 - **Tests** [scene reports](tests/scene-report.test.mjs)
