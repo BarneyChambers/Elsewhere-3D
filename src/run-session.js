@@ -5,6 +5,7 @@ import {bankChoice,checkpointName} from './save-status.js'
 import {failureCode} from './runtime.js'
 import {validateLocalCheckpoint,validateSurvivor} from './survivor-save.js'
 import {attemptMark,replaySet,replaySource} from './replay-start.js'
+import {readJournalCopy} from './journal-copy.js'
 import {tripState} from './postcards.js'
 import {bindRestoreLedger} from './world-depth/save/client/bind.js'
 import {secondaryRestoreLedger,recoverSecondaryLedger} from './world-depth/save/client/secondary.js'
@@ -344,6 +345,11 @@ export async function readBackup(file,current,source){
   if(!current())return
   const progress=data.progress
   const archive=progress&&Object.hasOwn(progress,'checkpoint')&&Object.hasOwn(progress,'copies')
+  if(archive&&Object.hasOwn(progress,'journal')){
+    const copy=await readJournalCopy(data,source,current,readLedgerBackup,sameProgress)
+    if(current())return copy
+    return
+  }
   if(source===undefined&&!archive)return importOptions(data)
   const migrating=!archive&&source&&Object.hasOwn(source,'original')&&
     Object.hasOwn(source,'launch')&&Reflect.ownKeys(source).length===2

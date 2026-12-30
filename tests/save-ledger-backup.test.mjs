@@ -204,17 +204,25 @@ test('native ledger backups respect the published slot across a second profile a
   await verify(a,b)
 })
 
-test('the crew journal survives a physical quota refusal and every slot publication cut',async()=>{
+test('crew journals survive quota, publication cuts and a fresh process in reverse seed order',async()=>{
   const rows=[]
   for(const seed of ['0','00']){
     const {baseFile,cargo,visit,state,context,seven,eight}=await profile(seed)
     rows.push({seed,baseFile,cargo,visit,state,context,seven,eight})
   }
   const fixture=fileURLToPath(new URL('./fixtures/save-boundaries/isolated.mjs',import.meta.url))
-  const result=spawnSync(process.execPath,['--experimental-webstorage',fixture],
-    {input:JSON.stringify(rows),encoding:'utf8',windowsHide:true})
-  assert.equal(result.status,0,result.stderr)
-  assert.deepEqual(JSON.parse(result.stdout),['0','00'])
+  function isolated(input,...args){
+    const result=spawnSync(process.execPath,['--experimental-webstorage',fixture,...args],
+      {input:JSON.stringify(input),encoding:'utf8',windowsHide:true,maxBuffer:4*1024*1024})
+    assert.equal(result.status,0,result.stderr)
+    return JSON.parse(result.stdout)
+  }
+  const profiles=isolated(rows)
+  assert.deepEqual(profiles.map(row=>row.seed),['0','00'])
+  assert.deepEqual(isolated(profiles.reverse(),'reopen'),[
+    {seed:'00',sequences:[7,8],log:[[7,8]]},
+    {seed:'0',sequences:[7,8],log:[[7,8]]}
+  ])
 })
 
 import {bindRestoreLedger} from '../src/world-depth/save/client/bind.js'

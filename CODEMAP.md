@@ -692,6 +692,18 @@ Game rules and checks for A-SAVE.A12.
 
 - **Source** [overlap](src/world-depth/save/owner/overlap.js)
 
+### World depth A-SAVE.A13
+
+A local journal import verifies the archived decision writer, retains the original two copies and reopens the saved migration log. A missing or ambiguous format goes back to its original reader. The [private store](tools/world-store.mjs) can match both native survivors with [accepted crew saves](src/room-ledger.js) without replaying an action or exposing the records to the room.
+
+- **Source** [journal copy](src/journal-copy.js)
+- **Tests** [journal and room recovery](tests/journal-room.test.mjs)
+- **Tests** [fresh profile reader](tests/fixtures/save-boundaries/journal/reopen-room.mjs)
+- **Source** [migrate](src/world-depth/save/owner/migrate.js)
+- **Tests** [evaluate](tests/fixtures/save-boundaries/journal/evaluate.js)
+- **Tests** [order](tests/fixtures/save-boundaries/journal/order.js)
+- **Tests** [recovery](tests/fixtures/save-boundaries/journal/recovery.mjs)
+
 ### World depth A-LAB.A03
 
 Game rules and checks for A-LAB.A03.
