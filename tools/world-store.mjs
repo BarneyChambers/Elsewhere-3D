@@ -285,7 +285,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
       const current=accessCrew(room,revision,'publish')
       if(!live()||current?.profile!==profile||current.cargo!==cargo||current.row.game!==op.game||
          current.row.approval!==row.approval||current.row.journal!==before)return
-      if(candidate.unchanged)return {}
+      if(candidate.unchanged)return {unchanged:true}
       if(candidate.unsupported)return {status:'unsupported'}
       const owner={room,profile,revision:op.revision}
       const approval=JSON.stringify({...candidate.approval,owner}),journal=JSON.stringify(candidate.journal)
@@ -308,17 +308,20 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
       if(op.revision>revision)return 'incomplete'
       const approve=await prepareCrew(room,revision,op,live)
       const change=approve?.()
-      if(!change)return 'incomplete'
+      // A retained transfer that cannot be proved is still pending. A
+      // later checkpoint must not replace its bytes or claim its receipt.
+      // Only a verified no-op has no new approval to publish.
+      if(!change?.put&&!change?.unchanged)return 'incomplete'
       transaction(()=>{
-        if(!clearRetry.run(room,text,room,revision).changes)throw Error('Stale crew repair.')
         publishCrew(change)
+        if(!clearRetry.run(room,text,room,revision).changes)throw Error('Stale crew repair.')
       })
-      return change.put?settleCrew(room,revision,live):change.status
+      if(change.put)return settleCrew(room,revision,live)
     }catch{return 'incomplete'}
   }
   async function stageCrew(room,revision,prepared,live,stows){
     const blocked=await retryCrew(room,revision,live)
-    if(blocked&&blocked!=='unsupported')return ()=>({status:blocked})
+    if(blocked)return ()=>({status:blocked})
     if(!live())return
     const row=getCrew.get(room)
     if(row?.revision!==revision)throw Error('Stale dedicated checkpoint.')

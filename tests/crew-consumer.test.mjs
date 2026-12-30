@@ -23,7 +23,7 @@ import {recoverWalk} from '../src/ground-walk.js'
 import {markGround} from '../src/map-return.js'
 import {restoreDirections,routeIntent} from '../src/itinerary.js'
 import {intentRestoreLedger} from '../src/world-depth/save/client/intent.js'
-import {secondaryRestoreLedger} from '../src/world-depth/save/client/secondary.js'
+import {secondaryRestoreLedger,recoverSecondaryLedger} from '../src/world-depth/save/client/secondary.js'
 import {syncRestoreLedger} from '../src/world-depth/save/client/sync.js'
 import {openWorldStore} from '../tools/world-store.mjs'
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
@@ -295,6 +295,19 @@ async function recoverPublished(dir,world){
     assert.equal(denied.ledger.reason,reason)
   }
   const {input,context}=source.frame
+  const {ledger:published}=await read(archive,source)
+  const operation={id,input}
+  const rejoined=recoverSecondaryLedger(journal,operation,context,published)
+  assert.ok(rejoined.ok&&rejoined.replace)
+  const {next}=published
+  for(const damaged of [{...published,ok:1},{...published,staged:true},
+    {...published,next:{...next,slots:{...next.slots}}},{...published,published:journal.ledger.active}]){
+    const denied=recoverSecondaryLedger(journal,operation,context,damaged)
+    assert.equal(denied.reason,'checkpoint_conflict')
+    assert.equal(denied.next,journal)
+    assert.equal(denied.send,false)
+    assert.deepEqual(denied.events,[])
+  }
   await refused({frame:{mode:'local',input,context}},'checkpoint_conflict')
   await refused({secondary:{id,journal}},'checkpoint_conflict')
   const wrong=wire(source.frame)
@@ -792,15 +805,36 @@ function interruptHistory(dir,child,retry,seed){
     const replace=retry?db.prepare("UPDATE crew_retries SET capture=? WHERE room='crew' AND capture=?"):change
     const original=retry?capture:entries
     const damaged=retry?(seed==='0'?'':JSON.stringify({...op,stows:[other]})):(seed==='0'?'{':'[null]')
-    assert.equal(replace.run(damaged,original).changes,1)
-    const result=child(retry?'retry':'movement')
-    assert.ok(result.revision>before.revision)
-    assert.equal(result.writes,0)
-    assert.equal(history.get().entries,retry?entries:damaged)
-    assert.equal(pending.get().capture,retry?damaged:capture)
-    // Give only the original bytes back. The next fresh host must settle
-    // the preserved operation exactly once, even after the room advanced.
-    assert.equal(replace.run(original,damaged).changes,1)
+    // An empty array is well formed but cannot prove this particular
+    // movement. A later room checkpoint still contains the real stow.
+    for(const bytes of retry?[damaged,JSON.stringify({...op,stows:[]})]:[damaged]){
+      const revision=saved.get().revision
+      assert.equal(replace.run(bytes,original).changes,1)
+      const result=child(retry?'retry':'movement')
+      assert.ok(result.revision>revision)
+      assert.equal(result.writes,0)
+      assert.equal(history.get().entries,retry?entries:bytes)
+      assert.equal(pending.get().capture,retry?bytes:capture)
+      // Give only the original bytes back. The next fresh host must settle
+      // the preserved operation exactly once, even after the room advanced.
+      assert.equal(replace.run(original,bytes).changes,1)
+    }
+    if(retry){
+      // Fail the last statement in the repair transaction, after a valid
+      // replacement was prepared. Neither half may survive this process.
+      const approved=db.prepare("SELECT * FROM crew_copies WHERE room='crew'")
+      const prior=approved.get(),revision=saved.get().revision
+      db.exec(`CREATE TRIGGER hold_retry BEFORE DELETE ON crew_retries
+        WHEN OLD.room='crew' BEGIN SELECT RAISE(IGNORE); END`)
+      try{
+        const result=child('retry')
+        assert.ok(result.revision>revision)
+        assert.equal(result.writes,0)
+        assert.deepEqual(approved.get(),prior)
+        assert.equal(pending.get().capture,capture)
+        assert.equal(history.get().entries,entries)
+      }finally{db.exec('DROP TRIGGER hold_retry')}
+    }
   }finally{db.close()}
 }
 

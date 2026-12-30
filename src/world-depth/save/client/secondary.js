@@ -88,9 +88,14 @@ export function recoverSecondaryLedger(state, input, context, published) {
   if (!portable(published)) return refusal(state,'invalid_checkpoint','published')
   const {ok,next,events,reason,receipt,staged,nativeDigest} = published
   const prior = current.next
-  if (!ok || staged !== false || typeof nativeDigest !== 'string' || !/^[0-9a-f]{64}$/.test(nativeDigest) ||
-      !prior.pending?.input.changes.length || published.published !== 1-prior.ledger.active ||
-      next?.active !== published.published || next.slots?.[next.active]?.shared?.role !== 'crew-pack')
+  // A pending host copy can outlive several newer room saves. Settle it
+  // only from an explicit publication on the other native slot. A retry
+  // without a proved cargo movement is still owned by the previous journal.
+  const slot = published.published
+  if (ok !== true || staged !== false || typeof nativeDigest !== 'string' || !/^[0-9a-f]{64}$/.test(nativeDigest) ||
+      !prior.pending?.input.changes.length || slot !== 1-prior.ledger.active ||
+      next?.active !== slot || !Array.isArray(next.slots) || next.slots.length !== 2 ||
+      next.slots[slot]?.shared?.role !== 'crew-pack')
     return refusal(state,'checkpoint_conflict','published')
 
   // Intent verifies the complete transition, including the retained slot,
