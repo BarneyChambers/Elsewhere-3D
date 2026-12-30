@@ -239,7 +239,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Enter a Russian shop | [first view of each door](src/renderer.js) → [fitted and regional leaves](src/neighbourhood-doors.js) → [merchant, steel, enamel and painted doors](src/russian-shop-doors.js) · [shop addresses](src/russian-signs.js) · [moving hand](src/interaction.js) | [Russian shop entrances](tests/russian-shop-doors.test.mjs) · [specialist storefronts](tests/shopfronts.test.mjs) |
 | Furnish a small flat above a shop | [domestic plan](src/domestic-plan.js) → [clearances and washrooms](src/room-runs.js) → [studio apartments](src/shared-homes.js) → [walking routes](src/interior-space.js) → [breakfast seats](src/fitted-seats.js) → [place settings and pickups](src/interior-props.js) → [door handles](src/interaction.js) | [walk upstairs, store supplies, close the bathroom and resume](tests/upstairs-homes.test.mjs) · [fridge storage](tests/household.test.mjs) · [indoor actions](tests/indoor-actions.test.mjs) |
 | Walk a regional factory quarter | [district finishes](src/district-palette.js) → [factory street walls](src/works-fronts.js) · [ventilators and factory glazing](src/works-bays.js) · [mill gable flashings and exhausts](src/chinese-mill-ends.js) · [mill loading eaves](src/chinese-mill-eaves.js) · [pierced parapets and exhausts](src/chinese-mill-screens.js) · [foundry glazing and heating mains](src/russian-foundries.js) → [metal roof sections](src/aat-roofs.js) · [rooftop plant](src/works-roofs.js) · [foundry boilers and lanterns](src/russian-factory-plant.js) · [factory roof lights](src/russian-factory-roofs.js) | [regional industry](tests/works-districts.test.mjs) · [mill gable roof supports](tests/chinese-mill-ends.test.mjs) · [eave and loading clearances](tests/chinese-mill-eaves.test.mjs) · [screen supports and window gaps](tests/chinese-mill-screens.test.mjs) · [foundry clearances and spans](tests/russian-foundries.test.mjs) · [boiler supports](tests/russian-factory-plant.test.mjs) · [glazing and night shifts](tests/russian-factory-roofs.test.mjs) |
-| Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [counter assortments](src/stock/merchants.js) → [prices](src/stock/prices.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) | [shops](tests/shops.test.mjs) · [counter sales](tests/merchants.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
+| Reconcile a counter receipt | [ledger](src/world-depth/cash/contract.js) → [receipt](src/world-depth/cash/client/sync.js) → [session](src/world-depth/cash/client/release.js) · [journal](src/world-depth/cash/client/secondary.js) → [pending selection](src/world-depth/cash/client/focus.js) | [reconnect and release](tests/world-depth-cash-session.test.mjs) · [two real shops](tests/world-depth-cash-intent.test.mjs) |
+| Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [counter assortments](src/stock/merchants.js) → [prices](src/stock/prices.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) → [shop selection and current offer](src/stock/counter-selection.js) → [menu](src/panel-command.js) and [host checks](src/server-actions.js) | [offer replay and selection](tests/counter-selection.test.mjs) · [keyboard focus](tests/panel-focus.test.mjs) · [shops](tests/shops.test.mjs) · [counter sales](tests/merchants.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
 | Reveal more controls in Survivor Studio | [tabs](src/wardrobe/editor.js) → [overflow tracking](src/panel-focus.js) → [footer cue](src/wardrobe/studio.css) | [scroll and resize](tests/panel-focus.test.mjs) · [frame fields](tests/survivor-studio.test.mjs) |
 | Change body measurements or remove outer clothing | [Survivor studio](docs/Survivor-studio.md) → [controls](src/wardrobe/editor.js) → [saved traits](src/wardrobe/dna.js) → [profile](src/wardrobe/identity.js) → [underwear](src/wardrobe/underwear.js) → [collar fit](src/wardrobe/collar.js) | [survivor codes](tests/dna.test.mjs) · [fitted panels](tests/wardrobe-physique.test.mjs) |
 | Remember a survivor for fresh starts and direct visits | [new game](src/main.js) → [appearance](src/wardrobe/identity.js) → [loading retries](src/load-control.js) · [metro visits](src/underworld-visits.js) | [saved look](tests/survivor-studio.test.mjs) · [retry](tests/load-control.test.mjs) · [tunnel setup](tests/underworld-visits.test.mjs) |
@@ -788,6 +789,14 @@ Game rules and checks for A-SAVE.B09.
 Game rules and checks for A-CASH.B07.
 
 - **Source** [secondary](src/world-depth/cash/client/secondary.js)
+
+### World depth A-CASH.B09 and A-CASH.B10
+
+Release the previous receipt listener before displaying a replacement. Keep a selected purchase bound to the same item through sorting and reconnects.
+
+- **Source** [receipt session](src/world-depth/cash/client/release.js) · [selection and pending command](src/world-depth/cash/client/focus.js)
+- **Tests** [receipt delivery and selection](tests/world-depth-cash-session.test.mjs)
+
 ### World depth A-HOST.B09
 
 Game rules and checks for A-HOST.B09.
@@ -2631,8 +2640,8 @@ Define goods and quantities, compute carried mass and stack limits, manage nearb
 - **Source** [night supplies](src/stock/night-kit.js) · [shelter checklist](src/stock/night-panel.js)
 - **Tests** [night supply planning](tests/night-kit.test.mjs)
 
-- **Source** [shop route and checkout](src/stock/checkout.js) · [planned craft](src/assembly.js) · [component batches](src/material-plan.js) · [shopping stops](src/stock/errands.js) · [public stock chances](src/stock/stop-odds.js) · [shopping list](src/shopping.js) · [targets and supply counts](src/shopping-panel.js)
-- **Tests** [checkout](tests/checkout.test.mjs) · [planned craft](tests/assembly.test.mjs) · [material planning](tests/material-plan.test.mjs) · [shopping stops](tests/errands.test.mjs) · [shopping list](tests/shopping.test.mjs)
+- **Source** [shop route and checkout](src/stock/checkout.js) · [counter selection](src/stock/counter-selection.js) · [planned craft](src/assembly.js) · [component batches](src/material-plan.js) · [shopping stops](src/stock/errands.js) · [public stock chances](src/stock/stop-odds.js) · [shopping list](src/shopping.js) · [targets and supply counts](src/shopping-panel.js)
+- **Tests** [checkout](tests/checkout.test.mjs) · [counter selection](tests/counter-selection.test.mjs) · [planned craft](tests/assembly.test.mjs) · [material planning](tests/material-plan.test.mjs) · [shopping stops](tests/errands.test.mjs) · [shopping list](tests/shopping.test.mjs)
 - **Source** [salvage plans](src/reclaim.js) · [batch plans and workbenches](src/craft-plan.js)
 - **Tests** [crafting from salvage](tests/reclaim.test.mjs) · [batch plans](tests/craft-plan.test.mjs)
 - **Docs** [authoring conventions](docs/Authoring.md)

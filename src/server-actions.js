@@ -46,7 +46,8 @@ import {postAction} from './relief/work.js'
 import {boxAction} from './letterbox/play.js'
 import {couple} from './tow.js'
 import {checkout} from './stock/checkout.js'
-import {exchange} from './trade.js'
+import {exchange,localCounter} from './trade.js'
+import {currentOffer} from './stock/counter-selection.js'
 import {tradeAction} from './trade-school.js'
 import {changeLevel} from './transit.js'
 import {validSetup} from './tuning.js'
@@ -413,6 +414,11 @@ export function action(g,m,allowStack){
     else if(Object.hasOwn(items,k))moved=moveAmount(g,f,k,m.count===undefined?1:m.count,cmd==='stow')
     g.cleanDrop(f)
     return !!moved
+  }
+  if(cmd==='buy'||cmd==='sell'||cmd==='buyList'){
+    if(Object.hasOwn(m,'offer')){
+      if(!currentOffer(g,m))return false
+    }else if(source!==undefined&&localCounter(g)?.id!==source)return false
   }
   if(cmd==='buyList')return checkout(g,k)
   if(!Object.hasOwn(items,k))return false

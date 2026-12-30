@@ -101,7 +101,8 @@ export function rememberPanel(host){
   const row=el.closest?.('.amountRow,.vicRow,.depositRow')
   const main=row?.querySelector('.searchItem,.vicTake,.deposit')
   const item=host.querySelector?.('.invFacts')?.dataset.item
-  return {key:controlId(el),index:Math.max(0,items.indexOf(main||el)),caret,
+  const counter=host.dataset?.panelKind==='exchange'&&/^(counterMap|buyList|buy|sell):/.test(el.dataset.do)
+  return {key:controlId(el),counter,index:Math.max(0,items.indexOf(main||el)),caret,
     stack:main&&main!==el?controlId(main):null,row:rowPosition(items,main||el),
     inspect:!!el.closest?.('.invActions')||el.dataset.inv?.startsWith('pick:')||main?.dataset.inv?.startsWith('deposit:'),
     item,batches:item&&host.querySelector('.foodDates')?.open,
@@ -119,7 +120,12 @@ export function restorePanel(host,state,first=true){
   const exact=state&&items.find(el=>controlId(el)===state.key)
   // Losing a whole stack also removes its inspection controls. A raw
   // index could now point at a shoulder slot or even an action-bar key.
-  const next=exact||state?.stack&&items.find(el=>controlId(el)===state.stack)||
+  const lostOffer=!exact&&state?.counter&&host.dataset?.panelKind==='exchange'
+  if(lostOffer){
+    const note=host.querySelector?.('[data-counter-change]')
+    if(note)note.hidden=false
+  }
+  const next=exact||lostOffer&&items.find(el=>el.dataset.do==='pack')||state?.stack&&items.find(el=>controlId(el)===state.stack)||
     state?.row&&nextStack(host,items,state.row)||
     state?.inspect&&items.find(el=>el.dataset.inv?.startsWith('pick:')&&el.classList?.contains('selected'))||
     items[Math.min(state?.index||0,items.length-1)]
