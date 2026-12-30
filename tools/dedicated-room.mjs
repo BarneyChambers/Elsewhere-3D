@@ -13,8 +13,12 @@ export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}
   const checkpoints=store.openCheckpoints(room.id,room.revision,committed,failure,currentHost)
   let worker,stopping,done,timer,failed=false,nextReport=0
   try{
+    const shared=JSON.parse(room.sharedText)
+    // A version-one lobby cannot accept another shared field. Carry its
+    // legacy counters to the private worker until its first upgrade.
+    const openingTrades=shared?.version!==2&&room.revision?store.openingTrades?.(room.id):undefined
     worker=new Worker(new URL('./simulation.mjs',import.meta.url),{
-      workerData:{settings:room.game,shared:JSON.parse(room.sharedText),hz,snapHz,metrics,saves:checkpoints.port,
+      workerData:{settings:room.game,shared,openingTrades,hz,snapHz,metrics,saves:checkpoints.port,
         crewStows:checkpoints.crewStows,household:store.readHousehold?.(room.id,room.revision)},
       transferList:[checkpoints.port],resourceLimits:{maxOldGenerationSizeMb:heapMb},env:{NODE_ENV:'production'}})
   }catch(error){checkpoints.close();throw error}

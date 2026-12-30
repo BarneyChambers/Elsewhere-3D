@@ -37,7 +37,9 @@ import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 // but replaces several arrays during pruning. Such fields must follow the
 // room even after reassignment. Per-player packs never enter this list.
 const stores=['cache','storedExpiry','storedFabrics']
-const refs=[...stores,'exchangePapers','parcelOrders','killed','injuredInfected','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
+// Daily counter stock and till balances belong to the shop. A shopper's
+// list, purchases, receipts and purse remain in their personal save.
+const refs=[...stores,'trades','exchangePapers','parcelOrders','killed','injuredInfected','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
   'crashed','salvaged','doorDamage','harvest','taps','fridges','floorSupply','unlit','finishedShelves','brokenPanes']
 const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
   'shelter','livestock','boats','raids']
@@ -86,6 +88,9 @@ function verifyShared(game,s){
     }
   }
   unique(s.structures);unique(s.drops)
+  // A shared price board must never carry private survivor metadata.
+  if(s.trades!==undefined)for(const row of Object.values(s.trades||{}))
+    check(row&&Object.keys(row).every(k=>['day','shelf','float','wanted'].includes(k)))
   check(validStores(s,id=>!crew(id)))
   // A world may outlive both characters. Even when neither has a living
   // survivor to validate against, run the native inventory/transport checks.

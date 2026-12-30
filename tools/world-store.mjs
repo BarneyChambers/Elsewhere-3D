@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {validateCheckpoint} from '../src/coop-save.js'
 import {items} from '../src/items.js'
+import {validateShopCounters} from '../src/survivor-save.js'
 import {restoreState,validSeat} from '../src/shared-state.js'
 import {prepareCheckpoint} from './checkpoint-codec.mjs'
 import {checkpointService,walMaintenance} from './checkpoint-service.mjs'
@@ -95,6 +96,35 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
     FROM worlds w JOIN world_members m ON w.room=m.room WHERE m.invite=?`)
   const memberLoad=db.prepare(`SELECT w.game,m.profile,m.personal,w.shared,w.revision
     FROM worlds w JOIN world_members m ON w.room=m.room WHERE m.room=? AND m.seat=?`)
+  // Old dedicated worlds saved a separate till in each personal record.
+  // Include absent players and seats above today's capacity. Only inspect
+  // their shop tickets, and never rewrite a checkpoint during a read.
+  const oldMarkets=db.prepare(`SELECT host_save -> '$.trades' AS tickets FROM worlds WHERE room=?
+    UNION ALL SELECT guest_save -> '$.trades' FROM worlds WHERE room=?
+    UNION ALL SELECT personal -> '$.trades' FROM world_members WHERE room=?`)
+  function openingTrades(room){
+    const market=new Map()
+    for(const {tickets} of oldMarkets.iterate(room,room,room)){
+      if(tickets===null)continue
+      const trades=JSON.parse(tickets)
+      validateShopCounters(trades)
+      for(const [id,{day,float,shelf,wanted}] of Object.entries(trades)){
+        const prior=market.get(id)
+        if(!prior||day>prior.day)market.set(id,{day,float,shelf,wanted})
+        else if(day===prior.day){
+          // These were independent inventories, with no common opening
+          // receipt. Never pool their stock or increase either balance.
+          prior.float=Math.min(prior.float,float)
+          for(const [key,count] of Object.entries(prior.shelf)){
+            if(!Object.hasOwn(shelf,key))delete prior.shelf[key]
+            else prior.shelf[key]=Math.min(count,shelf[key])
+          }
+          if(wanted<prior.wanted)prior.wanted=wanted
+        }
+      }
+    }
+    return Object.fromEntries(market)
+  }
   const memberIdentify=db.prepare('UPDATE world_members SET profile=? WHERE room=? AND seat=?')
   const memberProfile=db.prepare('SELECT profile FROM world_members WHERE room=? AND seat=?')
   const memberSave=db.prepare('UPDATE world_members SET personal=? WHERE room=? AND seat=?')
@@ -400,6 +430,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
       }catch{}
       return null
     },
+    openingTrades,
     readHousehold:(room,revision)=>chapter(room,revision,'resume'),
     close(){service.close();wal?.close();db.close()},
     has:key=>!!exists.get(key),
@@ -444,6 +475,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
       // Check the game from this same row before either first-guest write.
       // Callers loading an already admitted seat need no extra handshake.
       if(acceptGame&&!acceptGame(game))return {worldMismatch:true}
+      if(dedicated&&shared?.version===2&&shared.trades===undefined)shared.trades=openingTrades(room)
       if(dedicated)restoreState(game,personal,shared)
       else validateCheckpoint(game,personal,shared??undefined)
       // Returning players keep the name and appearance normally shown in

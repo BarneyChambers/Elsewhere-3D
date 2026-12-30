@@ -29,7 +29,7 @@ import {raidDrop,raidNotice,raidRows,receiveRaids,receiveStreetCar,streetRow} fr
 const round=n=>Math.round(n*1000)/1000
 const point=p=>[round(p[0]),round(p[1])]
 const practiceFields=['skills','stats']
-const characterFields=practiceFields.concat('wellbeing mission trades deck alarm notes records homePin sightings fieldNotes salvaged'.split(' '))
+const characterFields=practiceFields.concat('wellbeing mission deck alarm notes records homePin sightings fieldNotes salvaged'.split(' '))
 const journalFields=['tradeskills','garments','shelter','livestock','trailPack','keepsakes','localStories','trailBoxes','postRun','shopping','roadReturn','floorSupply','unlit']
 const encode=new TextEncoder()
 const wireBytes=value=>typeof Buffer==='function'?Buffer.byteLength(value):encode.encode(value).length
@@ -64,6 +64,20 @@ function animals(g,rows){
     }
     return a
   })
+}
+
+// A well-travelled room can have more orders than fit in one frame.
+// Send the nearest posted changes first, including a sold-out last item.
+// The welcome checkpoint carries the full public board for solo copies.
+function postedPrices(g){
+  if(!g.trades||!Object.keys(g.trades).length)return {}
+  const seen=new Set()
+  const changed=g.space.nearby(g.p,'containers',580).filter(f=>{
+    if(!f.counter||seen.has(f.id)||g.trades[f.id]?.day!==g.day)return false
+    seen.add(f.id)
+    return true
+  })
+  return Object.fromEntries(nearest(g.p,changed,32).map(f=>[f.id,g.trades[f.id]]))
 }
 
 // Private containers stay in reach. Include the public belongings of a
@@ -245,6 +259,10 @@ export function refreshAfterAction(context,{cmd,kind,source,k}){
   if(cmd==='crewWait'||cmd==='crewMeet')return
   delete context.previous.shopping
   if(cmd==='shopping')return
+  if(cmd==='buy'||cmd==='buyList'||cmd==='sell'){
+    delete context.previous.trades
+    delete context.previous.stats
+  }
   if(cmd==='counterParts'||cmd==='bay')delete context.previous.forecourts
   // Replace predicted training alongside the authoritative pack, even
   // when the host rejected this survivor's first craft at a closed station.
@@ -361,6 +379,7 @@ function buildFrame(g,context,batch,channels){
   if(g.raids&&g.mode==='survival'&&(full||g.raids.actors.size||g.raids.notice||previous.raids))
     channel('raids',[raidRows(g,g.p),raidNotice(g,g.raids.notice,g.raids.glance)],16000)
   channel('pack',select(g,packFields),22000)
+  if(full||seq%5===0||previous.trades===undefined)channel('trades',postedPrices(g),24000)
   const bays=forecourtRows(g)
   if(bays.length||previous.forecourts||full)channel('forecourts',bays,5200)
   // Keep the complete preference map out of routine ammo updates.
@@ -632,6 +651,10 @@ export function applyFrame(g,f,context={}){
     const notes=f.finds.map(readLetter)
     if(JSON.stringify(g.finds)!==JSON.stringify(notes))refresh=true
     g.finds=notes
+  }
+  if(f.trades){
+    if(Object.entries(f.trades).some(([id,v])=>JSON.stringify(g.trades[id])!==JSON.stringify(v)))refresh=true
+    Object.assign(g.trades,f.trades)
   }
   for(const k of characterFields)if(Object.hasOwn(f,k)&&f[k]!=null)g[k]=f[k]
   // A first contact with an earlier host has no personal story channel.

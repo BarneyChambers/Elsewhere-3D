@@ -57,8 +57,13 @@ export function counterOrder(g,counter,ticket=marketDay(g,counter)){
   if(!order.units)return
   const change={coins:-order.total}
   for(const {id,n} of order.lines)change[id]=n
+  // Spending or dropping the last purchase can recreate the exact same
+  // list later today. Bind the button to this shopper's saved trade count.
+  // A different buyer can still settle a disjoint order at the same shop.
+  const key=receipt(ticket.day,counter.id,order.lines)
+  const traded=g.stats?.traded
   return {...order,reserve,available,change,error:roomFor(g,change),
-    key:receipt(ticket.day,counter.id,order.lines)}
+    key:traded?key+'.r'+traded.toString(36):key}
 }
 
 export function checkout(g,key){

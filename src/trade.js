@@ -95,6 +95,12 @@ export function buyOrder(g,counter,lines){
 }
 
 function settle(g,counter,current,delta,k,units,selling,key){
+  // Check both sides before the first mutation, including the counter
+  // used by a returning shopper to detect stale list buttons.
+  const float=current.float-delta.coins,traded=(g.stats.traded??0)+units
+  const coins=(g.bag.coins??0)+delta.coins
+  if(!Number.isSafeInteger(float)||float<0||!Number.isSafeInteger(traded)||traded<units||
+    !Number.isSafeInteger(coins)||coins<0)return false
   if(!withDye(g,k,key,()=>g.exchange(delta)))return false
   if(!selling)for(const [id,n] of Object.entries(delta)){
     if(id==='coins')continue
@@ -102,9 +108,9 @@ function settle(g,counter,current,delta,k,units,selling,key){
     // Buying a letter from a counter earns the same lead as picking one up.
     transcribe(g,counter,id)
   }
-  current.float-=delta.coins
+  current.float=float
   g.trades[counter.id]=current
-  g.stats.traded=(g.stats.traded||0)+units
+  g.stats.traded=traded
   g.sound(selling?'stow':'take',null,1,undefined,{item:k})
   const amount=Math.abs(delta.coins),name=units===1?items[k].name:units+' items'
   g.message((selling?'Sold ':'Bought ')+name+'  ·  '+amount+(amount===1?' coin':' coins'))
