@@ -1,6 +1,7 @@
 import {clamp,dist,dist2,dot,normal,sub} from './geo.js'
 import {footprint} from './coach/plan.js'
 import {roadTarget} from './road-recovery.js'
+import {upperDestination} from './itinerary.js'
 
 // Map pins are horizontal. Follow loaded support from the current tyre
 // level, then compare it to the height the waypoint itself uses. A close
@@ -24,6 +25,11 @@ function continuous(g,v,pin,gap){
     const next=space.height(p,y)
     if(Math.abs(next-y)>.28+gap/steps*.215||space.water(p,next))return false
     y=next
+  }
+  const upper=upperDestination(g)
+  if(upper){
+    const floor=space.publicFloor?.(pin,y)
+    return !!floor?.upperRoad&&floor.id===upper&&Math.abs(floor.y-y)<.87
   }
   return Math.abs(height-y)<.87
 }

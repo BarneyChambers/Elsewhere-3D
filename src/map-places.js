@@ -148,12 +148,12 @@ export function mapPlaces(g,center,objective,labels,pinName,group='nearby',comma
     // Keep separate records at a shared doorway, including an earlier
     // ride's destination that is also the next walk's starting point.
     const alias=group==='vehicles'?'':trip?.parked?'/ride/'+trip.parked:trip?.note?'/ticket/'+trip.floor:
-      trip?(trip.origin?'from':'to')+trip.floor:['journal','camp','supplies'].includes(group)?'/'+name:''
+      trip?(trip.origin?'from':'to')+trip.floor+(trip.upperRoad?'/U1':''):['journal','camp','supplies'].includes(group)?'/'+name:''
     const key=p[0].toFixed(2)+','+p[1].toFixed(2)+alias
     if(seen.has(key))return
     seen.add(key)
     const location=(!trip&&group==='nearby'&&stairLabel(g,p))||
-      relativePlace(g.p,p)+(trip?.floor?' · Level '+(trip.floor>0?'+':'')+trip.floor:'')
+      relativePlace(g.p,p)+(trip?.upperRoad?' · U1 upper road':trip?.floor?' · Level '+(trip.floor>0?'+':'')+trip.floor:'')
     places.push({name,key,p:[p[0],p[1]],location,...(trip&&{trip})})
   }
   if(group==='trips'){

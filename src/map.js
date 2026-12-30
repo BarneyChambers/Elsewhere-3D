@@ -12,7 +12,7 @@ import {bindFloor,bunkerPlan,drawFloor,floorKey,floorTools} from './bunker-plan.
 import {carName,registration} from './motor-record.js'
 import {fuelPercent} from './petrol.js'
 import {isPedal} from './cycles/catalogue.js'
-import {applyRoute,currentJourney,directionsPlan,publicLevel,walkingGap} from './itinerary.js'
+import {applyRoute,currentJourney,directionsPlan,publicLevel,upperDestination,walkingGap} from './itinerary.js'
 import {journeyInstructions} from '../Elsewhere/src/journey.js'
 import {roadInstructions,roadCue} from '../Elsewhere/src/roadbook.js'
 import {tankCount} from './garage.js'
@@ -187,7 +187,7 @@ function driveStatus(g,plan){
     metres+=m
     seconds+=m*3.6/(s.speed||30)
   }
-  const cue=nav?.missedTurn||nav?.lastDistance>28?'Rejoin route':roadCue(book,along,readableDistance)
+  const cue=nav?.offLevel?'Rejoin U1 at the ramp':nav?.missedTurn||nav?.lastDistance>28?'Rejoin route':roadCue(book,along,readableDistance)
   const message=['Drive',readableDistance(metres),'~'+Math.max(1,Math.round(seconds/60))+' min',cue].filter(Boolean).join('  ·  ')
   const {lines,steps,wait}=roadInstructions(book,readableDistance)
   const details=journeyDetails(lines,steps,wait+'. Directions resume from the saved journey.')
@@ -383,7 +383,7 @@ export class FieldMap{
       this.floorTarget=Number(floor.value)
       this.routeTicket++
       this.routeMessage=''
-      this.setRoute(null)
+      if(!upperDestination(this.g))this.setRoute(null)
       this.draw()
     }
     if(choice)choice.onchange=()=>{
@@ -392,7 +392,7 @@ export class FieldMap{
       if(floor)floor.hidden=this.mode!=='walk'&&this.mode!=='wheelchair'
       this.routeTicket++
       this.routeMessage=''
-      this.setRoute(null)
+      if(!upperDestination(this.g))this.setRoute(null)
       this.draw()
     }
     // Commit every input immediately, but draw one map for each display frame.
@@ -442,9 +442,15 @@ export class FieldMap{
     }
     this.frame=this.g=this.source=this.extent=this.sheet=this.path=this.bunker=this.view=this.viewport=this.preview=null
   }
+  needsCar(upperRoad){
+    if(!upperRoad||this.mode==='drive')return false
+    this.routeFeedback('Drive a car to return to U1, or pin the street. Waypoint unchanged.')
+    return true
+  }
   pin(point,name,retry){
     const g=this.g
-    if(!retry&&g.route&&g.marker&&dist(g.marker,point)<.01){
+    if(this.needsCar(retry?.upperRoad))return
+    if(!retry&&!upperDestination(g)&&g.route&&g.marker&&dist(g.marker,point)<.01){
       this.preview=null
       this.draw()
       this.controls.announce('Already pinned. '+this.status())
@@ -452,6 +458,11 @@ export class FieldMap{
     }
     this.clearAddress()
     g.marker=point.slice();this.setRoute(null)
+    if(retry?.upperRoad){
+      const start=departure(g)
+      g.resumeRoute={marker:g.marker,origin:g.p.slice(),mode:'drive',cursor:0,regional:!!retry.regional,
+        upperRoads:{to:retry.upperRoad,...start.upperRoad&&{from:start.upperRoad}}}
+    }
     this.pinName=name
     rememberTrip(g,name,departure(g),retry)
     this.draw()
@@ -544,9 +555,11 @@ export class FieldMap{
       return this.routeFeedback(g.marker?'Choose a verified district visit. Waypoint kept.':
         'Check your position on foot or choose a visited district.')
     }
-    if(place&&(!g.marker||dist(place.p,g.marker)>.01)){
+    if(this.needsCar(place?place.trip?.upperRoad:upperDestination(g)))return
+    if(place&&(!g.marker||dist(place.p,g.marker)>.01||
+       place.trip?.upperRoad!==upperDestination(g))){
       this.center=place.p.slice()
-      this.pin(place.p,place.trip?.name||place.name)
+      this.pin(place.p,place.trip?.name||place.name,place.trip?.upperRoad?place.trip:undefined)
     }
     if(!g.marker){
       const goal=this.controls.group==='nearby'&&g.objective({quests:true})
@@ -566,10 +579,15 @@ export class FieldMap{
     this.routing=ticket
     try{
       const floors=this.floorSelection(),start=departure(g)
-      const route=await directionsPlan(g,world,{a:start.p,b:destination,mode,...(floors&&{floors}),...(regional&&{regional})})
+      const to=mode==='drive'&&upperDestination(g)
+      const upperRoads=to?{to,...start.upperRoad&&{from:start.upperRoad}}:undefined
+      const route=await directionsPlan(g,world,{a:start.p,b:destination,mode,...(floors&&{floors}),
+        ...(regional&&{regional}),...upperRoads&&{upperRoads}})
       if(!current())return
       this.setRoute(usableRoute(route)?regional?{...route,regional:true}:route:null,start)
-      this.routeMessage=g.route?'':floors?'No public route on these floors. Waypoint kept. Select a point within 4 m of a passage.':
+      if(!g.route&&upperRoads)g.resumeRoute={marker:destination,origin:start.p,mode,cursor:0,regional,upperRoads}
+      this.routeMessage=g.route?'':mode==='drive'&&(to||start.upperRoad)?'No route on U1 here. Waypoint kept. Check the upper lane.':
+        floors?'No public route on these floors. Waypoint kept. Select a point within 4 m of a passage.':
         route?.blocked==='base'?(mode==='wheelchair'?'No clear step-free lane. Waypoint kept. Try another entrance.':
           'Base lane blocked. Waypoint kept. Move into an open lane and retry.'):
         'No route. Waypoint kept. Try another place.'

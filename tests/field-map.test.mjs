@@ -1153,6 +1153,74 @@ test('keyboard and touch can leave a preview, keep an existing route, and clear 
   assert.doesNotMatch(nodes.mapLegend.innerHTML,/Waypoint/)
 })
 
+test('Return trips remember U1 after a preview, a manual pin and a failed drive',async t=>{
+  const {app,game,map,nodes}=field(t,true),requests=[]
+  const deck='upper street'
+  const car={id:'mine',model:0,p:game.p,y:6,u:[1,0],v:0}
+  game.vehicles.mine=car
+  game.driving=car.id
+  game.space.height=()=>0
+  game.space.publicFloor=(p,y)=>y===6?{id:deck,kind:'viaduct',y,upperRoad:true}:undefined
+  game.street='Juniper'
+  map.mode='drive'
+  app.world={ask:async(op,q)=>{
+    assert.equal(op,'route')
+    requests.push(q)
+    if(requests.length===2)return null
+    return {p:[q.a.slice(),q.b.slice()],metres:80,seconds:9,upperRoads:q.upperRoads}
+  }}
+  map.pin([80,0],'Café')
+  await map.navigate()
+  assert.deepEqual(requests[0].upperRoads,{from:deck})
+  game.p=car.p=[80,0]
+  car.y=game.y=0
+  game.street='Basin'
+  map.clearPin()
+  selectList(nodes,'trips')
+  const start=choosePlace(nodes,map,'Start · Juniper')
+  assert.match(start.location,/U1 upper road/)
+  game.driving=null
+  map.mode='walk'
+  await map.controls.act('place')
+  assert.ok(!game.marker)
+  assert.match(map.routeMessage,/car.*U1/)
+  await map.navigate()
+  assert.equal(requests.length,1)
+  assert.ok(!game.marker)
+  game.driving=car.id
+  map.mode='drive'
+  await map.controls.act('preview')
+  await map.controls.act('pin')
+  assert.deepEqual(game.resumeRoute.upperRoads,{to:deck})
+  await map.navigate()
+  assert.deepEqual(requests[1].upperRoads,{to:deck})
+  assert.equal(game.route,null)
+  assert.deepEqual(game.resumeRoute.upperRoads,{to:deck})
+  assert.match(map.routeMessage,/U1/)
+  await map.navigate()
+  assert.deepEqual(game.routePlan.upperRoads,{to:deck})
+  assert.deepEqual(requests[2].upperRoads,{to:deck})
+  map.pin([0,0],'Street')
+  assert.equal(game.resumeRoute,null)
+  assert.equal(map.controls.selectedPlace()?.trip?.upperRoad,undefined)
+  await map.navigate()
+  assert.equal(requests[3].upperRoads,undefined)
+  choosePlace(nodes,map,'Start · Juniper')
+  await map.controls.act('resume')
+  assert.deepEqual(requests[4].upperRoads,{to:deck})
+  game.driving=null
+  nodes.fieldmode.value='walk'
+  nodes.fieldmode.onchange()
+  await map.navigate()
+  assert.match(map.routeMessage,/car.*U1/)
+  assert.equal(requests.length,5)
+  assert.deepEqual(game.routePlan.upperRoads,{to:deck})
+  map.pin([0,0],'Street')
+  await map.navigate()
+  assert.equal(requests[5].mode,'walk')
+  assert.equal(requests[5].upperRoads,undefined)
+})
+
 test('resuming a detour replans from the current position using the saved profile, including return to start',async t=>{
   const {app,game,map,nodes}=field(t,true),requests=[]
   app.world={ask:async(op,q)=>{

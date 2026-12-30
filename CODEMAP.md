@@ -391,6 +391,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Intercept a fleeing driver | [road life](src/road-life.js) → [getaway route](src/getaway-route.js) → [infected pursuit](src/getaway-chase.js) → [driver](src/street-actors.js) → [interception](src/getaway.js) → [boarding](src/game.js) | [getaways](tests/getaway.test.mjs) · [occupants](tests/raider-view.test.mjs) |
 | Inspect the shared street simulation | [shared streets](https://github.com/BarneyChambers/Elsewhere/blob/main/src/street-life.js) → [tiles](src/tiles.js) → [road life](src/road-life.js) → [street actors](src/street-actors.js) → [vehicles](src/vehicles.js) | [road life and rush hour](tests/road-life.test.mjs) |
 | Finish a walk beyond the road | [route projection](src/navigation.js) → [last approach](src/itinerary.js) → [map](src/map.js) → [path and pin](src/hud.js) | [walk to an off-road pin](tests/itinerary.test.mjs) · [on-screen marker](tests/hud-compass.test.mjs) |
+| Leave U1 and return on the correct road | [city surfaces](src/city-levels.js) → [tyre height](src/levels.js) → [Field Map](src/map.js) → [drive request](src/itinerary.js) → [worker](src/worker.js) → [Atlas · route planner](https://github.com/BarneyChambers/Elsewhere/blob/main/src/routing.js) → [guidance](src/navigation.js) → [trip history](src/map-return.js) → [saved route](src/survivor-snapshot.js) | [U1 and the street below](tests/upper-drive.test.mjs) · [return controls](tests/field-map.test.mjs) · [road pace](tests/road-pace.test.mjs) |
 | Follow a sharp turn while driving | [approach heading](src/game.js) → [turn and recovery](src/navigation.js) → [map cue](src/map.js) | [Marham Road and signed slips](tests/roadbook.test.mjs) · [roundabout lanes](tests/terminal-roundabout.test.mjs) |
 | Follow a route or inspect a railway switch | [atlas topology](https://github.com/BarneyChambers/Elsewhere/blob/main/src/topology.js) → [map records](src/tiles.js) → [turnouts](src/sites.js) → [verge placement](src/streetlights.js) → [inspector](src/inspection.js) | [paired geography](tests/world.test.mjs) · [physical signs](tests/streetlights.test.mjs) |
 | Match vehicle lanes to traffic signals | [shared rules](https://github.com/BarneyChambers/Elsewhere/blob/main/src/traffic-rules.js) → [signals](src/signals.js) → [sites](src/sites.js) → [shaders](src/shaders.js) | [signals](tests/signals.test.mjs) |
@@ -1880,7 +1881,7 @@ Open the pinned viewer inside the game. Inspect a named feature, set a waypoint 
 - **Source** [tactile paving and cycle signs](src/active-street.js)
 - **Tools** [step-free pavement replay](tools/step-free-walk.mjs)
 - **Source** [passenger itinerary and lift directions](src/itinerary.js)
-- **Tests** [drive routes, grade and signs](tests/roadbook.test.mjs) · [scheduled changes](tests/itinerary.test.mjs) · [tickets in three cities](tests/transit-itinerary.test.mjs)
+- **Tests** [upper road and return ramp](tests/upper-drive.test.mjs) · [drive routes, grade and signs](tests/roadbook.test.mjs) · [scheduled changes](tests/itinerary.test.mjs) · [tickets in three cities](tests/transit-itinerary.test.mjs)
 - **Tests** [public lift and concourse walks](tests/indoor-route.test.mjs)
 - **Tools** [passenger journey replay](tools/passenger-journeys.mjs)
 - **Tests** [bicycle stands and dismounts](tests/cycle-parking.test.mjs)

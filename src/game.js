@@ -21,7 +21,7 @@ import {campContact,campHint,triggerSnare} from './camp-contact.js'
 import {campOffer,salvagePart,riveted} from './camp/state.js'
 import {visibleCamp,isLamp,lamps} from './camp-light.js'
 import {gameFormat} from './saves.js'
-import {atDestination,boardingGuide,currentJourney,walkFromStand} from './itinerary.js'
+import {atDestination,boardingGuide,currentJourney,walkFromStand,upperRoadAt} from './itinerary.js'
 import {stairCue} from './crew/meet-guide.js'
 import {fallingBikes,letGo} from './cycles/parking.js'
 import {mountBike,quickMount,saddleRoute,cancelLift} from './cycles/mount.js'
@@ -192,7 +192,8 @@ export class Game extends Survival{
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
     if(saved){
       for(const k of fields)if(Object.hasOwn(saved,k))this[k]=saved[k]
-      if(saved.navigation&&this.marker)this.resumeRoute={...saved.navigation,marker:this.marker}
+      const navigation=saved.upperDrive??saved.navigation
+      if(navigation&&this.marker)this.resumeRoute={...navigation,marker:this.marker}
       for(const v of Object.values(this.vehicles)){
         if(!Number.isInteger(v.model)||!cars[v.model])v.model=0
         restoreModel(v)
@@ -1509,9 +1510,13 @@ export class Game extends Survival{
       }
     }else if(this.route?.length>=2&&this.marker){
       const changed=this.navigator?.path!==this.route
-      if(changed)this.navigator=new Navigation(this.route,this.routePlan?.p===this.route?this.routePlan.roadbook:null)
+      if(changed){
+        const plan=this.routePlan?.p===this.route?this.routePlan:null
+        this.navigator=new Navigation(this.route,plan?.roadbook,plan?.upperRoads)
+      }
       if(changed||this.tick%9===0){
-        this.directions=boardingGuide(this,this.navigator.guide(this.p,this.driving,this.vehicles?.[this.driving]?.u))
+        const road=this.navigator.lanes?upperRoadAt(this):undefined
+        this.directions=boardingGuide(this,this.navigator.guide(this.p,this.driving,this.vehicles?.[this.driving]?.u,road))
         if(this.room?.door&&this.space.room(this.marker)?.id!==this.room.id){
           this.directions.next=this.room.door;this.directions.arrow='↥'
           this.directions.preview=this.directions.bearing=false

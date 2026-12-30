@@ -111,7 +111,7 @@ self.onmessage=async ({data:q})=>{
     }else if(op==='garage'){
       data=nearestMotor(world,q.p,q.excluded)??null
     }else if(op==='route'){
-      data=planRoute(world,q.a,q.b,{mode:q.mode,floors:q.floors},q.regional?'atlas':'field')
+      data=planRoute(world,q.a,q.b,{mode:q.mode,floors:q.floors,upperRoads:q.upperRoads},q.regional?'atlas':'field')
     }else if(op==='save'){
       if(q.progress.seed!==world.seed||q.progress.format!==gameFormat)throw Error('The survivor belongs to a different world.')
       if(mapChanged(q.progress))throw Error('Open a copy on the current map before exporting.')
