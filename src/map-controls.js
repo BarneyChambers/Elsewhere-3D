@@ -73,9 +73,9 @@ export class MapControls{
   }
   bind(canvas,schedule){
     this.schedule=schedule
-    const m=this.map,session=m.app.online
+    const m=this.map,session=m.app?.online
     this.unwatchDistricts=session?.watchDistricts?.(()=>{
-      if(this.group!=='districts'||m.app.online!==session||m.app.map!==m||m.app.panelId!=='map')return
+      if(this.group!=='districts'||m.app?.online!==session||m.app.map!==m||m.app.panelId!=='map')return
       this.stopSearch()
       m.preview=null
       this.commandNote=districtRetry
@@ -101,7 +101,7 @@ export class MapControls{
         this.map.preview=null
         this.map.draw()
         this.announce(this.listSummary(),160)
-        if(this.group==='districts'&&(this.map.g.districtStops||this.map.app.online))return this.findDistrict(false)
+        if(this.group==='districts'&&(this.map.g.districtStops||this.map.app?.online))return this.findDistrict(false)
       }
     }
     if(choices)choices.onchange=()=>{
@@ -120,7 +120,7 @@ export class MapControls{
     clearTimeout(this.speech)
     this.stopSearch()
     const controls=$('mapControls')
-    if(this.map.app.map===this.map){
+    if(this.map.app?.map===this.map){
       if(controls)controls.onclick=null
       const choices=$('mapPlace')
       if(choices)choices.onchange=null
@@ -174,7 +174,7 @@ export class MapControls{
     if(busy)this.map.searching=null
     this.request=null
     this.commandNote=''
-    if(busy&&this.map.app.map===this.map&&this.map.app.panelId==='map')this.updatePin()
+    if(busy&&this.map.app?.map===this.map&&this.map.app.panelId==='map')this.updatePin()
   }
   async findDistrict(remember=true){
     const m=this.map,{g,app}=m,world=app.world,online=app.online
