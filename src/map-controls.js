@@ -74,13 +74,19 @@ export class MapControls{
   bind(canvas,schedule){
     this.schedule=schedule
     const m=this.map,session=m.app.online
+    const visible=()=>this.group==='districts'&&m.app.online===session&&m.app.map===m&&
+      m.app.panelId==='map'&&m.app.game===m.g&&session.game===m.g
     this.unwatchDistricts=session?.watchDistricts?.(()=>{
-      if(this.group!=='districts'||m.app.online!==session||m.app.map!==m||m.app.panelId!=='map')return
+      if(!visible())return
       this.stopSearch()
       m.preview=null
       this.commandNote=districtRetry
       m.draw()
       this.announce(districtRetry)
+    },()=>{
+      // A returning room may already have saved the visit. Refresh just
+      // the open list. Never repeat the player's confirmation or walk.
+      if(visible())this.findDistrict(false)
     })
     canvas.onkeydown=e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing||e.defaultPrevented)return

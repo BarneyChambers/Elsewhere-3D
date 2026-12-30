@@ -15,7 +15,7 @@ import {Game} from '../src/game.js'
 import {dist,heading,sub,tile} from '../src/geo.js'
 import {input} from './fixture.mjs'
 import {circuit} from './fixtures/district-circuit.mjs'
-import {homeRegions,homeRegionRequest,requestRoute} from '../src/world-depth/reg/client/home.js'
+import {homeRegions,homeRegionRequest,requestRoute,recoverRoute} from '../src/world-depth/reg/client/home.js'
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {checkDistricts} from '../src/world-depth/id/client/check-districts.js'
 import {homeCensus} from '../src/world-depth/reg/client/census.js'
@@ -35,6 +35,7 @@ import {MessageChannel,Worker} from 'node:worker_threads'
 import {setTimeout as delay} from 'node:timers/promises'
 import {SharedState} from '../src/shared-state.js'
 import {prepareCheckpoint} from '../tools/checkpoint-codec.mjs'
+import {syncCompileRegions} from '../src/world-depth/reg/client/sync.js'
 import {intentCompileRegions} from '../src/world-depth/reg/client/intent.js'
 import {districtDirections} from '../src/world-depth/reg/client/directions.js'
 import {walkStep,walkingRoute} from '../src/walking-route.js'
@@ -67,7 +68,7 @@ function survey(world,state,request,reverse){
   }
   const result=reservePublicAccess(state,request,context,load)
   assert.ok(result.ok,result.reason)
-  return {r:result.receipt,native,sectors}
+  return {r:result.receipt,result,native,sectors}
 }
 
 let importId=0
@@ -856,9 +857,46 @@ function bothCircuits(world,r,sectors,book,reopened){
   return {open,adjusted,detour:detour.points.length,revision:grant.state.revision}
 }
 
+// Test the host adapter with a real measured result. The full exchange
+// stays private. Only the player's signed-off footprint belongs in a save.
+function retrySurvey(state,request,seed,result,identity){
+  const {role,at}=identity,actor='guest'
+  const {planKey,county,language,origin,region,extensions,cells,access,addresses,pitch,expansion}=result.receipt
+  const resolution={planKey,schema:1,role,county,language,origin,region,at,
+    extensions,cells,access,addresses,pitch:pitch??null,expansion:expansion??null}
+  const record={actor,revision:state.revision,request,envelope:{schema:1,result,identity}}
+  const source={...state,regionSync:{phase:'resolved',record}}
+  const before=copy(source)
+  const run=(state,action,acknowledged=null)=>syncCompileRegions(copy(state),{action,record:copy(record)},
+    {seed,pair,role,request,resolution,actor,acknowledged})
+  const dropped=run(source,'unload')
+  assert.deepEqual(dropped.next,before)
+  assert.deepEqual(dropped.receipt,{acknowledged:false,pending:true,view:null})
+  const resumed=run(dropped.next,'reconnect')
+  assert.ok(resumed.ok,resumed.reason)
+  assert.equal(resumed.next.regionSync.phase,'published')
+  assert.deepEqual(resumed.receipt.view.at,at)
+  assert.deepEqual(run(resumed.next,'reload'),resumed)
+  const crossed=run(resumed.next,'reconnect',{...record,actor:'host'})
+  assert.equal(crossed.reason,'binding_conflict')
+  assert.deepEqual(crossed.next,resumed.next)
+  assert.deepEqual(crossed.events,[])
+  const done=run(resumed.next,'reload',copy(record))
+  assert.equal(done.next.regionSync.phase,'acknowledged')
+  for(const action of ['unload','reload','reconnect']){
+    const again=run(done.next,action)
+    assert.deepEqual(again.next,done.next)
+    assert.deepEqual(again.events,[])
+    assert.equal(again.receipt.acknowledged,true)
+    assert.equal(again.receipt.pending,false)
+    assert.deepEqual(again.receipt.view,action==='unload'?null:resumed.receipt.view)
+  }
+  assert.deepEqual(copy(source),before)
+}
+
 async function play(seed,reverse){
   const world=createWorld(seed,options),state={planKey:viewWorldKey(seed),revision:0},request=homeRegionRequest(world)
-  const {r,native,sectors}=survey(world,state,request,reverse)
+  const {r,result,native,sectors}=survey(world,state,request,reverse)
   const census=homeCensus(world),book=homeRegions(world),host=homeRegions(world,'host')
   assert.ok(book.ok,book.reason)
   assert.deepEqual(book,host)
@@ -867,6 +905,7 @@ async function play(seed,reverse){
   assert.equal(book.language,census.language)
   assert.ok(!('reservations'in census))
   assert.equal(book.reservations.length,requiredRoles.length)
+  retrySurvey(state,request,seed,result,native.get(requiredRoles[0]))
   for(const row of book.reservations){
     const {role,at,surface,siteId}=row.destination
     assert.equal(surface,'ground')
@@ -882,6 +921,15 @@ async function play(seed,reverse){
     const heading=u>x?'east':u<x?'west':v>z?'south':'north'
     const metres=path.slice(1).reduce((d,p,i)=>d+dist(path[i],p),0)
     assert.deepEqual(row.returnHint,{heading,metres,road:!!r.access.road})
+    const rebuilt=recoverRoute(row,world,'worker','reload')
+    assert.ok(rebuilt?.view)
+    assert.deepEqual(rebuilt.view.back,path)
+    assert.equal(rebuilt.view.metres,metres)
+    assert.equal(rebuilt.view.siteId,siteId)
+    assert.equal(rebuilt.view.travelEligible,false)
+    assert.equal(rebuilt.acknowledged,false)
+    assert.deepEqual(recoverRoute(row,world,'guest','reconnect'),rebuilt)
+    assert.deepEqual(recoverRoute(row,world,'guest','unload'),{pending:true,acknowledged:false,view:null})
     assert.ok(Object.isFrozen(row.destination.at))
   }
   const empty={planKey:state.planKey,rows:[]}
@@ -889,6 +937,7 @@ async function play(seed,reverse){
   assert.equal(homeRegions(world,'visitor').reason,'invalid_consumer')
   world.worldPlan={key:'other',seed,version:1}
   assert.equal(homeRegions(world).reason,'version_conflict')
+  assert.equal(recoverRoute(book.reservations[0],world,'guest','reconnect'),null)
   delete world.worldPlan
   const nonce=98153,land=new Land(world)
   const capital=land.generate(...world.home.p.map(tile),0,'explore','coarse',nonce)

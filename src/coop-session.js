@@ -297,11 +297,15 @@ export class CoopSession{
         }
         this.change()
       }else if(m.type==='ready'&&this.dedicated){
+        const first=!this.simReady
         this.districtVersion=m.districtVersion
         this.remoteCamp=!this.camp&&m.campVersion===1&&this.settings?.mode==='explore'
         this.simReady=true
         this.loaded?.(true)
-        if(this.game&&!this.suspended)this.active()
+        if(this.game&&!this.suspended){
+          this.active()
+          if(first&&this.districtVersion===1)this.districtReady?.()
+        }
       }else if(m.type==='autosave'){
         this.revision=m.revision
         this.saveProblem=m.ok?'':'Server save failed. Retry before leaving.'
@@ -928,9 +932,12 @@ export class CoopSession{
     }})
     this.lastPose=null;this.nextPose=0
   }
-  watchDistricts(onLost){
+  watchDistricts(onLost,onReady){
     this.districtLost=onLost
-    return ()=>{if(this.districtLost===onLost)this.districtLost=null}
+    this.districtReady=onReady
+    return ()=>{
+      if(this.districtLost===onLost)this.districtLost=this.districtReady=null
+    }
   }
   resetDistricts(){
     this.districtRequest?.finish(null)
