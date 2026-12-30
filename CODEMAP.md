@@ -667,6 +667,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-STREAM.A12
+
+Game rules and checks for A-STREAM.A12.
+
+- **Source** [overlap](src/world-depth/stream/owner/overlap.js)
 ### World depth A-SAVE.B14
 
 Game rules and checks for A-SAVE.B14.
