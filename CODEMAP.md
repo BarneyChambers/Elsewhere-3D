@@ -158,6 +158,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Resolve competing menu and map requests | [session ownership](src/run-session.js) → [file and panel changes](src/main.js) · [route cancellation](src/map.js) | [interrupted requests](tools/session-review.mjs) · [embedded world exports](tools/offline-review.mjs) |
 | Protect, resume and delete a survivor | [main](src/main.js) → [save menu](src/save-menu.js) → [run-session](src/run-session.js) → [survivor-save](src/survivor-save.js) → [saves](src/saves.js) → [game](src/game.js) | [run-session](tests/run-session.test.mjs) · [save menu](tests/save-menu.test.mjs) · [survivor-save](tests/survivor-save.test.mjs) |
 | Open a survivor on a changed map | [copy options](src/run-session.js) → [sector loading](src/main.js) → [floor and street checks](src/recovery.js) → [walking clearance](src/walking-route.js) · [vehicle relocation](src/vehicle-copy.js) · [loose supplies](src/copy-drops.js) | [map copies](tests/map-copy.test.mjs) · [drivers and trailers](tests/vehicle-copy.test.mjs) · [deck supplies](tests/copy-drops.test.mjs) |
+| Check a save after a profile switch | [Native backup](src/run-session.js) → [owner visibility](src/world-depth/save/client/visibility.js) → [delayed replies](src/world-depth/save/client/progress.js) · [full and condensed reports](src/world-depth/save/client/fallback.js) | [Reopened crew journals](tests/save-ledger-backup.test.mjs) |
 | Identify a survivor and restore a backup | [saved games and file previews](src/panels.js) → [checkpoint labels](src/save-status.js) → [backup names](src/saves.js) → [file selection](src/main.js) → [keyboard focus](src/panel-focus.js) · [player help](src/player-help.js) | [saved cards](tests/save-status.test.mjs) · [backup and restore](tools/help-smoke.mjs) · [menu and save flow](tools/play-smoke.mjs) |
 | Validate requests and recover a stalled worker | [files](src/files.js) → [worker-contract](src/worker-contract.js) → [worker](src/worker.js) · [terrain worker](tools/terrain-worker.mjs) · [session-only fields](src/session-state.js) | [request and result contracts](tests/worker-contract.test.mjs) · [worker deadlines](tests/worker-deadline.test.mjs) |
 | Advance time in transit | [train-trip](src/train-trip.js) → [transit](src/transit.js) → [game](src/game.js) → [survival](src/survival.js) → [climate](src/climate.js) | [time-skips](tests/time-skips.test.mjs) · [transit](tests/transit.test.mjs) |
@@ -747,6 +748,12 @@ Game rules and checks for A-TRIP.K02.
 Game rules and checks for A-SAVE.B08.
 
 - **Source** [visibility](src/world-depth/save/client/visibility.js)
+
+### World depth A-SAVE.B11 and B12
+
+Read the current save after late host replies and profile changes. Keep the published checkpoint separate from the request receipt in both report sizes.
+
+- **Source** [reply status](src/world-depth/save/client/progress.js) · [report budget](src/world-depth/save/client/fallback.js)
 
 ### World depth A-LAB.A02
 
