@@ -117,6 +117,12 @@ function tallFootprint(walls,i){
   if(Math.abs(x*u+z*v)>1e-5||Math.abs(c[0]-d[0]-x)>1e-6||Math.abs(c[1]-d[1]-z)>1e-6)return
   return [a,b,c,d]
 }
+// Older worker packets have a single machine. A new packet may carry more.
+const noTerminals=Object.freeze([])
+export function sectorTerminals(d){
+  return d?.depositMachines??(d?.depositMachine?[d.depositMachine]:noTerminals)
+}
+
 // Nearby-walls lookup is independent of total map area. Segments are shared
 // by locomotion, interaction reach, camera obstruction and infected sight.
 export class Space{
@@ -154,7 +160,7 @@ export class Space{
   add(d){
     if(this.sectors.has(d.key))this.remove(d.key)
     this.sectors.set(d.key,d)
-    if(d.depositMachine)this.depositMachines.add(d.depositMachine)
+    for(const machine of sectorTerminals(d))this.depositMachines.add(machine)
     if(d.seafloor)this.seas.add(d)
     if(d.underground?.length)this.metroSectors.add(d)
     const layers=roadLayers(d)
@@ -301,7 +307,7 @@ export class Space{
     this.seas.delete(old)
     this.metroSectors.delete(old)
     this.roadLayers.delete(old)
-    if(old.depositMachine)this.depositMachines.delete(old.depositMachine)
+    for(const machine of sectorTerminals(old))this.depositMachines.delete(machine)
     this.sectors.delete(k)
     this.slots.delete(key(tile(old.origin[0]),tile(old.origin[1])))
     this.buildings.clear()

@@ -9,7 +9,7 @@ import {dist,heading,sub,tile} from '../src/geo.js'
 import {publicLevel} from '../src/itinerary.js'
 import {mapPlaces} from '../src/map-places.js'
 import {markSurvey} from '../src/map-return.js'
-import {depositSite} from '../src/world-depth/id/client/deposit.js'
+import {depositSite,depositSites} from '../src/world-depth/id/client/deposit.js'
 import {choiceIntent} from '../src/interaction-choice.js'
 import {depositPanel} from '../src/deposit-panel.js'
 import {operateDeposit} from '../src/deposit-control.js'
@@ -67,7 +67,8 @@ function load(seed,reverse,saved){
   for(const [i,j] of reverse?sectors.toReversed():sectors)g.integrate(land.generate(i,j,0,'explore','full',0))
   g.readyAtSpawn(!!saved,!saved)
   const sector=g.space.get(site.mount.center),machine=sector.depositMachine
-  assert.equal(g.space.depositMachines.size,1)
+  const expected=depositSites(world).sites.filter(s=>g.space.get(s.mount.center)).map(s=>s.entity)
+  assert.deepEqual([...g.space.depositMachines].map(item=>item.id).sort(),expected.sort())
   assert.equal(machine.id,site.entity)
   assert.deepEqual(machine.site,site)
   const records=world.query(centerBox(home,320),17)
@@ -99,8 +100,16 @@ function load(seed,reverse,saved){
 }
 
 function walk(g,point){
+  // A long stretch between junctions can exceed 40 s at the slow setting.
+  // Allow a metre per second and still fail if the player stops advancing.
+  const limit=30*Math.ceil(2+dist(g.p,point))
+  let left=dist(g.p,point)
   for(let n=0;dist(g.p,point)>.085;n++){
-    if(n>1200)assert.fail(JSON.stringify([g.p,point,g.y,g.room?.id]))
+    if(n&&n%90===0){
+      assert.ok(dist(g.p,point)<left-.1,'blocked walk to '+JSON.stringify(point))
+      left=dist(g.p,point)
+    }
+    if(n>limit)assert.fail(JSON.stringify([g.p,point,g.y,g.room?.id]))
     g.camYaw=heading(sub(point,g.p))
     g.time+=1/30
     g.walk({...input,w:true,slow:true},1/30)
@@ -227,4 +236,122 @@ async function trip(seed,reverse){
 test('an on-foot terminal visit can save its public approach in Field notes and walk back after a cold load',async()=>{
   await trip('0',false)
   await trip('00',true)
+})
+
+// Both branches are part of the same generated city. Start at the existing
+// public return, follow each route on foot and carry one hold between them.
+function loadBranches(seed,reverse,saved){
+  const world=new World(seed,{cacheScale:.12}),home=world.home.p
+  const sites=[depositSite(world),depositSite(world,2)]
+  for(const site of sites)assert.equal(site.ok,true,site.reason)
+  const points=sites.flatMap(s=>[...s.approach.path,...s.approach.use,...s.approach.back.path,s.mount.center])
+  const cells=[...new Map(points.map(p=>[p.map(tile).join(','),p.map(tile)])).values()]
+  const g=new Game({...chooseSpawn(world,0,home),seed},{mode:'explore',nonce:0,testKit:false,saved})
+  const land=new Land(world)
+  for(const [i,j]of reverse?cells.reverse():cells)g.integrate(land.generate(i,j,0,'explore','full',0))
+  g.readyAtSpawn(!!saved,!saved)
+  if(!saved)g.bag.coins=40
+  const app={game:g,writes:[],save(){this.writes.push(g.snapshot())}}
+  g.onPanel=(panelId,data)=>Object.assign(app,{panelId,data})
+  const machines=sites.map(site=>[...g.space.depositMachines].find(m=>m.id===site.entity))
+  for(const [i,machine]of machines.entries()){
+    assert.ok(g.space.depositMachines.has(machine),sites[i].branch)
+    assert.deepEqual(machine.site,sites[i])
+  }
+  assert.notEqual(machines[0].id,machines[1].id)
+  return {g,app,machines,sites,home}
+}
+
+function branchVisit(scene,n,restored=false){
+  const {app,g,sites,machines}=scene
+  const machine=machines[n],site=sites[n]
+  if(!restored){
+    const route=[...site.approach.path,...site.approach.use.slice(1)]
+    for(const p of route.slice(1))walk(g,p)
+  }
+  assert.ok(dist(g.p,site.mount.stand)<.19)
+  focus({app,g,machine})
+}
+
+function branchExit({g,app,sites,home},n){
+  app.panelId=null
+  const {use,back}=sites[n].approach
+  for(const p of [...use.slice(0,-1).reverse(),...back.path.slice(1)])walk(g,p)
+  assert.ok(dist(g.p,home)<.2)
+}
+
+for(const seed of ['0','00'])test('Two street terminals share the balance and keep reservations local on '+seed,async()=>{
+  const first=loadBranches(seed,false)
+  const [a,b]=first.sites
+  const apply=(scene,key,expected=true)=>{
+    const {app}=scene
+    const count=app.writes.length
+    const result=operateDeposit(app,key)
+    assert.equal(result.ok,true,key+' '+result.reason)
+    assert.equal(result.changed,expected,key)
+    assert.equal(app.writes.length,count+Number(expected))
+    return result
+  }
+  const refuse=(scene,key,reason)=>{
+    const {app,g}=scene
+    const before=g.snapshot(),n=app.writes.length
+    const result=operateDeposit(app,key)
+    assert.equal(result.reason,reason,key)
+    assert.deepEqual(result.events,[])
+    assert.equal(result.changed,false)
+    assert.deepEqual(g.snapshot(),before)
+    assert.equal(app.writes.length,n)
+  }
+  branchVisit(first,0)
+  apply(first,'open')
+  apply(first,'amount~10',false)
+  apply(first,'reserve~0~10')
+  const held=structuredClone(first.g.depositAccount)
+  assert.equal(held.reservation.siteId,a.siteId)
+  assert.equal(first.g.bag.coins,30)
+  branchExit(first,0)
+  branchVisit(first,1)
+  assert.match(depositPanel(first.g,b),/original terminal/)
+  assert.doesNotMatch(depositPanel(first.g,b),/deposit:(cancel|confirm|reserve)~/)
+  refuse(first,'confirm~1','wrong_terminal')
+  refuse(first,'cancel~1','wrong_terminal')
+  refuse(first,'reserve~1~5','pending_deposit')
+  assert.deepEqual(first.g.depositAccount,held)
+  const {saved}=await readBackup(new Blob([await exportRun(first.g.snapshot())]),()=>true)
+  const next=loadBranches(seed,true,saved)
+  const {g,app}=next
+  assert.deepEqual(g.depositAccount,held)
+  branchVisit(next,1,true)
+  refuse(next,'confirm~1','wrong_terminal')
+  branchExit(next,1)
+  branchVisit(next,0)
+  const committed=apply(next,'confirm~1')
+  assert.equal(committed.balance.protected,10)
+  assert.equal(committed.balance.available,30)
+  apply(next,'confirm~1',false)
+  branchExit(next,0)
+  branchVisit(next,1)
+  refuse(next,'confirm~1','stale_choice')
+  apply(next,'amount~5',false)
+  apply(next,'reserve~2~5')
+  assert.equal(g.depositAccount.reservation.siteId,b.siteId)
+  assert.equal(g.bag.coins,25)
+  apply(next,'cancel~3')
+  assert.equal(g.bag.coins,30)
+  apply(next,'amount~20',false)
+  apply(next,'reserve~4~20')
+  const second=apply(next,'confirm~5')
+  assert.equal(second.balance.protected,30)
+  assert.equal(second.balance.available,10)
+  assert.equal(g.bag.coins,10)
+  const records=g.depositAccount.receipts
+  assert.deepEqual(records.map(r=>[r.sink,r.amount,r.state]),[[a.entity,10,'commit'],[b.entity,5,'cancel'],[b.entity,20,'commit']])
+  assert.deepEqual(g.depositAccount.settlements.map(r=>r.reservation.siteId),[a.siteId,b.siteId,b.siteId])
+  const old=app.data
+  g.space.remove(g.space.get(old.p).key)
+  assert.equal(g.space.depositMachines.has(old),false)
+  assert.equal(g.space.depositMachines.has(next.machines[0]),!!g.space.get(a.mount.center))
+  refuse(next,'confirm~5','access_denied')
+  const restored=(await readBackup(new Blob([await exportRun(g.snapshot())]),()=>true)).saved
+  assert.deepEqual(restored.depositAccount,g.depositAccount)
 })

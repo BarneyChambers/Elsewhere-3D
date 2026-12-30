@@ -100,6 +100,19 @@ const accountFields=['schema','planKey','nonce','revision','protected','pending'
 const holdFields=['request','wallet','source','sink','quantity','amount','state','reason','role','slot','expectedRevision']
 const receiptFields=[...holdFields,'revision','reservedAt','lines']
 
+// Keep both directions of the physical binding. A single terminal may be
+// used many times, but two numbers cannot own the same shop or casing.
+// All deposit machines are at street level, even on sloping ground.
+function claimLocation(occupied,entity,{siteId,at}){
+  const address='site/'+siteId,position='wall/'+JSON.stringify([at[0],at[2]])
+  for(const key of [address,position]){
+    if(occupied.has(key)&&occupied.get(key)!==entity)return false
+  }
+  occupied.set(address,entity)
+  occupied.set(position,entity)
+  return true
+}
+
 // One host hold per survivor. The bag is live inventory: unrelated pickups
 // and trading can change its spendable coins while the terminal is closed.
 // Rebuild posted pocket from that inventory and the outstanding hold only.
@@ -121,7 +134,7 @@ function ledger(g,account){
     away.add(entity)
   }
   const source=owner(key,account.nonce)
-  const amounts=new Map(),locations=new Map(),requests=new Set()
+  const amounts=new Map(),locations=new Map(),occupied=new Map(),requests=new Set()
   let savings=0,revision=0
   for(const rows of [account.receipts,account.pending]){
     const pending=rows===account.pending
@@ -135,12 +148,14 @@ function ledger(g,account){
       locations.set(row.sink,row.reason)
       requests.add(row.request)
       if(pending){
-        if(row.state!=='reserve'||!credit(savings+row.amount)||!matchingReserve(account.reservation,row,revision))return null
+        if(row.state!=='reserve'||!credit(savings+row.amount)||!matchingReserve(account.reservation,row,revision)||
+          !claimLocation(occupied,row.sink,account.reservation))return null
         continue
       }
       if(row.state!=='commit'&&row.state!=='cancel')return null
       if(row.reservedAt!==revision||row.revision!==revision+2||!list(row.lines))return null
-      if(!matchingSettlement(account.settlements[revision/2],row,revision))return null
+      const settlement=account.settlements[revision/2]
+      if(!matchingSettlement(settlement,row,revision)||!claimLocation(occupied,row.sink,settlement.reservation))return null
       revision+=2
       if(row.state==='cancel'){
         if(row.lines.length)return null
@@ -161,7 +176,7 @@ function ledger(g,account){
   const pending=hold?{request:hold.request,amount:hold.amount,role:hold.role,
     entity:hold.sink,siteId:account.reservation.siteId}:null
   const balance={ok:true,available,pocket,protected:savings,pending,revision:account.revision}
-  return {account,key,source,amounts,locations,away,balance}
+  return {account,key,source,amounts,locations,occupied,away,balance}
 }
 
 function savedLedger(g){
@@ -215,7 +230,9 @@ function terminal(current,site,role,pair){
     site.mount?.center?.[0]!==site.at[0]||site.mount?.center?.[1]!==site.at[2]||site.mount?.y!==site.at[1])
     return denial('binding_conflict','site.at')
   const reason=JSON.stringify(['deposit',site.siteId,site.at])
-  if(current.locations.has(site.entity)&&current.locations.get(site.entity)!==reason)
+  // This index belongs only to this check. The saved history is untouched.
+  if((current.locations.has(site.entity)&&current.locations.get(site.entity)!==reason)||
+    !claimLocation(current.occupied,site.entity,site))
     return denial('binding_conflict','site.siteId')
   const ctx={plan:site.plan,pair,lookup}
   let placement

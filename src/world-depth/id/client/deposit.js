@@ -85,17 +85,47 @@ function survey(world,shop,byId,obstacles){
     address:[t['addr:housenumber'],t['addr:street'],t['addr:city']],kind:t.amenity||t.shop,mount,approach}
 }
 
-// This placement supplies only the first member. Do not assign more claims
-// until distinct premises, sockets and interaction poses have been surveyed.
-export function depositSite(world,serial=1){
-  if(!Number.isInteger(serial)||serial<1||serial>227)return refused('invalid_serial','serial')
-  if(serial!==1)return refused('missing_required_role','serial')
+// Preserve the first address for existing accounts. Each new machine needs
+// its own premises, clear use pose and an approach past every older casing.
+function separate(a,b){
+  if(a.siteId===b.siteId||a.doorId===b.doorId||a.address.every((part,i)=>part===b.address[i])||
+    dist2(a.mount.center,b.mount.center)<=3.6**2||dist2(a.mount.stand,b.mount.stand)<=3.6**2)return false
+  for(const [site,other]of [[a,b],[b,a]]){
+    for(const path of [site.approach.use,site.approach.footway]){
+      for(let i=1;i<path.length;i++){
+        if(segDist2(other.mount.center,path[i-1],path[i])<1.65**2)return false
+      }
+    }
+  }
+  return true
+}
+
+function bind(site,serial,seed,key){
+  const label=String(serial).padStart(4,'0')
+  const role='T011-'+label,alias=serial<=127?'T010-'+label:null
+  const slot=0,level=0,entity=JSON.stringify([key,'entity',role,slot])
+  const {siteId,mount}=site
+  const at=[mount.center[0],mount.y,mount.center[1]]
+  const bindings=[{role,id:entity,siteId,level,slot,at}]
+  if(alias)bindings.push({role:alias,slot,aliasOf:role})
+  const plan={key,seed,version:1,bindings}
+  const input={schema:1,planKey:key,role,entity,level,slot}
+  const aliasInput=alias?{...input,role:alias}:null
+  return frozen({ok:true,serial,role,alias,entity,level,slot,at,plan,input,aliasInput,
+    entry:{id:siteId,p:mount.center},...site})
+}
+
+// A local survey does not install a plan on World. The original placement
+// can use a shop if no bank fits. Only bank branches extend that service.
+function surveyBranches(world,limit){
   if(!(world instanceof World))return refused('missing_provider','world')
   if(world.generatorId!==GENERATOR_ID)return refused('version_conflict','world.generatorId')
   const seed=world.seed,key=JSON.stringify([GENERATOR_ID,seed,'world',1])
   if('roleSource' in world)return refused('missing_provider','world.roleSource')
   if('worldPlan' in world){
-    if(world.worldPlan?.key!==key)return refused('version_conflict','world.worldPlan.key')
+    const external=Object.getOwnPropertyDescriptor(world,'worldPlan')?.value
+    if(external&&Object.getOwnPropertyDescriptor(external,'key')?.value!==key)
+      return refused('version_conflict','world.worldPlan.key')
     // This survey can only originate a site for an unplanned native world.
     // Never populate, override or repair an external plan from nearby shops.
     return refused('missing_provider','world.worldPlan')
@@ -115,21 +145,26 @@ export function depositSite(world,serial=1){
   }
   shops.sort((a,b)=>Number(b.tags.amenity==='bank')-Number(a.tags.amenity==='bank')||
     dist2(home,a.p[0])-dist2(home,b.p[0])||ordinal(a.id,b.id))
+  const sites=[]
   for(const shop of shops){
+    if(sites.length&&shop.tags.amenity!=='bank')break
     if(byId.get(shop.id)!==shop)continue
     const site=survey(world,shop,byId,obstacles)
-    if(!site)continue
-    const label=String(serial).padStart(4,'0')
-    const role='T011-'+label,alias='T010-'+label
-    const slot=0,level=0,entity=JSON.stringify([key,'entity',role,slot])
-    const {siteId,mount}=site
-    const at=[mount.center[0],mount.y,mount.center[1]]
-    const bindings=[{role,id:entity,siteId,level,slot,at},{role:alias,slot,aliasOf:role}]
-    const plan={key,seed,version:1,bindings}
-    const input={schema:1,planKey:key,role,entity,level,slot}
-    const aliasInput={...input,role:alias}
-    return frozen({ok:true,serial,role,alias,entity,level,slot,at,plan,input,aliasInput,
-      entry:{id:siteId,p:mount.center},...site})
+    if(!site||sites.some(other=>!separate(site,other)))continue
+    sites.push(bind(site,sites.length+1,seed,key))
+    if(sites.length===limit)break
   }
-  return refused('missing_required_role','world.depositSite')
+  return sites.length?{ok:true,sites:Object.freeze(sites)}:refused('missing_required_role','world.depositSite')
+}
+
+const capacity=227
+export function depositSites(world){
+  return surveyBranches(world,capacity)
+}
+
+export function depositSite(world,serial=1){
+  if(!Number.isInteger(serial)||serial<1||serial>capacity)return refused('invalid_serial','serial')
+  const result=surveyBranches(world,serial)
+  if(!result.ok)return result
+  return result.sites[serial-1]??refused('missing_required_role','serial')
 }

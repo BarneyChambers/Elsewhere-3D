@@ -1,4 +1,5 @@
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {sectorTerminals} from './space.js'
 import {gameFormat} from './saves.js'
 import {interactionView,objectTarget} from './targeting.js'
 import {depositAction,approachNotice} from './deposit-panel.js'
@@ -38,8 +39,8 @@ function remember(app,item,context){
   const {site,p,stand,id}=item
   const error=(reason,message)=>({ok:false,reason,message,changed:false,events:[]})
   const check=inspectTerminal(g,site,context)
-  if(!check.ok||check.identity.entity!==id||g.space.get(p)?.depositMachine!==item||
-    g.space.get(stand)?.depositMachine!==item||publicLevel(g)!==site.level||
+  if(!check.ok||check.identity.entity!==id||!sectorTerminals(g.space.get(p)).includes(item)||
+    !sectorTerminals(g.space.get(stand)).includes(item)||publicLevel(g)!==site.level||
     p[0]!==site.at[0]||p[1]!==site.at[2]||stand[0]!==site.mount.stand[0]||stand[1]!==site.mount.stand[1])
     return error('access_denied','Check this terminal from its public approach.')
   const title=('Terminal · '+site.branch).trim()

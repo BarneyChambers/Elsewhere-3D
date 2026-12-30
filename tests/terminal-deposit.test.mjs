@@ -379,3 +379,36 @@ test('one protected balance across both roles survives exit, acknowledgement and
     assert.deepEqual(row.retry.receipt,row.commit.receipt)
   }
 })
+
+test('Different terminal numbers cannot post to the same frontage or the same machine position',()=>{
+  const world=new World('00',options)
+  const a=depositSite(world),b=depositSite(world,2)
+  assert.ok(a.ok&&b.ok)
+  const g=fresh(world.seed)
+  setup(g,a)
+  for(const field of ['siteId','at']){
+    const twin=structuredClone(b)
+    const value=structuredClone(a[field])
+    twin.plan.bindings[0][field]=twin[field]=value
+    if(field==='siteId')twin.entry.id=value
+    else{
+      twin.mount.center=twin.entry.p=[value[0],value[2]]
+      twin.mount.y=value[1]
+    }
+    expectDenied(g,twin,packet(twin),'binding_conflict')
+  }
+  assert.ok(depositCoins(g,b,packet(b),host(g)).ok)
+  for(const pending of [true,false]){
+    if(!pending)assert.ok(depositCoins(g,b,pendingDeposit(g,b),host(g)).ok)
+    assert.ok(validDeposits(copy(g)))
+    for(const field of ['siteId','at']){
+      const altered=copy(g),account=altered.depositAccount
+      const saved=pending?account.reservation:account.settlements.at(-1).reservation
+      const row=pending?account.pending[0]:account.receipts.at(-1)
+      saved[field]=structuredClone(a[field])
+      row.reason=JSON.stringify(['deposit',saved.siteId,saved.at])
+      assert.equal(validDeposits(altered),false,field)
+      assert.equal(depositBalance(altered).reason,'invalid_account')
+    }
+  }
+})

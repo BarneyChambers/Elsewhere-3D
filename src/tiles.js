@@ -1,5 +1,5 @@
 import {postMotel} from './world-depth/activities/episodes/quiet-hours.js'
-import {addDepositMachine} from './deposit-machine.js'
+import {addDepositMachines} from './deposit-machine.js'
 import {militaryFoundations} from './military-ground.js'
 import {militaryPost} from './military-plan.js'
 import {surveySea} from './seafloor.js'
@@ -474,7 +474,7 @@ class Sector {
       if(this.base.edition?.prints.length)this.finishSigns()
       return this.near.bake()
     }
-    this.depositMachine=addDepositMachine(this,mode)
+    this.depositMachines=addDepositMachines(this,mode)
     if(!this.isles)this.shopAprons=shopAprons(this)
     return this.finish(paint(this,detail))
   }
@@ -534,7 +534,11 @@ class Sector {
     if(this.formations.length)out.formations=this.formations
     openParking(this,out.caravans)
     parkCycles(this,out)
-    if(this.depositMachine)out.depositMachine=this.depositMachine
+    // Keep the existing field for consumers of single-terminal packets.
+    if(this.depositMachines?.length){
+      out.depositMachine=this.depositMachines[0]
+      if(this.depositMachines.length>1)out.depositMachines=this.depositMachines
+    }
     out.streets=this.streets
     if(this.junctions.length)out.junctions=this.junctions.filter(j=>hits(j.box,this.box)).map(({p,box,surface,centre,core,apron,circle})=>
       circle?{p,box,surface,centre,core,apron}:{p,box,surface})

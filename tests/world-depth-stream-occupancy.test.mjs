@@ -8,7 +8,7 @@ import {Space} from '../src/space.js'
 import {gameFormat} from '../src/saves.js'
 import {dist2,SIZE,HALF,tile,tileKey} from '../src/geo.js'
 import {packSectorObstacles,unpackObstacles} from '../src/sector-packet.js'
-import {depositSite} from '../src/world-depth/id/client/deposit.js'
+import {depositSite,depositSites} from '../src/world-depth/id/client/deposit.js'
 import {setResidency} from '../src/world-depth/stream/contract.js'
 
 // Native sector information is sampled before any Space activation. Compare
@@ -30,6 +30,9 @@ function run(seed){
   const binding=resolved.receipt
   const sector=site.mount.center.map(tile)
   const key=tileKey(...sector)
+  const branches=depositSites(world).sites.filter(s=>tileKey(...s.mount.center.map(tile))===key)
+  const expectedIds=branches.map(s=>s.entity).sort()
+  assert.ok(expectedIds.includes(entity))
   const generated=new Land(world).generate(...sector,0,'explore','full')
   const inventory=Object.fromEntries(kinds.map(kind=>[kind,generated[kind].map(f=>({id:f.id,p:f.p.slice()}))]))
   const counts=Object.fromEntries(kinds.map(kind=>[kind,inventory[kind].length]))
@@ -62,12 +65,12 @@ function run(seed){
       total.missing+=nearby.filter(f=>!found.has(f.id)).length
       assert.deepEqual(ids(present),ids(nearby))
     }
-    const expected=dist2(site.mount.center,p)<=4?[entity]:[]
+    const expected=branches.filter(s=>dist2(s.mount.center,p)<=4).map(s=>s.entity).sort()
     const active=[...space.depositMachines].filter(item=>dist2(item.p,p)<=4)
     assert.deepEqual(ids(active),expected)
     total.terminal+=expected.length
     assert.equal(space.sectors.get(key),packet)
-    assert.equal(space.depositMachines.size,1)
+    assert.deepEqual(ids([...space.depositMachines]),expectedIds)
     assert.equal(state.stream.active.collision,state.stream.active.handle)
     assert.equal(state.stream.binding.entity,entity)
     assert.equal(state.stream.control,true)
