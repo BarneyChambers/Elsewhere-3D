@@ -1718,6 +1718,11 @@ Game rules and checks for A-CLOCK.B03.
 Game rules and checks for Frame recovery.
 
 - **Tests** [world depth frame recovery.test](tests/world-depth-frame-recovery.test.mjs)
+### World depth A-SEED.06
+
+Use the ordinary seed field for an example world. Check the atlas identity, then bind the complete placement plan to the existing save owner for the selected mode.
+
+- **Source** [Seed entry and plan](src/world-depth/start.js)
 ### World depth A-DEF-001.04
 
 Game rules and checks for A-DEF-001.04.
