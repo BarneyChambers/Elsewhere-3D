@@ -3,13 +3,18 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PerspectiveCamera,Scene,Vector2,Vector3,ShaderMaterial} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {World} from '../Elsewhere/src/world.js'
+import {Game} from '../src/game.js'
+import {Land} from '../src/tiles.js'
 import {outfits,Survivor} from '../src/survivor.js'
-import {boatTypes,boatOrder} from '../src/boats/catalogue.js'
+import {boatCode,boatTypes,boatOrder} from '../src/boats/catalogue.js'
+import {seaTrial,startTrial} from '../src/boats/launch.js'
+import {helmStep} from '../src/boats/gameplay.js'
 import {makeBoat,boatPoint} from '../src/boats/motion.js'
 import {BoatView,helmCamera} from '../src/boats/view.js'
 import {boatRider} from '../src/boats/rig.js'
 import {position,rotation} from '../src/cycles/limbs.js'
-import {world} from './fixture.mjs'
+import {advance,world} from './fixture.mjs'
 
 const anchor=[9625240.7,-1440609.4]
 function boat(key,stamp=93){
@@ -69,11 +74,15 @@ globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
 globalThis.ImageData=class {}
 
-for(const name of Object.keys(outfits))test(name+' holds the wheel or tiller with feet inside all 53 hulls',async()=>{
+async function survivor(name){
   const bytes=new Uint8Array(readFileSync('assets/characters/'+name+'.glb'))
   const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes.buffer,'')
   const mesh=root.getObjectByProperty('isSkinnedMesh',true)
-  const actor=new Survivor({material:uniforms=>new ShaderMaterial({uniforms})},name,{root,mesh,animations})
+  return new Survivor({material:uniforms=>new ShaderMaterial({uniforms})},name,{root,mesh,animations})
+}
+
+for(const name of Object.keys(outfits))test(name+' holds the wheel or tiller with feet inside all 53 hulls',async()=>{
+  const actor=await survivor(name),{root}=actor
   const g=world({mode:'explore',outfit:name}),v=surface()
   const misses=[]
   for(const {key} of boatTypes){
@@ -98,4 +107,58 @@ for(const name of Object.keys(outfits))test(name+' holds the wheel or tiller wit
   }
   actor.dispose()
   assert.equal(misses.length,0,JSON.stringify(misses.slice(0,5)))
+})
+
+test('the pilot and passenger stay seated through repeated stops and recover their stance on foot',async()=>{
+  const run=seaTrial(boatCode(boatOrder(47,{key:'dinghy'})))
+  const {seed,point:p}=run,land=new Land(new World(seed))
+  const g=new Game({seed,p,centre:p,yaw:0,town:'Claymoor'},run)
+  for(const i of [2607,2608,2609])for(const j of [259,260,261])g.integrate(land.generate(i,j,0,'coarse'))
+  g.readyAtSpawn(true)
+  assert.ok(startTrial(g,run.boat))
+  const hull=g.helm
+  const actors=[await survivor('hiker'),await survivor('female-mechanic')]
+  // Both riders sample the same water, speed and boat at each draw.
+  const rider=Object.assign(Object.create(g),{helmSeat:1})
+  let planted=false
+  function frame(keys,dt){
+    g.time+=dt
+    helmStep(g,keys,dt)
+    for(const [i,actor] of actors.entries()){
+      actor.root.position.set(0,g.y,0)
+      actor.pose(i?rider:g,g.time,dt)
+      actor.root.updateMatrixWorld(true)
+      assert.equal(actor.balance.travel,0)
+      assert.equal(actor.move,0)
+      const [x,y,z]=boatPoint(hull,boatRider(hull.plan,i,hull.steer).p)
+      assert.ok(position(actor.hips).distanceTo(new Vector3(x-g.p[0],y,z-g.p[1]))<.001)
+      if(actor.balance.brake||actor.balance.takeoff||actor.feet.legs.some(leg=>leg.shadow))planted=true
+    }
+  }
+  try{
+    for(const rate of [60,30,24]){
+      for(let i=0;i<4*rate;i++)frame({w:true},1/rate)
+      assert.ok(g.speed>3)
+      for(let i=0;i<4*rate;i++)frame({jump:true},1/rate)
+      assert.equal(g.speed,0)
+      assert.equal(g.helm,hull)
+      assert.ok(!hull.grounded)
+    }
+    assert.equal(planted,false,'seated legs must not begin a walking push or brake')
+    for(const actor of actors){
+      const walker=world({mode:'explore'})
+      walker.p=[32,32]
+      actor.root.position.set(0,walker.y,0)
+      actor.pose(walker,walker.time,1/60)
+      assert.ok(actor.feet.legs.every(leg=>Number.isFinite(leg.shadow?.y)))
+      for(let i=0;i<45;i++){
+        advance(walker,1/60,{w:true})
+        actor.root.position.set(walker.p[0]-32,walker.y,walker.p[1]-32)
+        actor.pose(walker,walker.time,1/60)
+      }
+      assert.ok(actor.move>.9&&actor.balance.travel>0&&walker.p[1]<31)
+    }
+  }finally{
+    for(const actor of actors)actor.dispose()
+  }
 })

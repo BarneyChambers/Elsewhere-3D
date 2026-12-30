@@ -155,7 +155,7 @@ export class Survivor{
     if(ladder)this.balance.facing=this.poseYaw=ladderYaw(g.vault,previous??this.poseYaw,dt)
     if(service)service.face(this)
     this.root.rotation.set(0,Math.PI-this.poseYaw,0)
-    const speed=ladder?0:g.melee?.active?Math.min(g.speed,Math.hypot(...g.velocity)):g.speed
+    const speed=ladder||g.helm?0:g.melee?.active?Math.min(g.speed,Math.hypot(...g.velocity)):g.speed
     this.speed=decay(this.speed,speed,speed>this.speed?15:18,dt)
     this.move=decay(this.move,smooth(this.speed/1.09),18,dt)
     this.jog=decay(this.jog,smooth((this.speed-1.75)/1.07),17,dt)

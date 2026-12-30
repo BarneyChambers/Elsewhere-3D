@@ -22,7 +22,7 @@ export class ReachRelease{
   }
   reset(){this.bike=this.pending=false;this.weight=0;this.age=Infinity}
   advance(g,dt){
-    if(g.interaction||g.air||g.vault||g.dead||g.board||g.driving||g.evading||g.stagger||
+    if(g.interaction||g.air||g.vault||g.dead||g.board||g.driving||g.helm||g.evading||g.stagger||
       g.attack||g.swimming||g.seat||g.focus||g.effects?.toss||g.melee?.active){this.reset();return}
     if(this.pending){
       this.age=0;this.pending=false
@@ -112,9 +112,11 @@ export class BodyMotion{
       this.meter=meter
       this.distance=meter?meter.distance-meter.last:0
     }
-    this.travel=meter?clamp(meter.distance-this.distance,0,.61):g.speed*dt
+    // syncHelm reports hull velocity for both seats. Neither has a ground
+    // contact to push from or brake against while the boat owns the pose.
+    this.travel=g.helm?0:meter?clamp(meter.distance-this.distance,0,.61):g.speed*dt
     if(meter)this.distance=meter.distance
-    const active=g.seat||g.board||g.driving||g.air||g.vault||g.swimming||g.evading||g.down||
+    const active=g.seat||g.board||g.driving||g.helm||g.air||g.vault||g.swimming||g.evading||g.down||
       g.dead||g.attack||g.stagger||g.interaction||g.melee?.active||g.effects?.toss||g.talking
     // The eyes and shoulders can follow a small change of view alone.
     // Let the boots catch up for an extended glance to either side, but
