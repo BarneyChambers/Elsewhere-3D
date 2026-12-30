@@ -603,6 +603,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-REG.B02
+
+Game rules and checks for A-REG.B02.
+
+- **Source** [bind](src/world-depth/reg/client/bind.js)
 ### World depth A-SAVE.A07
 
 Game rules and checks for A-SAVE.A07.
