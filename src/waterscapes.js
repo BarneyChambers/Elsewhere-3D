@@ -2,6 +2,7 @@ import {HALF,SIZE,clamp,hits} from './geo.js'
 import {sampleWaterscape,riverStage,waterCycle} from '../Elsewhere/src/waterscapes.js'
 import {stageDepth,waterCurrentAxis} from '../Elsewhere/src/water-current.js'
 import {boatWaterKind} from '../Elsewhere/src/boat-water.js'
+import {inletColumn} from '../Elsewhere/src/world-depth/coast/inlet.js'
 
 // Preserve the depth already measured at a permanent wet survey cell.
 // Two high bits identify sea, lake or river. Round down in 2.5 cm steps
@@ -15,8 +16,9 @@ export function surveyedColumn(d,p){
   const data=d?.waterColumns
   if(!data)return
   const x=Math.floor(p[0]-d.origin[0]+HALF),z=Math.floor(p[1]-d.origin[1]+HALF)
-  const raw=data.length===1?data[0]:data[z*SIZE+x]
-  if(raw)return {kind:columnKinds[raw>>>14],depth:(raw&16383)/40,...(data.length===1?{estimated:true}:{})}
+  const k=z*SIZE+x,raw=data.length===1?data[0]:data[k]
+  const estimated=data.length===1||!!(d.inletEstimates?.[k>>3]&(1<<(k&7)))
+  if(raw)return {kind:columnKinds[raw>>>14],depth:(raw&16383)/40,...(estimated?{estimated:true}:{})}
 }
 
 // One byte per metre. 0 leaves the original sector untouched, 1 is dry,
@@ -59,9 +61,9 @@ function bankBand(s){
 // filtering material IDs or sampling the texture again. One extra row of
 // survey points beyond each boundary keeps the corners shared by sectors.
 const stride=SIZE+2,margin=new Uint8Array(stride*stride)
-function outline(site,x0,z0,bands,ink){
+function outline(sample,x0,z0,bands,ink){
   for(let z=0,i=0;z<SIZE;z++)for(let x=0;x<SIZE;x++)margin[(z+1)*stride+x+1]=bands[i++]||1
-  const at=(x,z)=>bankBand(sampleWaterscape(site,x0+x+.5,z0+z+.5))
+  const at=(x,z)=>bankBand(sample(x0+x+.5,z0+z+.5))
   for(let i=0;i<stride;i++){
     margin[i]=at(i-1,-1)
     margin[i+stride*(SIZE+1)]=at(i-1,SIZE)
@@ -98,9 +100,12 @@ export function surveyBanks(tile){
   const bands=new Uint8Array(SIZE*SIZE),ink=new Uint8Array(bands.length*4)
   const stages=new Set()
   const [x0,z0]=tile.box
-  let touched=false,waterColumns
+  // Use the same chart for the sector and its one-pixel halo. A measured
+  // bank or surveyed column always wins over an inferred river continuation.
+  const sample=(x,z)=>sampleWaterscape(site,x,z)??(site.banks?inletColumn(tile.world,site,x,z):null)
+  let touched=false,waterColumns,inletEstimates
   for(let z=0,i=0;z<SIZE;z++)for(let x=0;x<SIZE;x++,i++){
-    const s=sampleWaterscape(site,x0+x+.5,z0+z+.5)
+    const s=sample(x0+x+.5,z0+z+.5)
     if(!s)continue
     touched=true
     const band=bankBand(s)
@@ -109,6 +114,10 @@ export function surveyBanks(tile){
     if(band===2&&s.depth>0){
       waterColumns??=new Uint16Array(bands.length)
       waterColumns[i]=packColumn(s)
+      if(s.estimated){
+        inletEstimates??=new Uint8Array(bands.length/8)
+        inletEstimates[i>>3]|=1<<(i&7)
+      }
     }
     const k=i*4
     // A bank triangle can end at three anchored vertices. Keep the
@@ -121,9 +130,9 @@ export function surveyBanks(tile){
     ink[k+3]=band>2?band:s.water?211+Math.round(43*clamp(Math.log1p(s.depth)/4)):255
   }
   if(touched){
-    outline(site,x0,z0,bands,ink)
+    outline(sample,x0,z0,bands,ink)
     const waterCurrent=waterColumns&&currentGrid(site,x0,z0)
-    return {bands,ink,waterColumns,waterCurrent,stages:[...stages].sort((a,b)=>a-b)}
+    return {bands,ink,waterColumns,inletEstimates,waterCurrent,stages:[...stages].sort((a,b)=>a-b)}
   }
 }
 

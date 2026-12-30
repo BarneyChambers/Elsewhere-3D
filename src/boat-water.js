@@ -185,11 +185,11 @@ function soundBands(space,p,ring,box,draft,level,depth){
   return depth
 }
 
-function obstacles(space,p,ring,box,sectors,level,draft,roof){
+function obstacles(space,p,ring,box,sectors,level,draft,roof,moored){
   const low=level-draft-.08
   const radius=Math.max(p[0]-box[0],p[1]-box[1],box[2]-p[0],box[3]-p[1])+.1
   if(space.insideObstacle(p,low,roof-low)||space.each(p,radius,s=>
-    s.y<roof&&s.y+s.h>low&&blocked(ring,s.a,s.b,s.r+.085),pad(box,.09)))return true
+    !(moored&&s.hull&&s.entity===moored)&&s.y<roof&&s.y+s.h>low&&blocked(ring,s.a,s.b,s.r+.085),pad(box,.09)))return true
   for(const d of sectors){
     for(const s of d.quays||[]){
       if(s.r||!hits(box,s.box)||s.overWater)continue
@@ -212,7 +212,9 @@ const fail=(reason,missing)=>missing?{ok:false,reason,missing}:{ok:false,reason}
 // Called at each physics substep. Report streaming gaps before grounding,
 // even if an earlier sounding hit dry ground. A bridge is distinct from
 // an immersed pile, a static quay and a step in the water surface.
-export function boatClearance(space,p,yaw,plan){
+// A dockside inspection sees the parked collider of its own hull.
+// Live helm movement never supplies this exemption.
+export function boatClearance(space,p,yaw,plan,moored=null){
   const ring=boatFootprint(p,yaw,plan),box=bounds(ring)
   const sectors=[]
   for(let x=tile(box[0]);x<=tile(box[2]);x++)for(let z=tile(box[1]);z<=tile(box[3]);z++){
@@ -232,7 +234,7 @@ export function boatClearance(space,p,yaw,plan){
       if(!s)return reason='dry'
       if(Math.abs(s.level-level)>.48)return reason='drop'
       if(s.depth<draft+.085)return reason='shallow'
-      if(space.rockSectors.size&&space.solid(q,level-draft,.08,roof-level+draft))return reason='obstacle'
+      if(space.rockSectors.size&&space.solid(q,level-draft,.08,roof-level+draft,moored))return reason='obstacle'
       depth=Math.min(depth,s.depth)
       return reason=slabAt(d,q,level,roof)
     }
@@ -244,7 +246,7 @@ export function boatClearance(space,p,yaw,plan){
       depth=sounding
     }
   }
-  if(obstacles(space,p,ring,box,sectors,level,draft,roof))return fail('obstacle')
+  if(obstacles(space,p,ring,box,sectors,level,draft,roof,moored))return fail('obstacle')
   return {ok:true,reason:null,kind,level,depth,...(water.estimated?{estimated:true}:{})}
 }
 
@@ -263,7 +265,7 @@ function ashore(space,q,ref){
 // Re-evaluate both gangways against the current terrain and obstacles.
 // Never reuse a stored spawn landing after the boat has moved. Cast at
 // leg and chest height so a rail or hedge cannot be stepped through.
-export function boatLanding(space,p,yaw,plan){
+export function boatLanding(space,p,yaw,plan,moored=null){
   const water=boatWater(space,p)
   if(!water)return null
   const u=facing(yaw),v=right(yaw)
@@ -276,8 +278,8 @@ export function boatLanding(space,p,yaw,plan){
         if(dist2(foot,q)>2.2**2)continue
         const y=ashore(space,q,ref)
         if(y==null)continue
-        if(space.cast(foot,ref+.38,q,y+.38,.215)<.999||
-          space.cast(foot,ref+1.27,q,y+1.27,.27)<.999)continue
+        if(space.cast(foot,ref+.38,q,y+.38,.215,moored)<.999||
+          space.cast(foot,ref+1.27,q,y+1.27,.27,moored)<.999)continue
         return {p:q,y,side}
       }
     }

@@ -5,6 +5,8 @@ import {dist,readableDistance} from '../geo.js'
 import {button,esc} from '../icons.js'
 import {keyName} from '../control-labels.js'
 import {locateBoats,boatMarker} from './locations.js'
+import {inspectBerth,checkedStep} from './landing.js'
+import {phrase} from '../message-format.js'
 
 const title=s=>s.charAt(0).toUpperCase()+s.slice(1)
 const knots=t=>Math.round(t.speed*3600/1852)+' kn'
@@ -25,11 +27,39 @@ function list(book){
     '<p class="note">No designs match.</p>'+button('boats:clear','Clear filters'))+'</div>'
 }
 
-function moorings(g,book){
+function berthRelease(app){
+  const files=globalThis.GAME_FILES
+  if(!app.online&&files?.atlasPin&&files.atlasPin===files.release?.atlas)
+    return {...files.release,pin:files.atlasPin}
+}
+
+function pierCheck(g,reading,other){
+  if(!reading)return ''
+  const {boat,receipt}=reading
+  const title=phrase('pier.title','Pier check · {name} · {distance}',{
+    name:boat.plan.name,distance:readableDistance(dist(g.p,boat.p))})
+  const detail=receipt?phrase('pier.depth','{depth} m minimum depth · {required} m needed · {step} cm step',{
+    depth:(Math.floor(receipt.depthMm/10)/100).toFixed(2),
+    required:(Math.ceil(receipt.requiredMm/10)/100).toFixed(2),step:Math.ceil(receipt.stepMm/10)
+  }):reading.reason==='shallow'?phrase('pier.shallow','Too shallow for this boat. Try a different berth.'):
+    reading.reason==='approach'?phrase('pier.approach','Approach unavailable. Check the water and nearby boats.'):
+    phrase('pier.return','No clear step ashore. Check the path or try another pier.')
+  const action=receipt?button('boats:step',phrase('pier.mark','Mark dry step'),'pin'):
+    other?button('boats:otherStep',phrase('pier.other','Mark another boat’s step · {name} · {distance}',{
+      name:other.boat.plan.name,distance:readableDistance(dist(g.p,other.boat.p))}),'pin'):''
+  return '<section class="pierCheck" aria-label="'+esc(title)+'"><div><strong>'+esc(title)+'</strong>'+
+    '<p>'+esc(detail)+'</p></div>'+action+'</section>'
+}
+
+function moorings(app,g,book){
   book.visits=locateBoats(g).slice(0,5)
-  if(!book.visits.length)return ''
-  return '<div class="boatStops"><strong>Nearby and saved</strong>'+book.visits.map((b,i)=>
-    button('boats:locate'+i,'Locate '+boatIndex.get(b.order.key).name+' · '+readableDistance(dist(g.p,b.p)),'pin')).join('')+'</div>'
+  const release=berthRelease(app)
+  book.checks=book.visits.map(b=>inspectBerth(g,b,release))
+  book.pier=inspectBerth(g,g.helm,release)??book.checks.find(Boolean)
+  book.other=book.pier?.reason&&!g.helm&&!g.swimming?book.checks.find(check=>check?.step):null
+  const nearby=book.visits.length?'<div class="boatStops"><strong>Nearby and saved</strong>'+book.visits.map((b,i)=>
+    button('boats:locate'+i,'Locate '+boatIndex.get(b.order.key).name+' · '+readableDistance(dist(g.p,b.p)),'pin')).join('')+'</div>':''
+  return pierCheck(g,book.pier,book.other)+nearby
 }
 
 export function boatBook(app,g){
@@ -61,7 +91,7 @@ export function boatBook(app,g){
     (solo?button('boats:trial','New sea trial','compass',local?'':'primary')+
       '<p class="note">Save this journey and start a separate solo Explore trip off Claymoor.</p>':
       '<p class="note">Board a moored boat at a landing or swim to the stern ladder.</p>')+
-    '</div>'+moorings(g,book)+'</section>'
+    '</div>'+moorings(app,g,book)+'</section>'
 }
 
 export function boatInput(app,el){
@@ -119,9 +149,17 @@ export async function boatAction(app,key,panel){
   }else if(key==='first'||key.startsWith('pick-')){
     const model=key==='first'?choices(b.search,b.tier)[0]?.key:key.slice(5)
     if(boatIndex.has(model))choose({...b.order,key:model})
-  }else if(/^locate[0-4]$/.test(key)){
-    const v=b.visits[Number(key.at(-1))]
-    if(!v||!locateBoats(g).includes(v))return note('This boat has left the area.')
-    g.marker=boatMarker(g,v);g.route=g.routePlan=null;app.show('map',{fieldMark:true})
+  }else if(key==='step'||key==='otherStep'||/^locate[0-4]$/.test(key)){
+    const step=key==='step'||key==='otherStep',index=Number(key.at(-1))
+    const reading=key==='otherStep'?b.other:b.pier
+    const v=step?reading?.boat:b.visits?.[index]
+    if(!v||v!==g.helm&&!locateBoats(g).includes(v))return note('This boat has left the area.')
+    const check=step?reading:!g.helm&&!g.swimming&&b.checks?.[index]
+    let point=boatMarker(g,v)
+    if(check||step){
+      point=checkedStep(g,check,berthRelease(app))
+      if(!point)return note(phrase('pier.changed','The pier check changed. Look again before marking a step.'))
+    }
+    g.marker=point;g.route=g.routePlan=null;app.show('map',{fieldMark:true})
   }
 }

@@ -37,6 +37,10 @@
 .boatRun>.button{width:100%}
 .boatRun p.note{font-size:15px;line-height:1.24;margin:9px 0 13px}
 .boatRun p[role=alert]{color:#ffc287}
+.pierCheck{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:13px 16px;border-left:3px solid #86c4ad;background:#86c4ad12;overflow-wrap:anywhere}
+.pierCheck strong{font:var(--mono);text-transform:uppercase;letter-spacing:.055em;color:#bde8d7}
+.pierCheck p{margin:5px 0 0;line-height:1.35;font-size:16px}
+.pierCheck .button{max-width:100%}
 .boatStops{grid-column:1/-1;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
 .boatStops strong{margin-right:8px}
 .boatStops .button{font-size:14px;min-height:32px}
