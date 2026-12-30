@@ -663,6 +663,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-SAVE.A17
+
+Game rules and checks for A-SAVE.A17.
+
+- **Source** [invalidate](src/world-depth/save/owner/invalidate.js)
 ### World depth A-SAVE.B15
 
 Game rules and checks for A-SAVE.B15.
