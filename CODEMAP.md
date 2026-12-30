@@ -663,6 +663,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-STREAM.A08
+
+Game rules and checks for A-STREAM.A08.
+
+- **Source** [limits](src/world-depth/stream/owner/limits.js)
 ### World depth A-SAVE.B15
 
 Game rules and checks for A-SAVE.B15.
