@@ -45,7 +45,7 @@ export function roomVisits({terrain,current,send,save}){
     const previous=g.districtStops
     const stops=previous??{planKey:viewWorldKey(g.seed),rows:[]}
     const {barriers,access}=survey
-    const task={seed:g.seed,stops,foot,...access&&{barriers,access}}
+    const task={seed:g.seed,actor:c.role,stops,foot,...access&&{barriers,access}}
     const stillHere=()=>{
       if(!active()||checking.get(c)!==check||g.districtStops!==previous||!survey.current())return false
       if(!foot)return true

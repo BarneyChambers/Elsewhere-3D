@@ -12,6 +12,7 @@ import {reservePublicAccess,commitPublicAccess} from './access.js'
 import {intentCompileRegions} from './intent.js'
 import {receiveCompileRegions} from './receive.js'
 import {bindCompileRegions} from './bind.js'
+import {syncCompileRegions} from './sync.js'
 import {homeCensus,homePair,homeRegionRequest} from './census.js'
 
 export {homeRegionRequest}
@@ -118,7 +119,7 @@ function surveyHome(world,authority,base,barriers,grant){
       row.destination.role!==role||row.destination.surface!=='ground'||row.destination.level!==0||
       !row.reservationEligible||row.travelEligible)return refuse('binding_conflict','destination')
     const context={seed:world.seed,pair,role,request,resolution}
-    if(!retainRoute(row,state,context,{schema:1,result,identity},read))
+    if(!retainRoute(world,row,state,context,{schema:1,result,identity},read))
       return refuse('binding_conflict','source')
     reservations.push(row)
   }
@@ -131,12 +132,12 @@ function surveyHome(world,authority,base,barriers,grant){
 // its checked decision before the map asks for a separate live reading.
 const sources=new WeakMap()
 
-function retainRoute(row,saved,context,envelope,read){
+function retainRoute(world,row,saved,context,envelope,read){
   const {ok,reason,receipt}=receiveCompileRegions(saved,envelope,context)
   if(!ok||receipt.destination.siteId!==row.destination.siteId)return
   // The live delivery must not be able to rewrite what the owner measured.
   const retained=structuredClone({saved,context})
-  sources.set(row,{...retained,result:envelope.result,read,outcome:{ok,reason,receipt},journals:new Map()})
+  sources.set(row,{...retained,world,result:envelope.result,read,outcome:{ok,reason,receipt},journals:new Map()})
   return true
 }
 
@@ -189,4 +190,19 @@ export function requestRoute(row,{id,foot},authority='worker'){
   if(!decision?.ok)return {id:key,status:'waiting',events}
   remember(decision.next)
   return {id:key,status:decision.receipt.status,events}
+}
+
+// A footprint records a visit. Rebuild its guide from the current atlas
+// after resolving the owner again. A previous visit cannot acknowledge
+// a newly measured approach, even on the same plot.
+export function recoverRoute(row,world,actor,action){
+  const source=sources.get(row)
+  if(!source||source.world!==world||world.seed!==source.context.seed)return null
+  const {saved,context,result,read}=source
+  const live=read()
+  if(!live?.ok)return null
+  const record={actor,revision:saved.revision??0,request:homeRegionRequest(world),
+    envelope:{schema:1,result,identity:live.receipt}}
+  const reply=syncCompileRegions(saved,{action,record},{...context,actor,acknowledged:null})
+  return reply.ok?reply.receipt:null
 }
