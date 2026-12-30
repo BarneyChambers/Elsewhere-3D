@@ -673,6 +673,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.A14
+
+Game rules and checks for A-HOST.A14.
+
+- **Source** [repair](src/world-depth/host/owner/repair.js)
 ### World depth A-TRIP.A10
 
 Game rules and checks for A-TRIP.A10.
