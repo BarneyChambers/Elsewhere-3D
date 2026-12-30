@@ -7,6 +7,7 @@ import {validateLocalCheckpoint,validateSurvivor} from './survivor-save.js'
 import {attemptMark,replaySet,replaySource} from './replay-start.js'
 import {tripState} from './postcards.js'
 import {bindRestoreLedger} from './world-depth/save/client/bind.js'
+import {secondaryRestoreLedger,recoverSecondaryLedger} from './world-depth/save/client/secondary.js'
 
 // A slow catalogue, file read or export may finish after the player has
 // left the menu and even returned to another instance of the same screen.
@@ -207,7 +208,7 @@ export async function readNativeCopy(text,seed){
 // A storage owner can supply the original native file, the independently
 // published {active,slot,digest} and an input frame. Migrated checkpoints
 // also retain migrations on that marker. Never take authority from the archive.
-async function readLedgerBackup(data,source){
+async function readLedgerBackup(data,source,current){
   requireGameWorld(data)
   const {seed,progress,camera}=data
   const point=[camera.x,camera.y]
@@ -264,14 +265,71 @@ async function readLedgerBackup(data,source){
     const moved=count-frame.context.base.shared.count
     const pack={...before.cache[entity]}
     if(moved)pack[cargo]=count
-    if((before.bag[cargo]??0)-(after.bag[cargo]??0)!==moved||!sameProgress(pack,after.cache[entity]))
-      return problem('native_conflict','progress.copies.'+index)
+    const conflict=()=>problem('native_conflict','progress.copies.'+index)
+    const unsupported=()=>({...conflict(),unsupportedTransfer:true})
+    if(!sameProgress(pack,after.cache[entity]))return conflict()
+    const inventory=value(published,'inventory')
+    if(inventory===undefined){
+      // Legacy copies have no independent action record. Never relax the
+      // original conservative check for those files or a portable import.
+      if((before.bag[cargo]??0)-(after.bag[cargo]??0)!==moved)return unsupported()
+    }else{
+      // Only the host's retained publication supplies this interval. A bag
+      // can change before, between or after stows. The companion count must
+      // still follow exactly from the last accepted native checkpoint.
+      const prior=state.slots[1-index],rows=value(inventory,'rows')
+      if(frame.mode!=='host'||ledger.nativeDigest!==selected.digest||!prior||
+        prior.seq>=slot.seq||!Array.isArray(rows))return conflict()
+      const old=await readNativeCopy(progress.copies[1-index],seed).catch(()=>null)
+      if(!old||old.digest!==value(inventory,'prior')||!matches(old.candidate.saved,prior))return conflict()
+      let total=prior.shared.count
+      for(const row of rows){
+        if(value(row,'entity')!==entity||value(row,'cargo')!==cargo)return conflict()
+        const from=value(row,'from'),to=value(row,'to'),held=value(row,'held'),left=value(row,'left')
+        if(![from,to,held,left].every(n=>Number.isSafeInteger(n)&&n>=0)||
+          from!==total||to<=from||held-left!==to-from)return unsupported()
+        total=to
+      }
+      if(total!==count)return unsupported()
+    }
     const added=slot.progress.visits-frame.context.base.progress.visits
     if(notes.length!==previous.length+added||!sameProgress(previous,notes.slice(0,previous.length))||
       notes.slice(previous.length).some(note=>note.kind!=='Trail'))
       return problem('native_conflict','progress.copies.'+index)
   }
   if(ledger.staged)return {seed,point,ledger,problem:'A newer checkpoint is pending. Reopen after it has been published.'}
+  // Only the importing profile can request this cross-check. A portable
+  // file cannot supply its own journal, enqueue work or publish a marker.
+  if(Object.hasOwn(source,'secondary')){
+    const retained=value(source,'secondary')
+    const journal=value(retained,'journal'),id=value(retained,'id')
+    const operation={id,input:frame.input}
+    let secondary=recoverSecondaryLedger(journal,operation,frame.context,frame.mode==='host'?ledger:null)
+    if(!secondary.ok)return problem(secondary.reason,'source.secondary')
+    const verified=secondary.next.ledger
+    if(secondary.send||!secondary.receipt||!sameProgress(secondary.receipt,ledger.receipt)||
+       verified.active!==index||!sameProgress(verified.slots[index],slot)||
+       !sameProgress(verified.migrations,state.migrations))
+      return problem('checkpoint_conflict','source.secondary')
+    if(secondary.replace){
+      // Only storage can compare and replace the entire previous journal.
+      // Close and reopen it before handing out a survivor. If the write was
+      // durable but its reply was lost, a later open reads the old receipt.
+      const replace=value(retained,'replaceJournal'),reopen=value(retained,'readJournal')
+      if(typeof replace!=='function'||typeof reopen!=='function')
+        return problem('checkpoint_conflict','source.secondary.journal')
+      if(!current())return
+      try{
+        if(await replace(secondary.replace,secondary.next)!==true)
+          return problem('checkpoint_conflict','source.secondary.journal')
+        const recovered=secondaryRestoreLedger(await reopen(),operation,frame.context)
+        if(!recovered.ok||recovered.send||!sameProgress(recovered.receipt,ledger.receipt)||
+          !sameProgress(recovered.next,secondary.next))return problem('checkpoint_conflict','source.secondary.journal')
+        secondary=recovered
+      }catch{return problem('journal_unavailable','source.secondary.journal')}
+    }
+    return {...selected.candidate,ledger,secondary}
+  }
   return {...selected.candidate,ledger}
 }
 
@@ -291,7 +349,7 @@ export async function readBackup(file,current,source){
     Object.hasOwn(source,'launch')&&Reflect.ownKeys(source).length===2
   const preview=migrating?await migrationCopy(data,text,
     Object.getOwnPropertyDescriptor(source,'original').value,
-    Object.getOwnPropertyDescriptor(source,'launch').value):await readLedgerBackup(data,source)
+    Object.getOwnPropertyDescriptor(source,'launch').value):await readLedgerBackup(data,source,current)
   if(current())return preview
 }
 

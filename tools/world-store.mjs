@@ -4,6 +4,7 @@ import {randomBytes} from 'node:crypto'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {validateCheckpoint} from '../src/coop-save.js'
+import {items} from '../src/items.js'
 import {restoreState,validSeat} from '../src/shared-state.js'
 import {prepareCheckpoint} from './checkpoint-codec.mjs'
 import {checkpointService,walMaintenance} from './checkpoint-service.mjs'
@@ -20,9 +21,29 @@ function samePausedMove(held,offered){
     isDeepStrictEqual(prior.payload,next.payload)&&isDeepStrictEqual(held.input,offered.input)
 }
 
+// Only the room's private simulation produces these rows. A withdrawal can
+// retire a tail of the history, but two retained moves cannot cover the same
+// unit. Never infer a missing move from the difference between two bags.
+function validStows(rows,host){
+  if(!Array.isArray(rows))return false
+  if(!rows.length)return true
+  const entity=host?.partner?.id
+  if(typeof entity!=='string'||!entity.endsWith('/host'))return false
+  const last=new Map()
+  for(const row of rows){
+    if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==6)return false
+    const {cargo,from,to,held,left}=row
+    if(row.entity!==entity||typeof cargo!=='string'||!Object.hasOwn(items,cargo)||
+       ![from,to,held,left].every(n=>Number.isSafeInteger(n)&&n>=0)||
+       from<(last.get(cargo)??0)||to<=from||to-from!==held-left)return false
+    last.set(cargo,to)
+  }
+  return true
+}
+
 // One database per dedicated server. Credentials for the host and live seats
 // never go to disk. Invitations are durable bearer keys, one per guest.
-export function openWorldStore(directory,capacity,dedicated=false,householdProvider){
+export function openWorldStore(directory,capacity,dedicated=false,householdProvider,crewProfile){
   if(!Number.isSafeInteger(capacity)||capacity<1||capacity>10000)
     throw Error('MAX_WORLDS must be an integer from 1 to 10000.')
   mkdirSync(directory,{recursive:true,mode:0o700})
@@ -149,6 +170,183 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
       return null
     }
   }
+  // Opt-in dedicated profiles are local server custody. The public room
+  // row contains neither a second profile nor an approval or journal.
+  const crew=dedicated&&typeof crewProfile==='function'
+  let getCrew,putCrew,replaceCrew,getRetry,putRetry,clearRetry,getStows,putStows
+  if(crew){
+    db.exec(`CREATE TABLE IF NOT EXISTS crew_copies (
+      room TEXT PRIMARY KEY NOT NULL REFERENCES worlds(room),
+      profile TEXT NOT NULL, revision INTEGER NOT NULL, approval TEXT NOT NULL, journal TEXT NOT NULL)`)
+    db.exec(`CREATE TABLE IF NOT EXISTS crew_retries (
+      room TEXT PRIMARY KEY NOT NULL REFERENCES worlds(room),capture TEXT NOT NULL)`)
+    // An autosave may precede a host's explicit copy or a process loss.
+    // Keep that exact private movement history with the same room commit.
+    db.exec('CREATE TABLE IF NOT EXISTS crew_stows (room TEXT PRIMARY KEY NOT NULL REFERENCES worlds(room),entries TEXT NOT NULL)')
+    getStows=db.prepare('SELECT entries FROM crew_stows WHERE room=?')
+    putStows=db.prepare('INSERT INTO crew_stows(room,entries) VALUES(?,?) ON CONFLICT(room) DO UPDATE SET entries=excluded.entries')
+    getRetry=db.prepare('SELECT capture FROM crew_retries WHERE room=?')
+    putRetry=db.prepare('INSERT INTO crew_retries(room,capture) VALUES(?,?)')
+    clearRetry=db.prepare(`DELETE FROM crew_retries WHERE room=? AND capture=?
+      AND EXISTS(SELECT 1 FROM worlds WHERE room=? AND revision=?)`)
+    getCrew=db.prepare(`SELECT w.game,w.revision,c.profile,c.revision AS accepted,c.approval,c.journal
+      FROM worlds w LEFT JOIN crew_copies c ON c.room=w.room WHERE w.room=?`)
+    putCrew=db.prepare(`INSERT INTO crew_copies(room,profile,revision,approval,journal) VALUES(?,?,?,?,?)
+      ON CONFLICT(room) DO UPDATE SET revision=excluded.revision,approval=excluded.approval,journal=excluded.journal
+      WHERE profile=excluded.profile AND approval=? AND journal=?`)
+    replaceCrew=db.prepare(`UPDATE crew_copies SET journal=? WHERE room=? AND profile=?
+      AND revision=? AND approval=? AND journal=? AND EXISTS(SELECT 1 FROM worlds WHERE room=? AND revision=?)`)
+  }
+  // The optional journal must not prevent the primary room from opening.
+  // Only a missing row starts empty. Leave damaged bytes for a cold repair
+  // and never hand an unchecked list to the simulation's action handler.
+  function movementHistory(room){
+    try{
+      const text=getStows.get(room)?.entries
+      if(text===undefined)return {rows:[]}
+      const rows=JSON.parse(text)
+      const host=rows?.length?JSON.parse(seats.host.load.get(room).personal):null
+      if(validStows(rows,host))return {rows,text}
+    }catch{/* The ordinary room and its previous copy remain available. */}
+  }
+  function accessCrew(room,revision,operation){
+    if(!crew)return
+    try{
+      const row=getCrew.get(room)
+      if(!row||row.revision!==revision||row.accepted>revision)return
+      const game=JSON.parse(row.game)
+      if(game.generator!==undefined&&game.generator!==GENERATOR_ID)return
+      const selected=crewProfile({operation,room,revision,seed:game.seed,mode:game.mode,nonce:game.nonce})
+      if(selected==null)return null
+      const {profile,cargo}=selected
+      if(typeof profile!=='string'||!profile||typeof cargo!=='string'||!cargo||
+         row.profile!==null&&row.profile!==profile)return
+      return {game,profile,cargo,row}
+    }catch{return}
+  }
+  // Reopen the marker independently of the receiving profile's journal.
+  // Compare the whole prior journal and publication in one SQLite statement.
+  async function resumeCrew(room,revision,live=()=>true,pendingOnly=false){
+    const grant=accessCrew(room,revision,'resume')
+    if(!grant?.row.approval||!live())return
+    const {game,profile,cargo,row}=grant
+    const approval=JSON.parse(row.approval),journal=JSON.parse(row.journal)
+    if(pendingOnly&&!journal.pending)return
+    const {frame,published,copies,baseFile,id,owner}=approval
+    if(owner?.room!==room||owner.profile!==profile||owner.revision!==row.accepted)return
+    if(frame?.mode!=='host'||frame.context.base.shared.cargo!==cargo||
+       frame.context.base.world!==JSON.stringify([GENERATOR_ID,game.seed,'world',1])||
+       published.slot.lead!==JSON.stringify([game.seed,game.mode,game.nonce]))return
+    function retained(operation){
+      if(!live())return
+      const current=accessCrew(room,revision,operation)
+      if(current?.profile===profile&&current.cargo===cargo&&current.row.approval===row.approval&&
+        current.row.accepted===row.accepted&&live())return current.row
+    }
+    const secondary=id?{id,journal,
+      replaceJournal(before,after){
+        if(!retained('replace'))return false
+        return replaceCrew.run(JSON.stringify(after),room,profile,row.accepted,row.approval,
+          JSON.stringify(before),room,revision).changes===1
+      },
+      readJournal:()=>JSON.parse(retained('read').journal)}:null
+    if(!id&&(published.slot.changes.length||!isDeepStrictEqual(journal,
+      {ledger:frame.result.next,pending:null,completed:[]})))return
+    const {openCrewCopy}=await import('../src/room-ledger.js')
+    const copy=await openCrewCopy(approval,secondary,()=>!!retained('check'))
+    if(!copy?.saved||(id&&!copy.secondary?.ok))return
+    const checked=copy.secondary?.next??journal
+    if(retained('read')?.journal!==JSON.stringify(checked))return
+    return {saved:copy.saved,receipt:copy.ledger.receipt,context:frame.context,copies,baseFile,
+      journal:checked,accepted:row.accepted,digest:published.digest}
+  }
+  // The room's authoritative capture can outlive its connection. Keep one
+  // exact, unpublished host operation until the original owner can verify
+  // it. A newer save, a guest, or a changed profile cannot replace it.
+  async function prepareCrew(room,revision,op,live,grant=accessCrew(room,revision,'checkpoint')){
+    if(!grant||!live())return
+    const {game,profile,cargo,row}=grant
+    if(op.room!==room||op.game!==row.game||op.profile!==profile||op.cargo!==cargo||
+       op.prior!==row.accepted||!Number.isSafeInteger(op.revision)||op.revision<=row.accepted||
+       op.revision>revision+1)return
+    // Pre-history retries have no stows field. A damaged modern capture
+    // must never fall back to that older bag-difference check.
+    const host=JSON.parse(op.host)
+    if(Object.hasOwn(op,'stows')){
+      if(!validStows(op.stows,host))return
+    }else if(getStows.get(room))return
+    const previous=row.approval!==null?await resumeCrew(room,revision,live):null
+    if(row.approval!==null&&!previous||!live())return
+    const {prepareCrewCopy}=await import('../src/room-ledger.js')
+    const candidate=await prepareCrewCopy(game,host,JSON.parse(op.shared),cargo,previous,op.stows)
+    if(!candidate||!live())return
+    const before=previous?JSON.stringify(previous.journal):null
+    return ()=>{
+      const current=accessCrew(room,revision,'publish')
+      if(!live()||current?.profile!==profile||current.cargo!==cargo||current.row.game!==op.game||
+         current.row.approval!==row.approval||current.row.journal!==before)return
+      if(candidate.unchanged)return {unchanged:true}
+      if(candidate.unsupported)return {status:'unsupported'}
+      const owner={room,profile,revision:op.revision}
+      const approval=JSON.stringify({...candidate.approval,owner}),journal=JSON.stringify(candidate.journal)
+      return {put:[room,profile,op.revision,approval,journal,row.approval,before]}
+    }
+  }
+  function publishCrew(change){
+    if(change?.put&&!putCrew.run(...change.put).changes)throw Error('Stale crew checkpoint.')
+  }
+  async function settleCrew(room,revision,live){
+    try{if(await resumeCrew(room,revision,live))return}
+    catch{/* The committed approval still owns its exact pending journal. */}
+    return 'incomplete'
+  }
+  async function retryCrew(room,revision,live){
+    const text=getRetry.get(room)?.capture
+    if(text===undefined)return
+    try{
+      const op=JSON.parse(text)
+      if(op.revision>revision)return 'incomplete'
+      const approve=await prepareCrew(room,revision,op,live)
+      const change=approve?.()
+      // A retained transfer that cannot be proved is still pending. A
+      // later checkpoint must not replace its bytes or claim its receipt.
+      // Only a verified no-op has no new approval to publish.
+      if(!change?.put&&!change?.unchanged)return 'incomplete'
+      transaction(()=>{
+        publishCrew(change)
+        if(!clearRetry.run(room,text,room,revision).changes)throw Error('Stale crew repair.')
+      })
+      if(change.put)return settleCrew(room,revision,live)
+    }catch{return 'incomplete'}
+  }
+  async function stageCrew(room,revision,prepared,live,stows){
+    const blocked=await retryCrew(room,revision,live)
+    if(blocked)return ()=>({status:blocked})
+    if(!live())return
+    const row=getCrew.get(room)
+    if(row?.revision!==revision)throw Error('Stale dedicated checkpoint.')
+    // A first copy requires an explicitly selected owner. For an existing
+    // copy use its private binding even if the provider is offline. It still
+    // needs a fresh grant before *any* part can reach the secondary profile.
+    const grant=accessCrew(room,revision,'checkpoint')
+    let selected=grant
+    if(row.approval!==null){
+      // Damaged secondary data must not cancel the primary room save.
+      // A fresh grant can identify the retry, never replace the prior copy.
+      let cargo
+      try{cargo=JSON.parse(row.approval)?.frame?.context?.base?.shared?.cargo}
+      catch{/* Keep the private row untouched until it can be reopened. */}
+      if(typeof cargo==='string'&&cargo)selected={cargo}
+      else if(!grant)return ()=>({status:'incomplete'})
+    }
+    if(!selected)return selected===null?undefined:()=>({status:'unavailable'})
+    const op={room,game:row.game,profile:row.profile??selected.profile,cargo:selected.cargo,
+      prior:row.accepted,revision:revision+1,host:prepared.rows.host.text,shared:prepared.sharedText,stows}
+    let approve
+    try{if(grant)approve=await prepareCrew(room,revision,op,live,grant)}
+    catch{/* Keep the exact checked capture with this room save below. */}
+    return ()=>approve?.()??{status:'incomplete',retry:[room,JSON.stringify(op)]}
+  }
   function transaction(write){
     db.exec('BEGIN IMMEDIATE')
     try{write();db.exec('COMMIT')}
@@ -173,7 +371,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
   }
   // Private to this writer. Only the validated codec above or its worker
   // can supply rows. Check live membership and revision at commit time.
-  function write(roomId,revision,record,{rows,sharedText}){
+  function write(roomId,revision,record,{rows,sharedText},commitCrew){
     const args=[],extra=[]
     for(const [role,row] of Object.entries(rows)){
       const index=Number(role.slice(5))
@@ -189,11 +387,19 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
         throw Error('Stale dedicated checkpoint.')
       for(const row of extra)if(!memberSave.run(...row).changes)throw Error('Unknown survivor.')
       if(proposed)writeChapter.run(roomId,proposed)
+      commitCrew?.()
     })
     return revision+1
   }
   return {
     // Separate from load(), whose result can be delivered to remote seats.
+    async readCrew(room,revision){
+      try{
+        const copy=await resumeCrew(room,revision)
+        if(copy)return {saved:copy.saved,receipt:copy.receipt,accepted:copy.accepted}
+      }catch{}
+      return null
+    },
     readHousehold:(room,revision)=>chapter(room,revision,'resume'),
     close(){service.close();wal?.close();db.close()},
     has:key=>!!exists.get(key),
@@ -252,21 +458,68 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
       const prepared=prepareCheckpoint(JSON.parse(record.game),personalByRole,shared)
       return write(roomId,revision,record,prepared)
     },
-    openCheckpoints(roomId,revision,notify,fail){
+    openCheckpoints(roomId,revision,notify,fail,currentHost){
       const game=JSON.parse(forCheckpoint(roomId,revision).game)
-      return service.connect(game,({token,requests,prepared,prepareMs})=>{
+      let open=true,warming
+      const movement=crew&&movementHistory(roomId)
+      const retained=()=>movement&&getStows.get(roomId)?.entries===movement.text
+      // A returning host can settle a prior publication without another
+      // player action. Keep the result private and never block room entry.
+      function rejoin(request,warn){
+        const active=()=>open&&currentHost?.(request)===true
+        if(!crew||!active())return
+        if(!retained())return warn?.('incomplete')
+        const live=()=>active()&&retained()
+        warming=(async()=>{
+          let status
+          try{
+            status=await retryCrew(roomId,revision,live)
+            const row=getCrew.get(roomId)
+            if(!status&&row?.journal&&JSON.parse(row.journal).pending)
+              status=await settleCrew(roomId,revision,live)
+          }catch{status='incomplete'}
+          if(status&&live())warn?.(status)
+        })()
+      }
+      const session=service.connect(game,async({token,requests,prepared,prepareMs,stows})=>{
+        if(warming)await warming
+        if(!open)return
+        const host=crew&&prepared?.rows.host&&requests.find(r=>r.role==='host')
+        const live=()=>open&&!!host&&currentHost?.(host)===true&&retained()
         const began=performance.now()
-        let ok=false
+        let ok=false,crewStatus
         if(prepared)try{
-          revision=write(roomId,revision,forCheckpoint(roomId,revision),prepared)
+          const track=crew&&Object.hasOwn(prepared.rows,'host')
+          const available=track&&movement&&(!prepared.rows.host||
+            validStows(stows,stows?.length?JSON.parse(prepared.rows.host.text):null))
+          const approve=available&&live()?await stageCrew(roomId,revision,prepared,live,stows):null
+          if(!open)return
+          let change=approve?.(),text
+          revision=write(roomId,revision,forCheckpoint(roomId,revision),prepared,()=>{
+            if(!track)return
+            // Compare the retained history under the same SQLite write lock
+            // as the room. A competing repair still owns its exact bytes.
+            if(!available||!retained()){
+              change={status:'incomplete'}
+              return
+            }
+            text=JSON.stringify(prepared.rows.host?stows:[])
+            putStows.run(roomId,text)
+            if(change?.retry)putRetry.run(...change.retry)
+            publishCrew(change)
+          })
+          if(text!==undefined)movement.text=text
           ok=true
+          crewStatus=change?.put?await settleCrew(roomId,revision,live):change?.status
+          if(!open)return
         }catch(e){
           console.error('Could not commit server world',e.name,e.code,e.stack?.split('\n')[1]?.trim().slice(-150))
         }
         if(ok)wal.written(prepared)
-        notify({token,requests,ok,revision,wal:wal.latest(),sharedText:ok?prepared.sharedText:undefined,
+        notify({token,requests,ok,revision,...(crewStatus&&{crewStatus}),wal:wal.latest(),sharedText:ok?prepared.sharedText:undefined,
           seats:Object.keys(prepared?.rows||{}).length,prepareMs,writeMs:+(performance.now()-began).toFixed(2)})
       },fail)
+      return {port:session.port,...movement&&{crewStows:movement.rows},rejoin,close(){open=false;session.close()}}
     },
     save(room,slot,{personal,shared,revision}){
       if(dedicated)return {message:'This world only accepts server checkpoints.'}
