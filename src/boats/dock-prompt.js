@@ -1,9 +1,10 @@
+import {secondaryDescribeAction} from '../world-depth/input/client/secondary.js'
 import {localBoardingRun,ownsBoardingInput} from '../world-depth/input/client/bind.js'
 import {bindings,shortcutLabel,shortcutOf} from '../key-bindings.js'
 import {playContext} from '../input-keys.js'
 import {tapTimes} from '../effort.js'
 import {choiceIntent,choiceKey,offeredChoice} from '../interaction-choice.js'
-import {dockRequest,finishDockInput,replayDockInput} from './dock-history.js'
+import {dockPacket,dockRequest,sameDockPacket,finishDockInput,replayDockInput} from './dock-history.js'
 import {boatApproach} from './berths.js'
 
 const shown=new WeakMap(),aboard=new WeakMap(),sent=new WeakSet()
@@ -17,7 +18,7 @@ function pier(g,b){
   return d.boatSites?.find(s=>s.id===b.id&&s.p[0]===b.p[0]&&s.p[1]===b.p[1])?.gate?.id
 }
 
-function describe(g,offer,settings,raw,layer='world',heldMs=0,arming=false){
+function inputs(g,offer,settings,raw,layer='world',heldMs=0,arming=false){
   if(!ownsBoardingInput(g,offer)||typeof settings?.mute!=='boolean'||g.dead||
      !Array.isArray(g.interactionChoices)||typeof offer.item?.id!=='string')return
   const service=offer.action==='transit'
@@ -67,7 +68,17 @@ function describe(g,offer,settings,raw,layer='world',heldMs=0,arming=false){
     request.assistMs=tapTimes[settings.dockTiming]??tapTimes[1]
     request.heldMs=heldMs
   }
-  return dockRequest(g,settings,focus,input,request)
+  return {focus,input,request}
+}
+
+function describe(g,offer,settings,...args){
+  const data=inputs(g,offer,settings,...args)
+  if(data)return dockRequest(g,settings,data.focus,data.input,data.request)
+}
+
+function packet(g,offer,settings){
+  const data=inputs(g,offer,settings)
+  if(data)return dockPacket(g,settings,data.focus,data.input,data.request)
 }
 
 // The reticle chooses the action. Its angular score can favour the farther
@@ -82,26 +93,41 @@ export function dockChoice(g,aim){
   return aim
 }
 
-function labelFor(g,offer,receipt){
-  const held=waiting.get(g),active=held?.item===offer.item&&held.intent===choiceIntent(g)
+function activeHold(g,offer){
+  const held=waiting.get(g)
+  return held?.item===offer.item&&held.intent===choiceIntent(g)?held:null
+}
+
+function labelFor(offer,receipt,held){
   const back=shortcutLabel(receipt.cancel,bindings.layout,true)
-  if(receipt.mode==='toggle')return offer.label+(active?' · Confirm or '+back+' to cancel':' · Select, then confirm')
-  if(receipt.mode==='assisted')return offer.label+' · Hold '+(active?held.remainingMs:receipt.remainingMs)+' ms'
+  if(receipt.mode==='toggle')return offer.label+(held?' · Confirm or '+back+' to cancel':' · Select, then confirm')
+  if(receipt.mode==='assisted')return offer.label+' · Hold '+(held?.remainingMs??receipt.remainingMs)+' ms'
   return offer.label
 }
 
 // The map may repeat a visible prompt, never issue an action or reveal
 // an unseen vessel. Drop the cached line if its target or bindings change.
 export function readDockPrompt(g,offer,settings){
-  const result=describe(g,offer,settings)?.result
-  if(!result?.ok){
+  const data=packet(g,offer,settings)
+  if(!data){
     shown.delete(g)
-    return result??(ownsBoardingInput(g,offer)&&offeredChoice(g)===offer?{ok:false,reason:'unavailable'}:undefined)
+    if(ownsBoardingInput(g,offer)&&offeredChoice(g)===offer)return {ok:false,reason:'unavailable'}
+    return
   }
-  const {record,receipt}=result
-  const line={shortcut:shortcutLabel(receipt.binding,bindings.layout,true),label:labelFor(g,offer,receipt)}
-  if(offer.action==='helm')shown.set(g,{boat:offer.item,record,line,layout:bindings.layout,label:offer.label,settings})
-  else shown.delete(g)
+  // This is an inspection only. The actual key still goes through the
+  // boarding owner and the physical clearance check at hand contact.
+  const local={action:data.state,pending:null,completed:[]}
+  const {ok,visible,view,receipt,reason,next,events}=secondaryDescribeAction(local,data.input,data.context)
+  if(!ok||!visible||view.panels.world!==offer.action){
+    shown.delete(g)
+    return {ok:false,next:next.action,events,reason:reason??'unavailable',receipt}
+  }
+  const held=activeHold(g,offer)
+  const line={shortcut:shortcutLabel(view.binding,bindings.layout,true),label:labelFor(offer,view,held)}
+  if(offer.action==='helm'){
+    const text=line.shortcut+' '+dockCue(view.icon)+line.label
+    shown.set(g,{boat:offer.item,data,text,held,layout:bindings.layout,label:offer.label,settings})
+  }else shown.delete(g)
   return {ok:true,...line,receipt}
 }
 
@@ -115,13 +141,10 @@ export function dockMapLabel(g,b){
   const last=shown.get(g)
   if(!last||last.boat!==b||bindings.layout!==last.layout||bindings.remap!=='ready'||
     g.serverReplica||g.coopWorld||g.trafficReplica||g.metroParty||g.helm)return
-  const offer=offeredChoice(g),use=bindings.map.get('use')
-  if(offer?.item!==b||offer.label!==last.label||offer.action!==last.record.hint||
-    use.length!==last.record.bindings.length||use.some((key,i)=>key!==last.record.bindings[i])||
-    !boatApproach(g,b))return
-  const current=describe(g,offer,last.settings)?.result
-  if(!current?.ok||labelFor(g,offer,current.receipt)!==last.line.label)return
-  return last.line.shortcut+' '+dockCue(current.receipt.icon)+last.line.label
+  const offer=offeredChoice(g)
+  if(offer?.item!==b||offer.label!==last.label||offer.action!=='helm'||
+    activeHold(g,offer)!==last.held)return
+  if(sameDockPacket(last.data,packet(g,offer,last.settings)))return last.text
 }
 
 function restore(node,id){
