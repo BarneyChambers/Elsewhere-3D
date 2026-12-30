@@ -1,4 +1,5 @@
 import {test} from 'node:test'
+import {prepareHuman,dropHuman} from '../src/human/live.js'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
@@ -39,6 +40,58 @@ test('a validated local overlay reuses immutable body columns but never appends 
   assert.throws(()=>extendCore(extended,bytes('core-adult')))
   assert.throws(()=>extendCore(base,bytes('core')))
   assert.throws(()=>extendCore({...base,revision:'0'.repeat(40)},bytes('core-adult')))
+})
+
+test('loading a saved appearance overlaps terrain and only its own cancellation releases it',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const files=globalThis.GAME_FILES,bitmap=globalThis.createImageBitmap
+  const view={},actor=view.player={view,clothes:{visible:true}}
+  let opened=0,closed=0
+  globalThis.createImageBitmap=async()=>{
+    opened++
+    return {width:1,height:1,close(){closed++}}
+  }
+  globalThis.GAME_FILES={human:Object.fromEntries(['core','rig','outfit'].map(id=>[id,packed(id).toString('base64')]))}
+  try{
+    const first=new AbortController(),second=new AbortController()
+    const pending=prepareHuman(actor,first.signal)
+    assert(pending instanceof Promise)
+    first.abort()
+    assert.equal(actor.humanTicket,null)
+    assert.equal(prepareHuman(actor,first.signal),undefined)
+    await pending
+    assert.equal(actor.humanAssets,null)
+    assert.equal(actor.humanFailed,false)
+    const count=opened
+    assert(count>0)
+    const current=prepareHuman(actor,second.signal)
+    assert.equal(prepareHuman(actor),current)
+    await current
+    assert.equal(actor.humanAssets,await humanLibrary())
+    assert.equal(actor.humanAvatar,null)
+    assert.equal(actor.clothes.visible,true)
+    assert.equal(opened,count)
+    dropHuman(actor)
+    const next=prepareHuman(actor)
+    second.abort()
+    await next
+    assert.equal(actor.humanTicket,next)
+    assert.equal(actor.humanAssets,await humanLibrary())
+    t.mock.timers.tick(45001)
+    assert.equal(closed,0)
+    dropHuman(actor)
+    t.mock.timers.tick(45001)
+    assert.equal(closed,count)
+    await prepareHuman(actor,AbortSignal.abort())
+    assert.equal(actor.humanTicket,null)
+  }finally{
+    dropHuman(actor)
+    t.mock.timers.tick(45001)
+    if(files===undefined)delete globalThis.GAME_FILES
+    else globalThis.GAME_FILES=files
+    if(bitmap===undefined)delete globalThis.createImageBitmap
+    else globalThis.createImageBitmap=bitmap
+  }
 })
 
 test('latest verified activation wins, unload cancels pending work and the last release closes each shared texture',async t=>{

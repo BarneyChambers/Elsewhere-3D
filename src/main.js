@@ -11,6 +11,7 @@ import {cancelUse,useGameKey,releaseGameKey,sampleGameKeys} from './interaction-
 import {cycleChoice,choiceIntent} from './interaction-choice.js'
 import {parseSurvivor,starterLook,starterSelection,saveStarterLook} from './wardrobe/identity.js'
 import {outfits} from './survivor.js'
+import {prepareHuman} from './human/live.js'
 import {landingIssue} from './arrival.js'
 import {recoveryPlan,recoverSurvivor,checkMapCopy} from './recovery.js'
 import {confirmCamp,refreshCamp,isCampItem,cancelCamp,campButton} from './camp-plan.js'
@@ -518,6 +519,9 @@ class App{
       loading(start.town,.21,'Building streets and terrain…')
       this.game=g
       this.configure(g)
+      // Decode the chosen survivor alongside terrain. A late or missing
+      // library still uses the usual dressed fallback on the first draw.
+      if(g.human)prepareHuman(this.view.player,signal)
       await this.populate(g,start,{resume:!!saved,travel:!!point,initial:!saved,mapCopy:options.mapCopy,flyTo,signal})
       if(!signal?.aborted){
         this.link=null

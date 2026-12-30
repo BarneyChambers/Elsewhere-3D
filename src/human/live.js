@@ -23,8 +23,8 @@ export function dropHuman(actor){
 
 // A remote player's descriptor cannot select this client's private extension.
 // No asynchronous continuation touches a mesh, a scene or a retired actor.
-export function prepareHuman(actor){
-  if(actor.humanAssets||actor.humanFailed||!availableHumans())return
+export function prepareHuman(actor,signal){
+  if(signal?.aborted||actor.humanAssets||actor.humanFailed||!availableHumans())return
   if(actor.humanTicket)return actor.humanTicket
   retainLibrary()
   const local=actor.inventoryPreview||actor.view.player===actor
@@ -33,6 +33,11 @@ export function prepareHuman(actor){
   }).catch(()=>{
     if(ticket===actor.humanTicket){dropHuman(actor);actor.humanFailed=true}
   })
+  // Only a new request belongs to this start. An earlier load may
+  // already have released the actor and a later one reused its rig.
+  signal?.addEventListener('abort',()=>{
+    if(actor.humanTicket===ticket)dropHuman(actor)
+  },{once:true})
   return ticket
 }
 
