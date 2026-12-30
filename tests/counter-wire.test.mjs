@@ -10,6 +10,7 @@ import {marketDay,costOf} from '../src/trade.js'
 import {editList} from '../src/shopping.js'
 import {counterOrder} from '../src/stock/checkout.js'
 import {SharedState,restoreState} from '../src/shared-state.js'
+import {eventsPostLedger} from '../src/world-depth/cash/owner/events.js'
 import {overlapPostLedger} from '../src/world-depth/cash/owner/overlap.js'
 import {menuAction} from '../src/server-actions.js'
 import {prepareCheckpoint} from '../tools/checkpoint-codec.mjs'
@@ -57,32 +58,67 @@ function settle({seed},{seller,data,item,quantity,float},first,other){
     context:{seed,pair,identity:seller,payer:role,target:seller.entity,authority:'host',expectedRevision:0,
       reason:'purchase',price:12,access:true}
   })
+  // Compare the single-command feed against the independent overlapping
+  // checkout path. No event feeds the simulation or approves its writes.
+  function compare(snapshot,input,context){
+    const before=structuredClone([snapshot,input,context])
+    const actual=eventsPostLedger(snapshot,input,context)
+    same([snapshot,input,context],before)
+    const other=overlapPostLedger(snapshot,input,context)
+    same(actual,other)
+    assert.ok(Object.isFrozen(actual.events))
+    if(!actual.ok||actual.next===snapshot){
+      assert.equal(actual.next,snapshot)
+      same(actual.events,[])
+    }else{
+      assert.ok(Object.isFrozen(actual.events[0]))
+      same(actual.events,[{type:'ledger.'+input.state,request:input.request,revision:snapshot.revision+1}])
+    }
+    return actual
+  }
   const a=proposal(first),b=proposal(other)
   for(const {state,input,context} of [a,b]){
-    const inspected=overlapPostLedger(state,input,{...context,phase:'inspect'})
+    const inspected=compare(state,input,{...context,phase:'inspect'})
     assert.ok(inspected.ok,inspected.reason)
     assert.equal(inspected.next,state)
     same(inspected.events,[])
   }
-  const hold=overlapPostLedger(initial,a.input,a.context)
+  const hold=compare(initial,a.input,a.context)
   assert.ok(hold.ok,hold.reason)
   const payer=hold.next.accounts.find(row=>row.owner===first)
   same([payer.posted,payer.available],[40,28])
   const lock={...a.input,state:'commit'},context={...a.context,expectedRevision:hold.next.revision}
-  const sale=overlapPostLedger(structuredClone(hold.next),lock,context)
+  const sale=compare(structuredClone(hold.next),lock,context)
   assert.ok(sale.ok,sale.reason)
   const restored=JSON.parse(JSON.stringify(sale.next))
-  const stale=overlapPostLedger(restored,b.input,b.context)
+  const stale=compare(restored,b.input,b.context)
   const refused=overlapPostLedger(restored,b.input,{...b.context,proposal:b,expectedRevision:restored.revision})
   same([stale.reason,refused.reason],['revision_conflict','insufficient_stock'])
-  const replay=overlapPostLedger(restored,lock,context)
+  const loser=compare(restored,b.input,{...b.context,expectedRevision:restored.revision})
+  same(loser.reason,refused.reason)
+  same(loser.events,[])
+  same(compare(restored,a.input,a.context).receipt,hold.receipt)
+  const edited=compare(restored,{...lock,quantity:quantity+1},context)
+  same(edited.reason,'request_conflict')
+  const closed=compare(hold.next,{...a.input,state:'cancel'},context)
+  same(closed.next.accounts,initial.accounts)
+  same(closed.receipt.lines,[])
+  const undo={...lock,state:'reverse'}
+  const undoContext={...context,expectedRevision:restored.revision}
+  const returned=compare(restored,undo,undoContext)
+  same(returned.next.accounts,initial.accounts)
+  same(returned.receipt.lines,[{wallet:first,amount:12},{wallet:'shop',amount:-12}])
+  same(compare(JSON.parse(JSON.stringify(returned.next)),undo,undoContext).receipt,returned.receipt)
+  same(compare(returned.next,lock,context).receipt,sale.receipt)
+  const replay=compare(restored,lock,context)
   same(replay.receipt,sale.receipt)
   for(const result of [stale,refused,replay]){
     assert.equal(result.next,restored)
     same(result.events,[])
   }
   same(restored,sale.next)
-  return Object.fromEntries(restored.accounts.map(row=>[row.id,row]))
+  const accounts=Object.fromEntries(restored.accounts.map(row=>[row.id,row]))
+  return {accounts,receipt:replay.receipt,feed:[...hold.events,...sale.events,...replay.events,...loser.events]}
 }
 
 // Pause only the private checkpoint reply. Both clients still use the
@@ -145,7 +181,10 @@ async function purchase({settings,order,personal,shared},first,accept){
     ack(prior,true)
     await until(()=>held||early)
     assert.equal(early,false,'no receipt or stock change before a durable write')
-    const ledger=settle(settings,order,first,other)
+    const {accounts:ledger,receipt,feed}=settle(settings,order,first,other)
+    const request=first+'/'+data.k
+    same(feed,[{type:'ledger.reserve',request,revision:1},{type:'ledger.commit',request,revision:2}])
+    same([receipt.item,receipt.quantity,receipt.source,receipt.sink],[item,quantity,first,order.seller.entity])
     const ticket=held.shared.trades[data.source]
     same([ticket.float,ticket.shelf[item]],[ledger.shop.posted,ledger.shop.stock[0]?.quantity||0])
     same([ticket.float,ticket.shelf[item]],[float+12,0])
@@ -165,6 +204,10 @@ async function purchase({settings,order,personal,shared},first,accept){
       return
     }
     await until(()=>roles.every(role=>view[role].decisions.length&&view[role].trades?.[data.source]))
+    // Exactly the committed sale has a positive decision. Compare both
+    // visible deltas after publication, independently of the held capture.
+    same(receipt.lines,[{wallet:first,amount:view[first].pack.bag.coins-personal[first].bag.coins},
+      {wallet:'shop',amount:view[other].trades[data.source].float-float}])
     same(view[first].decisions,[[1,true]])
     same(view[other].decisions,[[1,false]])
     for(const role of roles){
@@ -178,7 +221,9 @@ async function purchase({settings,order,personal,shared},first,accept){
 }
 
 test('a purchase and its shop balance become visible together after the correct write succeeds',async()=>{
-  for(const [seed,role] of [['0','host'],['00','guest']])await purchase(visitors(seed),role,true)
+  for(const [seed,role] of [['0','host'],['00','guest'],['00','host'],['0','guest']]){
+    await purchase(visitors(seed),role,true)
+  }
 })
 test('a rejected shop write cannot publish either a charge or a receipt',async()=>{
   await purchase(visitors('00'),'host',false)

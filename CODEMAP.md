@@ -820,6 +820,12 @@ Game rules and checks for A-SAVE.A11.
 
 - **Source** [allocation](src/world-depth/save/owner/allocation.js)
 - **Tests** [Reopen staged changes without repeating a checkpoint receipt](tests/save-owner-lifecycle.test.mjs)
+### World depth A-CASH.A10
+
+The event reader emits one fact per changed revision. The [counter test](tests/counter-wire.test.mjs) checks debit and credit against both clients after the host publishes the save.
+
+- **Source** [events](src/world-depth/cash/owner/events.js)
+
 ### World depth A-CASH.A12
 
 Two shoppers can hold the same quote. The room rechecks stock and saves the purchase and shop balance together.
