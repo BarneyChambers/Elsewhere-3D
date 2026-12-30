@@ -652,6 +652,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-STREAM.A06
+
+Game rules and checks for A-STREAM.A06.
+
+- **Source** [commit](src/world-depth/stream/owner/commit.js)
 ### World depth A-STREAM.A03
 
 Game rules and checks for A-STREAM.A03.
