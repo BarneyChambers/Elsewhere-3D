@@ -119,6 +119,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Restore a neighbourhood story | [picture](src/neighbourhood/plates.js) → [other address](src/neighbourhood/streets.js) → [action](src/neighbourhood/stories.js) → [journal](src/neighbourhood/archive.js) | [gold corners](tests/neighbourhood-stories.test.mjs) |
 | Build an island sector | [Atlas · survey](https://github.com/BarneyChambers/Elsewhere/blob/main/src/isle-survey.js) → [tiles](src/tiles.js) → [isles](src/isles.js) → [roads](src/isle-roads.js) → [levels](src/levels.js) | [island routes](tests/isles.test.mjs) |
 | Ride between island platforms | [Atlas · rail](https://github.com/BarneyChambers/Elsewhere/blob/main/src/isle-rail.js) → [guideways](src/isle-transit.js) → [vehicles](src/isle-carriages.js) → [boarding](src/transit.js) → [trip](src/train-trip.js) | [return journeys](tests/island-transit.test.mjs) |
+| Check a passenger and a pack through a transfer | [S1 test boarding](tests/world-depth-trip-handoff.test.mjs) → [leg and hold](src/world-depth/trip/owner/schema.js) → [pinned itinerary](src/world-depth/trip/contract.js) → [validated reply and choices](src/world-depth/trip/client/receive.js) | [Fares and return offers](tests/world-depth-trip-boundary.test.mjs) · [two S1 legs and reload](tests/world-depth-trip-handoff.test.mjs) |
 | Reach a surface train | [Atlas · stop sequence](https://github.com/BarneyChambers/Elsewhere/blob/main/src/rail-platforms.js) → [halt and station shelters](src/rail-platform.js) → [fixture](src/terminus.js) → [departures](src/transit.js) → [approach gradients](src/panels.js) | [direction and arrival](tests/rail-platforms.test.mjs) · [physical survey](tools/railway-walk.mjs) |
 | Read an Arabic rail platform | [services and supports](src/rail-platform.js) → [platform clocks and headings](src/arabian-rail.js) → [canopies](src/arabian-rail-roofs.js) | [train access and signs](tests/arabian-rail.test.mjs) |
 | Locate a metro entrance in Arabic-speaking streets | [station style](src/station-styles.js) → [network badge](src/arabian-metro.js) → [open gateways and glazed arcades](src/arabian-metro-arches.js) · [vaults and metal pavilions](src/arabian-metro-vaults.js) → [working descent](src/underworld-station.js) | [street signs and access](tests/arabian-metro.test.mjs) |
@@ -797,8 +798,8 @@ Resolve a contested shuttle at a real lift landing. Keep the payer and world bou
 
 Keep the same guest, fare, cargo and locked S1 stop through two interrupted journeys.
 
-- **Source** [contract](src/world-depth/trip/contract.js)
-- **Tests** [Generated station trip and saved passenger](tests/world-depth-trip-handoff.test.mjs)
+- **Source** [contract](src/world-depth/trip/contract.js) · [boarding input](src/world-depth/trip/owner/schema.js) · [trip reply](src/world-depth/trip/client/receive.js)
+- **Tests** [Generated station trip and saved passenger](tests/world-depth-trip-handoff.test.mjs) · [restored fare and reply checks](tests/world-depth-trip-boundary.test.mjs)
 ### World depth A-STREAM.K02
 
 Game rules and checks for A-STREAM.K02.
