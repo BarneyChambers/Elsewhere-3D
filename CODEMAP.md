@@ -679,6 +679,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-INPUT.B06
+
+Game rules and checks for A-INPUT.B06.
+
+- **Source** [sync](src/world-depth/input/client/sync.js)
 ### World depth A-TRIP.A11
 
 Game rules and checks for A-TRIP.A11.
