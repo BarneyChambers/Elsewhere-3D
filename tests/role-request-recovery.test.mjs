@@ -341,7 +341,7 @@ test('an expired fast-travel lookup leaves a shared ordinary spawn alone',async 
     const arrival={seed,generator:GENERATOR_ID,p:[6,1],centre:[0,0],town:'Field',yaw:0}
     const remaining=[...pending.keys()]
     send(worker,sent[0],arrival)
-    assert.deepEqual(await start,arrival)
+    assert.deepEqual(await start,{...arrival,planKey:key})
     assert.deepEqual(remaining,[sent[0].id])
     assert.equal(await move,null)
     send(worker,sent[1],arrival)
