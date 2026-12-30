@@ -653,6 +653,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-STREAM.A03
+
+Game rules and checks for A-STREAM.A03.
+
+- **Source** [eligible](src/world-depth/stream/owner/eligible.js)
 ### World depth A-STREAM.A04
 
 Game rules and checks for A-STREAM.A04.
