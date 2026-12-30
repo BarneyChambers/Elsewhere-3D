@@ -282,18 +282,24 @@ async function exercise(row,t){
     }
     same(rows.get(room),captured)
     await close()
-    const back=await start()
-    const p=back.welcome.personal
-    same(p.cache[crew],{beans:2,bandage:3})
-    same([p.partner.id,p.partner.name,p.bag.bandage??0],[crew,saved.partner.name,0])
+    // A running simulation can autosave between welcome and the private
+    // read. Check one cold revision, then prove the host reopens that revision.
+    db=new DatabaseSync(join(dir,'worlds.sqlite'),{readOnly:true})
+    const {revision}=db.prepare('SELECT revision FROM worlds WHERE room=?').get(room)
     store=openWorldStore(dir,1,true,undefined,profile)
-    const cold=await store.readCrew(room,back.welcome.revision)
+    const cold=await store.readCrew(room,revision)
+    assert.ok(cold,'accepted crew copy missing from the closed world')
     same(cold.receipt,eightHost.receipt)
     const reopened=await readFile(join(storage,'copy'),'utf8')
     const records=await readFile(join(storage,'records'),'utf8')
     same([reopened,records],[archive,bytes])
-    same(await store.reconcileJournal(room,back.welcome.revision,reopened,records),receipt)
+    same(await store.reconcileJournal(room,revision,reopened,records),receipt)
     same(digest(JSON.parse(records).original),digest(record))
+    const back=await start()
+    assert.equal(back.welcome.revision,revision)
+    const p=back.welcome.personal
+    same(p.cache[crew],{beans:2,bandage:3})
+    same([p.partner.id,p.partner.name,p.bag.bandage??0],[crew,saved.partner.name,0])
     same(cold.saved.cache[crew],p.cache[crew])
     t.diagnostic('JOURNAL_COPY '+JSON.stringify({seed,lead:context.lead,base:context.baseDigest,
       previous:digest(previous),archive:digest(archive),records:digest(records),accepted:receipt.accepted}))
