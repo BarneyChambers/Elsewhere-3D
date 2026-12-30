@@ -676,6 +676,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-TRIP.A11
+
+Game rules and checks for A-TRIP.A11.
+
+- **Source** [allocation](src/world-depth/trip/owner/allocation.js)
 ### World depth A-TRIP.A08
 
 Game rules and checks for A-TRIP.A08.
