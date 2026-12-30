@@ -1,4 +1,7 @@
 import {liveSource,menuAction} from './server-actions.js'
+import {markCounter,currentOffer} from './stock/counter-selection.js'
+import {localCounter,exchange} from './trade.js'
+import {checkout} from './stock/checkout.js'
 import {journalClickGuard,cancelClickGuard} from './input-keys.js'
 import {requestCampTake} from './inventory.js'
 import {chooseAmount} from './quantity.js'
@@ -10,11 +13,43 @@ import {esc} from './icons.js'
 
 // Keep the browser button and keyboard shortcuts on one transfer path. The
 // room owns a marked pickup even when it refuses to send it.
-export function panelCommand(app,raw,amount){
+export function panelCommand(app,raw,amount,offer){
   const [cmd,k,dye]=raw.split(':')
+  if(cmd==='counterMap'||cmd==='buy'||cmd==='sell'||cmd==='buyList')return counterCommand(app,raw,offer)
   if(!['take','stow','all','dress','takeAmount','stowAmount'].includes(cmd))
     return app.otherCommand(raw,amount)
   return transfer(app,cmd,k,dye,amount)
+}
+
+// Keep the original offer through local prediction and host reconciliation.
+// A stale click cannot be resent on behalf of the next counter in reach.
+export async function counterCommand(app,raw,offer,render=panel){
+  const g=app.game
+  if(!g||app.opening||app.loading||app.panelId!=='exchange')return
+  const [cmd,k,dye,extra]=raw.split(':')
+  const prior=g.messages.at(-1)
+  app.audio.unlock()
+  let traded=false
+  if(cmd==='counterMap'){
+    if(dye===undefined&&markCounter(g,k)){
+      app.audio.play('ui')
+      app.show('map')
+      return
+    }
+    g.message('That shop is no longer nearby. Your map pin is unchanged.')
+  }else{
+    const f=localCounter(g)
+    const message={...menuAction(cmd,k,f,undefined,dye),offer}
+    if(extra!==undefined||cmd!=='sell'&&dye!==undefined||!currentOffer(g,message))
+      g.message('That offer changed. Check the counter and choose again.')
+    else if(app.online?.dedicated&&!app.online.command(message))
+      g.message('Trade was not sent. Reconnect and check the counter again.')
+    else traded=cmd==='buyList'?checkout(g,k):exchange(g,k,cmd==='sell',dye)
+  }
+  if(traded)app.save()
+  else app.audio.play('deny')
+  render(app)
+  announceCommand(app,g,prior)
 }
 
 async function transfer(app,cmd,k,dye,amount){
@@ -77,12 +112,12 @@ export function installPanelClicks(app){
     if(!b)return
     e.preventDefault()
     if(afterCancel(b.dataset.do,e)||b.getAttribute('aria-disabled')==='true'||repeatedChoice(b.dataset.do,e))return
-    if((app.panelId==='loot'||app.panelId==='craft')&&b!==document.activeElement)b.focus({preventScroll:true})
+    if((app.panelId==='loot'||app.panelId==='craft'||app.panelId==='exchange')&&b!==document.activeElement)b.focus({preventScroll:true})
     // Some touch browsers leave focus on the previous list or canvas.
     // A return from this detour should land on the button that opened it.
     if(app.panelId==='map'&&b!==document.activeElement&&
       ['inspect','markField','motorsPage','shops','boatPage','copyView','atlas'].includes(b.dataset.do))
       b.focus({preventScroll:true})
-    panelCommand(app,b.dataset.do+(b.dataset.craftQuote||''),b.dataset.recipeCount?Number(b.dataset.recipeCount):undefined).catch(err=>app.error(err))
+    panelCommand(app,b.dataset.do+(b.dataset.craftQuote||''),b.dataset.recipeCount?Number(b.dataset.recipeCount):undefined,b.dataset.offer).catch(err=>app.error(err))
   })
 }

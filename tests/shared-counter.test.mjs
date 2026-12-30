@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {displayedOrder} from './counter-button.mjs'
 import {world} from './fixture.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {action} from '../src/server-actions.js'
@@ -71,6 +72,31 @@ test('two quotes for the last kit allocate one kit to either seat, even after gu
       same(g.bag,personal[role].bag)
     }
     same(next.checkpointGroup().shared.trades,shared.trades)
+  }
+})
+
+test('each displayed order belongs to the seat that opened it',()=>{
+  const room=new SharedState(settings)
+  const a=arrive(room,'host'),b=arrive(room,'guest')
+  const host=displayedOrder(a.g),guest=displayedOrder(b.g)
+  assert.equal(action(b.g,host),false,'guest accepted the host button before any purchase')
+  assert.equal(action(a.g,guest),false)
+  assert.equal(action(b.g,guest),true)
+  assert.equal(action(a.g,host),false)
+  same([a.g.bag.coins,b.g.bag.coins],[40,28])
+})
+
+test('two displayed disjoint orders still settle when the other seat changes the till',()=>{
+  for(const first of ['host','guest']){
+    const room=new SharedState(settings)
+    const a=arrive(room,'host'),b=arrive(room,'guest')
+    b.g.shopping=[{kind:'item',id:'tape',n:2}]
+    const rows=[[a,displayedOrder(a.g)],[b,displayedOrder(b.g)]]
+    if(first==='guest')rows.reverse()
+    for(const [{g},message] of rows)assert.equal(action(g,message),true,'the other item was still in stock')
+    for(const [{g},message] of rows)assert.equal(action(g,message),false)
+    same(marketDay(a.g,a.shop).shelf,{kit:0,tape:0})
+    same([a.g.bag.coins,b.g.bag.coins],[28,40-2*costOf('tape')])
   }
 })
 

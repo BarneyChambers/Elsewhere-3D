@@ -99,6 +99,7 @@ export function cancelClickGuard(){
 
 const protectedChoice=/^(?:(?:assemble|make|batch|reclaim|gatherWalk|trade|postWork|campWork|campLift|campPick|campView|shelter|crewMeet):|contactAction:meet|postView:\d+\/|(?:(select|personal):(background|trait)|personal:dress)\/)/
 const transferChoice=/^(?:take|stow|takeAmount|stowAmount|dress|all|recipeSize)(?::|$)/
+const counterChoice=/^(?:buy|sell|buyList|counterMap):/
 const packChoice=/^(?:take|wear|amount|storeAmount|deposit|outfit|pick|use|drop|stack|copies|all)(?::|$)/
 
 // Rebuilding the journal can reset the browser's click count even though
@@ -108,10 +109,13 @@ export function journalClickGuard(){
   return (command,e)=>{
     // Repeated single takes from the same stack are intentional. A row
     // sliding underneath the pointer must still wait for a fresh tap.
-    if(e.detail&&last?.transfer&&last.command!==command&&
+    // A trade changes the price board under the pointer. Even another
+    // purchase of the same item needs a fresh activation.
+    if(e.detail&&(last?.counter||last?.transfer&&last.command!==command)&&
        e.timeStamp-last.time<(e.detail>1?800:350)&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<6)return true
-    if(e.detail&&transferChoice.test(command)){
-      last={time:e.timeStamp,x:e.clientX,y:e.clientY,command,transfer:true}
+    const counter=counterChoice.test(command)
+    if(e.detail&&(counter||transferChoice.test(command))){
+      last={time:e.timeStamp,x:e.clientX,y:e.clientY,command,counter,transfer:!counter}
       return false
     }
     if(!e.detail||!protectedChoice.test(command)){
@@ -138,7 +142,8 @@ export function navigateMenu(host,action,event){
   if(event.code==='Enter'||event.code==='NumpadEnter'){
     // The journal focuses Confirm or the next dressing after rebuilding.
     // A held Enter must not activate that new button.
-    if(!event.repeat||!(protectedChoice.test(el.dataset?.do)||transferChoice.test(el.dataset?.do)||packChoice.test(el.dataset?.inv)))return false
+    if(!event.repeat||!(host?.dataset?.panelKind==='exchange'||protectedChoice.test(el.dataset?.do)||
+      transferChoice.test(el.dataset?.do)||packChoice.test(el.dataset?.inv)))return false
     event.preventDefault()
     return true
   }

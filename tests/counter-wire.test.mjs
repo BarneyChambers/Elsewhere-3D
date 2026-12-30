@@ -6,6 +6,7 @@ import {World} from '../Elsewhere/src/world.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {gameFormat} from '../src/saves.js'
 import {enter,approach} from './market-visit.mjs'
+import {displayedOrder} from './counter-button.mjs'
 import {marketDay,costOf} from '../src/trade.js'
 import {editList} from '../src/shopping.js'
 import {counterOrder} from '../src/stock/checkout.js'
@@ -22,6 +23,7 @@ function visitors(seed){
   const world=new World(seed,{cacheScale:.10})
   const settings={seed,mode:'survival',nonce:0}
   const room=new SharedState(settings)
+  const buttons={}
   let order
   for(const role of roles){
     const shop=enter(world,pair),{g,counter}=shop
@@ -38,9 +40,11 @@ function visitors(seed){
     else order=row
     g.seatId=role
     room.bind(role,g)
+    buttons[role]=displayedOrder(g)
   }
   room.sync()
-  return {settings,order,...room.checkpointGroup()}
+  assert.notEqual(buttons.host.offer,buttons.guest.offer)
+  return {settings,order,buttons,...room.checkpointGroup()}
 }
 
 // Resolve two independent proposals against the actual generated price
@@ -87,7 +91,7 @@ function settle({seed},{seller,data,item,quantity,float},first,other){
 
 // Pause only the private checkpoint reply. Both clients still use the
 // real terrain, simulation, pricing, frame encoder and checkpoint codec.
-async function purchase({settings,order,personal,shared},first,accept){
+async function purchase({settings,order,buttons,personal,shared},first,accept){
   const {port1:writer,port2:saves}=new MessageChannel()
   const worker=new Worker(new URL('../tools/simulation.mjs',import.meta.url),{
     workerData:{settings,shared,saves},transferList:[saves],env:{NODE_ENV:'production'},stderr:!accept})
@@ -140,8 +144,8 @@ async function purchase({settings,order,personal,shared},first,accept){
     }
     post(first,'save',{seq:1})
     await until(()=>prior)
-    post(first,'action',{seq:1,data})
-    post(other,'action',{seq:1,data})
+    post(first,'action',{seq:1,data:buttons[first]})
+    post(other,'action',{seq:1,data:buttons[other]})
     ack(prior,true)
     await until(()=>held||early)
     assert.equal(early,false,'no receipt or stock change before a durable write')

@@ -47,6 +47,7 @@ import {boxAction} from './letterbox/play.js'
 import {couple} from './tow.js'
 import {checkout} from './stock/checkout.js'
 import {exchange,localCounter} from './trade.js'
+import {currentOffer} from './stock/counter-selection.js'
 import {tradeAction} from './trade-school.js'
 import {changeLevel} from './transit.js'
 import {validSetup} from './tuning.js'
@@ -414,8 +415,11 @@ export function action(g,m,allowStack){
     g.cleanDrop(f)
     return !!moved
   }
-  if(source!==undefined&&(cmd==='buy'||cmd==='sell'||cmd==='buyList')&&
-    localCounter(g)?.id!==source)return false
+  if(cmd==='buy'||cmd==='sell'||cmd==='buyList'){
+    if(Object.hasOwn(m,'offer')){
+      if(!currentOffer(g,m))return false
+    }else if(source!==undefined&&localCounter(g)?.id!==source)return false
+  }
   if(cmd==='buyList')return checkout(g,k)
   if(!Object.hasOwn(items,k))return false
   if(cmd==='use')return !!g.use(k)

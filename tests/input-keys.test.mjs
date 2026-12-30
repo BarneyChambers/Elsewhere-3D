@@ -166,6 +166,35 @@ test('a double-click on Select leaves the permanent journal choice waiting for C
   }
 })
 
+test('a held confirmation cannot purchase again or activate the backpack after an offer disappears',()=>{
+  const host={dataset:{panelKind:'exchange'}}
+  for(const code of ['Enter','NumpadEnter']){
+    for(const choice of ['buy:kit','sell:cloth','buyList:today','counterMap:west','pack']){
+      const press=event(code,false,{dataset:{do:choice}})
+      assert(!navigateMenu(host,{id:'confirm'},press))
+      press.repeat=true
+      assert(navigateMenu(host,{id:'confirm'},press),'repeated '+code+' reached '+choice)
+      assert(press.defaultPrevented)
+    }
+  }
+})
+
+test('a rapid double tap cannot buy twice or act on a different row under the pointer',()=>{
+  const repeat=journalClickGuard()
+  const click=(timeStamp,detail=1,clientX=72)=>({timeStamp,detail,clientX,clientY:135})
+  assert(!repeat('buy:kit',click(100)))
+  assert(repeat('buy:kit',click(152,2)),'the same product was bought twice')
+  assert(repeat('buy:tape',click(190)))
+  assert(repeat('pack',click(223)))
+  assert(!repeat('buy:tape',click(240,1,106)))
+  assert(!repeat('sell:cloth',click(640)))
+  assert(repeat('sell:wire',click(810)))
+  assert(!repeat('sell:cloth',click(830,0)))
+  assert(!repeat('buyList:one',click(1000)))
+  assert(repeat('buyList:two',click(1090)))
+  assert(!repeat('buyList:two',click(1375)))
+})
+
 test('a replaced transfer row waits for a fresh press, but repeated single takes stay responsive',()=>{
   const repeat=journalClickGuard()
   const click=(timeStamp,detail=1,clientY=170)=>({timeStamp,detail,clientX:72,clientY})

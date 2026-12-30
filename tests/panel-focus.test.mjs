@@ -18,6 +18,39 @@ function mock(t){
   }
   return {host,pane,add}
 }
+test('a reordered exchange keeps the same shop and product, and a lost one goes back to the pack',t=>{
+  const {host,add}=mock(t)
+  host.dataset.panelKind='exchange'
+  const note={hidden:true}
+  host.querySelector=q=>q==='[data-counter-change]'?note:null
+  add({do:'buy:apple',offer:'a'},'West').focus()
+  const state=rememberPanel(host)
+  host.items=[]
+  add({do:'buy:pear'},'West')
+  const same=add({do:'buy:apple',offer:'b'},'West')
+  restorePanel(host,state)
+  assert.equal(document.activeElement,same)
+  assert.ok(note.hidden)
+  same.disabled=true
+  add({do:'buy:apple',offer:'a'},'East')
+  const parent=add({do:'pack'})
+  restorePanel(host,state)
+  assert.equal(document.activeElement,parent)
+  assert.equal(note.hidden,false)
+})
+
+test('a departed map target cannot pass keyboard focus to its replacement',t=>{
+  const {host,add}=mock(t)
+  host.dataset.panelKind='exchange'
+  add({do:'counterMap:original'}).focus()
+  const restore=preparePanel(host,'exchange')
+  host.items=[]
+  add({do:'counterMap:new'})
+  const parent=add({do:'pack'})
+  restore()
+  assert.equal(document.activeElement,parent)
+})
+
 test('Tab uses native order inside a modal and wraps both ends including reverse',t=>{
   const {host,add}=mock(t)
   const first=add({do:'close'}),middle=add({option:'volume'}),last=add({do:'settings'})

@@ -11,7 +11,7 @@ const same=assert.deepEqual
 
 // Use the already established public household-market selection. The
 // entities come from the current world's house and real shop shelf.
-export function enter(world,pair,saved){
+export function enter(world,pair,saved,mode=saved?.mode??'survival'){
   const {seed,home,generatorId}=world
   const planKey=JSON.stringify([generatorId,seed,'world',1])
   const rows=world.query(centerBox(home.p,192),19)
@@ -46,7 +46,7 @@ export function enter(world,pair,saved){
   assert.ok(grid.walk(room.fittings))
   const stand=grid.approach(room.fittings.find(f=>f.counter))
   assert.ok(stand)
-  const g=new Game({seed,p:add(room.door,entry.out,1.15),centre:home.p,town:home.name,yaw:0},{testKit:false,nonce:0,saved})
+  const g=new Game({seed,p:add(room.door,entry.out,1.15),centre:home.p,town:home.name,yaw:0},{testKit:false,mode,nonce:0,saved})
   g.integrate(data)
   g.readyAtSpawn(Boolean(saved))
   if(!saved){
