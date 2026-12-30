@@ -250,6 +250,8 @@ test('map panning uses the active shortcut, leaving native and unrelated command
     assert.equal(!!e.stopped,!!e.defaultPrevented)
   }
   assert.deepEqual(calls,['north','in','pin','clear'])
+  controls.dispose()
+  assert.equal(controls.schedule,null)
 })
 
 test('only a fresh Enter can undo a transition through setup, loading or cancellation',()=>{
