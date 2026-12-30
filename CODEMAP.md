@@ -404,6 +404,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Place highway fuel stops and motels | [street-lots](src/street-lots.js) → [highway-stops](src/highway-stops.js) → [forecourt](src/forecourt.js) → [interior](src/interior.js) → [game](src/game.js) | [highway-stops](tests/highway-stops.test.mjs) · [roadside-service](tests/roadside-service.test.mjs) |
 | Check a boarding route | [Atlas · gate clearance](https://github.com/BarneyChambers/Elsewhere/blob/main/src/boarding.js) → [airport plan](src/airfield-plan.js) → [bridge](src/airfield.js) → [ground transfer](src/airfield-paint.js) → [map](src/airfield-map.js) | [airfields](tests/airfields.test.mjs) · [Atlas · boarding](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/boarding.test.js) |
 | Swap boats in the Boat Yard | [Journal](src/boats/book.js) · [layout](src/boats/book.css) → [selected row](src/boats/preview.js) → [clearance and crew checks](src/boats/launch.js) | [swap advice](tests/boat-book.test.mjs) · [list position](tests/boat-preview.test.mjs) · [trial berth](tests/boat-launch.test.mjs) |
+| Mark a public pier from the Boat Yard | [Nearby boats](src/boats/locations.js) → [pier survey](src/boats/landing.js) → [Boat Yard](src/boats/book.js) → [Field Map](src/map.js) | [dry return](tests/coast-landing.test.mjs) · [river mouth](tests/coast-channel.test.mjs) |
 | Approach a berth under harbour speed | [Controls and HUD](src/boats/controls.js) → [helm motion](src/boats/motion.js) → [contact advice](src/boats/gameplay.js) · [prediction](src/boats/replay.js) → [release](src/boats/berths.js) | [helm hints](tests/boat-controls.test.mjs) · [Claymoor contacts](tests/boat-launch.test.mjs) |
 | Sail a generated boat | [Charted sites](https://github.com/BarneyChambers/Elsewhere/blob/main/src/boat-sites.js) → [berth](src/boat-sites.js) → [order](src/boats/catalogue.js) → [hull plan](src/boats/plan.js) → [water](src/boat-water.js) → [motion](src/boats/motion.js) | [clearance](tests/boat-water.test.mjs) · [transferred depths and submerged floors](tests/water-columns.test.mjs) · [driving](tests/boat-motion.test.mjs) |
 | Plan a flight | [Atlas · aviation](https://github.com/BarneyChambers/Elsewhere/blob/main/src/aviation.js) → [airfield-plan](src/airfield-plan.js) → [airfield](src/airfield.js) → [aircraft](src/aircraft.js) → [flight-survey](src/flight-survey.js) | [airfields](tests/airfields.test.mjs) · [aircraft](tests/aircraft.test.mjs) · [flight-survey](tests/flight-survey.test.mjs) |
@@ -2275,7 +2276,8 @@ The [atlas stair rules](https://github.com/BarneyChambers/Elsewhere/blob/main/sr
 
 ### Boats and berths
 
-- **Tests** [navigate surveyed river mouths](tests/coast-channel.test.mjs)
+- **Source** [Boat Yard pier check and live dry step](src/boats/landing.js)
+- **Tests** [navigate surveyed river mouths](tests/coast-channel.test.mjs) · [mark a dry step and reopen the helm](tests/coast-landing.test.mjs)
 
 Choose a craft by harbour, rarity and water type. Survey its hull and boarding gate before launch. Follow the same waves as the water surface.
 
