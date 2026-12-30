@@ -658,6 +658,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-TRIP.A04
+
+Game rules and checks for A-TRIP.A04.
+
+- **Source** [evaluate](src/world-depth/trip/owner/evaluate.js)
 ### World depth A-TRIP.A02
 
 Game rules and checks for A-TRIP.A02.
