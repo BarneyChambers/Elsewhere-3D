@@ -871,6 +871,11 @@ Game rules and checks for A-HOST.B06.
 
 - **Source** [sync](src/world-depth/host/client/sync.js)
 - **Tests** [Recover one dropped receipt after two guests reach a pack](tests/host-reload-session.test.mjs)
+### World depth A-INPUT.B07
+
+Share a verified control prompt across the Field Map, keyboard, controller and world. A late reply cannot redisplay an older action.
+
+- **Source** [Shared prompt](src/world-depth/input/client/secondary.js)
 ### World depth A-INPUT.B04
 
 Game rules and checks for A-INPUT.B04.
@@ -2341,8 +2346,8 @@ The [atlas stair rules](https://github.com/BarneyChambers/Elsewhere/blob/main/sr
 
 Choose a craft by harbour, rarity and water type. Survey its hull and boarding gate before launch. Follow the same waves as the water surface.
 
-- **Source** [Board a marked vessel or open departures](src/boats/dock-prompt.js) · [Confirm the current action binding](src/world-depth/input/client/bind.js) · [Restore the accepted edge](src/boats/dock-history.js)
-- **Tests** [Competing boats, keyboard focus and departures](tests/dock-prompt.test.mjs)
+- **Source** [Share a checked dock label, board a vessel or open departures](src/boats/dock-prompt.js) · [Confirm the current action binding](src/world-depth/input/client/bind.js) · [Restore the accepted edge](src/boats/dock-history.js)
+- **Tests** [Competing boats, map labels, keyboard focus and departures](tests/dock-prompt.test.mjs)
 - **Source** [catalogue and orders](src/boats/catalogue.js) · [boat plan](src/boats/plan.js) · [rider](src/boats/rig.js) · [berths](src/boat-sites.js) · [clearance](src/boat-water.js) · [hull dynamics](src/boats/motion.js) · [saved boats](src/boats/records.js)
 - **Source** [build](src/boats/build.js) · [hull](src/boats/hull.js) · [meshes](src/boats/mesh.js) · [finish](src/boats/finish.js) · [cockpit](src/boats/cockpit.js) · [fittings](src/boats/fittings.js) · [propulsion](src/boats/propulsion.js)
 - **Source** [boarding gates](src/boats/berths.js) · [at the helm](src/boats/gameplay.js) · [helm controls](src/boats/controls.js) · [fleet and cameras](src/boats/view.js) · [helm pose](src/boats/seating.js) · [Explore launch](src/boats/launch.js)
@@ -2826,7 +2831,7 @@ Draw the HUD and its panels, control cameras and optics, and save discoveries an
 - **Tests** [composition and recall](tests/photo-angle.test.mjs) · [saved angles and split](tests/photo-comparison.test.mjs)
 - **Tests** [minimap](tests/minimap.test.mjs) · [photo recovery](tests/photo-recovery.test.mjs)
 - **Source** [control actions](src/control-actions.js) · [key bindings](src/key-bindings.js) · [input keys](src/input-keys.js) · [action contract](src/world-depth/input/contract.js) · [keyboard editor](src/key-editor.js) · [control labels](src/control-labels.js) · [control guide](src/control-guide.js) · [play glossary](src/play-glossary.js) · [action examples](src/world-depth/input/examples.json) · [action schema](src/world-depth/input/owner/schema.js)
-- **Tests** [action exchange, saved presses and restored focus](tests/world-depth-input-contract.test.mjs)
+- **Tests** [action exchange, shared prompts, delayed replies and restored focus](tests/world-depth-input-contract.test.mjs)
 - **Source** [effort](src/effort.js) · [display options](src/display-options.js) · [accessibility.css](src/accessibility.css) · [minimap](src/minimap.js) · [hud](src/hud.js) · [panels](src/panels.js) · [icons](src/icons.js) · [ui.css](src/ui.css) · [marquee.css](src/marquee.css) · [photo](src/photo.js) · [optics](src/optics.js) · [journal-panel](src/journal-panel.js)
 - **Source** [orbit](src/orbit.js) · [named messages](src/message-format.js)
 - **Tools** [source text](tools/text-sources.mjs) · [text catalogue](tools/text-catalogue.mjs) · [offline text review](tools/text-review.mjs)

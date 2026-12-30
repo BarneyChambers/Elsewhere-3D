@@ -137,6 +137,33 @@ function observe(seed,shiftKey=false,previousIntent){
     assert.equal(inspected.receipt.icon,'splash')
     assert.equal(hud,'<kbd>F9</kbd> 🌊 '+offer.label)
     assert.equal(map,'F9 🌊 '+offer.label+' · Dry landing')
+    // The same local hull can remain in view across an input generation
+    // change. It needs another HUD inspection before its key may appear.
+    const displayedAt=g.nonce,prior=g.dockInput
+    g.nonce++
+    assert.ok(!label().includes('F9'),'a previous input generation leaked its key onto the map')
+    assert.equal(useHint(g,offer,app.settings),hud)
+    assert.equal(label(),map)
+    g.nonce=displayedAt
+    assert.ok(!label().includes('F9'))
+    assert.equal(useHint(g,offer,app.settings),hud)
+    const mistyped={...offer,tier:offer.tier+1}
+    const choices=g.interactionChoices
+    g.interactionChoices=choices.map(item=>item===offer?mistyped:item)
+    g.prompt=mistyped
+    assert.ok(!label().includes('F9'),'unconfirmed priority changed')
+    g.interactionChoices=choices
+    g.prompt=offer
+    assert.equal(useHint(g,offer,app.settings),hud)
+    assert.equal(label(),map)
+    assert.equal(label(),map)
+    assert.equal(g.dockInput,prior)
+    assert.ok(!g.helm)
+    bindings.capturing=true
+    assert.ok(!label().includes('F9'))
+    bindings.endRemap()
+    assert.equal(useHint(g,offer,app.settings),hud)
+    assert.equal(label(),map)
     assert.ok(bindings.assign('use',0,'KeyE').ok)
     assert.ok(!label().includes('F9'))
     bindings.load(stored)
@@ -459,10 +486,21 @@ async function competing(seed,select){
   const hud=useHint(g,g.prompt,app.settings)
   const map=mapPlaces(g,g.p,{},[],'','vehicles').find(p=>dist(p.p,chosen.p)<.01)
   assert.equal(map.name,hud.replace('<kbd>','').replace('</kbd>',''))
+  const marked=()=>mapPlaces(g,g.p,{},[],'','vehicles').find(p=>dist(p.p,chosen.p)<.01)?.name
+  const candidatesBefore=g.interactionChoices
+  g.interactionChoices=[...candidatesBefore].reverse()
+  assert.equal(marked(),map.name)
+  g.interactionChoices=candidatesBefore
+  assert.equal(marked(),map.name)
   storage.full=true
   const armed=press()
   assert.equal(armed.pending,true)
   assert.equal(armed.receipt.audio,null)
+  // The open map cannot turn an old idle label into a newly armed one.
+  assert.notEqual(marked(),map.name)
+  const holding=useHint(g,g.prompt,app.settings)
+  assert.equal(marked(),holding.replace('<kbd>','').replace('</kbd>',''))
+  assert.equal(saves,0)
   const pointer=await deniedDrag(app,target)
   let accepted
   if(select){
@@ -471,6 +509,10 @@ async function competing(seed,select){
     accepted=press()
   }else{
     assert.equal(advance(349).receipt.remainingMs,1)
+    assert.doesNotMatch(marked(),/Hold/)
+    const countdown=useHint(g,g.prompt,app.settings)
+    assert.match(countdown,/Hold 1 ms/)
+    assert.equal(marked(),countdown.replace('<kbd>','').replace('</kbd>',''))
     assert.equal(saves,0)
     accepted=advance(1)
   }

@@ -30,14 +30,30 @@ function same(a,b){
   return keys.length===Object.keys(b).length&&keys.every(k=>own(b,k)&&same(a[k],b[k]))
 }
 
-export function dockRequest(g,settings,focus,input,request){
+export function dockPacket(g,settings,focus,input,request){
   const previous=g.dockInput?.state
   const planKey=world(g),requestId=previous?.revision??0
   const state={...previous,planKey,revision:requestId,focus,
     settings:{muted:settings.mute},bindings:{use:input.bindings.slice()}}
   const context={...request,planKey,edge:edge(request.phase,requestId,input.actor),requestId,generation:g.nonce}
+  return {state,input,context}
+}
+
+export function dockRequest(g,settings,focus,input,request){
+  const {state,context}=dockPacket(g,settings,focus,input,request)
   const result=bindDescribeAction(state,input,context)
   return {result,input,context}
+}
+
+// Compare live request values without asking the owner to select again.
+// Equivalent candidates can arrive in a different sector visitation order.
+export function sameDockPacket(prior,current){
+  if(!current||!same(prior.state,current.state)||!same(prior.input,current.input))return false
+  const {candidates:before,...a}=prior.context,{candidates:now,...b}=current.context
+  if(!same(a,b)||before.length!==now.length)return false
+  const roles=new Map(before.map(row=>[row.role,row]))
+  for(const row of now)if(!same(roles.get(row.role),row)||!roles.delete(row.role))return false
+  return !roles.size
 }
 
 function exit(row){
