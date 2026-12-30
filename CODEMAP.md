@@ -1559,6 +1559,13 @@ Game rules and checks for A-CASH.K02.
 
 - **Source** [examples](src/world-depth/cash/examples.json)
 - **Tests** [world depth cash contract.test](tests/world-depth-cash-contract.test.mjs)
+### World depth source families
+
+Inspect a versioned family and its reviewed substitutes before installing an assembly.
+
+- **Source** [roles, motion and low-cost equivalents](src/world-depth/composition/schema.js)
+- **Tests** [material differences, rights, missing components and replay](tests/world-depth-content-family.test.mjs)
+
 ### World depth A-PACK.K02
 
 Game rules and checks for A-PACK.K02.
