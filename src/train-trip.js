@@ -1,3 +1,5 @@
+import {together} from './company.js'
+import {publicLevel} from './itinerary.js'
 import {departureProblem} from './reunion.js'
 import {add,clamp,heading,normal,sub,turn} from './geo.js'
 import {serviceMotion} from './isle-carriages.js'
@@ -25,9 +27,15 @@ export function startTrainTrip(g,station,ticket){
   const first=schedule.legs.find(l=>l.from.id===station&&l.sign===sign)
   const last=schedule.legs.find(l=>l.to.id===ticket.id&&l.sign===sign)
   const face=g.prompt?.item?.side||1
+  // A long ride streams out the departure floor. Record the passenger
+  // promised on the panel while we can still check the path to the lift.
+  // Only the ordinary platform checkpoint is saved during a ride.
+  const passenger=together(g,15)?g.partner:null
+  const boardingLevel=publicLevel(g)
   const checkpoint=g.snapshot()
   const phase=first.start+schedule.dwell-3,end=last.end+(last.end<=first.start?schedule.period:0)
-  g.trainTrip={route,ticket,schedule,phase,end,sign,face,boat,view:0,rate:1,checkpoint,boardingY:g.y}
+  g.trainTrip={route,ticket,schedule,phase,end,sign,face,boat,view:0,rate:1,checkpoint,
+    boardingY:g.y,boardingLevel,passenger}
   g.prompt=g.room=null
   advanceTrainTrip(g,0)
   return true
