@@ -139,6 +139,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Identify a partner and leave a temporary world | [Peer roles](src/coop-session.js) → [marker](src/peer-view.js) · [pause actions](src/coop-menu.js) → [confirmation](src/panels.js) → [export and departure](src/main.js) | [partner and exit controls](tests/coop-session.test.mjs) · [overhead marker](tests/peer-view.test.mjs) |
 | Return to a saved multiplayer world | [session](src/coop-session.js) → [checkpoint](src/coop-save.js) → [room clock](src/coop-clock.js) → [safe transfers](src/vehicle-release.js) → [rooms](tools/rooms.mjs) → [SQLite](tools/world-store.mjs) → [snapshots](tools/backup-worlds.mjs) | [validation](tests/coop-save.test.mjs) · [persistence](tests/room-persistence.test.mjs) · [recovery](tests/coop-recovery.test.mjs) · [campaign migration](tests/campaign-resume.test.mjs) · [guest copies](tests/replica-backup.test.mjs) |
 | Run the dedicated world | [gateway](tools/dedicated-room.mjs) → [simulation](tools/simulation.mjs) → [engine](tools/world-engine.mjs) → [atlas worker](tools/terrain-worker.mjs) → [shared entities](src/shared-state.js) → [client frames](src/server-frame.js) | [real sockets](tests/dedicated-room.test.mjs) · [engine](tests/world-engine.test.mjs) · [actions](tests/server-actions.test.mjs) · [construction and cars](tests/shared-state.test.mjs) |
+| Race two buyers for the last item | [overlapping proposals](src/world-depth/cash/owner/overlap.js) · [checkout](src/stock/checkout.js) → [till](src/trade.js) → [shared counters](src/shared-state.js) → [legacy tickets](tools/world-store.mjs) → [nearby offers](src/server-frame.js) | [stock, till, retry and migration](tests/shared-counter.test.mjs) · [shop visit](tests/market-visit.mjs) · [delayed purchase reply](tests/counter-wire.test.mjs) |
 | Check competing claims | [loopback clients](tools/net-sockets.mjs) → [starting saves](tools/net-stage.mjs) → [barricades, car boots and passenger seats](tools/net-contention.mjs) → [online backup](tools/net-recovery.mjs) | [claim decisions](tests/net-contention.test.mjs) · [shared state](tests/shared-state.test.mjs) |
 | Verify passenger travel | [socket harness](tools/net-sockets.mjs) → [starting saves](tools/net-stage.mjs) → [road journey](tools/net-road.mjs) → [controller](tools/net-road-control.mjs) → [vehicle inputs](src/server-actions.js) → [client replicas](tools/net-road-replicas.mjs) → [movement history](src/prediction.js) | [steering and braking](tests/net-road-control.test.mjs) · [passengers](tests/shared-state.test.mjs) · [rollback](tests/net-prediction.test.mjs) |
 | Save a dedicated room | [capture](src/shared-state.js) → [private channel](tools/checkpoint-service.mjs) → [preparation worker](tools/checkpoint-worker.mjs) → [validation and encoding](tools/checkpoint-codec.mjs) → [SQLite transaction](tools/world-store.mjs) → [WAL maintenance](tools/checkpoint-wal.mjs) | [ordering and rollback](tests/shared-state.test.mjs) · [readers and fallback](tests/checkpoint-wal.test.mjs) · [shutdown](tests/dedicated-room.test.mjs) |
@@ -819,6 +820,13 @@ Game rules and checks for A-SAVE.A11.
 
 - **Source** [allocation](src/world-depth/save/owner/allocation.js)
 - **Tests** [Reopen staged changes without repeating a checkpoint receipt](tests/save-owner-lifecycle.test.mjs)
+### World depth A-CASH.A12
+
+Two shoppers can hold the same quote. The room rechecks stock and saves the purchase and shop balance together.
+
+- **Source** [Resolve competing ledger proposals](src/world-depth/cash/owner/overlap.js)
+- **Tests** [Walk from a generated door to its counter](tests/market-visit.mjs) · [Reconcile both seats with the durable shop](tests/counter-wire.test.mjs) · [Shared stock, stale prices and old saves](tests/shared-counter.test.mjs)
+
 ### World depth A-CASH.A07
 
 Game rules and checks for A-CASH.A07.

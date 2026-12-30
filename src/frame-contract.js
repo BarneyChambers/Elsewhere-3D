@@ -4,6 +4,7 @@ import {validCatchment} from './camp/rain.js'
 import {validForecourts} from './forecourt/channel.js'
 import {items} from './items.js'
 import {validSeat} from './shared-state.js'
+import {validateShopCounters} from './survivor-save.js'
 import {validDelivery} from './stock/parcels.js'
 import {paperStories} from './papers.js'
 import {stationMinutes,stationLead} from './household.js'
@@ -165,6 +166,7 @@ export function validateFrame(f,g){
   check(Array.isArray(f.pressure)&&f.pressure.length===5&&f.pressure.every((n,i)=>n==null||finite(n)||i===2&&n===Infinity))
   if(f.floorSupply!=null)check(inventory(f.floorSupply,n=>finite(n)&&n>=0&&n<=f.clock+stationMinutes+stationLead+.001))
   if(f.unlit!=null)check(inventory(f.unlit,v=>v===true))
+  if(f.trades!=null)validateShopCounters(f.trades)
   if(f.shopping!=null)check(validList(f.shopping,g.mode))
   if(f.tickets!=null)check(g.mode!=='horde'&&validTickets(f.tickets))
   if(f.roadPose!==undefined)check(!f.dead&&finite(f.roadPose)&&f.roadPose>0&&f.roadPose<=1.48)
