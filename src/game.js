@@ -502,7 +502,7 @@ export class Game extends Survival{
   snapshot(encodeInfected){
     return survivorSnapshot(this,encodeInfected)
   }
-  relocate(start,{shared=false}={}){
+  relocate(start,{shared=false,passenger}={}){
     leaveGathering(this)
     interruptRecording(this)
     clearRoadWork(this)
@@ -522,7 +522,12 @@ export class Game extends Survival{
     this.effects=new Effects()
     cancelField(this)
     this.flight=null
-    if(together(this,15))this.partner.travel=true
+    // A scenic ride remembers the exact local companion who boarded.
+    // Null means the player boarded alone. Ordinary transfers still use
+    // the current position, including shared and server-owned journeys.
+    const accompanied=passenger===undefined||shared||this.serverReplica?together(this,15):
+      passenger&&passenger===this.partner&&passenger.joined&&passenger.follow&&passenger.health>0
+    if(accompanied)this.partner.travel=true
     else if(this.mode==='explore'&&!this.partner?.joined)this.partner=null
     else if(this.partner){this.partner.trail=[];this.partner.follow=false}
     if(this.driving)resetCar(this.vehicles[this.driving])

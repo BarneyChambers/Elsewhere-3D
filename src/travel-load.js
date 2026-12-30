@@ -69,13 +69,13 @@ export async function stageTravel(world,g,{q,to,platform,proceed},{
 // Only a committed transfer may end the ride, pay its time and needs,
 // retire the old scene or change the active itinerary.
 export function commitTravel(app,{q,to,change,platform},{start}){
-  const g=app.game
-  if(g.trainTrip)leaveTrainTrip(g)
-  if(to&&!finishTrip(g,to,start))return false
+  const g=app.game,ride=g.trainTrip
+  if(ride)leaveTrainTrip(g)
+  if(to&&!finishTrip(g,to,start,ride?.boardingLevel))return false
   const marker=g.marker,route=g.route,plan=g.routePlan
   app.point=start.p.slice()
   app.view.reset()
-  g.relocate(start)
+  g.relocate(start,{passenger:ride?.passenger})
   if(to||platform)g.marker=marker
   if(platform){g.route=route;g.routePlan=plan}
   resumeJourney(g,change)
