@@ -12,6 +12,8 @@ import {markSurvey} from '../src/map-return.js'
 import {depositSite,depositSites} from '../src/world-depth/id/client/deposit.js'
 import {choiceIntent} from '../src/interaction-choice.js'
 import {depositPanel} from '../src/deposit-panel.js'
+import {reservationPlace,stillInstalled} from '../src/deposit-location.js'
+import {depositBalance} from '../src/world-depth/cash/client/deposit.js'
 import {operateDeposit} from '../src/deposit-control.js'
 import {fieldAction,fieldLog,noteColours} from '../src/field-log.js'
 import {icon} from '../src/icons.js'
@@ -19,6 +21,10 @@ import {FieldMap} from '../src/map.js'
 import {exportRun,runId} from '../src/saves.js'
 import {readBackup,saveLocal} from '../src/run-session.js'
 import {input,aimAt} from './fixture.mjs'
+
+function pressDeposit(app,key){
+  return operateDeposit(app,app.data.site.serial+'/'+key)
+}
 
 // Trace only the map's public Trail marks, using the actual FieldMap
 // projection and colours. A waypoint and the player's arrow do not count.
@@ -138,9 +144,9 @@ async function trip(seed,reverse){
   assert.deepEqual(g.marker,machine.stand)
   const distance=dist(g.p,machine.p)
   assert.ok(distance>1.8)
-  assert.equal(operateDeposit({...app,panelId:'deposit',data:machine},'open').reason,'access_denied')
+  assert.equal(pressDeposit({...app,panelId:'deposit',data:machine},'open').reason,'access_denied')
   const here=g.snapshot()
-  const denied=operateDeposit({...app,panelId:'deposit',data:machine},'remember')
+  const denied=pressDeposit({...app,panelId:'deposit',data:machine},'remember')
   assert.equal(denied.reason,'access_denied')
   assert.deepEqual(g.snapshot(),here)
   const original=drawn(g,machine.stand)
@@ -156,12 +162,12 @@ async function trip(seed,reverse){
   assert.deepEqual(archive(g).map(o=>o.key),[...before])
   focus(scene)
   const ui=depositPanel(g,machine.site)
-  assert.ok(ui.includes('data-do="deposit:remember"')&&ui.includes(icon('book')))
-  assert.equal(operateDeposit({...app,online:true},'remember').reason,'access_denied')
-  assert.equal(operateDeposit({...app,data:structuredClone(machine)},'remember').reason,'access_denied')
+  assert.ok(ui.includes('data-do="deposit:1/remember"')&&ui.includes(icon('book')))
+  assert.equal(pressDeposit({...app,online:true},'remember').reason,'access_denied')
+  assert.equal(pressDeposit({...app,data:structuredClone(machine)},'remember').reason,'access_denied')
   const full=g.fieldNotes
   g.fieldNotes=Array.from({length:48},(_,i)=>({kind:'Trail',text:'Walk '+i,p:home.slice()}))
-  assert.equal(operateDeposit(app,'remember').reason,'journal_full')
+  assert.equal(pressDeposit(app,'remember').reason,'journal_full')
   assert.equal(g.fieldNotes.length,48)
   if(full)g.fieldNotes=full
   else delete g.fieldNotes
@@ -171,7 +177,7 @@ async function trip(seed,reverse){
   app.records={put(){return {saved:++writes>1,checkpoint:true,catalogue:true}}}
   app.save=()=>saveLocal(app,g)
   const remember=()=>{
-    const result=operateDeposit(app,'remember')
+    const result=pressDeposit(app,'remember')
     app.depositNotice=result.message
     return result
   }
@@ -193,13 +199,13 @@ async function trip(seed,reverse){
   else assert.match(app.depositNotice,/Saved in Field notes/)
   assert.deepEqual(app.saved.fieldNotes,g.fieldNotes)
   assert.equal(g.depositAccount,undefined)
-  const again=operateDeposit(app,'remember')
+  const again=pressDeposit(app,'remember')
   assert.ok(again.ok&&!again.changed&&!again.checkpoint)
   assert.equal(writes,2)
   assert.equal(g.fieldNotes.length,1)
-  const opened=operateDeposit(app,'open')
+  const opened=pressDeposit(app,'open')
   assert.ok(opened.ok&&opened.changed&&opened.balance.protected===0)
-  assert.equal(operateDeposit(app,'open').reason,'account_exists')
+  assert.equal(pressDeposit(app,'open').reason,'account_exists')
   const label='Terminal · '+site.branch
   assert.equal(g.fieldNotes.length,1)
   assert.ok(fieldLog(g).includes(label))
@@ -225,8 +231,8 @@ async function trip(seed,reverse){
   assert.deepEqual(h.marker,cold.machine.stand)
   for(const p of route.slice(1))walk(h,p)
   focus(cold)
-  assert.equal(operateDeposit(cold.app,'open').reason,'account_exists')
-  const repeated=operateDeposit(cold.app,'remember')
+  assert.equal(pressDeposit(cold.app,'open').reason,'account_exists')
+  const repeated=pressDeposit(cold.app,'remember')
   assert.ok(repeated.ok&&!repeated.changed)
   assert.deepEqual(h.fieldNotes,saved.fieldNotes)
   assert.deepEqual(image.ink,[label])
@@ -286,7 +292,7 @@ for(const seed of ['0','00'])test('Two street terminals share the balance and ke
   const apply=(scene,key,expected=true)=>{
     const {app}=scene
     const count=app.writes.length
-    const result=operateDeposit(app,key)
+    const result=pressDeposit(app,key)
     assert.equal(result.ok,true,key+' '+result.reason)
     assert.equal(result.changed,expected,key)
     assert.equal(app.writes.length,count+Number(expected))
@@ -295,7 +301,7 @@ for(const seed of ['0','00'])test('Two street terminals share the balance and ke
   const refuse=(scene,key,reason)=>{
     const {app,g}=scene
     const before=g.snapshot(),n=app.writes.length
-    const result=operateDeposit(app,key)
+    const result=pressDeposit(app,key)
     assert.equal(result.reason,reason,key)
     assert.deepEqual(result.events,[])
     assert.equal(result.changed,false)
@@ -311,7 +317,14 @@ for(const seed of ['0','00'])test('Two street terminals share the balance and ke
   assert.equal(first.g.bag.coins,30)
   branchExit(first,0)
   branchVisit(first,1)
-  assert.match(depositPanel(first.g,b),/original terminal/)
+  const away=depositPanel(first.g,b)
+  assert.match(away,/original terminal/)
+  assert.ok(away.includes(a.branch)&&away.includes(b.branch))
+  assert.ok(away.includes('Terminal 1')&&away.includes('Terminal 2'))
+  assert.ok(away.includes('data-do="deposit:2/locate~1"'))
+  const where=mapPlaces(first.g,first.g.p,{},[],null)
+  assert.ok(where.some(row=>row.name.includes(a.branch)&&row.name.includes('on hold')&&dist(row.p,a.mount.stand)<.001))
+  assert.ok(where.some(row=>row.name.includes(b.branch)&&!row.name.includes('on hold')&&dist(row.p,b.mount.stand)<.001))
   assert.doesNotMatch(depositPanel(first.g,b),/deposit:(cancel|confirm|reserve)~/)
   refuse(first,'confirm~1','wrong_terminal')
   refuse(first,'cancel~1','wrong_terminal')
@@ -323,10 +336,44 @@ for(const seed of ['0','00'])test('Two street terminals share the balance and ke
   assert.deepEqual(g.depositAccount,held)
   branchVisit(next,1,true)
   refuse(next,'confirm~1','wrong_terminal')
+  refuse(next,'locate~0','stale_choice')
+  refuse(next,'locate~01','stale_choice')
+  const original=next.machines[0],here=next.machines[1]
+  const originSector=g.space.get(original.p)
+  assert.ok(stillInstalled(g,original)&&stillInstalled(g,here))
+  assert.equal(stillInstalled(g,structuredClone(here)),false)
+  const balance=depositBalance(g)
+  assert.equal(reservationPlace(g,a,balance),undefined)
+  const place=reservationPlace(g,b,balance)
+  assert.deepEqual(place.stand,original.stand)
+  assert.equal(place.siteId,a.siteId)
+  const account=g.depositAccount
+  g.depositAccount={...account,away:[original.id]}
+  assert.equal(reservationPlace(g,b,depositBalance(g)),undefined)
+  assert.doesNotMatch(depositPanel(g,b),/Mark original terminal/)
+  refuse(next,'locate~1','stale_choice')
+  g.depositAccount=account
+  if(originSector!==g.space.get(here.p)){
+    // A known approach can be marked with the original branch unloaded.
+    g.space.remove(originSector.key)
+    assert.equal(g.space.depositMachines.has(original),false)
+    assert.equal(stillInstalled(g,original),false)
+    assert.deepEqual(reservationPlace(g,b,balance),place)
+    assert.ok(g.space.depositMachines.has(here))
+  }
+  apply(next,'locate~1')
+  assert.deepEqual(g.marker,original.stand)
+  assert.notDeepEqual(g.marker,original.p)
+  assert.deepEqual(g.depositAccount,held)
+  apply(next,'locate~1',false)
+  refuse(next,'confirm~1','wrong_terminal')
+  if(!g.space.get(original.p))g.space.add(originSector)
   branchExit(next,1)
   branchVisit(next,0)
   const committed=apply(next,'confirm~1')
   assert.equal(committed.balance.protected,10)
+  assert.match(depositPanel(g,a),/Receipt #1 · Terminal 1/)
+  refuse(next,'locate~1','stale_choice')
   assert.equal(committed.balance.available,30)
   apply(next,'confirm~1',false)
   branchExit(next,0)
@@ -342,6 +389,7 @@ for(const seed of ['0','00'])test('Two street terminals share the balance and ke
   apply(next,'reserve~4~20')
   const second=apply(next,'confirm~5')
   assert.equal(second.balance.protected,30)
+  assert.match(depositPanel(g,b),/Receipt #3 · Terminal 2/)
   assert.equal(second.balance.available,10)
   assert.equal(g.bag.coins,10)
   const records=g.depositAccount.receipts
@@ -354,4 +402,23 @@ for(const seed of ['0','00'])test('Two street terminals share the balance and ke
   refuse(next,'confirm~5','access_denied')
   const restored=(await readBackup(new Blob([await exportRun(g.snapshot())]),()=>true)).saved
   assert.deepEqual(restored.depositAccount,g.depositAccount)
+})
+
+test('A reserve button from the first branch cannot bind to a second terminal at the same account revision',()=>{
+  const scene=loadBranches('00',false)
+  const {app,g,sites}=scene
+  branchVisit(scene,0)
+  assert.ok(pressDeposit(app,'open').ok)
+  const ui=depositPanel(g,sites[0])
+  const key=ui.match(/data-do="deposit:([^"]*reserve~0~35)"/)?.[1]
+  assert.ok(key)
+  branchExit(scene,0)
+  branchVisit(scene,1)
+  const before=g.snapshot(),writes=app.writes.length
+  const stale=operateDeposit(app,key)
+  assert.equal(stale.ok,false)
+  assert.equal(stale.reason,'stale_choice')
+  assert.deepEqual(stale.events,[])
+  assert.equal(app.writes.length,writes)
+  assert.deepEqual(g.snapshot(),before)
 })

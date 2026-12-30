@@ -1,6 +1,6 @@
 import {districtPlaces} from './world-depth/id/client/district-walk.js'
 import {householdMap} from './world-depth/arc/client/places.js'
-import {soloDeposits} from './world-depth/cash/client/deposit.js'
+import {pendingDeposit,soloDeposits} from './world-depth/cash/client/deposit.js'
 import {airframes} from './airframes.js'
 import {boatMarker,locateBoats} from './boats/locations.js'
 import {dockMapLabel} from './boats/dock-prompt.js'
@@ -175,8 +175,15 @@ export function mapPlaces(g,center,objective,labels,pinName,group='nearby',comma
     add(pinName||'Current waypoint',g.marker)
     if(g.partner&&!g.partner.ride)add(g.partner.name,g.partner.p)
     homePlaces(g,add)
-    if(soloDeposits(g))
-      for(const item of g.space?.depositMachines||[])add('Deposit terminal · '+item.site.branch,item.stand)
+    if(soloDeposits(g)&&g.space?.depositMachines?.size){
+      const branches=[...g.space.depositMachines].sort((a,b)=>a.site.serial-b.site.serial)
+      for(const item of branches){
+        const {site,stand}=item
+        const held=g.depositAccount?.reservation?.sink===item.id&&pendingDeposit(g,site)
+        const status=held?' · '+held.amount+' coins on hold':''
+        add('Deposit terminal · '+site.branch+' (#'+site.serial+')'+status,stand)
+      }
+    }
     for(const note of g.fieldNotes||[])add(note.text,note.p)
     // Keep the walking-scale list short in a dense city. Categories above
     // can find a known stop even if it has fallen out of this window.

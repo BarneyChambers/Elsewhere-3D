@@ -1,4 +1,5 @@
 import {button,esc,icon} from './icons.js'
+import {reservationPlace} from './deposit-location.js'
 import {soloDeposits,depositBalance,depositCoins,inspectTerminal,openDeposits,pendingDeposit} from './world-depth/cash/client/deposit.js'
 
 // A menu choice is temporary. Holds and completed receipts always come from
@@ -7,6 +8,9 @@ const choices=new WeakMap()
 const presets=[5,10,20,35]
 const coins=n=>n.toLocaleString('en-GB')+(n===1?' coin':' coins')
 const limit=b=>5*Math.floor(Math.min(b.available,2147483647-b.protected)/5)
+// The number can reject an outdated button. Only the live cabinet supplies
+// the actual placement and the two ledger roles.
+const action=(site,key)=>'deposit:'+site.serial+'/'+key
 const leave=()=>button('close','Leave','arrow')
 const actions=inner=>`<div class="actions" style="margin-top:0">${inner}</div>`
 const note=text=>`<p class="note">${esc(text)}</p>`
@@ -46,10 +50,10 @@ function selectAmount(g,site,b){
   const max=limit(b)
   if(max<5)return b.available<5?note('Collect at least 5 coins to make a deposit.')+actions(leave()):unavailable('balance_overflow')
   const n=amount(g,site,b)
-  const adjust=(key,label,text,disabled)=>`<button type="button" class="button" data-do="deposit:${key}"
+  const adjust=(key,label,text,disabled)=>`<button type="button" class="button" data-do="${action(site,key)}"
     aria-label="${label}"${disabled?' disabled':''}>${text}</button>`
   const quick=presets.filter(value=>value<=max).map(value=>`<button type="button" class="button${value===n?' active':''}"
-    data-do="deposit:amount~${value}" aria-label="Choose ${value} coins" aria-pressed="${value===n}">${value}</button>`)
+    data-do="${action(site,'amount~'+value)}" aria-label="Choose ${value} coins" aria-pressed="${value===n}">${value}</button>`)
   if(!presets.includes(max))quick.push(adjust('max','Choose all available multiples of 5','Max',false))
   return `<div class="marketOrder" role="group" aria-label="Deposit amount">
     <div><strong>Deposit amount</strong><div>In steps of 5 coins</div></div>
@@ -59,18 +63,26 @@ function selectAmount(g,site,b){
   </div>
   <div class="row" role="group" aria-label="Quick amounts" style="flex-wrap:wrap;gap:8px">${quick.join('')}</div>
   ${note('Reserve first, then confirm. You will have '+coins(b.available-n)+' available and '+coins(b.protected+n)+' protected.')}
-  ${actions(leave()+button('deposit:reserve~'+b.revision+'~'+n,'Reserve '+coins(n),'coins','primary'))}`
+  ${actions(leave()+button(action(site,'reserve~'+b.revision+'~'+n),'Reserve '+coins(n),'coins','primary'))}`
 }
 
 function hold(g,site,b){
   const n=b.pending.amount
-  if(!pendingDeposit(g,site))return unavailable('wrong_terminal')
+  if(!pendingDeposit(g,site)){
+    const place=reservationPlace(g,site,b)
+    const number=Number(b.pending.role.slice(5))
+    const where='Terminal '+number+(place?' · '+place.branch:'')
+    return `<div class="marketOrder" role="status">${icon('clock',25)}
+      <div><strong>${coins(n)} reserved at another branch</strong><div><bdi>${esc(where)}</bdi></div></div>
+    </div>${note(message('wrong_terminal'))}
+    ${actions(leave()+(place?button(action(site,'locate~'+b.revision),'Mark original terminal','pin','primary'):''))}`
+  }
   return `<div class="marketOrder" role="status">${icon('clock',25)}
       <div><strong>${coins(n)} reserved</strong><div>Confirm to bring your protected balance to ${coins(b.protected+n)}.</div></div>
     </div>
     ${note('Leaving keeps these coins reserved. Return to this terminal to confirm or cancel. Cancelling returns '+coins(n)+' to your pocket.')}
-    ${actions(leave()+button('deposit:cancel~'+b.revision,'Cancel reservation','back')+
-      button('deposit:confirm~'+b.revision,'Confirm '+coins(n),'check','primary'))}`
+    ${actions(leave()+button(action(site,'cancel~'+b.revision),'Cancel reservation','back')+
+      button(action(site,'confirm~'+b.revision),'Confirm '+coins(n),'check','primary'))}`
 }
 
 function latest(g){
@@ -78,17 +90,18 @@ function latest(g){
   if(!receipt)return ''
   const done=receipt.state==='commit'
   return `<div class="row" role="status">${icon(done?'check':'back',22)}
-    <div><small class="orange">Receipt #${receipt.revision/2}</small>
+    <div><small class="orange">Receipt #${receipt.revision/2} · Terminal ${Number(receipt.role.slice(5))}</small>
     <p>${done?'Deposited '+coins(receipt.amount):'Cancelled · '+coins(receipt.amount)+' returned to your pocket'}</p></div></div>`
 }
 
 export function depositPanel(g,site,notice=''){
   if(!soloDeposits(g))return unavailable('guest')
-  if(!site?.ok||typeof site.branch!=='string')return unavailable('missing_required_role')
+  if(!site?.ok||typeof site.branch!=='string'||!Number.isInteger(site.serial)||site.serial<1||site.serial>227)
+    return unavailable('missing_required_role')
   const [number,street,town]=Array.isArray(site.address)?site.address:[]
   const address=[number,street,town].every(part=>typeof part==='string')?number+' '+street+', '+town:''
   const heading=`<div class="row">${icon('pin',24)}<div><h3><bdi>${esc(site.branch)}</bdi></h3>
-    ${address?note(address):''}</div></div>`
+    ${note('Terminal '+site.serial+(address?' · '+address:''))}</div></div>`
   const b=depositBalance(g)
   const offline=site.away||site.detached||site.attached===false||site.connected===false||
     b.ok&&g.depositAccount.away.includes(site.entity)
@@ -96,7 +109,7 @@ export function depositPanel(g,site,notice=''){
   if(offline)content=unavailable('terminal_away')
   else if(b.reason==='missing_account'){
     content=note('Open a free account to protect your coins. Your balance starts at zero and all your coins stay in your pocket.')+
-      actions(leave()+button('deposit:open','Open account','coins','primary'))
+      actions(leave()+button(action(site,'open'),'Open account','coins','primary'))
   }else if(!b.ok)content=unavailable(b.reason)
   else content=b.pending?hold(g,site,b):latest(g)+selectAmount(g,site,b)
   const balances=b.ok?`<div class="split counterTop" aria-label="Balances">
@@ -105,7 +118,7 @@ export function depositPanel(g,site,notice=''){
     ${b.pending?`<div>${icon('clock')}On hold <b>${coins(b.pending.amount)}</b></div>`:''}
   </div>`:''
   const remember=!offline&&(b.ok||b.reason==='missing_account')?
-    actions(button('deposit:remember','Save approach in Field notes','book')):''
+    actions(button(action(site,'remember'),'Save approach in Field notes','book')):''
   const alert=notice?`<p class="note" data-deposit-notice role="alert">${esc(notice)}</p>`:''
   return `<section style="display:grid;gap:16px;overflow-wrap:anywhere">${heading}${balances}${alert}${content}${remember}</section>`
 }

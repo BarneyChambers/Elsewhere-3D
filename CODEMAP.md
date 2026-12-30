@@ -1304,9 +1304,10 @@ Game rules and checks for A-HOST.A02.
 
 Start with the local survey in [the ID client](src/world-depth/id/client/deposit.js). The original frontage keeps number 1. Other banks must have a distinct shop, address and reachable public approach. The [sector builder](src/tiles.js) checks each casing and standing position against the finished street. [Space](src/space.js) adds and removes every machine in the packet, including two in the same sector.
 
-The account belongs to the survivor. Both names for a terminal identify the same casing. Only the original branch can confirm or cancel its reservation. [Sector checks](tests/world-depth-stream-occupancy.test.mjs) compare the loaded machines against the native survey. [The two walks](tests/deposit-journal.test.mjs) visit both premises, export a reservation, reopen it with reversed sector order and check each receipt.
+The account belongs to the survivor. Both names for a terminal identify the same casing. Buttons belong to the branch that displayed them. A pending deposit can reveal the original public approach on the [Field Map](src/map-places.js) even after the sector unloads. Only the original branch can confirm or cancel its reservation. [Sector checks](tests/world-depth-stream-occupancy.test.mjs) compare the loaded machines against the native survey. [The two walks](tests/deposit-journal.test.mjs) visit both premises, export a reservation, reopen it with reversed sector order and check each receipt.
 
 - **Source** [deposit control](src/deposit-control.js)
+- **Source** [loaded machine and original public approach](src/deposit-location.js)
 - **Source** [deposit machine](src/deposit-machine.js)
 - **Source** [deposit panel](src/deposit-panel.js)
 - **Source** [deposit](src/world-depth/cash/client/deposit.js)

@@ -14,6 +14,10 @@ import {depositPanel} from '../src/deposit-panel.js'
 import {backupBody,readBackup,saveLocal} from '../src/run-session.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 
+function pressDeposit(app,key){
+  return operateDeposit(app,app.data.site.serial+'/'+key)
+}
+
 const active=()=>true
 const html=app=>depositPanel(app.game,app.data.site)
 const read=async body=>(await readBackup(new Blob([body]),active)).saved
@@ -56,9 +60,9 @@ function focus(app){
 }
 
 async function click(app,action,changes=true){
-  assert.ok(html(app).includes('data-do="deposit:'+action+'"'),action)
+  assert.ok(html(app).includes('data-do="deposit:'+app.data.site.serial+'/'+action+'"'),action)
   const before=app.writes.length
-  const reply=operateDeposit(app,action)
+  const reply=pressDeposit(app,action)
   assert.equal(reply.ok,true,reply.reason)
   assert.equal(reply.changed,changes)
   if(changes)assert.equal(await app.write,true)
@@ -67,7 +71,7 @@ async function click(app,action,changes=true){
 
 function refuse(app,key,reason='access_denied'){
   const before=JSON.stringify([app.game.bag,app.game.depositAccount,app.writes])
-  const result=operateDeposit(app,key)
+  const result=pressDeposit(app,key)
   assert.equal(result.reason,reason)
   assert.deepEqual(result.events,[])
   assert.equal(result.changed,false)
@@ -130,7 +134,7 @@ for(const seed of ['0','00'])test('Walk up, reserve, exit and restore one deposi
   await click(reopened,'confirm~3')
   const result=depositBalance(reopened.game)
   assert.deepEqual(result,{ok:true,pocket:45,available:45,protected:55,pending:null,revision:4})
-  assert.equal(operateDeposit(reopened,'confirm~3').changed,false)
+  assert.equal(pressDeposit(reopened,'confirm~3').changed,false)
   assert.equal(reopened.writes.length,1)
   assert.equal(reopened.game.depositAccount.receipts.length,2)
   assert.match(html(reopened),/Receipt #2/)
@@ -138,7 +142,7 @@ for(const seed of ['0','00'])test('Walk up, reserve, exit and restore one deposi
   // A delayed acknowledgement reads the earlier receipt. It must never
   // consume the new reservation, even for another identical amount.
   const heldAgain=structuredClone(reopened.game.depositAccount)
-  const retry=operateDeposit(reopened,'confirm~3')
+  const retry=pressDeposit(reopened,'confirm~3')
   assert.equal(retry.ok,true)
   assert.equal(retry.changed,false)
   assert.deepEqual(retry.events,[])

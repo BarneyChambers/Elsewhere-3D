@@ -1,5 +1,6 @@
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
-import {sectorTerminals} from './space.js'
+import {reservationPlace,stillInstalled} from './deposit-location.js'
+import {markSurvey} from './map-return.js'
 import {gameFormat} from './saves.js'
 import {interactionView,objectTarget} from './targeting.js'
 import {depositAction,approachNotice} from './deposit-panel.js'
@@ -25,7 +26,7 @@ export function depositChoice(g,view){
     const rank=objectTarget(g,view,item,'deposit',1.8)
     if(!rank)continue
     const pending=g.depositAccount?.reservation
-    const label=pending?'Deposit terminal · Review reservation':'Deposit terminal'
+    const label=pending?'Deposit terminal · '+(pending.sink===item.id?'Review reservation':'Find reservation'):'Deposit terminal'
     return {item,action:'deposit',label,...rank}
   }
 }
@@ -36,12 +37,10 @@ export function depositChoice(g,view){
 const unconfirmed=new WeakMap()
 function remember(app,item,context){
   const g=app.game
-  const {site,p,stand,id}=item
+  const {site,stand,id}=item
   const error=(reason,message)=>({ok:false,reason,message,changed:false,events:[]})
   const check=inspectTerminal(g,site,context)
-  if(!check.ok||check.identity.entity!==id||!sectorTerminals(g.space.get(p)).includes(item)||
-    !sectorTerminals(g.space.get(stand)).includes(item)||publicLevel(g)!==site.level||
-    p[0]!==site.at[0]||p[1]!==site.at[2]||stand[0]!==site.mount.stand[0]||stand[1]!==site.mount.stand[1])
+  if(!check.ok||check.identity.entity!==id||!stillInstalled(g,item)||publicLevel(g)!==site.level)
     return error('access_denied','Check this terminal from its public approach.')
   const title=('Terminal · '+site.branch).trim()
   const text=title.length<=60?title:'Deposit terminal'
@@ -73,14 +72,28 @@ function remember(app,item,context){
 
 // Only the loaded machine may serve a request. A sector replacement, mode
 // change or departure invalidates the open panel, even at the same address.
-export function operateDeposit(app,key){
+export function operateDeposit(app,selection){
   const {game:g,data:item}=app
   const access=app.panelId==='deposit'&&!app.online&&g?.ready&&app.failedRun!==g&&
-    present(g,item)&&depositChoice(g,interactionView(g))?.item===item
+    present(g,item)&&stillInstalled(g,item)&&depositChoice(g,interactionView(g))?.item===item
   if(!access)return {ok:false,changed:false,reason:'access_denied',events:[],
     message:'Return to the front of the terminal in solo Exploration.'}
   const context={authority:'host',member:g,pair,access:true}
+  const prefix=item.site.serial+'/'
+  const stale=()=>({ok:false,reason:'stale_choice',changed:false,events:[],
+    message:'This choice is no longer available. Check the current terminal.'})
+  if(typeof selection!=='string'||!selection.startsWith(prefix))return stale()
+  const key=selection.slice(prefix.length)
   if(key==='remember')return remember(app,item,context)
+  if(key.startsWith('locate~')){
+    const b=depositBalance(g)
+    if(!b.ok||key!=='locate~'+b.revision||!inspectTerminal(g,item.site,context).ok)return stale()
+    const place=reservationPlace(g,item.site,b)
+    if(!place)return stale()
+    const changed=markSurvey(g,place.stand,'Terminal · '+place.branch)
+    if(changed)app.save()
+    return {ok:true,reason:null,changed,events:[],message:'Waypoint set at '+place.branch+'. Open the map for directions.'}
+  }
   const result=depositAction(g,item.site,key,context)
   if(result.changed)app.save()
   return result
@@ -88,5 +101,5 @@ export function operateDeposit(app,key){
 
 export function leaveDeposit(g){
   const {pending}=depositBalance(g)
-  if(pending)g.message(pending.amount+' coins still reserved · Return here to confirm or cancel',5)
+  if(pending)g.message(pending.amount+' coins reserved · Return to terminal '+Number(pending.role.slice(5))+' to confirm or cancel',5)
 }

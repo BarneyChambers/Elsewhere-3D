@@ -6,20 +6,25 @@ import {depositSites} from './world-depth/id/client/deposit.js'
 // Ignore distant terrain and streets without a public shop door. The atlas
 // and the game may refit a lot differently, so verify the final door too.
 const surveys=new WeakMap()
-function localSites(sector){
+function localSurvey(sector){
   const {world,origin,entrances}=sector
   if(!world||!entrances?.length||sector.isles)return
   if('worldPlan' in world||'roleSource' in world)return
   const saved=surveys.get(world)
   if(saved&&saved.seed===world.seed&&saved.generator===world.generatorId&&
-    saved.stage===world.lakeStage)return saved.sites
+    saved.stage===world.lakeStage)return saved
   const home=world.home?.p
   if(!home||Math.abs(origin[0]-home[0])>HALF+324||Math.abs(origin[1]-home[1])>HALF+324)return
   if(!entrances.some(f=>f.tags.access==='customers'&&f.tags.entrance==='main'&&
     f.id.endsWith('/door')&&sector.ids.has(f.id.slice(0,-5)+'/business')))return
   const {sites}=depositSites(world)
-  surveys.set(world,{seed:world.seed,generator:world.generatorId,stage:world.lakeStage,sites})
-  return sites
+  // Share only the fields needed to find an earlier reservation when its
+  // sector has streamed out. Do not carry another terminal's commands.
+  const approaches=Object.freeze((sites??[]).map(({role,siteId,at,branch,mount})=>
+    Object.freeze({role,siteId,at,branch,stand:mount.stand})))
+  const result={seed:world.seed,generator:world.generatorId,stage:world.lakeStage,sites,approaches}
+  surveys.set(world,result)
+  return result
 }
 
 // Local x runs to the right as seen from the pavement. Positive z faces
@@ -89,7 +94,7 @@ function kiosk(m,site,y,u){
   panel(0,1.577,.266,.038,.038,amber,T.display)
 }
 
-function install(sector,site){
+function install(sector,site,approaches){
   const {center:p,normal:facing,stand,width,depth,height}=site.mount
   if(!sector.owns(p)||!sector.ids.has(site.siteId))return
   const parent=site.doorId.slice(0,-5)
@@ -115,22 +120,23 @@ function install(sector,site){
   const id=site.entity,u=[facing[1],-facing[0]]
   kiosk(sector.base,site,y,u)
   sector.obstacle(p,u,width,depth,y,height,id)
-  return Object.freeze({type:'deposit',id,site,p,y,facing,stand,
+  return Object.freeze({type:'deposit',id,site,p,y,facing,stand,approaches,
     collision:Object.freeze({width,depth,height})})
 }
 
 // Single-site callers still ask for the original machine. The world worker
 // must include all valid machines, even when two banks share one sector.
 export function addDepositMachine(sector,mode){
-  const site=mode==='explore'&&localSites(sector)?.[0]
-  if(site)return install(sector,site)
+  const survey=mode==='explore'&&localSurvey(sector)
+  if(survey?.sites)return install(sector,survey.sites[0],survey.approaches)
 }
 
 export function addDepositMachines(sector,mode){
   const machines=[]
   if(mode==='explore'){
-    for(const site of localSites(sector)??[]){
-      const machine=install(sector,site)
+    const survey=localSurvey(sector)
+    for(const site of survey?.sites??[]){
+      const machine=install(sector,site,survey.approaches)
       if(machine)machines.push(machine)
     }
   }
