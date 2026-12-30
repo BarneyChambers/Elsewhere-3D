@@ -1,33 +1,36 @@
 import {secondaryPostLedger} from './secondary.js'
 
 const own=Object.hasOwn
-const id=x=>typeof x==='string'&&x.length>0
-const record=x=>!!x&&typeof x==='object'&&!Array.isArray(x)&&
-  [Object.prototype,null].includes(Object.getPrototypeOf(x))
+const id=value=>typeof value==='string'&&value.length>0
+const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&
+  [Object.getPrototypeOf({}),null].includes(Object.getPrototypeOf(value))
 
 function data(row,key) {
   const descriptor=Object.getOwnPropertyDescriptor(row,key)
   return descriptor?.enumerable&&own(descriptor,'value')
 }
 
-function fields(row,allowed) {
-  return record(row)&&Reflect.ownKeys(row).every(k=>allowed.includes(k)&&data(row,k))
+function fields(row,allowed,required=[]) {
+  return record(row)&&required.every(key=>own(row,key))&&
+    Reflect.ownKeys(row).every(key=>allowed.includes(key)&&data(row,key))
 }
 
+// A complete list is necessary to distinguish a removed entry from a
+// malformed refresh. Labels and positions never participate in identity.
 function resolve(list) {
-  if(!fields(list,['parent','selected','items'])||!id(list.parent))return {error:'list'}
+  if(!fields(list,['parent','selected','items'],['parent'])||!id(list.parent))return {error:'list'}
   const {parent,selected,items}=list
-  if(!id(selected))return {error:'list.selected'}
-  if(!Array.isArray(items)||Object.getPrototypeOf(items)!==Array.prototype||
+  if(!own(list,'selected')||!id(selected))return {error:'list.selected'}
+  if(!own(list,'items')||!Array.isArray(items)||Object.getPrototypeOf(items)!==Object.getPrototypeOf([])||
     Reflect.ownKeys(items).length!==items.length+1)return {error:'list.items'}
   let index=-1
-  const seen=new Set([parent])
+  const seen=[parent]
   for(let i=0;i<items.length;i++){
     if(!data(items,i))return {error:'list.items'}
     const row=items[i]
-    if(!fields(row,['id','label','location'])||!id(row.id)||seen.has(row.id)||
+    if(!fields(row,['id','label','location'],['id'])||!id(row.id)||seen.includes(row.id)||
       Object.values(row).some(value=>typeof value!=='string'))return {error:'list.items'}
-    seen.add(row.id)
+    seen.push(row.id)
     if(row.id===selected)index=i
   }
   const removed=index===-1&&selected!==parent
@@ -35,8 +38,17 @@ function resolve(list) {
     explanation:removed?'selected_item_removed':null})}
 }
 
-// intentPostLedger creates a fresh packet, including a new copy on retry.
-// The new retried flag must replace its former value in the host record.
+// Check the command itself even on a fresh dispatch or a receipt lookup.
+// Leave malformed IDs and itemless payments to the CASH validator. Inspect
+// data descriptors so an invalid accessor cannot run during this check.
+function itemConflict(command,selected) {
+  if(!command||typeof command!=='object'||Array.isArray(command))return false
+  const item=Object.getOwnPropertyDescriptor(command,'item')
+  return item?.enumerable&&own(item,'value')&&id(item.value)&&item.value!==selected
+}
+
+// intentPostLedger creates a fresh packet, including a fresh retry flag.
+// Freeze only this new command, never the caller's snapshot or options.
 function bind(packet,focus) {
   Object.freeze(packet.input)
   Object.freeze(packet.pair)
@@ -48,11 +60,12 @@ function bind(packet,focus) {
  * id and optional label and location. Use null input and null context with
  * no options for a display refresh. The index is for presentation only.
  *
- * Use the normal secondaryPostLedger options with its pending command
- * enclosed as {parent,id,packet}. Store that envelope before sending. Keep
- * the original record on failure. A missing row returns to its parent with
- * an explanation and cannot forward an outstanding command. Reconcile a
- * detached receipt separately with the original host request and packet.
+ * Persist the pending envelope separately from the ledger before sending.
+ * A refresh never consumes it. Keep the original envelope on failure and
+ * replace it with the returned envelope on retry. A missing selection can
+ * display its parent but cannot dispatch or consume the old transaction.
+ * Reconcile a detached reply with the original host request and packet.
+ * Publish the accepted next, journal and events together.
  */
 export function focusPostLedger(state,input,context,list,options={}) {
   const {focus=null,error}=resolve(list)
@@ -63,13 +76,17 @@ export function focusPostLedger(state,input,context,list,options={}) {
     return {ok:true,next:state,events:[],reason:null,receipt:{status:'refresh'},focus}
   if(focus.explanation)return fail('selection_removed','list.selected')
   if(focus.index<0)return fail('parent_selected','list.selected')
-  const pending=options.pending??null
+  const pending=own(options,'pending')?options.pending??null:null
   if(pending!==null){
-    if(!fields(pending,['parent','id','packet'])||!id(pending.parent)||!id(pending.id)||
+    const keys=['parent','id','packet']
+    if(!fields(pending,keys,keys)||!id(pending.parent)||!id(pending.id)||
       !record(pending.packet))return fail('invalid_pending','pending')
     if(pending.parent!==focus.parent)return fail('selection_conflict','pending.parent')
     if(pending.id!==focus.id)return fail('selection_conflict','pending.id')
   }
+  if(itemConflict(input,focus.id))return fail('selection_conflict','input.item')
+  if(pending!==null&&data(pending.packet,'input')&&itemConflict(pending.packet.input,focus.id))
+    return fail('selection_conflict','pending.packet.input.item')
   const result=secondaryPostLedger(state,input,context,{...options,pending:pending?.packet??null})
   if(!own(result,'pending'))return {...result,focus}
   return {...result,focus,pending:bind(result.pending,focus)}
