@@ -2275,6 +2275,8 @@ The [atlas stair rules](https://github.com/BarneyChambers/Elsewhere/blob/main/sr
 
 ### Boats and berths
 
+- **Tests** [navigate surveyed river mouths](tests/coast-channel.test.mjs)
+
 Choose a craft by harbour, rarity and water type. Survey its hull and boarding gate before launch. Follow the same waves as the water surface.
 
 - **Source** [catalogue and orders](src/boats/catalogue.js) · [boat plan](src/boats/plan.js) · [rider](src/boats/rig.js) · [berths](src/boat-sites.js) · [clearance](src/boat-water.js) · [hull dynamics](src/boats/motion.js) · [saved boats](src/boats/records.js)
