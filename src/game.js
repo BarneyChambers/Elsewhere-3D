@@ -93,6 +93,7 @@ import {airframes} from './airframes.js'
 import {boardBoat,exitBoat,helmStep,driftBoats,resumeHelm,secureBoat} from './boats/gameplay.js'
 import {integrateBoats,parkedBoats,boatOffer,unloadBoats,releaseHelm} from './boats/berths.js'
 import {restoreBoats} from './boats/records.js'
+import {dockChoice} from './boats/dock-prompt.js'
 import {restoreAircraft,integrateAircraft,unloadAircraft,parkedPlanes,parkBeforeTravel,boardAircraft,exitAircraft,aircraftStep,recoverAircraft} from './aircraft.js'
 import {aircraftTarget,doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
 import {carrySwimmer,immersion} from './swim.js'
@@ -825,7 +826,7 @@ export class Game extends Survival{
     if(this.trailBoxes&&!this.room)offerBox(this,view,choices)
     const terminal=depositChoice(this,view)
     if(terminal)choices.push(terminal)
-    this.prompt=resolveChoices(this,choices,pin)
+    this.prompt=dockChoice(this,resolveChoices(this,choices,pin))
   }
   // Live key presses include an offer. Direct simulation actions without a
   // displayed prompt can still resolve the current context on demand.

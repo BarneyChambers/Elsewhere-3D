@@ -1,3 +1,4 @@
+import {finishDockInput} from './dock-history.js'
 import {add,dist2,right,ringsIntersect,tile,tileAt,tileKey} from '../geo.js'
 import {boatSpawns} from '../boat-sites.js'
 import {boatClearance,boatFootprint,boatLanding,boatWater} from '../boat-water.js'
@@ -58,6 +59,7 @@ export function releaseHelm(g){
     if(b.contact)g.clearMessage('boat-contact')
     stopBoat(b);b.crew=false
   }
+  finishDockInput(g)
   g.helm=null
   g.helmSeat=g.helmView=undefined
 }

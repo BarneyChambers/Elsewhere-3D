@@ -53,6 +53,8 @@ export function settingTerms(keys=bindings){
     ['guardMode','Guard','Choose how to raise and lower your guard with hands or a blade.'],
     ['dodgeTiming','Double-tap dodge','Adjust the time between movement presses or use only the dedicated dodge.'],
     ['dodgeMode','Dodge direction','Choose a direction after pressing Dodge, or reuse your last movement. Holding a direction still works immediately.'],
+    ['dockMode','Boarding and departures','In solo Explore, press once, select and confirm on separate presses or hold to use a marked berth or departure board.'],
+    ['dockTiming','Boarding hold duration','Choose how long to hold Interact before boarding or opening departures in assisted hold mode.'],
     ['helmMode','Boat controls','Toggle ahead, harbour speed, brake and rear view at the helm. Match your movement settings or toggle all four. Steering and astern stay held.'],
     ['toggleForward','Toggle forward or accelerator','Press to move and press again to stop applying power. A vehicle can still coast.'],
     ['toggleSprint','Toggle sprint','Press to start or stop sprinting instead of holding the key. Stamina still limits a sprint.'],

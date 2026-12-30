@@ -1,3 +1,4 @@
+import {cancelDockPrompt} from './boats/dock-prompt.js'
 import {releaseMount} from './mount-aim.js'
 import {FlightYoke} from './air-input.js'
 import {Effort} from './effort.js'
@@ -10,6 +11,7 @@ export const input=()=>({yoke:new FlightYoke(),effort:new Effort(),taps:{},w:fal
 // Discard held and queued commands, leaving a committed swing, reload,
 // movement or flight intact. A new click must start with a new press.
 export function discardControls(app){
+  cancelDockPrompt(app.game,null,false)
   app.input=input()
   app.keys.clear()
   app.wheel.reset()

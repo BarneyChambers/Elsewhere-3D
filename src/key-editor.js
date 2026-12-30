@@ -58,7 +58,7 @@ export function editKeys(host,settings,save,finish,focusAction){
     conflict.parentElement?.querySelector('[data-key-reset]').removeAttribute('aria-describedby')
     conflict.remove()
   }
-  const close=()=>{dialog.close();dialog.remove();finish()}
+  const close=()=>{bindings.endRemap();dialog.close();dialog.remove();finish()}
   function render(){
     for(const row of dialog.querySelectorAll('[data-action]')){
       const id=row.dataset.action
@@ -125,13 +125,18 @@ export function editKeys(host,settings,save,finish,focusAction){
       '<h3 id="captureTitle">Reset all keys?</h3><p id="captureHint">Remove your custom keys and restore the default shortcuts. Keyboard labels stay the same.</p>'+
       '<div class="actions">'+button('cancel','Cancel')+button('reset','Reset all keys',true)+'</div>'
     dialog.append(modal)
-    const cancel=()=>{modal.close();modal.remove();reveal(opener)}
+    const cancel=(accepted=false)=>{
+      if(accepted)bindings.endRemap()
+      else bindings.cancelRemap()
+      modal.close();modal.remove();reveal(opener)
+    }
     const get=s=>modal.querySelector(s)
     const listen=get('#listenKey')
     const status=get('#captureStatus')
     const swap=get('[data-bind=swap]'),retry=get('[data-bind=retry]')
     let proposed=null,shift=null
     function ready(){
+      bindings.capturing=true
       proposed=shift=null
       swap.hidden=retry.hidden=true
       status.textContent=''
@@ -139,10 +144,11 @@ export function editKeys(host,settings,save,finish,focusAction){
       listen.focus()
     }
     function choose(key,exchange=false){
+      bindings.capturing=false
       const result=bindings.assign(id,slot,key,exchange)
       if(result.ok){
         applied(action.name+' · '+(key?fullKey(key):'Second key removed'))
-        cancel()
+        cancel(true)
         return
       }
       proposed=key
@@ -179,7 +185,7 @@ export function editKeys(host,settings,save,finish,focusAction){
       e.stopPropagation()
       const op=e.target.closest('[data-bind]')?.dataset.bind
       if(op==='cancel')cancel()
-      if(op==='reset'){bindings.reset();applied('Default keys restored.');cancel()}
+      if(op==='reset'){bindings.reset();applied('Default keys restored.');cancel(true)}
       if(op==='remove')choose('')
       if(op==='tab'||op==='reverse')choose(op==='tab'?'Tab':'Shift+Tab')
       if(op==='retry')ready()

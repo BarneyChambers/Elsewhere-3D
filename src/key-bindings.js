@@ -115,6 +115,7 @@ export class KeyBindings{
     this.load(saved)
   }
   load(saved){
+    this.endRemap()
     this.layout=Object.hasOwn(layouts,saved?.layout)?saved.layout:'us'
     const map=defaults()
     for(const [id,keys] of Object.entries(saved?.overrides||{})){
@@ -156,7 +157,15 @@ export class KeyBindings{
     }
     return Array.from(ids.values())
   }
+  // Device-local capture state. Never persist a rejected substitution.
+  endRemap(){this.capturing=false;this.remap='ready'}
+  cancelRemap(){this.capturing=false;this.remap='cancelled'}
   assign(id,slot,key,swap=false){
+    const result=this.tryAssign(id,slot,key,swap)
+    this.remap=result.ok?'ready':'conflict'
+    return result
+  }
+  tryAssign(id,slot,key,swap){
     const action=controlActions.get(id)
     if(!action||![0,1].includes(slot))return {error:'Choose an action.'}
     const issue=slot===1&&key===''?'':problem(action,key)

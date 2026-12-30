@@ -174,6 +174,9 @@ export function settingsContent(s,warning=''){
     row('toggleBreath',check('toggleBreath',s.toggleBreath))+row('toggleBrake',check('toggleBrake',s.toggleBrake))+
     row('toggleRear',check('toggleRear',s.toggleRear))+
     '<p class="note">Press again to release a toggle. Back or jump also releases forward. A vehicle can keep rolling. Opening a menu clears the toggles.</p>'+
+    row('dockMode',select('dockMode','Direct · hold once','Toggle selection','Assisted hold'))+
+    row('dockTiming',select('dockTiming','192 ms','350 ms','600 ms'))+
+    '<p class="note">In solo Explore, use '+keyText('use')+' at a marked berth or departure board. Toggle selects, then confirms on a second press. '+keyText('back')+' cancels. For assisted hold, keep the key down until the timer finishes.</p>'+
     row('helmMode',select('helmMode','Hold','Match movement toggles','Toggle all four'))+
     '<p class="note">At the helm, use your forward, slow walk, handbrake and rear view settings for ahead, harbour speed, brake and rear view. Hold to steer or go astern.</p>'+
     practiceMarkup()+'</details>'+

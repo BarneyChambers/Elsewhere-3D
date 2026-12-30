@@ -3,6 +3,7 @@ import {householdMap} from './world-depth/arc/client/places.js'
 import {soloDeposits} from './world-depth/cash/client/deposit.js'
 import {airframes} from './airframes.js'
 import {boatMarker,locateBoats} from './boats/locations.js'
+import {dockMapLabel} from './boats/dock-prompt.js'
 import {isLamp} from './camp-light.js'
 import {dist2} from './geo.js'
 import {stations} from './military-plan.js'
@@ -106,7 +107,8 @@ function vehiclePlaces(g,labels,add){
   // Distant machines must already be in the survivor's Motor book. Use
   // the live position, never the generated parking stand or a boot cache.
   if(g.vehicles)for(const v of drivenCars(g))if(v.id!==rescue?.id)parkedCar(g,v,add)
-  for(const b of locateBoats(g))add(b.plan.name+(b.boarding&&!g.swimming&&!g.helm?' · Dry landing':''),boatMarker(g,b))
+  for(const b of locateBoats(g))add((dockMapLabel(g,b)??b.plan.name)+
+    (b.boarding&&!g.swimming&&!g.helm?' · Dry landing':''),boatMarker(g,b))
   for(const v of g.planes?.values()||[]){
     if(!v.modified||v===g.pilot||v.airborne||Math.abs(v.v)>.78||g.driverOf?.(v.id))continue
     add(airframes[v.type]?.name,v.p)
