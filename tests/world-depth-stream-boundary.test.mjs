@@ -153,7 +153,15 @@ function generated(seed){
   const opened=step('ready','enter',fresh('base'))
   assert.ok(opened.ok&&state.stream.control)
   assert.equal(state.stream.resources,1)
-  assert.equal(space.depositMachines.size,1)
+  // The harbour may share this sector with the bound deposit terminal.
+  const machines=data.depositMachines??[terminal]
+  function checkMachines(){
+    assert.ok(space.depositMachines.has(terminal))
+    assert.equal(space.depositMachines.size,machines.length)
+    assert.equal(new Set(machines.map(machine=>machine.id)).size,machines.length)
+    for(const machine of machines)assert.ok(space.depositMachines.has(machine))
+  }
+  checkMachines()
   assert.ok(current())
   create('late')
   const late=step('ready','old',fresh('late'),{epoch:4})
@@ -181,6 +189,7 @@ function generated(seed){
   assert.ok(waiting.ok&&!state.stream.control&&current())
   const shown=step('present','frame',{frame:true,ground:true},{epoch:6})
   assert.ok(shown.ok&&state.stream.control&&current())
+  checkMachines()
   assert.equal(state.stream.active.collision,'replacement')
   assert.equal(state.stream.visit.mainThreadStalls,2)
   assert.equal(state.stream.visit.skippedInteractive,1)
