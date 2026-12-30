@@ -226,12 +226,12 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
   }
   // Reopen the marker independently of the receiving profile's journal.
   // Compare the whole prior journal and publication in one SQLite statement.
-  async function resumeCrew(room,revision,live=()=>true,pendingOnly=false){
+  async function resumeCrew(room,revision,live=()=>true,readOnly=false){
     const grant=accessCrew(room,revision,'resume')
     if(!grant?.row.approval||!live())return
     const {game,profile,cargo,row}=grant
     const approval=JSON.parse(row.approval),journal=JSON.parse(row.journal)
-    if(pendingOnly&&!journal.pending)return
+    if(readOnly&&journal.pending!==null)return
     const {frame,published,copies,baseFile,id,owner}=approval
     if(owner?.room!==room||owner.profile!==profile||owner.revision!==row.accepted)return
     if(frame?.mode!=='host'||frame.context.base.shared.cargo!==cargo||
@@ -245,7 +245,7 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
     }
     const secondary=id?{id,journal,
       replaceJournal(before,after){
-        if(!retained('replace'))return false
+        if(readOnly||!retained('replace'))return false
         return replaceCrew.run(JSON.stringify(after),room,profile,row.accepted,row.approval,
           JSON.stringify(before),room,revision).changes===1
       },
@@ -399,6 +399,39 @@ export function openWorldStore(directory,capacity,dedicated=false,householdProvi
         if(copy)return {saved:copy.saved,receipt:copy.receipt,accepted:copy.accepted}
       }catch{}
       return null
+    },
+    // A second profile can compare an already published migration with
+    // this server's accepted crew save. Never offer this on a room socket.
+    // This path cannot publish, acknowledge, replay or repair either file.
+    async reconcileJournal(room,revision,archive,records,current=()=>true){
+      const deny=()=>({ok:false,events:[],reason:'checkpoint_conflict',
+        receipt:{recovery:'preserve_original'}})
+      try{
+        const grant=accessCrew(room,revision,'resume')
+        if(!grant?.row.approval||!current())return deny()
+        const {profile,cargo,row}=grant
+        const live=()=>{
+          if(!current()||getRetry.get(room))return false
+          const now=accessCrew(room,revision,'check')
+          return now?.profile===profile&&now.cargo===cargo&&now.row.game===row.game&&
+            now.row.approval===row.approval&&now.row.accepted===row.accepted&&
+            now.row.journal===row.journal&&current()
+        }
+        const host=await resumeCrew(room,revision,live,true)
+        if(!host||!live())return deny()
+        const {compareJournalCopy}=await import('../src/room-ledger.js')
+        const result=await compareJournalCopy(host,archive,records,live)
+        if(!result||!live())return deny()
+        // Ordinary autosaves can advance the clock past the last accepted
+        // transfer. A removed companion or a later transfer invalidates it.
+        const seat=seats.host.load.get(room)
+        const present=restoreState(grant.game,JSON.parse(seat.personal),JSON.parse(seat.shared))
+        const id=host.saved.partner.id
+        if(seat.revision!==revision||present?.partner?.id!==id||!present.partner.joined||
+          !isDeepStrictEqual(present.cache[id],host.saved.cache[id])||
+          present.bag[cargo]!==host.saved.bag[cargo]||!live())return deny()
+        return result
+      }catch{return deny()}
     },
     readHousehold:(room,revision)=>chapter(room,revision,'resume'),
     close(){service.close();wal?.close();db.close()},

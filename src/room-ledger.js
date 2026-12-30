@@ -1,7 +1,7 @@
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {runId,gameFormat,exportRun} from './saves.js'
 import {VERSION} from '../Elsewhere/src/world.js'
-import {saveWorld} from '../Elsewhere/src/saves.js'
+import {MAX_SAVE_BYTES,readWorldSave,saveWorld} from '../Elsewhere/src/saves.js'
 import {resolveRole} from '../Elsewhere/src/world-depth/id/contract.js'
 import {resolveRole as lookup} from '../Elsewhere/src/world-depth/resolve.js'
 import {secondaryRestoreLedger} from './world-depth/save/client/secondary.js'
@@ -163,4 +163,38 @@ export async function openCrewCopy(approval,secondary,current=()=>true){
   const archive=await saveWorld({seed,generatorId:GENERATOR_ID,version:VERSION},
     {progress:{checkpoint,copies},compact:true})
   return readBackup(new Blob([archive]),current,{baseFile,frame,published,...secondary&&{secondary}})
+}
+
+// The archived writer and the room writer have independent sequence numbers.
+// Only their native saves can establish that both observed the same moves.
+// A local copy has a new run slot. Every other survivor field must agree.
+export async function compareJournalCopy(host,archive,records,current){
+  if(typeof archive!=='string'||typeof records!=='string'||archive.length>MAX_SAVE_BYTES||
+    records.length>MAX_SAVE_BYTES*4||!current())return
+  const {original,launch,source}=JSON.parse(records)
+  if(typeof original!=='string'||typeof source?.baseFile!=='string'||source.frame?.mode!=='local')return
+  const base=await readBackup(new Blob([source.baseFile]),current,{original,launch})
+  if(!base?.saved?.slot||base.migrations?.length!==1||!current())return
+  const local=await readBackup(new Blob([archive]),current,source)
+  const ledger=local?.ledger
+  if(!local?.saved||!ledger?.ok||ledger.staged||ledger.migrationPending!==false||
+    ledger.migrationLog?.length!==1||ledger.events.length||
+    !sameProgress(ledger.next.migrations,base.migrations)||!current())return
+  const {slot}=base.saved
+  if(!sameProgress(local.saved,{...host.saved,slot}))return
+  const here=ledger.next,there=host.journal.ledger
+  const log=ledger.migrationLog[0]
+  if(ledger.receipt.seq!==log.toSeq||log.fromSeq!==here.slots[1-here.active].seq)return
+  for(const i of [0,1]){
+    const a=here.slots[here.active^i],b=there.slots[there.active^i]
+    if(!a||!b||a.shared.role!=='crew-pack'||a.world!==b.world||!sameProgress(a.shared,b.shared)||
+      a.progress.companion!==b.progress.companion||a.progress.visits!==b.progress.visits)return
+  }
+  const {progress}=await readWorldSave(archive)
+  const retained=await readNativeCopy(progress.copies[1-here.active],base.seed)
+  const prior=await readNativeCopy(host.copies[1-there.active],base.seed)
+  if(!prior||!retained||!current()||
+    !sameProgress(retained.candidate.saved,{...prior.candidate.saved,slot}))return
+  return {ok:true,events:[],accepted:host.accepted,local:ledger.receipt,host:host.receipt,
+    migrations:base.migrations,log:ledger.migrationLog}
 }
