@@ -1,4 +1,5 @@
 import {validLocalCamp} from './world-depth/host/owner/solo-camp.js'
+import {validUpperRoads} from '../Elsewhere/src/routing.js'
 import {validDeposits} from './world-depth/cash/client/deposit.js'
 import {validMount} from './mount-core.js'
 import {validExpiry} from './food/freshness.js'
@@ -377,6 +378,12 @@ function checkActors(s,checked,wounds){
 
 function checkWorld(s){
   if(s.marker!=null)check(point(s.marker),'waypoint')
+  if(s.upperDrive!==undefined){
+    const d=s.upperDrive
+    check(s.navigation===undefined&&s.route===undefined&&record(d)&&point(s.marker)&&point(d.origin)&&
+      typeof d.regional==='boolean'&&d.mode==='drive'&&d.cursor===0&&validUpperRoads(d.upperRoads)&&
+      Object.keys(d).length===5,'upper road directions')
+  }
   if(s.navigation!==undefined){
     const n=s.navigation
     check(record(n)&&point(s.marker)&&point(n.origin)&&typeof n.regional==='boolean'&&

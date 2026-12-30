@@ -70,7 +70,12 @@ export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   // A gathering walk keeps its ordinary waypoint only. The chosen pick
   // and approach must be checked against the new day, pack and terrain.
   if(intent?.ground||intent?.meeting||g.routePlan?.ground==='gather'&&g.routePlan.p===g.route)delete state.route
-  if(intent)state.navigation=intent
+  // An older reader can still load the survivor and pin. Do not give it
+  // a flat trace or a street request for a different level of the road.
+  if(intent?.upperRoads){
+    delete state.route
+    state.upperDrive=intent
+  }else if(intent)state.navigation=intent
   if(g.rules)state.rules={...g.rules}
   if(state.round?.travellers)state.round={...state.round,travellers:state.round.travellers.map(infectedSnapshot)}
   state.loaded={...g.loaded}

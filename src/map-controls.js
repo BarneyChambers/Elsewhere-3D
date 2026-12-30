@@ -1,5 +1,6 @@
 import {clamp,dist,readableDistance} from './geo.js'
 import {mapPlaces,placeGroups} from './map-places.js'
+import {upperDestination} from './itinerary.js'
 import {facingText,relativePlace} from './map-bearing.js'
 import {esc} from './icons.js'
 import {bindings} from './key-bindings.js'
@@ -140,7 +141,9 @@ export class MapControls{
     // Never treat the first nearby vehicle as a deliberate selection.
     const prompt=options.length?'Choose a place…':this.group==='nearby'?'Move to see nearby places':'No places in this list'
     update('mapPlace','<option value="">'+prompt+'</option>'+options.join(''))
-    const active=m.g.marker&&this.places.find(v=>dist(v.p,m.g.marker)<.01)
+    // A return to the upper lane and an ordinary pin can share exact XY.
+    const upper=upperDestination(m.g)
+    const active=m.g.marker&&this.places.find(v=>v.trip?.upperRoad===upper&&dist(v.p,m.g.marker)<.01)
     choices.value=previous&&this.places.some(v=>v.key===previous)?previous:active?.key||''
     if(m.preview?.key!==choices.value)m.preview=null
     this.updatePin()
@@ -269,7 +272,10 @@ export class MapControls{
       this.schedule()
       this.announce(this.position(),240)
     }else if(action==='in'||action==='out')this.zoom(m.zoom*(action==='in'?1.35:1/1.35))
-    else if(action==='pin')m.pin(m.center,m.preview?.trip?.name||m.preview?.name)
+    else if(action==='pin'){
+      const trip=m.preview?.trip
+      m.pin(m.center,trip?.name||m.preview?.name,trip?.upperRoad?trip:undefined)
+    }
     else if(action==='clear')m.clearPin()
     else if(action==='home'){
       this.cancelPreview()
@@ -286,7 +292,7 @@ export class MapControls{
         m.draw()
         $('fieldmap')?.focus?.()
         this.announce('Viewing '+place.name+' · '+place.location+'. Inspect or save in Field notes. Waypoint unchanged.')
-      }else m.pin(place.p,place.trip?.name||place.name)
+      }else m.pin(place.p,place.trip?.name||place.name,place.trip?.upperRoad?place.trip:undefined)
     }
   }
 }

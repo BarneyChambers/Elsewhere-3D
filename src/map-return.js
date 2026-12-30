@@ -1,5 +1,5 @@
 import {dist2} from './geo.js'
-import {applyRoute,currentJourney,publicLevel,routeIntent} from './itinerary.js'
+import {applyRoute,currentJourney,publicLevel,routeIntent,upperRoadAt} from './itinerary.js'
 import {fieldWalk} from './ground-walk.js'
 
 // History is per survivor and per run. Only copy destinations, levels and
@@ -16,7 +16,8 @@ function book(g){
 }
 
 export function departure(g){
-  return {p:g.p.slice(),floor:publicLevel(g),name:g.street||g.town}
+  const upperRoad=g.driving&&upperRoadAt(g)
+  return {p:g.p.slice(),floor:publicLevel(g),name:g.street||g.town,...upperRoad&&{upperRoad}}
 }
 
 export function rememberTrip(g,name,start,retry){
@@ -32,10 +33,12 @@ export function rememberTrip(g,name,start,retry){
     mode=plan.mode==='cycle'?'walk':plan.access==='wheelchair'?'stepTransit':'transit'
   }
   const origin=intent?.origin||g.route?.[0]
-  start??=prior?.start||(origin&&{p:origin.slice(),floor:intent?.floors?.startLevel??0})
+  const roads=intent?.upperRoads
+  const upperRoad=roads?.to||retry?.upperRoad
+  start??=prior?.start||(origin&&{p:origin.slice(),floor:intent?.floors?.startLevel??0,...roads?.from&&{upperRoad:roads.from}})
   const regional=!!(intent?.regional||retry?.regional||!g.route&&prior?.regional&&prior.mode===mode)
-  const trip={marker:g.marker,p:g.marker.slice(),name:name||prior?.name,mode,floor,start,regional}
-  const index=trips.findIndex(t=>t.marker===g.marker||t.floor===floor&&dist2(t.p,trip.p)<.01**2)
+  const trip={marker:g.marker,p:g.marker.slice(),name:name||prior?.name,mode,floor,start,regional,...upperRoad&&{upperRoad}}
+  const index=trips.findIndex(t=>t.marker===g.marker||t.floor===floor&&t.upperRoad===upperRoad&&dist2(t.p,trip.p)<.01**2)
   if(index>=0)trips.splice(index,1)
   trips.unshift(trip)
   if(trips.length>6)trips.pop()
@@ -67,9 +70,9 @@ export function markGround(g,plan,ground){
 }
 
 export function* returnTrips(g){
-  for(const {marker,name,p,mode,floor,start,regional} of book(g)){
-    if(marker!==g.marker)yield {name,label:name||'Previous waypoint',p:p.slice(),mode,floor,regional}
+  for(const {marker,name,p,mode,floor,start,regional,upperRoad} of book(g)){
+    if(marker!==g.marker)yield {name,label:name||'Previous waypoint',p:p.slice(),mode,floor,regional,...upperRoad&&{upperRoad}}
     if(start)yield {origin:true,name:start.name||'Route start',label:'Start · '+(start.name||name||'Route'),
-      p:start.p.slice(),mode,floor:start.floor,regional}
+      p:start.p.slice(),mode,floor:start.floor,regional,...start.upperRoad&&{upperRoad:start.upperRoad}}
   }
 }

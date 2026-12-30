@@ -235,6 +235,9 @@ export function publicFloors(tile){
   const floors=[]
   function push(f,kind){
     const s=walkSurface(f,true)
+    // Only the stacked city through lane uses a level-one drive snap.
+    // Polder crossings and mountain viaducts keep their existing graph.
+    if(f.transit?.kind==='viaduct'&&f.stratum?.level===1)s.upperRoad=true
     if(hits(tile.box,s.box))floors.push({...s,kind})
   }
   for(const f of tile.fs){

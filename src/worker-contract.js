@@ -1,6 +1,7 @@
 import {GRID,SIZE,tileKey} from './geo.js'
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {validUpperRoads,matchesUpperRoads} from '../Elsewhere/src/routing.js'
 import {STRIDE,blockIndices,panoramaIndices} from './mesh.js'
 import {freeOfSessionState} from './session-state.js'
 
@@ -57,6 +58,7 @@ export function validWorldRequest(q,terrain=false){
     case 'route':{
       if(!point(q.a)||!point(q.b)||q.mode!==undefined&&!routes.has(q.mode))return false
       if(q.regional!==undefined&&typeof q.regional!=='boolean')return false
+      if(q.upperRoads!==undefined)return q.mode==='drive'&&q.floors===undefined&&validUpperRoads(q.upperRoads)
       const f=q.floors
       if(f===undefined)return true
       return (q.mode==='walk'||q.mode==='wheelchair')&&record(f)&&level(f.startLevel)&&level(f.endLevel)&&
@@ -170,7 +172,8 @@ export function validWorldResult(task,d,terrain=false){
       fixture(t)&&(task.seed===undefined||t.boarding===undefined||record(t.boarding)&&sameWorld(task.seed,t.boarding)))
     case 'field':return Array.isArray(d)
     case 'route':return d===null||record(d)&&Array.isArray(d.p)&&d.p.every(point)&&
-      (d.roadbook===undefined||validRoadbook(task,d))
+      (d.roadbook===undefined||validRoadbook(task,d))&&
+      (task.upperRoads===undefined?d.upperRoads===undefined:matchesUpperRoads(task.upperRoads,d,task.a,task.b))
     case 'garage':case 'airport':return d===null||fixture(d)
     case 'commands':return Array.isArray(d)&&d.length<=12&&point(task.p)&&d.every(site=>
       fixture(site)&&word(site.name)&&site.name.length<=512&&site.p.every(n=>n%SIZE===0)&&roadSpan(site.p,task.p)<=80000)

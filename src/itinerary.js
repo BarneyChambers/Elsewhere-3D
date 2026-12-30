@@ -1,12 +1,30 @@
-import {usableRoute} from '../Elsewhere/src/routing.js'
+import {usableRoute,matchesUpperRoads} from '../Elsewhere/src/routing.js'
 import {dist,dist2,readableDistance} from './geo.js'
 import {compoundRoute,laneGuide,sameCompound} from './compound-route.js'
 import {recoverWalk} from './ground-walk.js'
 import {resumeRoadWalk} from './road-trail.js'
 import {stairTrace} from './crew/meet-guide.js'
 
+// Follow the tyres at their current height. A map coordinate alone cannot
+// distinguish the one-way deck from an overlapping street.
+export function upperRoadAt(g){
+  const v=g.driving&&g.vehicles?.[g.driving],p=v?.p||g.p,y=v?.y??g.y
+  const floor=g.space?.publicFloor?.(p,y)
+  // Near the ramp tip both surfaces can be within the suspension range.
+  if(floor?.upperRoad&&Math.abs(y-floor.y)<Math.abs(y-g.space.height(p)))return floor.id
+}
+export function upperDestination(g){
+  const pending=g.resumeRoute
+  if(pending&&pending.marker===g.marker)return pending.upperRoads?.to
+  if(g.route&&g.routePlan?.p===g.route)return g.routePlan.upperRoads?.to
+}
+
 export function directionsPlan(g,world,request){
   const {b,mode,regional,floors}=request
+  if(mode==='drive'&&g.driving&&request.upperRoads===undefined&&dist2(request.a,g.p)<.01**2){
+    const from=upperRoadAt(g)
+    if(from)return world.ask('route',{...request,upperRoads:{from}})
+  }
   if(!regional&&!floors&&sameCompound(g,b,mode)){
     const local=compoundRoute(g,b,mode)
     if(!local)return {blocked:'base'}
@@ -83,6 +101,8 @@ export function confirmLift(g,frame){
 }
 export function atDestination(g){
   if(!g.marker||dist2(g.p,g.marker)>=3**2)return false
+  const expected=upperDestination(g)
+  if((g.driving||expected)&&upperRoadAt(g)!==expected)return false
   if(g.routePlan?.ground&&g.routePlan.p===g.route&&
     (dist2(g.p,g.marker)>.8**2||g.driving||g.passenger||g.swimming||g.room))return false
   const stop=g.partner?.passbook?.meetings?.active?.site
@@ -209,6 +229,7 @@ export function routeIntent(g){
   if(!mode)return
   const origin=(plan.compound||plan.ground)&&plan.origin||plan.p[0]
   const intent={mode,origin:origin.slice(),cursor:plan.cursor??0,regional:!!plan.regional}
+  if(mode==='drive'&&plan.upperRoads)intent.upperRoads={...plan.upperRoads}
   if(plan.ground)intent.ground=plan.ground
   if(plan.ground==='road')intent.road={...plan.road}
   if(plan.meeting)intent.meeting=plan.meeting
@@ -227,18 +248,19 @@ function stopKey(leg){
 export async function restoreDirections(g,world){
   const intent=g.resumeRoute
   if(!intent||intent.marker!==g.marker)return false
-  const {mode,origin,marker,cursor,regional,floors,stops}=intent
+  const {mode,origin,marker,cursor,regional,floors,stops,upperRoads}=intent
   try{
     const plan=intent.meeting?stairTrace(g,intent.meeting,marker):
       intent.ground==='road'?resumeRoadWalk(g,intent.road,marker,origin):
       intent.ground?recoverWalk(g,marker,intent.ground,origin):
-      await directionsPlan(g,world,{a:origin,b:marker,mode,regional,...(floors&&{floors})})
+      await directionsPlan(g,world,{a:origin,b:marker,mode,regional,...(floors&&{floors}),...upperRoads&&{upperRoads}})
     if(g.resumeRoute!==intent||g.marker!==marker)return false
     // A saved cursor can point only to an independently navigable leg.
     // Vehicle and lift legs are advanced by the simulation.
     const leg=plan?.legs?.[cursor]
     const navigable=!plan?.legs||leg&&!['ride','lift'].includes(leg.role)
     if(navigable&&usableRoute(plan)&&(!floors||plan.mode==='indoor'&&plan.endLevel===floors.endLevel)&&
+        (!upperRoads||matchesUpperRoads(upperRoads,plan,origin,marker))&&
         (stops?plan.legs?.length===stops.length&&plan.legs.every((leg,i)=>stopKey(leg)===stops[i]):floors||!plan.legs)){
       applyRoute(g,{...plan,cursor,regional},mode)
       return true
