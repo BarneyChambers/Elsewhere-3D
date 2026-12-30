@@ -1,45 +1,56 @@
 import {intentDescribeAction} from './intent.js'
 
-// All surfaces read one checked value. Only the primary interaction consumes
-// dispatch, events and audio. The shared label is a localisation key.
-function cue(receipt,role,revision,keys,controller) {
-  const {planKey,edge,key,actor,hint,binding,mode,remainingMs,icon,cancel,cost}=receipt
-  const panels={keyboard:hint,map:hint,world:hint}
-  if(controller===true)panels.controller=hint
-  return Object.freeze({planKey,revision,role,edge,key,actor,binding,
-    bindings:Object.freeze(keys.slice()),mode,remainingMs,icon,cancel,cost,
-    panels:Object.freeze(panels)})
+// A single localisation key serves every connected surface. The primary
+// consumer alone owns dispatch, world events and sound. Read preferences
+// from next.action.settings so changing panels never resets them.
+function cue(receipt, role, revision, keys, controller) {
+  const {planKey, edge, key, actor, hint, binding, mode, remainingMs, icon, cancel, cost} = receipt
+  const panels = {keyboard: hint, map: hint, world: hint}
+  if (controller === true) panels.controller = hint
+  return Object.freeze({
+    planKey, revision, role, edge, key, actor, binding,
+    bindings: Object.freeze(keys.slice()), mode, remainingMs, icon, cancel, cost,
+    panels: Object.freeze(panels)
+  })
 }
 
-// After a reload only a validated, completed press at the current revision
-// can supply the retained value. A later exit clears it. Use the original
-// request for display order, even if a rejected edit proposed other keys.
-function retained(next,controller) {
-  const {action,completed}=next
-  const previous=completed.find(({request})=>request.revision===action.revision-1)
-  if(!previous||previous.request.phase!=='press')return null
-  const {request,receipt}=previous
-  return cue(receipt,request.role,action.revision,request.input.bindings,controller)
+// A refusal can close the prompt without changing its committed revision.
+// Keep that value available for reconciliation, but never make it interactive.
+// An exit advances the revision and removes the value, even after reload.
+// Do not use journal order to break a tie in a damaged save.
+function retained(next, controller) {
+  const {action, completed} = next
+  let current = null
+  for (const entry of completed) {
+    if (entry.request.revision !== action.revision - 1) continue
+    if (current) return null
+    current = entry
+  }
+  if (!current || current.request.phase !== 'press') return null
+  const {request, receipt} = current
+  if (action.activePrompt && action.activePrompt.edge !== request.edge) return null
+  return cue(receipt, request.role, action.revision, request.input.bindings, controller)
 }
 
 /**
- * A-INPUT.B07. Use the same journal and envelope as intentDescribeAction.
- * Pass the current controller capability separately. Replayed envelopes
- * can describe a device that has already disconnected.
- * Publish view to the HUD and Field Map together, only when visible. A read
- * or a timed hold can show the owner's countdown without submitting a press.
- * A refusal retains the committed view but removes its interactive surface.
- * Consume next.action.focus even on denial. Never store the view in a save.
+ * Use the primary journal and reply envelope unchanged. Persist next, never
+ * view. Apply next.action.focus on denial as well as exit. Controller support
+ * belongs to the current display, independently of the saved request.
+ * Only an inspection, a live countdown or a newly accepted press can open
+ * the secondary surface. A late acknowledgment cannot reopen an old prompt.
  */
-export function secondaryDescribeAction(state,input,context,controller=false) {
-  const result=intentDescribeAction(state,input,context)
-  const {next,receipt}=result
-  if(result.reason==='invalid_state')return {...result,view:null,visible:false}
-  if(result.ok&&(context.phase==='inspect'||receipt.remainingMs>0||result.events.length)){
-    const view=cue(receipt,context.role,next.action.revision,input.bindings,controller)
-    return {...result,view,visible:true}
+export function secondaryDescribeAction(state, input, context, controller = false) {
+  const result = intentDescribeAction(state, input, context)
+  const {next, receipt} = result
+  if (result.reason === 'invalid_state') return {...result, view: null, visible: false}
+  if (result.ok && (context.phase === 'inspect' || receipt.remainingMs > 0)) {
+    const view = cue(receipt, context.role, next.action.revision, input.bindings, controller)
+    return {...result, view, visible: true}
   }
-  // Retries can carry a receipt for a different, older edge. They never
-  // replace the current display, wake a hidden surface or send another cue.
-  return {...result,view:retained(next,controller),visible:false}
+  // For a published event use the same validated completion as a later
+  // reload. In particular, do not source display order from a rejected edit.
+  const view = retained(next, controller)
+  const visible = result.ok && result.events.length === 1 && view !== null &&
+    view.edge === result.events[0].edge
+  return {...result, view, visible}
 }
