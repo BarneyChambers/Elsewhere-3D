@@ -5,6 +5,7 @@ import {KeyBindings} from '../src/key-bindings.js'
 import {describeAction} from '../src/world-depth/input/contract.js'
 import {schemaDescribeAction} from '../src/world-depth/input/owner/schema.js'
 import {receiveDescribeAction} from '../src/world-depth/input/client/receive.js'
+import {secondaryDescribeAction} from '../src/world-depth/input/client/secondary.js'
 import {readDescribeAction} from '../src/world-depth/input/owner/read.js'
 import {refuseDescribeAction} from '../src/world-depth/input/owner/refuse.js'
 import {orderDescribeAction} from '../src/world-depth/input/owner/order.js'
@@ -299,6 +300,7 @@ function boardWithRemap(){
     const accepted=read(state)
     assert.deepEqual(accepted.events,[{key:action.id,actor,role,edge:context.edge}])
     inspectCurrentOffers(state,preview.record,scoped,here,ref,reply)
+    followDockLabels(state,preview.record,scoped,reply,accepted)
     const commit=(s,c)=>commitDescribeAction(s,preview.record,c)
     const press={...scoped,expectedRevision:state.revision}
     const captured=refuseDescribeAction(state,preview.record,{...press,capture:true})
@@ -407,4 +409,75 @@ function inspectCurrentOffers(state,input,request,here,ref,reply){
     assert.equal(denied.reason,reason)
     assert.ok(!denied.ok&&denied.next===state&&!denied.events.length)
   }
+}
+
+// Follow the same physical offer and its host packet through B04. Reading
+// the map, retrying a delivery or refusing it never sends a second key.
+function followDockLabels(action,input,context,reply,primary) {
+  const state={action,pending:null,completed:[]}
+  const request={...context,requestId:reply.id,generation:reply.generation,role:reply.role,controller:true}
+  const read=(state,context,pad=true)=>secondaryDescribeAction(state,input,context,pad)
+  const preview=read(state,{...request,phase:'inspect'},false)
+  assert.ok(preview.visible&&!preview.events.length&&!preview.dispatch)
+  assert.equal(preview.next,state)
+  assert.ok(!Object.hasOwn(preview.view.panels,'controller'))
+  const pending=read(state,request)
+  assert.ok(pending.dispatch&&!pending.events.length&&!pending.visible)
+  const interrupted=reload(pending.next)
+  for(const packet of [{...reply,id:8},{...reply,generation:1},
+    {...reply,data:{...reply.data,receipt:{...primary.receipt,hint:'a different action'}}}]){
+    const refused=read(interrupted,{...request,reply:packet})
+    assert.ok(!refused.ok&&!refused.visible&&!refused.dispatch)
+    assert.equal(refused.next,interrupted)
+    assert.equal(refused.view,null)
+    assert.deepEqual(refused.events,[])
+  }
+  const answer=read(interrupted,{...request,reply})
+  const {receipt,view}=answer
+  assert.ok(answer.ok&&answer.visible&&!answer.dispatch,answer.reason)
+  assert.deepEqual(answer.next.action,primary.next)
+  assert.deepEqual(answer.events,primary.events)
+  assert.deepEqual(receipt,primary.receipt)
+  assert.equal(receipt.audio,null)
+  assert.ok(Object.isFrozen(view)&&Object.isFrozen(view.bindings)&&Object.isFrozen(view.panels))
+  for(const name of ['keyboard','controller','world','map'])assert.equal(view.panels[name],receipt.hint)
+  for(const k of ['planKey','binding','edge','actor','mode','icon','cost','cancel','remainingMs'])
+    assert.equal(view[k],receipt[k])
+  assert.equal(view.role,reply.role)
+  assert.equal(view.revision,action.revision+1)
+  assert.deepEqual(view.bindings,input.bindings)
+  assert.notEqual(view.bindings,input.bindings)
+  const saved=reload(answer.next)
+  const copy=reload(saved)
+  for(const changes of [{layer:'hidden'},{capture:true},{remap:'cancelled'},{remap:'conflict'}]){
+    const refused=read(saved,{...request,edge:'press/other',requestId:8,...changes})
+    assert.ok(!refused.ok&&!refused.visible&&!refused.events.length&&!refused.dispatch)
+    assert.deepEqual(refused.view,view)
+    assert.equal(refused.next.action.focus,action.focus)
+    assert.deepEqual(refused.next.action.bindings,action.bindings)
+    assert.deepEqual(refused.next.action.acceptedEdges,primary.next.acceptedEdges)
+    assert.deepEqual(saved,copy)
+  }
+  const retried=read(saved,{...request,reply})
+  assert.equal(retried.next,saved)
+  assert.ok(!retried.events.length&&!retried.visible&&!retried.dispatch)
+  assert.deepEqual(retried.view,view)
+  const unplugged=read(saved,{...request,reply},false)
+  assert.equal(unplugged.next,saved)
+  assert.ok(!unplugged.visible&&!unplugged.events.length)
+  assert.equal(unplugged.view.panels.map,view.panels.map)
+  assert.ok(!Object.hasOwn(unplugged.view.panels,'controller'))
+  const leave={...request,phase:'exit',edge:'exit/other',binding:input.cancel,requestId:8,candidates:[],references:[]}
+  const last=read(saved,leave)
+  assert.ok(last.dispatch&&!last.events.length&&!last.visible)
+  assert.deepEqual(last.view,view)
+  const data=eligibleDescribeAction(saved.action,input,leave)
+  const closed=read(reload(last.next),{...leave,reply:{...reply,id:8,data}})
+  assert.ok(closed.ok&&!closed.visible&&closed.view===null,closed.reason)
+  assert.equal(closed.next.action.focus,action.focus)
+  assert.equal(closed.next.action.revision,action.revision+2)
+  const late=read(reload(closed.next),{...request,reply})
+  assert.ok(late.ok&&!late.visible&&!late.events.length&&!late.dispatch)
+  assert.equal(late.view,null)
+  assert.deepEqual(late.next,closed.next)
 }
