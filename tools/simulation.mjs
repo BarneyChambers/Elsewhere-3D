@@ -97,7 +97,12 @@ function committed({token,ok,prepareMs,writeMs,household}){
     if(household||state.chapter)state.restoreHousehold(household)
     lastShared=preparing.shared
     for(const [role,p] of Object.entries(preparing.personal))lastPersonal.set(role,p)
-  }else nextAuto=performance.now()+5000
+  }else{
+    // Roll back absent seats before an already waiting transfer can
+    // capture the room again. Connected players keep their live books.
+    for(const role of Object.keys(preparing.personal))state.restoreDepartedOrders(role,lastShared)
+    nextAuto=performance.now()+5000
+  }
   const captured=preparing.pendingTransfer
   preparing.resolve()
   preparing=null
@@ -114,6 +119,8 @@ function disconnect(c){
   delete c.counterReply
   if(c.g){
     state.unbind(c.role)
+    // A synchronous capture failure leaves no commit callback.
+    if(!preparing)state.restoreDepartedOrders(c.role,lastShared)
     engine.remove(c.role)
   }
   clients.delete(c.role)

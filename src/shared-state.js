@@ -8,7 +8,7 @@ import {validateSurvivor,validateSurvivors} from './survivor-save.js'
 import {gameFormat} from './game.js'
 import {infectedSnapshot} from './horde.js'
 import {verifiedCounterOwner} from './stock/counter-owner.js'
-import {attachCounterSeat} from './world-depth/cash/client/bind.js'
+import {attachCounterSeat,departedCounterOrders} from './world-depth/cash/client/bind.js'
 import {seatCounterBook,validCounterJournal,restoreCounterJournal,validRoomOrders,attachRoomOrders} from './stock/counter-binding.js'
 import {reserveParcel} from './stock/parcels.js'
 import {withInjury} from './population.js'
@@ -953,6 +953,12 @@ export class SharedState{
       for(const rider of this.games.values())if(rider.passenger===v.id)disembark(rider,true,null,g.p)
     }
     if(g.pilot){parkPlane(g.pilot);g.pilot=null;g.reindex()}
+  }
+  restoreDepartedOrders(role,shared){
+    check(validSeat(role))
+    const previous=departedCounterOrders(this,role,shared)
+    if(previous===null)delete this.#orders[role]
+    else if(previous!==undefined)this.#orders[role]=previous
   }
   unbind(role){
     const g=this.games.get(role)

@@ -84,6 +84,16 @@ export function counterSeat(g){
 }
 export const ledgerBuyer=g=>soloCounter(g)||!!counterSeat(g)
 
+// A failed departure keeps the last confirmed personal save. Match its
+// order record without touching a connected seat (undefined). A legacy
+// seat without a record (null) differs from a host with an empty list.
+// Never lend a saved array to the live journal that appends purchases.
+export function departedCounterOrders(room,role,confirmed){
+  if(room.games.has(role))return
+  const saved=confirmed?.roomOrders
+  return saved&&Object.hasOwn(saved,role)?structuredClone(saved[role]):null
+}
+
 // A retained purchase needs an authoritative snapshot, the original command
 // and its resolved context. Keep generation, native pricing and save imports
 // on the caller side of this boundary. Never construct a release or a role

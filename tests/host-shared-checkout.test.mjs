@@ -1,4 +1,8 @@
 import test from 'node:test'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {openWorldStore} from '../tools/world-store.mjs'
 import {fileURLToPath} from 'node:url'
 import {checkBuildPin,git} from '../tools/pin.mjs'
 import {MessageChannel,Worker} from 'node:worker_threads'
@@ -385,7 +389,7 @@ function exercise(seed,files){
  return result
 }
 
-async function inRoom(seed,snapshot,body){
+async function inRoom(seed,snapshot,body,commit){
  const settings={seed,mode:'explore',nonce:7,generator:GENERATOR_ID}
  const {port1:writer,port2:saves}=new MessageChannel()
  const worker=new Worker(new URL('../tools/simulation.mjs',import.meta.url),{
@@ -412,6 +416,7 @@ async function inRoom(seed,snapshot,body){
  })
  writer.on('message',s=>{
   try{
+   if(commit)return settle(s.token,commit(s))
    const {rows,sharedText}=prepareCheckpoint(settings,s.personal,s.shared)
    if(!snapshot.personal.host.roomCounter&&s.personal.host?.roomCounter&&!capture){
     capture={token:s.token,shared:JSON.parse(sharedText),
@@ -643,6 +648,123 @@ async function basketRoom(seed,files){
     initial:40,receipt:ack.receipt,replayed:ack.replayed,foreign:b.frame.counterReply.reason,
     remaining:rows.map(row=>view.trades[f.id].shelf[row.item])}
  })
+}
+
+// These are two old host formats. One saved the wallet and its receipt
+// book only. The other already recorded mixed orders independently.
+async function rejectedDeparture(seed,role,mixed){
+ const settings={seed,mode:'explore',nonce:7,generator:GENERATOR_ID}
+ const room=new SharedState(settings),world=new World(seed,options)
+ const other=role==='host'?'guest':'host'
+ const {g,f}=visit(world,room,role,null,files)
+ visit(world,room,other,null,files)
+ const market=marketDay(g,f)
+ const item=Object.keys(market.shelf).find(k=>market.shelf[k]===1&&!quote(g,market,k).error)
+ const buy=menuAction('buy',item,undefined,undefined,purchaseKey(g,f,market,item))
+ const first=roomCounterAction(room,role,buy)
+ assert.ok(first.ok&&!first.replayed)
+ const reads=[[buy,first.receipt]]
+ if(mixed){
+  const ids=Object.keys(market.shelf).filter(k=>!g.bag[k]&&market.shelf[k]>1)
+    .sort((a,b)=>costOf(a)-costOf(b)).slice(0,2)
+  assert.equal(ids.length,2)
+  for(const id of ids)assert.ok(editList(g,'item~'+id+'~0~1'))
+  const order=menuAction('buyList',counterOrder(g,f).key)
+  const paid=roomCounterAction(room,role,order)
+  assert.ok(paid.ok&&!paid.replayed&&paid.receipt.order.length===2)
+  reads.push([order,paid.receipt])
+ }
+ const old=persist(room),upgraded=old.shared.roomOrders[role],buyer=old.personal[role]
+ delete buyer.roomTradeSeat
+ if(mixed){
+  old.shared.roomOrders[role]=upgraded.purchases.filter(row=>row.length===4)
+  buyer.roomCounter.checkouts=1
+ }else{
+  delete old.shared.roomOrders[role]
+  delete buyer.roomCounter.checkouts
+ }
+ const dir=await mkdtemp(join(tmpdir(),'ew-checkout-'))
+ let store
+ try{
+  store=openWorldStore(dir,1,true)
+  const id='checkout',profile=r=>({name:r,outfit:old.personal[r].outfit})
+  assert.ok(store.create(id,settings,profile('host')))
+  store.load(id,'guest',profile('guest'))
+  assert.equal(store.commitWorld(id,0,old.personal,old.shared),1)
+  let leaving=false,rejected=false,saved=false
+  await inRoom(seed,old,async({join,until})=>{
+   const peer=await join(other),customer=await join(role)
+   leaving=true
+   customer.post('leave')
+   await until(()=>rejected)
+   peer.post('save',{seq:8})
+   await until(()=>saved)
+  },({personal,shared,requests})=>{
+   if(!leaving)return false
+   if(!rejected){
+    assert.equal(personal[role].roomTradeSeat,role)
+    assert.deepEqual(shared.roomOrders[role],upgraded)
+    // The rejected revision cannot publish either half of the upgrade.
+    assert.throws(()=>store.commitWorld(id,0,personal,shared),/Stale dedicated checkpoint/)
+    rejected=true
+    return false
+   }
+   if(!requests.some(r=>r.role===other&&r.seq===8))return false
+   assert.deepEqual(Object.keys(personal),[other])
+   assert.equal(store.commitWorld(id,1,personal,shared),2)
+   saved=true
+   return true
+  })
+  store.close()
+  store=openWorldStore(dir,1,true)
+  const peer=store.load(id,other),customer=store.load(id,role)
+  assert.equal(customer.revision,2)
+  assert.deepEqual(customer.personal,buyer)
+  assert.deepEqual(peer.shared.roomOrders[role],old.shared.roomOrders[role])
+  const cold={personal:{[other]:peer.personal,[role]:customer.personal},shared:peer.shared}
+  const reopened=new SharedState(settings,cold.shared)
+  visit(world,reopened,other,cold,files)
+  const {g:back}=visit(world,reopened,role,cold,files)
+  for(const [command,receipt] of reads){
+   const retry=roomCounterAction(reopened,role,{...command,counterRead:true})
+   assert.deepEqual(retry,{ok:true,replayed:true,receipt})
+  }
+  assert.deepEqual(back.bag,buyer.bag)
+  assert.deepEqual(back.trades[f.id],old.shared.roomTrades[f.id])
+  const next=persist(reopened)
+  assert.deepEqual(next.shared.roomOrders[role],upgraded)
+  assert.equal(store.commitWorld(id,2,next.personal,next.shared),3)
+  const confirmed=store.load(id,role)
+  assert.equal(confirmed.personal.roomTradeSeat,role)
+  // A rejected death must leave the last saved seat recoverable too.
+  // The connected peer keeps its new record even if no prior one existed.
+  back.health=0
+  reopened.unbind(role)
+  assert.equal(persist(reopened).shared.roomOrders[role],undefined)
+  reopened.restoreDepartedOrders(other,null)
+  reopened.restoreDepartedOrders(role,confirmed.shared)
+  const survivor=persist(reopened)
+  assert.deepEqual(survivor.shared.roomOrders,next.shared.roomOrders)
+  assert.equal(store.commitWorld(id,3,survivor.personal,survivor.shared),4)
+  assert.deepEqual(store.load(id,role).personal,confirmed.personal)
+  // Restoring a live book must never lend a mutable array to the host.
+  const {g:again,f:shop}=visit(world,reopened,role,next,files)
+  const ticket=marketDay(again,shop)
+  const extra=Object.keys(ticket.shelf).find(k=>!quote(again,ticket,k).error)
+  assert.ok(extra)
+  const pay=menuAction('buy',extra,undefined,undefined,purchaseKey(again,shop,ticket,extra))
+  assert.ok(roomCounterAction(reopened,role,pay).ok)
+  assert.equal(persist(reopened).shared.roomOrders[role].purchases.length,reads.length+1)
+  assert.deepEqual(confirmed.shared.roomOrders[role],upgraded)
+ }finally{
+  store?.close()
+  await rm(dir,{recursive:true,force:true,maxRetries:3})
+ }
+}
+
+for(const [seed,role,mixed] of [['0','host',false],['00','guest',true]]){
+ test('a failed departure and another seat’s save preserve the '+role+' checkout on '+seed,
+  {timeout:90000},()=>rejectedDeparture(seed,role,mixed))
 }
 
 test('a single offer has one buyer, one book and a replay after the other seat returns first',()=>{
