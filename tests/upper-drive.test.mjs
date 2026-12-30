@@ -14,6 +14,7 @@ import {scanArrival} from '../src/pace-arrival.js'
 import {Navigation} from '../src/navigation.js'
 import {FieldMap} from '../src/map.js'
 import {validateSurvivor} from '../src/survivor-save.js'
+import {Generator} from '../src/files.js'
 import {validWorldRequest,validWorldResult} from '../src/worker-contract.js'
 
 const copy=x=>JSON.parse(JSON.stringify(x))
@@ -21,22 +22,24 @@ const copy=x=>JSON.parse(JSON.stringify(x))
 async function realWorker(t){
   const previous=Object.getOwnPropertyDescriptor(globalThis,'self')
   t.after(()=>{if(previous)Object.defineProperty(globalThis,'self',previous);else delete globalThis.self})
-  let reply,id=0
-  globalThis.self={postMessage:m=>{reply=structuredClone(m)}}
-  await import('../src/worker.js')
-  return {
-    async ask(op,data){
-      const task={id:++id,op,...data}
-      this.request=task
+  const wire={
+    postMessage(task){
       assert.ok(validWorldRequest(task))
-      reply=null
-      await self.onmessage({data:structuredClone(task)})
-      assert.equal(reply.id,task.id)
-      assert.equal(reply.error,undefined)
-      assert.ok(validWorldResult(task,reply.data))
-      return reply.data
-    }
+      const data=world.request=structuredClone(task)
+      queueMicrotask(()=>self.onmessage({data}))
+    },
+    terminate(){}
   }
+  globalThis.self={postMessage:m=>{
+    const data=structuredClone(m)
+    world.alter?.(data)
+    wire.onmessage({data})
+  }}
+  await import('../src/worker.js')
+  const world=new Generator({prepare:async()=>'local',create:()=>wire})
+  t.after(()=>world.close())
+  await world.init()
+  return world
 }
 
 function road(seed){
@@ -96,6 +99,17 @@ test('drive the ramp, reopen, and route back to the same U1 in Return trips',asy
     assert.deepEqual(plan.upperRoads,{from:deck.id})
     const task=worker.request
     assert.deepEqual(task.upperRoads,plan.upperRoads)
+    const retry=copy(task)
+    const pending=worker.ask('route',retry)
+    retry.a[0]+=12
+    retry.b[1]-=31
+    retry.upperRoads.from='a different bridge'
+    assert.deepEqual((await pending).upperRoads,plan.upperRoads)
+    worker.alter=reply=>{delete reply.data.upperRoads}
+    await assert.rejects(worker.ask('route',task),/unexpected data/)
+    delete worker.alter
+    await assert.rejects(worker.ask('route',{...task,upperRoads:{from:''}}),/Invalid world request/)
+    assert.equal(worker.waiting.size,0)
     for(const upperRoads of [undefined,{to:deck.id},{from:'other'}]){
       assert.equal(validWorldResult(task,{...plan,upperRoads}),false)
     }
