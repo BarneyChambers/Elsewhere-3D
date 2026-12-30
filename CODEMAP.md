@@ -656,6 +656,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-STREAM.A09
+
+Game rules and checks for A-STREAM.A09.
+
+- **Source** [resume](src/world-depth/stream/owner/resume.js)
 ### World depth A-STREAM.A06
 
 Game rules and checks for A-STREAM.A06.
