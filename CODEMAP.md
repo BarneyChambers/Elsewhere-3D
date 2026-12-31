@@ -682,6 +682,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-TRIP.B09
+
+Game rules and checks for A-TRIP.B09.
+
+- **Source** [release](src/world-depth/trip/client/release.js)
 ### World depth A-TRIP.B06
 
 Game rules and checks for A-TRIP.B06.
