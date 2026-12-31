@@ -702,6 +702,8 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 Check scale, tangent orientation and colour transfer before packing. Run `node tools/material-calibration.mjs` to regenerate the three reference views and the decoded control.
 
+- **Source** [sector finish pages and shader bindings](src/world-depth/render/material-table.js)
+- **Tests** [surface offsets, palette and page capacity](tests/material-table.test.mjs) · [program and geometry comparison](evidence/C/C-MAT.02/comparison.json)
 - **Tools** [map contract](production/art/materials/contract.json) · [material reader](tools/material-reader.mjs) · [reference lighting](tools/material-calibration.mjs)
 - **Tests** [channel and scale checks](tests/material-interchange.test.mjs) · [neutral control and light views](evidence/C/C-MAT.01/)
 

@@ -46,6 +46,9 @@ function outline(rows,v){
 // sampled by the two-metre walking grid. Varying the setback with height
 // creates shallow undercuts, with a continuous clear channel at the foot.
 function slotWalls(tile,site,rows){
+  // The source palette still carries the geology. The optical response
+  // belongs to the exposed wall only, never the walkable ground.
+  tile.slotFinish={surface:T.slotWall,role:'fluted-rock',occlusion:1,roughness:.81,metal:0}
   const m=tile.base,count=28,phase=(site.seed%257)*.13
   const stone=canyonStone[site.rock]
   for(const side of [-1,1]){

@@ -1,3 +1,4 @@
+import {finishVertex,finishFragment} from './world-depth/render/material-table.js'
 import {lancetGlass} from './shire-church-glass.js'
 import {doorGlass} from './door-view/aperture.js'
 import {shireMaterials} from './shire-materials.js'
@@ -735,6 +736,7 @@ ${rotorMotion}
 ${chassisVertex}
 ${styleVertex}
 attribute vec2 surfaceData;
+${finishVertex}
 #ifdef TAILORED
  ${clothVertex}
  #ifdef SURVIVOR_SIGHT
@@ -1155,6 +1157,9 @@ void main(){
  #else
   matID=int(surfaceData.x+.001);
  #endif
+ #ifdef FINISH_COUNT
+  selectFinish(matID);
+ #endif
  #ifdef TERRAIN
   // Interpolate the height above the river and the footprint of the
   // overhead road. Natural rock, snow and grass retain all three weights.
@@ -1331,6 +1336,7 @@ vec3 streetDye(vec3 source,vec3 bindPoint){
 `
 export const fragment=globals+ironwork+cutoutSheet+fieldProfile+`
 ${streetColour}
+${finishFragment}
 ${fasciaBeam}
 uniform float shopPower;
 #ifdef TAILORED
@@ -3323,6 +3329,9 @@ void main(){
    shine=gearKind==2.?.13:.014;
  #endif
 #endif
+ #ifdef FINISH_COUNT
+  applyFinish(ao,spec,shine);
+ #endif
  #ifdef TERRAIN
   bool canSettle=m!=5;
   float icy=m==8&&!rockTint?1.:powder*(1.-hem.x);

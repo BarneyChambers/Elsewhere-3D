@@ -1,0 +1,19 @@
+{
+  "ticket": "C-MAT.02",
+  "test": "tests/material-table.test.mjs",
+  "reference": "Halcyon slot canyon and four surface control batch",
+  "stride": 10,
+  "surfaceOffset": 8,
+  "colourOffset": 9,
+  "page": {"rows": 4, "capacity": 8, "bytes": 128, "surfaceIds": [2, 74, 107, 130]},
+  "comparison": {"interleavedEqual": true, "indicesEqual": true, "collisionEqual": true, "geometryByteDelta": 0},
+  "compile": {
+    "renderer": "Three WebGLRenderer, headless Chrome, WebGL2",
+    "attributes": ["position", "normal", "uv", "surfaceData"],
+    "maxFragmentSamplers": 16,
+    "programs": [
+      {"defines": {"STAIR_SHADE": 1}, "idInSession": 0, "linked": true, "activePageLength": 0},
+      {"defines": {"STAIR_SHADE": 1, "FINISH_COUNT": 8}, "idInSession": 1, "linked": true, "activePageLength": 8}
+    ]
+  }
+}

@@ -43,6 +43,7 @@ import {syncViewerModel} from './door-view/hardware.js'
 import {viewerCamera,restoreCamera} from './door-view/camera.js'
 import {geometry} from './actors.js'
 import {onObservationDeck} from './levels.js'
+import {sectorMaterial} from './world-depth/render/material-table.js'
 import {sectorGeometry,installSectorCulling} from './sector-culling.js'
 import {nearRange} from './sector-stream.js'
 import {islandCar} from './isle-carriages.js'
@@ -955,8 +956,7 @@ export class View {
     const start=performance.now()
     const group=new THREE.Group(),signs=d.labels.length?makeLabels(d.labels):null
     const labelled=performance.now()
-    const mat=signs?this.material({signs:U(signs)}):this.mat
-    if(signs)mat.defines.STAIR_SHADE=1
+    const mat=sectorMaterial(this,signs,d.finishes)
     const base=visibleMesh(sectorGeometry(d.base,true),mat)
     const near=d.near?visibleMesh(sectorGeometry(d.near,true),mat):null
     const size=Math.sqrt(d.mask.length/4)
