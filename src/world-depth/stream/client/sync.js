@@ -1,4 +1,4 @@
-import {schemaSetResidency} from '../owner/schema.js'
+import {setResidency} from '../owner/index.js'
 import {presentSetResidency} from './present.js'
 
 // A full transport envelope always goes through the receiver. A local
@@ -120,7 +120,7 @@ function historyError(state) {
 // receipt through the owner, then inspect the current binding independently.
 // No previously received reply, saved display object or old event is reused.
 function reopen(state, input, context, fail) {
-  const checked = schemaSetResidency(state, input, context)
+  const checked = setResidency(state, input, context)
   if (!checked.ok) return checked
   if (checked.next !== state || checked.events.length) return fail('missing_reply', 'context.reply')
   const inspect = {
@@ -133,7 +133,7 @@ function reopen(state, input, context, fail) {
     phase: 'inspect'
   }
   const role = state.stream?.binding?.role ?? null
-  const result = schemaSetResidency(state, input, inspect)
+  const result = setResidency(state, input, inspect)
   if (!result.ok) return result
   const generation = state.stream?.epoch ?? input.epoch
   const current = presentSetResidency(state, input, {

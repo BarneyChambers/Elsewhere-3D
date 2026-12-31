@@ -1,4 +1,4 @@
-import {schemaSetResidency} from '../owner/schema.js'
+import {setResidency} from '../owner/index.js'
 
 // The host owns the request, current save and transport generation. Only
 // reply crosses the asynchronous boundary. Never install peer-owned data.
@@ -78,7 +78,7 @@ function requestedRole(state, input, request) {
 function delayedDiscard(state, input, request, generation, incoming) {
   if (request.phase !== 'ready' || incoming >= generation || !record(input) ||
       incoming !== field(input, 'epoch')) return undefined
-  const checked = schemaSetResidency(state, input, request)
+  const checked = setResidency(state, input, request)
   if (checked.ok) {
     // A new bind would acquire a fresh handle. A committed replay has no bind.
     const bind = checked.events.find(event => event.type === 'bind')
@@ -138,7 +138,7 @@ export function receiveSetResidency(state, input, context) {
 
   // The owner validates the six fields, revision, generated placement,
   // counters and journal. Its refusal may identify an unowned fresh bundle.
-  const checked = schemaSetResidency(state, input, request)
+  const checked = setResidency(state, input, request)
   if (!checked.ok) return checked
   if (!matches(field(reply, 'data'), checked)) return fail('result_mismatch', 'reply.data')
 

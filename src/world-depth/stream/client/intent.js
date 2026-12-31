@@ -1,4 +1,4 @@
-import {schemaSetResidency} from '../owner/schema.js'
+import {setResidency} from '../owner/index.js'
 import {receiveSetResidency} from './receive.js'
 
 // One host-owned outbox per sector. Save pendingResidency together with the
@@ -128,7 +128,7 @@ export function intentSetResidency(state,input,context) {
   const accepted = hasPending ? acceptedState(state) : state
   const prior = previousCommand(accepted,request.id)
   request.phase = operation(accepted,input,request,prior)
-  const checked = schemaSetResidency(accepted,input,request)
+  const checked = setResidency(accepted,input,request)
   if (!checked.ok) return {...checked,next:state}
   // Inspect is local and cannot acquire a bundle or supersede a command.
   if (request.phase === 'inspect') {

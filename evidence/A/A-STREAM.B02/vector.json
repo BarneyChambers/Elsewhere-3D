@@ -1,0 +1,25 @@
+{
+  "ticket":"A-STREAM.B02",
+  "schema":1,
+  "before":["presentSetResidency","receiveSetResidency","schemaSetResidency"],
+  "after":["presentSetResidency","bindSetResidency","receiveSetResidency","setResidency"],
+  "changedCallers":["presentSetResidency","receiveSetResidency","intentSetResidency","syncSetResidency"],
+  "state":{"planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"Moss\",\"world\",1]","revision":0},
+  "input":{"sector":[0,0],"bounds":[-8,-8,8,8],"lod":0,"consumers":["west","east"],"epoch":5,"bytes":128},
+  "context":{
+    "pair":{"game":"86ef235793ba3d3e56ee77f4f16fb40af813742b","atlas":"1e24c13ebc4c9e59c594a5428da73d9939ec0949","pin":"1e24c13ebc4c9e59c594a5428da73d9939ec0949","generator":"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da"},
+    "seed":"Moss","payer":"host","target":[0,0]
+  },
+  "steps":[
+    {"request":{"phase":"ready","handle":"local","frame":true,"ground":true},"expected":["local","local",true,1,128,["bind"]]},
+    {"request":{"phase":"ready","handle":"late","frame":true,"ground":true},"change":{"epoch":4},"reason":"stale_epoch","discard":["late"]},
+    {"request":{"phase":"retain"},"change":{"consumers":["east"]},"expected":["local","local",true,1,128,[]]},
+    {"request":{"phase":"lost"},"expected":[null,"local",false,1,128,["invalidateView"]]},
+    {"request":{"phase":"request"},"change":{"epoch":6,"bytes":192,"bounds":[-9,-9,9,9]},"expected":[null,"local",false,1,128,[]]},
+    {"request":{"phase":"ready","handle":"rebuilt","frame":false,"ground":true},"expected":["rebuilt","rebuilt",false,1,192,["bind","dispose"]]},
+    {"request":{"phase":"present","frame":true,"ground":false},"expected":["rebuilt","rebuilt",false,1,192,[]]},
+    {"request":{"phase":"present","frame":true,"ground":true},"expected":["rebuilt","rebuilt",true,1,192,[]]},
+    {"request":{"phase":"release"},"change":{"consumers":[]},"expected":[null,null,false,0,0,["dispose"]]}
+  ],
+  "unchanged":["planKey","revision","stream","lastReceipt"]
+}
