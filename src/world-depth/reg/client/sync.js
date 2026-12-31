@@ -92,15 +92,16 @@ function matchRecord(saved, source, path) {
 }
 
 function checkRecord(state, input, context, base) {
-  if (!exact(input, ['action', 'record'])) return ['invalid_input', 'input'];
+  const recovering = own(state, 'regionSync') && exact(input, ['action']);
+  if (!recovering && !exact(input, ['action', 'record'])) return ['invalid_input', 'input'];
   if (!operations.includes(input.action)) return ['unknown_action', 'input.action'];
-  const source = input.record;
+  const source = recovering ? state.regionSync.record : input.record;
   if (!exact(source, recordKeys)) return ['invalid_record', 'input.record'];
   if (source.actor !== context.actor) return ['binding_conflict', 'input.record.actor'];
   if (!revision(source.revision)) return ['invalid_revision', 'input.record.revision'];
   if (source.revision !== (state.revision ?? 0)) return ['binding_conflict', 'input.record.revision'];
   if (!equalData(source.request, context.request)) return ['binding_conflict', 'input.record.request'];
-  if (own(state, 'regionSync')) {
+  if (!recovering && own(state, 'regionSync')) {
     const conflict = matchRecord(state.regionSync.record, source, 'state.regionSync.record');
     if (conflict) return conflict;
   }
@@ -152,6 +153,9 @@ function project(receipt) {
  * The host must persist the returned snapshot as a replacement for that same
  * operation. A new operation needs a freshly staged record from the host.
  *
+ * A cold consumer may send just {action} when the host staged the exchange.
+ * A supplied second record must still match the saved one in full. Both
+ * paths check the current host's independent request and resolution.
  * Reload and reconnect rebuild the view and advance a staged publication
  * once. Unload releases the view without losing the last receipt. A matching
  * host acknowledgement survives a later disconnected read. Older saves
