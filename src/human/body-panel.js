@@ -45,7 +45,7 @@ function slider(c,v){
 }
 
 export function mountBodyPanel({fitting,stage,read,write,getDraft,report}){
-  let bank,fitter,state,root,face=false,group='Body',faceGroup='Proportions'
+  let bank,fitter,state,root,face=false,group='Body',faceGroup='Proportions',query=''
   // Draft profiles are immutable. The draft already bounds the undo stack.
   // A WeakMap lets undo/redo restore exact controls without saving editor data.
   const sessions=new WeakMap()
@@ -75,10 +75,15 @@ export function mountBodyPanel({fitting,stage,read,write,getDraft,report}){
       b.setAttribute('aria-pressed',String(selected))
     }
   }
+  function matches(){
+    return (face?faceControls:controls).filter(c=>(c.group+' '+c.id+' '+c.label).toLowerCase().includes(query))
+  }
   function populate(){
     const active=face?faceGroup:group
     for(const b of root.querySelectorAll('[data-zone]'))b.setAttribute('aria-pressed',String(b.dataset.zone===active))
-    root.querySelector('.buildRows').innerHTML=(face?faceControls:controls).filter(c=>c.group===active).map(c=>slider(c,state.values[c.id])).join('')
+    const rows=matches().filter(c=>query||c.group===active)
+    root.querySelector('.buildRows').innerHTML=rows.map(c=>slider(c,state.values[c.id])).join('')||
+      '<p>No matching controls in this section.</p>'
     highlight()
   }
   function update(id,value,gesture){
@@ -95,9 +100,10 @@ export function mountBodyPanel({fitting,stage,read,write,getDraft,report}){
     current.value=String(stage.selectedIndex)
     current.classList.toggle('infected',stage.selectedIndex>0)
   }
-  function render(el,portrait){
+  function render(el,portrait,search){
     sync()
     face=portrait
+    query=search.trim().toLowerCase()
     const area=face?'Face':'Body'
     el.innerHTML='<section class="humanoitPanel" aria-label="Humanoit '+area+' editor">'+
       '<div class="buildHeading"><button type="button" data-sculpt="humanoit">‹ '+area+'</button><strong>Humanoit</strong>'+
@@ -114,6 +120,7 @@ export function mountBodyPanel({fitting,stage,read,write,getDraft,report}){
         '<button type="button" data-zone="'+g+'">'+(g==='Body'?'Build':g)+'</button>').join('')+'</div>'+
       '<div class="buildRows"></div></section>'
     root=el.firstElementChild
+    if(query)for(const row of root.querySelectorAll('.buildChoices,.buildActions,.buildZones'))row.hidden=true
     const picker=root.querySelector('[data-project-file]'),note=root.querySelector('.projectNote')
     const submit=note.querySelector('[data-project="apply"]')
     let pending,requested
@@ -201,7 +208,7 @@ export function mountBodyPanel({fitting,stage,read,write,getDraft,report}){
   }
   return {render,reset(){
     const next={...state.values}
-    for(const {id} of face?faceControls:controls)next[id]=state.session.initial[id]
+    for(const {id} of matches())next[id]=state.session.initial[id]
     apply(next)
   },refresh(){sync();populate()},
   clear(){root=state=bank=fitter=null;group='Body';faceGroup='Proportions'}}

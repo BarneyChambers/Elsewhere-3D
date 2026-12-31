@@ -5,6 +5,7 @@
 // bilateral movement and sign of each measurement, using HM08 landmarks.
 import {modifiers} from '../../../Elsewhere/characters/appearance.js'
 import {roll} from '../../geo.js'
+import {ageHead} from './age.js'
 
 const groups={
   Proportions:[
@@ -121,4 +122,20 @@ export function portraitControls(seed,traits){
     cheekVolume:at(19),chinDepth:at(20),earSize:at(24,33),
     cheekbone:at(34,31),browDepth:at(35)
   }
+}
+
+// Reuse Humanoit's soft-tissue curve to hollow the cheeks and sockets.
+// Infection does not change the skull, adult age, rig or saved recipe.
+// Build the six layers once, shared by the studio and worker-bound crowd.
+const wasting=Array.from({length:6},(_,stage)=>{
+  const {anatomy:{left:t},values:v}=ageHead({},30+50*(stage+1)/6,{})
+  return {
+    cheekVolume:1.58*t.deepCheek,cheekbone:-.52*t.malarShift,cheekHeight:.46*t.cheekLift,
+    cornerLift:.55*t.cornerRise,upperLip:.52*v.upperLip,lowerLip:.52*v.lowerLip,
+    eyeDepth:-.55*t.tearTrough,browHeight:.48*v.browHeight
+  }
+})
+export function infectedFace(morphs,stage){
+  const layer=wasting[stage]
+  return layer?shapeFace(morphs,layer):morphs
 }

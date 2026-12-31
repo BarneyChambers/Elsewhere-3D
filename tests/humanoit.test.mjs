@@ -5,7 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {zipSync,strToU8} from 'three/addons/libs/fflate.module.js'
 import {modifiers,generateAppearance,decodeAppearance,encodeAppearance} from '../Elsewhere/characters/appearance.js'
 import {createMorph,decodeCore} from '../src/human/core.js'
-import {bodyShape,bodyControls,ageCharacter,rollCharacter} from '../src/human/creator.js'
+import {bodyShape,bodyControls,ageCharacter,rollCharacter,variation} from '../src/human/creator.js'
 import {fromStarter} from '../src/human/editor-model.js'
 import {bodySession,bodyFitter,builds,readBuild} from '../src/human/body-studio.js'
 import {defaults} from '../src/human/humanoit/parameters.js'
@@ -21,6 +21,20 @@ import {distributionNotices} from '../tools/distribution.mjs'
 
 const core=decodeCore(gunzipSync(readFileSync('assets/human/core.bin')))
 const publicIds=new Set(modifiers.filter(m=>!m.adult).map(m=>m.id))
+test('variations and relatives blend the new Humanoit donor once',()=>{
+  const person=rollCharacter(349),donor=rollCharacter(1991)
+  const original=encodeAppearance(person)
+  for(const family of [false,true]){
+    const mixed=variation(person,1991,family)
+    const share=family?.35:.5
+    for(const id of ['measure-waist-circ-decr-incr','l-cheek-volume-decr-incr','mouth-scale-horiz-decr-incr']){
+      const expected=(person.morphs[id]??0)*(1-share)+(donor.morphs[id]??0)*share
+      assert.ok(Math.abs((mixed.morphs[id]??0)-expected)<.001,id)
+    }
+    assert.equal(encodeAppearance(mixed),encodeAppearance(variation(person,1991,family)))
+    assert.equal(encodeAppearance(person),original)
+  }
+})
 test('distant and fitted infected share Humanoit torso controls on every pursuit rig',()=>{
   for(let model=0;model<4;model++){
     const female=infectedFemale(model),seed=5013+model

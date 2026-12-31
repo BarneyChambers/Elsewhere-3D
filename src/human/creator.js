@@ -1,4 +1,4 @@
-import {modifiers,generateAppearance} from '../../Elsewhere/characters/appearance.js'
+import {modifiers,generateAppearance,varyAppearance,relatedAppearance} from '../../Elsewhere/characters/appearance.js'
 import {controls,normalized,configure} from './humanoit/parameters.js'
 import {sculpt} from './humanoit/shape.js'
 import {ageHead,ageBody} from './humanoit/age.js'
@@ -146,3 +146,21 @@ export function createCharacter(person,physique,traits){
 }
 
 export const rollCharacter=(seed,profile,options)=>createCharacter(generateAppearance(seed,profile,options))
+
+// Atlas blending already includes the current character's fitted features.
+// Add just the new donor's share of the sculpt so re-rolling a relative
+// doesn't compound the parent's proportions or age layer.
+export function variation(person,seed,family=false){
+  const strength=family?.65:.5
+  const next=(family?relatedAppearance:varyAppearance)(person,seed,{strength})
+  const donor=generateAppearance(seed,person.profile)
+  const fitted=createCharacter(donor)
+  const share=family?1-strength:strength
+  for(const [id,value] of Object.entries(fitted.morphs)){
+    const field=table.get(id)
+    if(!field||field.category==='macro')continue
+    const delta=value-(donor.morphs[id]??field.default)
+    if(delta)next.morphs[id]=clamp((next.morphs[id]??field.default)+delta*share,field.min,field.max)
+  }
+  return next
+}

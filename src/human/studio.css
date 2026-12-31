@@ -196,6 +196,7 @@
 .bodyEntry .buildMark svg:only-child{width:100%;color:var(--studio-accent)}
 .creation .sculptStudio .buildZones button{padding-inline:4px;flex:1}
 .creation .sculptStudio [data-restore-body]{min-width:30px;color:#8aa8b1;font-size:20px;padding:3px}
+.creation .humanoitPanel input.sculptNumber{flex-basis:9.8ch}
 @container sheet (max-width:1010px) or (max-height:650px){
   .buildChoices svg{height:42px}
   .buildHeading{padding-bottom:4px}

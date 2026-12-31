@@ -38,7 +38,7 @@ function calibrate(){
   })
 }
 export function readBuild(m,height){
-  const values={...defaults,height:limit(round(height),145,210),age:m.age}
+  const values={...defaults,height:limit(round(height),145,210),age:Math.round(m.age??30)}
   // The two leg controls rotate the pair of lengths in opposite directions.
   const upper=(m['measure-upperleg-height-decr-incr']??0)/.64
   const lower=(m['measure-lowerleg-height-decr-incr']??0)/.64

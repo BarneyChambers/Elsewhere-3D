@@ -2821,6 +2821,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Docs** [crowd rendering and budgets](docs/Human-crowd.md)
 - **Source** [drag handles on the skinned mesh](src/human/direct.js)
 - **Tools** [offline studio interaction review](tools/human/studio-review.mjs)
+- **Tools** [Humanoit builds, infection previews and project transfer review](tools/human/humanoit-review.mjs)
 - **Tests** [anatomy gestures](tests/human-direct.test.mjs)
 - **Source** [garment detail levels](src/human/outfit-lod.js) · [catalogue tiles](src/human/thumbnails.js)
 - **Tools** [garment reduction](tools/human/outfit-lod.mjs) · [thumbnail renderer](tools/human/thumbnails.mjs)
