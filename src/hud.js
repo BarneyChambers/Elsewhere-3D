@@ -57,6 +57,20 @@ import {aircraftHud} from './aircraft-hud.js'
 import {dist,sub,turn,heading,clamp,add,random,pad2,readableDistance,hash} from './geo.js'
 export const $=id=>document.getElementById(id)
 export const update=(id,s)=>{const el=$(id);if(el.last!==s){el.innerHTML=s;el.last=s}}
+
+// The action HUD reads this every frame. Reuse the same labelled weight
+// in the backpack and at either kind of loot source until a value changes.
+let lastWeight
+export function packWeight(load,capacity){
+  if(lastWeight&&lastWeight.load===load&&lastWeight.capacity===capacity)return lastWeight.html
+  const kg=Number(load.toFixed(2)),over=load>capacity+.00001,full=load>=capacity-.00001
+  const label=over?'Over limit':full?'At limit':'Weight'
+  const html=`<span class="packWeight${full?' atLimit':''}" role="meter" aria-label="Carried weight"
+    aria-valuemin="0" aria-valuemax="${capacity}" aria-valuenow="${Math.min(kg,capacity)}" aria-valuetext="${kg} of ${capacity} kg${full?' · '+label:''}">
+    ${icon('pack',22)}<i>${label}</i><strong>${kg}</strong> / ${capacity} kg</span>`
+  lastWeight={load,capacity,html}
+  return html
+}
 export const square=(id,ico,title)=>`<button class="square" data-do="${id}" aria-label="${title}" title="${title}">${icon(ico,20)}</button>`
 
 let motes,last=0
@@ -470,7 +484,8 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     update('hotbar',g.driving?instruments(g):actionSlots(g))
     drawReticle(g)
     update('hints',settings.hints&&!lift?station?.hints||helpKeys(g,settings):'')
-    update('condition',[activeControls,!hitReport&&g.damage>0&&!flashesAllowed(settings)?'Taking damage':'',g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',hitReport?.treating?'':esc(bleedingHint(g,settings)),g.infection>=feverLimit?'Fever · Use an inhibitor':g.infection>0?'Infected · Treat with salve':'',g.pain>45?'In pain':'',g.illness>sickLimit?'Severe illness · Use salts':g.illness>0?'Sick':'',g.energy<18?'Low energy':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
+    const load=g.load,capacity=g.capacity
+    update('condition',(g.driving?'':packWeight(load,capacity))+[activeControls,!hitReport&&g.damage>0&&!flashesAllowed(settings)?'Taking damage':'',g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',hitReport?.treating?'':esc(bleedingHint(g,settings)),g.infection>=feverLimit?'Fever · Use an inhibitor':g.infection>0?'Infected · Treat with salve':'',g.pain>45?'In pain':'',g.illness>sickLimit?'Severe illness · Use salts':g.illness>0?'Sick':'',g.energy<18?'Low energy':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',load>capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
     const rolled=g.vehicles[g.driving]?.tumble
     const pump=g.driving&&g.prompt?.pump
     const guide=g.driving&&g.speed<3.26&&hitchGuide(g,g.vehicles[g.driving])

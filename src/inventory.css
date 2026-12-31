@@ -22,6 +22,37 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .invBar span,.invBar button,.invActions,.invButton,.floorTarget,.deposit{gap:8px}
 .invBar button{white-space:nowrap;text-transform:uppercase;font:400 19px/1 var(--credit);letter-spacing:.069em}
 .invBar .invInlay{color:var(--warm);flex:none}
+.invTop{flex-wrap:wrap;gap:6px clamp(14px,1.8vw,32px)}
+.invTop>div{flex:1 1 110px}
+.invTop nav{margin-left:auto}
+.packWeight{
+ display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap;
+ font:600 clamp(21px,1.55vw,29px)/1 Barlow,sans-serif;font-variant-numeric:tabular-nums;
+ color:var(--paper);text-shadow:0 1px 4px #020d15
+}
+.packWeight svg{color:var(--warm);width:1.12em;height:1.12em;flex:none}
+.packWeight i{font:400 .86em/1 var(--credit);letter-spacing:.05em}
+.packWeight strong{color:#ffd073;font-size:1.3em}
+.packWeight.atLimit :is(strong,i,svg){color:#ff9e7b}
+.lootCapacity{
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+ gap:6px 15px;padding:8px 0;margin-bottom:10px;border-block:1px solid #eab97055;
+ font:600 17px/1.1 Barlow,sans-serif;color:var(--paper)
+}
+.searchCount h3{margin:0}
+@media(max-width:1000px){
+ .invTop>div{flex-basis:auto}
+ .invTop nav{flex-wrap:wrap}
+}
+@media(max-width:685px){
+ .invTop{position:sticky;top:0;z-index:2;padding:6px 0;background:#0b202efa}
+ .invTop .packWeight{margin-inline:auto}
+ .invTop nav{width:100%;justify-content:space-between}
+}
+@container pack (max-width:270px){.invTop .packWeight i{display:none}}
+@container pack (max-width:190px){.invTop .packWeight{gap:4px;font-size:19px}}
+@container sheet (max-width:270px){.lootCapacity .packWeight i{display:none}}
+@container sheet (max-width:180px){.lootCapacity .packWeight{gap:4px;font-size:18px}}
 .invBar button:hover,.deposit:hover,.vicTake:hover,.wearSlot:hover{color:var(--warm)}
 .locker kbd{font-size:11px;padding:2px 5px;line-height:1.14;flex:none}
 .invBottom{font-size:15px;letter-spacing:.02em;color:#cbc9bb}
@@ -73,7 +104,7 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .invSub strong{font:400 clamp(17px,1.45vw,24px)/1.1 var(--credit);text-transform:uppercase;letter-spacing:.073em}
 .invSub small,.invHead small,.invGauge,.spaceFlag,.turntable small,.invIdentity small{font:var(--mono);text-transform:uppercase;font-size:clamp(10px,.82vw,13px);color:#bbc7c4;letter-spacing:.025em}
 .invSub small,.invHead small{white-space:nowrap}
-.invGauge{color:#e3dcca;line-height:1.12}
+.invGauge{color:#e3dcca;font-size:clamp(13px,.95vw,16px);line-height:1.12}
 .invGaugeTrack{background:#0005;height:4px;flex:none;margin:7px 0 9px}
 .invGaugeTrack i{display:block;height:100%;background:#eeb563}
 .carried #pocketList>:first-child .invSub{border-top:none;padding-top:4px}

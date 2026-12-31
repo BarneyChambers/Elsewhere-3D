@@ -59,6 +59,22 @@
 }
 #needs.pulse .need.critical svg{animation:needPulse 1.4s ease-in-out infinite}
 #context{bottom:calc(4.2vh + clamp(78px,4.8vw,95px));max-width:46vw}
+#condition .packWeight{
+  font-size:clamp(18px,1.3vw,24px);gap:5px;vertical-align:middle;
+  padding:3px 9px 4px 4px;background:linear-gradient(90deg,#061722ec,#061722b8);
+  border-left:2px solid var(--warm);margin-right:6px
+}
+#condition .packWeight i{display:none}
+#condition .packWeight strong{font-size:1.12em}
+/* At large HUD scales in portrait, use the space below the clock. */
+@container hud (max-width:250px) and (orientation:portrait){
+  #time{anchor-name:--clock}
+  #condition .packWeight{
+    position:fixed;top:calc(3cqh + 80px);top:calc(anchor(--clock bottom) + 4px);
+    right:2cqw;width:36cqw;margin:0;
+    flex-direction:column;gap:2px;padding:4px 0;font-size:14px
+  }
+}
 
 #gearCorner{margin-left:auto;display:flex;flex-direction:column;align-items:end}
 #gearCorner:has(#ammoHud:not(:empty)) #hints:not(:empty){margin-bottom:17px}

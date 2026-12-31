@@ -81,11 +81,14 @@ test('a second click on a taken row leaves the next item alone',t=>{
   assert.equal(g.bag.beans,1)
 })
 test('rapid Shift-clicks can still take one at a time from the same source',t=>{
-  const {g,click}=openPack(t,{},g=>place(g,'a',[0,0],{water:3}))
+  const {g,click,html}=openPack(t,{},g=>place(g,'a',[0,0],{water:3}))
+  assert.match(html(),/aria-label="Carried weight"[^>]*aria-valuetext="0 of 170 kg"/)
   click('take:0:water',1,100,100,true)
   assert.equal(g.bag.water,1)
+  assert.match(html(),/aria-valuetext="0\.5 of 170 kg"/)
   click('take:0:water',2,150,100,true)
   assert.equal(g.bag.water,2)
+  assert.match(html(),/aria-valuetext="1 of 170 kg"/)
   assert.deepEqual(vicinity(g).map(s=>s.bag),[{water:1}])
 })
 test('the same item at the same index in another container is a different pickup',t=>{
@@ -246,6 +249,7 @@ test('Search exposes the slot budget, compatible stacks and auto-wear before the
   f.kind='dropped'
   const show=()=>panel({game:g,panelId:'loot',data:f})
   show()
+  assert.match(html(),/aria-valuetext="5\.62 of 170 kg"/)
   assert.match(html(),/12 \/ 12 slots · 0 free/)
   assert.match(html(),/7 stacks<span>More below ↓/)
   assert.match(html(),/data-do="take:cell"[^>]+disabled/)
@@ -254,6 +258,7 @@ test('Search exposes the slot budget, compatible stacks and auto-wear before the
   assert.doesNotMatch(html(),/data-do="take:(water|boots)"[^>]+disabled/)
   assert.equal(g.give('radio',-1),true)
   show()
+  assert.match(html(),/aria-valuetext="5\.2 of 170 kg"/)
   assert.match(html(),/11 \/ 12 slots · 1 free/)
   assert.doesNotMatch(html(),/data-do="take:cell"[^>]+disabled/)
   g.cache[f.id]={cell:1}
@@ -273,6 +278,7 @@ test('filtered luggage still counts hidden gear, and a stale deposit cannot foll
   assert.match(html(),/data-inv="deposit:0" disabled/)
   assert.match(html(),/data-inv="storeAmount:0"[^>]+disabled/)
   panel({game:g,panelId:'loot',data:boot})
+  assert.match(html(),/aria-valuetext="1\.5 of 170 kg"/)
   assert.match(html(),/id="stowRows" role="group"/)
   assert.match(html(),/data-do="stow:water"[^>]+disabled/)
   assert.match(html(),/data-do="stowAmount:water"[^>]+disabled/)
