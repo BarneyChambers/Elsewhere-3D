@@ -299,18 +299,29 @@ test('a normal new high-latitude start gives time for a supply run even in winte
   }
 })
 
-test('Prince Road goes from twenty to two hundred with an active camera, then round-trips in an atlas file',async()=>{
+test('Prince Road has two hundred outdoor infected before and after dusk, then round-trips in an atlas file',async()=>{
   const start=JSON.parse(readFileSync(new URL('../assets/postcards/broadcast.json',import.meta.url)))
   const w=new World(start.seed),land=new Land(w)
   const g=new Game(start,{nonce:start.nonce,testKit:false})
   const [i,j]=start.p.map(tile)
   for(let x=i-1;x<=i+1;x++)for(let y=j-1;y<=j+1;y++)g.integrate(land.generate(x,y,0,'survival'))
   g.readyAtSpawn()
-  assert.equal(g.enemies.length,20)
+  const outside=()=>g.enemies.filter(z=>z.hp>0&&!z.metro&&!g.space.room(z.p))
+  const day=outside()
+  assert.ok(day.length>=200,'living street infected at noon: '+day.length)
+  assert.ok(day.filter(z=>dist2(g.p,z.p)<100**2).length>=70,'populate the streets the player can see')
+  assert.ok(g.enemies.length<=MAX_INFECTED-44,'reserve both relay waves')
+  assert.equal(new Set(ids(g)).size,g.enemies.length)
+  for(const z of day){
+    assert(!g.space.water(z.p)&&!g.space.solid(z.p,g.space.height(z.p),.34,1.8))
+    assert(dist2(g.p,z.p)>=16**2)
+  }
   g.aim=aim(g)
   g.clock=nightWatch(g).end
   g.horde.seedArea()
-  assert.equal(g.enemies.length,200)
+  assert.ok(outside().length>=200)
+  assert.ok(day.every(z=>g.enemies.includes(z)))
+  assert.ok(g.enemies.length<=MAX_INFECTED-44)
   for(const z of night(g)){
     assert(!g.space.room(z.p)&&!g.space.water(z.p))
     assert(!spawnExposed(g,z.p))

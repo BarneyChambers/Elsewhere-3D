@@ -3004,7 +3004,7 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 - **Tests** [infected-tailoring](tests/infected-tailoring.test.mjs) · [infected portraits](tests/infected-portraits.test.mjs) · [character pack](tests/character-pack.test.mjs)
 - **Source** [watch HUD](src/watch-hud.js) · [night watch styles](src/night-watch.css)
 - **Tests** [watch HUD](tests/watch-hud.test.mjs)
-- **Source** [night watch](src/night-watch.js) · [night population](src/night-population.js) · [road encounters](src/road-population.js)
+- **Source** [night watch](src/night-watch.js) · [night population](src/night-population.js) · [city streets](src/city-population.js) · [road encounters](src/road-population.js)
 - **Tests** [night watch](tests/night-watch.test.mjs) · [night population](tests/night-population.test.mjs) · [road encounters](tests/road-population.test.mjs)
 - **Source** [population](src/population.js) · [pursuit-climb](src/pursuit-climb.js) · [siege](src/siege.js) · [combat](src/combat.js) · [fight-pose](src/fight-pose.js) · [targeting](src/targeting.js) · [fist](src/fist.js) · [swing](src/swing.js) · [nearby choices](src/interaction-choice.js)
 - **Source** [field-kit](src/field-kit.js) · [breathing, recoil and reload motion](src/field-motion.js) · [field-pose](src/field-pose.js) · [field-props](src/field-props.js) · [aim, breath control and reload state](src/field-state.js)

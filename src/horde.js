@@ -40,6 +40,7 @@ import {PURSUIT_SPEED,pursuitSpeed} from './pace.js'
 import {nightWatch,NIGHT_AGGRESSION,NIGHT_POPULATION,pursuitLimit,nightSprintDistance} from './night-watch.js'
 import {dayCapacity,nightArrivals,nightPrefix,nightRoster,nightVisitor,retiring,streetWatched,surfaceSites} from './night-population.js'
 import {roadSites,roadView} from './road-population.js'
+import {cityBlock,cityPopulation,cityHouseholds,cityArrivals} from './city-population.js'
 import {recoilDistance} from './combat.js'
 import {swipeReaches} from './swipe-contact.js'
 import {VehicleContacts,infectedWear} from './vehicle-contact.js'
@@ -771,6 +772,8 @@ export class Horde{
     // Keep the inactive layer for the return trip, outside this layer's budget.
     const limit=dayCapacity(g),prefix=underground?'':nightPrefix(nightWatch(g))
     const road=!underground&&roadView(g,limit),reserveAhead=road?.reserve||0
+    const city=!underground&&cityBlock(g),streetLimit=city?cityPopulation*(g.rules?.population??1):0
+    let outdoors=0,households=0
     let daylight=limit,visitors=0
     let remaining=MAX_INFECTED
     // Living metro occupants can leave interest before their home sectors
@@ -780,6 +783,10 @@ export class Horde{
     const count=z=>{
       remaining--
       if(underground)return
+      if(city&&z.hp>0&&!z.force&&!z.id.startsWith('chase/')){
+        if(z.resident)households++
+        else outdoors++
+      }
       if(nightVisitor(z))visitors++
       else if(!z.force&&!z.id.startsWith('chase/'))daylight--
     }
@@ -791,7 +798,7 @@ export class Horde{
     // Neighbouring seats seed in sequence before the moving grid is
     // rebuilt. Share their newly admitted bodies as well as their IDs,
     // or a second camera can double the budget at dusk and on joining.
-    if(!underground&&g.metroParty?.size>1&&(daylight+reserveAhead>0||prefix)){
+    if(!underground&&g.metroParty?.size>1&&(city||daylight+reserveAhead>0||prefix)){
       streets=new Set(g.enemies.map(z=>z.id))
       for(const peer of g.metroParty.values()){
         if(peer===g||peer.dead)continue
@@ -814,7 +821,7 @@ export class Horde{
       const spawned=d.spawned
       if(spawned.has(f.id)||streets?.has(f.id)||!remaining&&!entry?.staged)return
       if(!!f.metro!==underground||residents?.has(f.id))return
-      if(f.room&&g.raids?.holds(f.room))return
+      if(f.room&&(city&&households>=cityHouseholds||g.raids?.holds(f.room)))return
       if(f.metro&&g.rules?.population<1&&roll(hash(f.id,g.seedInt),731)>=g.rules.population){
         spawned.add(f.id)
         return
@@ -898,6 +905,10 @@ export class Horde{
         remaining--
       }
       if(f.metro)party?.set(f.id,resident)
+      else if(city){
+        if(f.room)households++
+        else outdoors++
+      }
       return true
     }
     // A newly streamed sector cannot measure the whole settlement alone.
@@ -918,6 +929,18 @@ export class Horde{
       for(const {d,f,group} of sites){
         if(daylight<=0||!remaining)break
         if(addOne(d,f,group))daylight--
+      }
+      if(city){
+        // The same infected stay on the streets through dusk and dawn.
+        // Night still changes their hearing, pursuit and attack timing.
+        if(outdoors<streetLimit&&remaining){
+          for(const {d,f} of cityArrivals(g)){
+            if(!roamingGround(g.space,f.p,g.space.height(f.p)))continue
+            if(addOne(d,f))g.enemies.at(-1).radius=10
+            if(outdoors>=streetLimit||!remaining)break
+          }
+        }
+        return
       }
       if(!prefix||!remaining||visitors>=limit*(NIGHT_POPULATION-1))return
       const roster=nightRoster(g,sites,limit)
