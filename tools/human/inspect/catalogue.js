@@ -3,7 +3,7 @@ import {
   relatedAppearance,stateDefaults,styleOptions
 } from '../../../Elsewhere/characters/appearance.js'
 import {emotions,visemes} from '../../../src/human/face.js'
-import {createCharacter,rollCharacter,ageCharacter} from '../../../src/human/creator.js'
+import {rollCharacter,ageCharacter} from '../../../src/human/creator.js'
 import {fittingGear,fromStarter,gearChoices,visibleControls} from '../../../src/human/editor-model.js'
 import {garments,presets} from '../../../src/wardrobe/catalogue.js'
 import {dress} from '../../../src/wardrobe/wardrobe.js'
@@ -92,7 +92,9 @@ export function sheetPlan(id,{person,page=0,weights=defaultWeights,options={}}){
     view:{...initialView,angle:0,...view}})
   const body={framing:'Body',clip:'Idle_Loop',angle:-14}
   const plain=modified(p,{style:{hat:'none',beard:'none',stubble:0},state:stateDefaults})
-  const population=(i)=>preset(createCharacter(populationAt(seed,i,{...options,weights})))
+  // Population sheets replay the public atlas stream by address.
+  // Keep those H1 codes exact. Playable builds and starter tiles use newPerson.
+  const population=(i)=>preset(populationAt(seed,i,{...options,weights}))
   switch(id){
     case 'faces': case 'structure':
       Object.assign(plan,{columns:6,width:232,height:226})
