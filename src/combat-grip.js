@@ -321,6 +321,9 @@ export class WeaponHands{
     if(n>=137&&n<=139)right.grip(-pi/2,0,.43,.74)
     else if(f==='fist')right.grip(-pi/2,0,.16,.99,0,0,.005)
     else if(n===133)right.grip(-pi/2,0,.54,.73,0,.061,.033)
+    // The dominant elbow sits below the butt on a two-handed handle.
+    // Pronate into the blow as the leading hand pulls the shaft forward.
+    else if(two&&f!=='saw'&&n!==150)right.grip(0,0,mix(-1.47,1.09,pose.drive),.82)
     else right.grip(0,0,.98,style.length<400?.96:.82)
     if(two){
       if(f==='saw')left.grip(0,-pi/2,-.91,.75,.02,0,0)

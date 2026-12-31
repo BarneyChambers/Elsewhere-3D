@@ -1,4 +1,5 @@
 import {gripPoint,closeFingers} from './grasp.js'
+import {fitHandles,wrapHandle} from './handle.js'
 import {settle,seatPalms} from './seat-fit.js'
 import {plantFeet} from './terrain.js'
 import {Bone,Group,Quaternion,Skeleton,Vector3} from 'three'
@@ -222,6 +223,8 @@ export class AdaptiveSkeleton{
     if(vehicle)vehicle(this,seat,soles,reach,forward)
     else if(!neutral&&seat)settle(this,seat,soles,reach)
     this.propOffset.set(0,0,0)
+    const tool=!neutral&&grip&&!vehicle&&grasp?.tool
+    if(tool)fitHandles(this,grasp)
     if(!neutral&&carry&&!vehicle)this.carry()
     if(!neutral&&grip&&!vehicle)for(const {arm,fore,hand} of this.limbs){
       d.copy(hand.sourcePoint).add(this.propOffset)
@@ -231,6 +234,7 @@ export class AdaptiveSkeleton{
     }
     for(const j of this.fingers){
       j.rotation.copy(j.parent.rotation)
+      if(tool&&wrapHandle(j,grasp))continue
       if(!neutral&&(curl||rightCurl)){
         // Bend around the local palm width, towards the inside of each hand.
         const left=j.name.endsWith('_l'),index=this.at[left?'index_01_l':'index_01_r']
