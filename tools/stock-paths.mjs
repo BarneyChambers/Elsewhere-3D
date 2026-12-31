@@ -136,7 +136,9 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     console.log(world.seeds+' seeds · '+world.sectors+' sectors · '+world.containers+' containers')
     console.log(world.distinct+' items in containers · '+world.offered+' offered on day one')
     console.log(simulation.presets+' simulated outfits · '+simulation.recipes+' recipes executed')
-    console.log(simulation.equipped+' pieces equipped · equip directly from the source for '+simulation.equipFirst.join(', '))
+    const pickup=simulation.equipFirst.length?'equip directly from the source for '+simulation.equipFirst.join(', '):
+      'all items fit individually in a bare pack'
+    console.log(simulation.equipped+' pieces equipped · '+pickup)
     console.table(counts)
     console.log(total+' items with a demonstrated source or a chain of available inputs')
   }

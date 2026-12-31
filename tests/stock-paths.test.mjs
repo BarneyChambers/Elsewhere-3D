@@ -78,10 +78,10 @@ test('execute each keyed preparation, the four gathering actions and filling a j
   assert.deepEqual(Object.fromEntries(Object.entries(gathered).map(([id,row])=>[id,row.n])),materials)
 })
 
-test('every item fits in a bare pack or can be equipped straight from the source',()=>{
+test('every item fits in a bare pack and every wearable can be equipped straight from the source',()=>{
   const result=checkTransfers()
   assert.equal(result.equipped,Object.values(items).filter(item=>item.slot).length)
-  assert.deepEqual(result.equipFirst,['found_eodSuit'])
+  assert.deepEqual(result.equipFirst,[])
 })
 
 test('show a real shelf alongside an encounter and ingredient links, with untrusted names rendered as text',async()=>{

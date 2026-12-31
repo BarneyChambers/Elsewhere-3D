@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {world} from './fixture.mjs'
+import {heavyCargo,world} from './fixture.mjs'
 import {harvestPlan,harvestTime,plotPrompt} from '../src/fieldwork.js'
 import {cultivars,packetFor} from '../src/food/garden.js'
 import {items} from '../src/items.js'
@@ -114,8 +114,9 @@ test('a partial stack may fit the produce but not the seeds. Quote the true shor
 })
 
 test('plot advice reports both mass and pockets, accounts for survey size and never assumes a seed from winter pears',()=>{
-  const q=garden({radio:12,water:33},'pumpkin'),{g,bed}=q
+  const q=garden({...heavyCargo,thread:1,cloth:1,matches:1,seed:1},'pumpkin'),{g,bed}=q
   bed.greens=4;bed.growHours=18
+  assert.ok(g.load<g.capacity)
   const plan=harvestPlan(g,bed)
   assert.match(plan.blocked,/slots \+ \d+\.\d\d kg/)
   assert.equal(plan.contents,'4 pumpkins + 1 seed packet')
