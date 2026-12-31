@@ -1,8 +1,11 @@
 import { validateRecipe } from '../contract.js'
 
+const objectBase = Object.getPrototypeOf({})
+const arrayBase = Object.getPrototypeOf([])
+
 function record(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value) &&
-    [Object.prototype, null].includes(Object.getPrototypeOf(value))
+    [objectBase, null].includes(Object.getPrototypeOf(value))
 }
 
 function data(value, key) {
@@ -11,27 +14,40 @@ function data(value, key) {
 }
 
 function list(value, length) {
-  return Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype &&
+  return Array.isArray(value) && Object.getPrototypeOf(value) === arrayBase &&
     value.length === length && Reflect.ownKeys(value).length === length + 1
 }
 
-// Walk the known result. Incoming getters, hidden keys, sparse lists and
-// extra properties cannot supply values, even on a seemingly correct hash.
+// Compare the entire local reconstruction, including historical receipts.
+// Read only enumerable data properties. Never invoke incoming accessors.
 function matches(expected, received) {
-  if (expected === null || typeof expected !== 'object') return expected === received
-  if (Array.isArray(expected)) {
-    return list(received, expected.length) &&
-      expected.every((item, index) => data(received, index) && matches(item, received[index]))
+  const pending = [[expected, received]]
+  while (pending.length) {
+    const [local, wire] = pending.pop()
+    if (local === null || typeof local !== 'object') {
+      if (local !== wire) return false
+      continue
+    }
+    if (Array.isArray(local)) {
+      if (!list(wire, local.length)) return false
+      for (let i = 0; i < local.length; i++) {
+        if (!data(wire, i)) return false
+        pending.push([local[i], wire[i]])
+      }
+      continue
+    }
+    if (!record(wire)) return false
+    const keys = Object.keys(local)
+    if (Reflect.ownKeys(wire).length !== keys.length) return false
+    for (const key of keys) {
+      if (!data(wire, key)) return false
+      pending.push([local[key], wire[key]])
+    }
   }
-  if (!record(received)) return false
-  const keys = Object.keys(expected)
-  return Reflect.ownKeys(received).length === keys.length &&
-    keys.every(key => data(received, key) && matches(expected[key], received[key]))
+  return true
 }
 
-// The world schema is encoded in the plan key. Role receipts also carry
-// an explicit schema. Neither package state nor a local-only anchor needs
-// a new version field to use this reader.
+// The plan key binds the exact generator and UTF-16 seed to the world schema.
 function world(snapshot, planKey) {
   if (!record(snapshot) || !data(snapshot, 'planKey')) return 'invalid_result'
   if (snapshot.planKey === planKey) return null
@@ -47,14 +63,14 @@ function world(snapshot, planKey) {
 }
 
 /**
- * The first three arguments are a trusted, unpublished PACK.K01 request.
- * The final argument is the untrusted offline reply. Return only the local
- * reconstruction. No resource, receipt or replacement package is installed.
+ * The first three arguments are the original local PACK request. The final
+ * argument is an untrusted offline reply. Reconstruct the selected closure
+ * from source bytes before exposing a manifest, preview or lifetime.
+ * The caller retains ownership of publication and resource acquisition.
  */
 export function receiveValidateRecipe(state, input, context, reply) {
   const expected = validateRecipe(state, input, context)
-  // A local refusal is already authoritative, including its missing-resource
-  // list. There is no accepted result for an incoming packet to override.
+  // Preserve authoritative refusals, including the sorted missing resources.
   if (!expected.ok) return expected
   const fail = (reason, field) => ({ ok: false, next: state, events: [], reason, receipt: { field } })
   const keys = ['ok', 'next', 'events', 'reason', 'receipt']
@@ -85,5 +101,6 @@ export function receiveValidateRecipe(state, input, context, reply) {
     if (!matches(roles[i], row)) return fail('binding_conflict', path)
   }
   if (!matches(expected.receipt, receipt)) return fail('receipt_conflict', 'result.receipt')
+  // A received transport object never becomes the caller's package or save.
   return expected
 }
