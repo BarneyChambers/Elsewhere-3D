@@ -1,4 +1,6 @@
 import {modifiers,styleDefaults,styleOptions,generateAppearance} from '../../Elsewhere/characters/appearance.js'
+import {createCharacter,ageCharacter} from './creator.js'
+import {physique} from '../wardrobe/physique.js'
 import {equip} from '../wardrobe/wardrobe.js'
 import {garments} from '../wardrobe/catalogue.js'
 import {decodeDNA,pickIndex} from '../wardrobe/dna.js'
@@ -52,6 +54,7 @@ export function visibleControls({mode,region,adult=false,query=''}) {
   })
 }
 export function sculpt(person,id,v,linked){
+  if(id==='age')return ageCharacter(person,v)
   const m=byId.get(id)
   if(!m)return {...person,style:{...person.style,[id]:v}}
   const morphs={...person.morphs,[id]:v}
@@ -126,5 +129,5 @@ export function fromStarter(outfit,legacy){
     irisLeft:iris,irisRight:iris,browColor:hair,beardColor:hair,grey:(v[0]/64)**2,
     beardLength:.43,top:'shirt',bottom:'pants',feet:'boots',hat:'none',
     ...starterStyles[outfit]})
-  return person
+  return createCharacter(person,physique(seed,female,v),v)
 }

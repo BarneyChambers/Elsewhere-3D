@@ -1,4 +1,5 @@
 import {roll} from '../geo.js'
+import {fitCrowdFrame} from '../human/humanoit/frame.js'
 
 // Existing survivor code channels, in the order used by the physique presets.
 // These are centres of distributions, not additional saved attributes.
@@ -49,7 +50,7 @@ export function physique(seed,female,traits,build){
   const natural=female?40+upper*21+mass*8:8+upper*5+strong*13+fat*10
   const adjustment=(traits?.[breastField]??neutralBreast)-neutralBreast
   const bust=natural+adjustment*(adjustment<0?(natural-3)/32:(98-natural)/31)
-  return {
+  const p={
     mass,power,fat,strong,stomach,slope,
     shoulder:(female?.797:.907)+.036*mass+.073*power+.026*strong,
     chest,waist,hip:hips,belt:.54*waist+.46*hips+.052*fat,
@@ -62,6 +63,8 @@ export function physique(seed,female,traits,build){
     leg:(female?1.018:.993)+.187*mass+.076*power+.114*fat+.056*seat+.048*strong,
     neck:(female?.907:1.043)+.089*power+.095*mass+.092*collar
   }
+  // Keep authored Classic looks and the wardrobe's explicit size charts.
+  return traits||build?p:fitCrowdFrame(p)
 }
 
 const clamp=t=>t<0?0:t>1?1:t

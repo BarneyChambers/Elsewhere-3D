@@ -18,7 +18,10 @@ export function distributionNotices(product){
     return [id+' '+JSON.parse(read(path+'package.json')).version,read(path+'LICENSE')]
   })
   if(product!=='boats')entries.push(['Characters and motion',characters])
+  if(product==='game'||product==='wardrobe')
+    entries.push(['Humanoit character creation',read('src/human/humanoit/LICENSE')])
   if(product==='game'){
+    entries.push(['fflate 0.8.2',read('src/human/humanoit/fflate.LICENSE')])
     entries.push(['Procedural characters','MakeHuman team · HM08 mesh, rig, weights and morph targets. CC0 1.0 Universal. Source and revisions in docs/Human-engine.md and docs/Human-core.json.'])
     entries.push(['Sound and music',read('assets/audio/credits.txt')],...atlasNotices(join(root,'Elsewhere')))
   }

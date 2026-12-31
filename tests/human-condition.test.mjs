@@ -29,7 +29,23 @@ test('all six infection stages retain both eye colours and the selected face, gr
         const progress=(infection+1)/6
         const state={...stateDefaults,infection,blood:progress,dirt:progress,wetness:progress}
         a.fit(person,{state,blood:false})
-        assert.deepEqual(shapeFor(person,state),{...saved.morphs,weight:.68-.25*progress})
+        const shape=shapeFor(person,state)
+        const tissue=['l-cheek-volume-decr-incr','l-cheek-bones-decr-incr','l-cheek-trans-down-up',
+          'l-eye-push1-in-out','mouth-angles-down-up','mouth-upperlip-volume-decr-incr',
+          'mouth-lowerlip-volume-decr-incr','eyebrows-trans-down-up']
+        const affected=new Set(['weight',...tissue,...tissue.filter(k=>k.startsWith('l-')).map(k=>'r'+k.slice(1))])
+        const identity=m=>Object.fromEntries(Object.entries(m).filter(([key])=>!affected.has(key)))
+        assert.deepEqual(identity(shape),identity(saved.morphs))
+        assert.equal(shape.weight,.68-.25*progress)
+        if(infection<0)assert.deepEqual(shape,saved.morphs)
+        else{
+          const previous=shapeFor(person,{...state,infection:infection-1})
+          for(const side of ['l','r']){
+            const cheek=side+'-cheek-volume-decr-incr',socket=side+'-eye-push1-in-out'
+            assert.ok(shape[cheek]<(previous[cheek]??0))
+            assert.ok(shape[socket]<(previous[socket]??0))
+          }
+        }
         assert.deepEqual(person,saved)
         assert.equal(meshes.length,refs.length)
         for(const [mesh,material,map,version] of refs){

@@ -1,5 +1,19 @@
 # Procedural humans · implementation ledger
 
+## Humanoit creation and transfer
+
+The game adapts the open-source [Humanoit editor at 9590657](https://github.com/azakhary/humanoit/tree/959065747c8c8a414a30b73dd648870ffa357086) under its [MIT notice](../src/human/humanoit/LICENSE). The [upstream asset terms](https://github.com/azakhary/humanoit/blob/959065747c8c8a414a30b73dd648870ffa357086/LICENSES.md) distinguish editor code from separately licensed data. No character packages, DNA, artwork, face presets, motion files or material maps from that project ship in this game.
+
+The [creation adapter](../src/human/creator.js) samples the Momentum bind-space sculpt in centimetres. Bone-length coefficients and local surface displacements drive H1 morph targets. [Facial controls](../src/human/humanoit/face.js) pair the two sides of each landmark while keeping residual asymmetry. Relative adult ageing moves soft tissue around a neutral age of 30. The H1 age channel still spans 18–90. The additional tissue layer reaches its limits at 20 and 80.
+
+Survivor starters use the existing appearance traits. The studio, profile tiles and crowd use deterministic recipes. A zombie retains the same person across infection stages and wardrobe changes. Each stage applies a temporary Humanoit tissue layer to hollow the cheeks and eye sockets while keeping the skull and saved age. [Distant crowds](../src/human/humanoit/frame.js) sample only three torso widths for the instanced body and its fitted clothing. Near actors use the same build inputs plus the full HM08 shape. Identity generation stays outside the per-frame pose update.
+
+The [studio fitter](../src/human/body-studio.js) measures the same body vertices as the animation skeleton and solves height after edits. It works from the original decoded appearance for each gesture. Undo restores the saved recipe. Existing saves and co-op profiles decode directly, so loading never applies a second sculpt. The world generator, collision heights, clothing geometry, animation bank and H1 protocol stay independent of the editor.
+
+[Project transfer](../src/human/humanoit/project.js) reads only named v3 controls and supported pinned measurements. The game reads a bounded local manifest using the [fflate library](../src/human/humanoit/fflate.LICENSE) shipped with Three.js. See [Survivor Studio](Survivor-studio.md#humanoit) for the transfer limits and [the integration tests](../tests/humanoit.test.mjs) for coverage.
+
+Run `node tools/human/humanoit-review.mjs` against the current packed game with Playwright available. It exercises the live editor, preview-only infection stages, local project transfer, undo, saved looks and narrow screens in a single offline browser with pointer capture disabled.
+
 ## Starting pair and boundaries
 
 Game f91359b6 and atlas 3ba06da1 shipped with the same world identity. The atlas is a geographic viewer and generator, with no humanoid renderer. Keep the renderer-independent appearance format, modifier catalogue and deterministic population generator in the pinned atlas. Only the game needs Three.js, skinned meshes, editing, live wear, saves and room transport. Never fork the atlas or include geometry in a network packet.

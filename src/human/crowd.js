@@ -1,4 +1,5 @@
 import {Group} from 'three'
+import {createCharacter} from './creator.js'
 import {generateAppearance} from '../../Elsewhere/characters/appearance.js'
 import {infectedFemale,rollInfectedBody} from '../infected-identity.js'
 import {hash,random} from '../geo.js'
@@ -57,7 +58,7 @@ export function crowdPerson(look,model){
     state.wear=Math.max(state.wear,c.worn||0,c.torn||0,c.deteriorated||0)
     state.blood=Math.max(state.blood,c.blood||0)
   }
-  return person
+  return createCharacter(person,f.physique)
 }
 
 const budget=[1,2,4],retention=90

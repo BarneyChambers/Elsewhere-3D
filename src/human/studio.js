@@ -1,4 +1,6 @@
-import {decodeAppearance,generateAppearance,profileNames,relatedAppearance,varyAppearance} from '../../Elsewhere/characters/appearance.js'
+import {rollCharacter,variation} from './creator.js'
+import {bodyEntry,faceEntry,mountBodyPanel} from './body-panel.js'
+import {decodeAppearance,profileNames} from '../../Elsewhere/characters/appearance.js'
 import {attachSculpt,dragHandle} from './direct.js'
 import {profileSeed,tileIndex,tileColumns} from './thumbnails.js'
 import {regions,coverageChoices,gearChoices,turnForGear,fromStarter,visibleControls,sculpt,words,fieldValue,restoreArea} from './editor-model.js'
@@ -71,7 +73,7 @@ function savedLooks(rigs){
   }catch{return []}
 }
 
-export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,refreshPreview,report}){
+export function mountSculpt({box,stand,fitting,stage,rigs,getDraft,history,refresh,refreshPreview,report}){
   const panel=box.querySelector('.sculptStudio')
   const find=id=>panel.querySelector('#'+id)
   const state={mode:'Basic',region:'Body',linked:true,query:'',preset:'Civilian',sculpt:false}
@@ -98,6 +100,8 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
     refreshPreview()
   }
   const close=()=>['Face','Eyes','Profile','Hair','Skin'].includes(state.region)
+  const body=mountBodyPanel({fitting,stage,read,write,getDraft,report})
+  const editingBody=()=>state.humanoit&&['Face','Body'].includes(state.region)&&!!fitting.library
   const direct=stand.parentElement.querySelector('#directSculpt')
   const activate=attachSculpt(stand,fitting,{
     read,edit(start,handle,dx,dy){
@@ -112,7 +116,10 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
           readout(input,m,Number(input.value))
         }
       }
-    },finish(){getDraft()?.end()}
+    },finish(){
+      getDraft()?.end()
+      if(editingBody())body.refresh()
+    }
   })
   function active(on){
     preview.querySelector('#sculptCoverage').value=fitting.layerPreview?fitting.layerChoice??'Fitted base':'Outfit'
@@ -126,6 +133,15 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
   }
   function fields(){
     const el=find('sculptFields')
+    const reset=panel.querySelector('[data-sculpt="reset"]')
+    if(editingBody()){
+      controls=[]
+      body.render(el,state.region==='Face',state.query)
+      if(height)fitting.readHeight(height,torsoScale)
+      reset.textContent=state.query.trim()?'Reset matches':state.region==='Face'?'Reset face':'Reset build'
+      el.scrollTop=0
+      return
+    }
     const results=visibleControls({...state,adult:adultEnabled()})
     const set=new Set(results.map(m=>m.id))
     controls=results.filter(m=>!state.linked||m.side!=='right'||!set.has(m.mirror))
@@ -135,7 +151,8 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
       groups.get(m.category).push(m)
     }
     const rows=[]
-    if(!state.query&&state.region==='Body')rows.push('<div class="sculptPresets">'+select('sculptPreset','Character profile',profileNames,state.preset)+
+    if(!state.query&&state.region==='Face')rows.push(faceEntry)
+    if(!state.query&&state.region==='Body')rows.push(bodyEntry+'<div class="sculptPresets">'+select('sculptPreset','Character profile',profileNames,state.preset)+
       btn('roll','Randomise')+btn('vary','Vary')+btn('family','Relative')+'</div>'+
       '<details class="sculptProfiles" '+(state.profiles?'open':'')+'><summary>Starting looks <small>'+profileNames.length+
       '</small></summary>'+tiles('profile',profileNames,person.seed===profileSeed(person.profile)?person.profile:'')+'</details>')
@@ -153,7 +170,6 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
         '<button data-remove="'+i+'" aria-label="Remove look '+(i+1)+'">Remove</button></figure>').join('')+'</div></details>')
     el.innerHTML=rows.join('')
     if(height)fitting.readHeight(height,torsoScale)
-    const reset=panel.querySelector('[data-sculpt="reset"]')
     reset.textContent=state.query?'Reset matches':'Reset area'
     const profiles=el.querySelector('.sculptProfiles')
     if(profiles)profiles.ontoggle=()=>{if(profiles.isConnected)state.profiles=profiles.open}
@@ -168,10 +184,11 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
       '<div class="sculptRegions">'+Object.keys(regions).map(r=>btn(r,title(r),r===state.region)).join('')+'</div>'+
       (adultEnabled()?'<div id="fitNotice" role="status"></div>':'')+'</div>'+
       '<div class="sculptScroll" id="sculptFields" tabindex="0"></div>'+
-      '<div class="sculptBar">'+btn('compare','Compare')+(state.mode==='Expert'?btn('symmetry',state.linked?'Linked':'Separate',state.linked):'')+
+      '<div class="sculptBar">'+btn('compare','Compare')+(state.mode==='Expert'&&!editingBody()?btn('symmetry',state.linked?'Linked':'Separate',state.linked):'')+
       btn('layer',fitting.layerPreview?'Outfit':'Base layer',fitting.layerPreview)+
       btn('reset','Reset area')+btn('restore','Reset all')+btn('classic','Classic')+'</div>'
     find('sculptSearch').value=state.query
+    if(editingBody())find('sculptSearch').placeholder='Search '+state.region.toLowerCase()
     fields()
   }
   function change(el){
@@ -243,7 +260,7 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
       }else readout(range,m,v)
     }else if(el.id==='sculptPreset'){
       state.preset=el.value
-      write(generateAppearance(seed(),state.preset))
+      write(rollCharacter(seed(),state.preset))
       render()
     }else if(el.id==='adultPack'){
       const file=el.files?.[0]
@@ -283,7 +300,7 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
       const {cut,choice}=b.dataset
       if(cut==='profile'){
         state.profiles=true
-        write(generateAppearance(profileSeed(choice),choice))
+        write(rollCharacter(profileSeed(choice),choice))
         render()
         panel.querySelector('[data-cut="profile"][aria-pressed="true"]')?.focus({preventScroll:true})
       }else{
@@ -294,14 +311,21 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
       }
       return
     }
-    if(Object.hasOwn(regions,key)){
+    if(key==='humanoit'){
+      if(!fitting.library)return report('Wait for the model to load.')
+      state.humanoit=!state.humanoit
+      state.query=''
+      fitting.setView(close(),state.region)
+    }else if(Object.hasOwn(regions,key)){
       report('')
+      if(!['Body','Face'].includes(key))state.humanoit=false
       state.region=key
       if(key==='Outfit')fitting.layerPreview=false
       state.query=''
       fitting.setView(close(),key)
     }else if(['Basic','Advanced','Expert'].includes(key)){
       state.mode=key
+      state.humanoit=false
       state.query=''
     }else if(key==='symmetry')state.linked=!state.linked
     else if(key==='layer')fitting.layerPreview=!fitting.layerPreview
@@ -314,9 +338,8 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
       fitting.layerPreview=false
     }else if(key==='restore'){
       draft.restoreDetailed(fitting.starterCode)
-    }else if(key==='roll')write(generateAppearance(seed(),state.preset))
-    else if(key==='vary')write(varyAppearance(person,seed()))
-    else if(key==='family')write(relatedAppearance(person,seed()))
+    }else if(key==='roll')write(rollCharacter(seed(),state.preset))
+    else if(key==='vary'||key==='family')write(variation(person,seed(),key==='family'))
     else if(key==='save'){
       if(!fitting.rig?.avatar?.root.visible)return report('Wait for the model to load.')
       const active=draft.shareCode(true)
@@ -334,7 +357,8 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
       saved.splice(Number(b.dataset.remove),1)
       save()
       return
-    }else if(key==='reset'||b.dataset.default){
+    }else if(key==='reset'&&editingBody())body.reset()
+    else if(key==='reset'||b.dataset.default){
       const base=firstPerson(draft)
       if(key==='reset')write(restoreArea(person,base,{...state,adult:adultEnabled()}))
       else{
@@ -345,6 +369,7 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
     }
     const scroll=find('sculptFields').scrollTop
     refresh()
+    if(key==='humanoit')panel.querySelector('[data-sculpt="humanoit"]')?.focus({preventScroll:true})
     if(!key||key==='layer'||key==='symmetry'||key==='reset')find('sculptFields').scrollTop=scroll
   }
   const preview=box.querySelector('#humanPerformance')
@@ -387,6 +412,8 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
   }
   return {render,active,close,clearGear,reset(){
     clearGear()
+    body.clear()
+    state.humanoit=false
     state.sculpt=false
     active(!panel.hidden&&!!getDraft()?.profile.human)
     for(const el of preview.querySelectorAll('select'))el.selectedIndex=0

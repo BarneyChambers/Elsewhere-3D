@@ -10,6 +10,7 @@ import {fitTissue} from './tissue.js'
 import {FacialPose} from './face.js'
 import {decodeOutfit,fitOutfit} from './outfit.js'
 import {skinMaterial,skinAppearance,exposeSkin} from './skin.js'
+import {infectedFace} from './humanoit/face.js'
 
 export async function createLibrary(read,decodeTexture,adult=null){
   const [data,rigBytes,clothes]=await Promise.all(['core','rig','outfit'].map(id=>read(id)))
@@ -75,8 +76,9 @@ function maskBody(avatar){
 // Never edit the source person during infection preview or gameplay.
 export function shapeFor(person,state){
   const delta=state.weightDelta-.25*(state.infection+1)/6
-  if(!delta)return person.morphs
-  return {...person.morphs,weight:Math.max(0,Math.min(1,(person.morphs.weight??.5)+delta))}
+  if(!delta&&state.infection<0)return person.morphs
+  const weight=Math.max(0,Math.min(1,(person.morphs.weight??.5)+delta))
+  return infectedFace({...person.morphs,weight},state.infection)
 }
 export class HumanAvatar{
   constructor(library,reference,lod=0,bakedShape=null){

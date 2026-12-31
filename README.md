@@ -129,6 +129,8 @@ Open **M** and select the plane icon to find an airfield. Fly four aircraft, fro
 
 Choose **New game** and **Customise survivor** to open [Survivor Studio](docs/Survivor-studio.md). Edit a fitted adult character, compare changes or share a survivor code. The same look follows your save, equipment and visible injuries. Old survivor codes still open in the classic editor.
 
+Choose **Body → Humanoit** to pick a build and set height in centimetres. **Face → Humanoit** shapes individual features. The [Humanoit editor](docs/Survivor-studio.md#humanoit) lets you preview the same character through all six stages of infection or apply settings from a local project. The game uses the same creation controls for zombies.
+
 [![Six wearable outfits, including a firefighter, a medieval knight, a hazmat responder and an inflatable T-Rex](docs/screens/wardrobe-lineup.jpg)](docs/Outfits.md)
 
 In the backpack or an open container, use **Qty** next to a stack to take or stow a chosen amount. Inspect the weight, capacity and remainder before confirming with **Enter**. **Max** picks the largest amount that fits. **Esc** cancels. When Take all leaves anything behind, free up room and try again.
