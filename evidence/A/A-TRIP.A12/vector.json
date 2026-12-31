@@ -1,0 +1,11 @@
+{
+  "ticket": "A-TRIP.A12",
+  "source": "src/world-depth/trip/examples.json",
+  "version": 1,
+  "input": {"trip":"second","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"other","phase":"reserved"},
+  "commandId": "contender",
+  "expected": {"winner":"r","revision":1,"held":7,"balance":12,"events":1},
+  "refusal": {"reason":"stale_revision","field":"context.command.revision"},
+  "unchanged": ["driver","people","cargo","routes","stop","balance"],
+  "callers": ["tests/world-depth-trip-owner.test.mjs"]
+}

@@ -4,6 +4,8 @@ import fixture from '../src/world-depth/trip/examples.json' with {type: 'json'}
 import admission from '../evidence/A/A-TRIP.A03/vector.json' with {type: 'json'}
 import publication from '../evidence/A/A-TRIP.A06/vector.json' with {type: 'json'}
 import restart from '../evidence/A/A-TRIP.A09/vector.json' with {type: 'json'}
+import collision from '../evidence/A/A-TRIP.A12/vector.json' with {type: 'json'}
+import {overlapSettleJourney} from '../src/world-depth/trip/owner/overlap.js'
 import {commitSettleJourney} from '../src/world-depth/trip/owner/commit.js'
 import {resumeSettleJourney} from '../src/world-depth/trip/owner/resume.js'
 import {orderSettleJourney} from '../src/world-depth/trip/owner/order.js'
@@ -157,4 +159,70 @@ test('A-TRIP.A09 a corrupted checkpoint or a stale grant cannot replace the live
     assert.deepEqual(denied.events, [])
   }
   assert.equal(resumeSettleJourney.restore(checkpoint, base, {...request[1], epoch: 1}).reason, 'wrong_epoch')
+})
+
+function contender() {
+  const command = {...context.command, id: collision.commandId, payload: collision.input, target: collision.input.trip}
+  return structuredClone({state, input: collision.input, context: {...context, command}})
+}
+
+test('A-TRIP.A12 competing reservations reread the winning journal and only one hold is visible', () => {
+  const left = {state, input, context}
+  const right = contender()
+  for (const [a, b] of [[left, right], [right, left]]) {
+    const {first, second} = overlapSettleJourney.pair(a, b)
+    assert.equal(first.receipt.commandId, a.context.command.id)
+    assert.equal(first.receipt.held, collision.expected.held)
+    assert.equal(first.next.revision, collision.expected.revision)
+    assert.equal(first.events.length + second.events.length, collision.expected.events)
+    assert.equal(second.reason, collision.refusal.reason)
+    assert.equal(second.receipt.field, collision.refusal.field)
+    assert.equal(second.next, first.next)
+    assert.deepEqual(second.receipt.previous, first.receipt)
+    for (const field of collision.unchanged) assert.deepEqual(first.next[field], state[field])
+  }
+  const duplicate = overlapSettleJourney.pair(left, structuredClone(left))
+  assert.equal(duplicate.second.next, duplicate.first.next)
+  assert.deepEqual(duplicate.second.receipt, duplicate.first.receipt)
+  assert.deepEqual(duplicate.second.events, [])
+})
+
+test('A-TRIP.A12 a newer journal cannot be replaced by resolving an older reservation first', () => {
+  const stale = contender()
+  const [lock, grant] = packet(expected.next, 'lock')
+  const live = {state: expected.next, input: lock, context: grant}
+  const result = overlapSettleJourney.pair(stale, live)
+  assert.equal(result.first.reason, 'stale_revision')
+  assert.equal(result.first.next, live.state)
+  assert.equal(result.second.next.active.phase, 'locked')
+  assert.equal(result.second.next.balance, 5)
+  assert.equal(result.second.events.length, 1)
+})
+
+test('A-TRIP.A12 independent carriers retain both reservations while a shared pack or payer blocks the second', () => {
+  const left = {state, input, context}
+  const right = contender()
+  Object.assign(right.state, {carrier:'v2', actor:'q', payer:'q', driver:'d2', people:['q'],
+    cargo:[{id:'bag2', serial:'S1', kg:4}]})
+  Object.assign(right.input, {carrier:'v2', party:['q'], loads:['bag2']})
+  Object.assign(right.context, {actor:'q', payer:'q'})
+  Object.assign(right.context.command, {actor:'q', payer:'q', payload:right.input})
+  const both = overlapSettleJourney.pair(left, right)
+  assert.deepEqual(both.first, expected)
+  assert.equal(both.second.next.active.trip, right.input.trip)
+  assert.deepEqual(both.second.receipt.cargo, right.state.cargo)
+  assert.equal(both.second.events.length, 1)
+  for (const share of [
+    r => { r.state.cargo[0].serial = 'S0' },
+    r => { r.state.payer = r.context.payer = r.context.command.payer = state.payer },
+    r => { r.state.driver = state.people[1] }
+  ]) {
+    const conflict = structuredClone(right)
+    share(conflict)
+    const result = overlapSettleJourney.pair(left, conflict)
+    assert.deepEqual(result.first, expected)
+    assert.equal(result.second.reason, 'shared_resource')
+    assert.equal(result.second.next, conflict.state)
+    assert.deepEqual(result.second.events, [])
+  }
 })

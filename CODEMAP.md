@@ -889,9 +889,10 @@ Game rules and checks for A-ARC.B12.
 Check the host observation and every competing itinerary before ranking a trip. Saved commands retain their original receipts.
 
 - **Source** [Eligible offers](src/world-depth/trip/owner/eligible.js) · [Atomic fare and party update](src/world-depth/trip/owner/commit.js)
-- **Source** [Reopen a pending leg](src/world-depth/trip/owner/resume.js)
+- **Source** [Reopen a pending leg](src/world-depth/trip/owner/resume.js) · [Concurrent reservations](src/world-depth/trip/owner/overlap.js)
 - **Tests** [Journey owner](tests/world-depth-trip-owner.test.mjs) · [Neighbouring world](evidence/A/A-TRIP.A03/vector.json)
 - **Tests** [Interrupted fare lock](evidence/A/A-TRIP.A06/vector.json) · [Resumed diversion](evidence/A/A-TRIP.A09/vector.json)
+- **Tests** [Two reservations at one revision](evidence/A/A-TRIP.A12/vector.json)
 
 ### World depth A-TRIP.A07
 
