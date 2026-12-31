@@ -3,6 +3,7 @@ import {controls,normalized,configure} from './humanoit/parameters.js'
 import {sculpt} from './humanoit/shape.js'
 import {ageHead,ageBody} from './humanoit/age.js'
 import {shapeFace,portraitControls} from './humanoit/face.js'
+import {crowdControls} from './humanoit/frame.js'
 
 export {controls as bodyControls}
 const table=new Map(modifiers.filter(m=>!m.adult).map(m=>[m.id,m]))
@@ -131,7 +132,8 @@ export function createCharacter(person,physique,traits){
     hips:physique?120*(physique.hip-1):14*mass,
     seat:physique?physique.seat:14*mass,thighs:22*mass,
     calves:16*mass,upperArms:21*mass,forearms:20*power,
-    neckWidth:physique?130*(physique.neck-1):18*power
+    neckWidth:physique?130*(physique.neck-1):18*power,
+    ...physique&&!traits&&crowdControls(physique)
   },m.gender)
   // Stature, bulk and strength are already authored in the source rig.
   // Retain them, including the four headshot lines used by infected actors.

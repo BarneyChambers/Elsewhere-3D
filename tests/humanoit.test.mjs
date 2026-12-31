@@ -14,10 +14,29 @@ import {readProject,projectSettings} from '../src/human/humanoit/project.js'
 import {SurvivorDraft} from '../src/wardrobe/studio-draft.js'
 import {starterDNA} from '../src/wardrobe/identity.js'
 import {crowdPerson} from '../src/human/crowd.js'
+import {infectedFemale} from '../src/infected-identity.js'
+import {crowdControls,fitCrowdFrame} from '../src/human/humanoit/frame.js'
+import {physique,crowdFrame} from '../src/wardrobe/physique.js'
 import {distributionNotices} from '../tools/distribution.mjs'
 
 const core=decodeCore(gunzipSync(readFileSync('assets/human/core.bin')))
 const publicIds=new Set(modifiers.filter(m=>!m.adult).map(m=>m.id))
+test('distant and fitted infected share Humanoit torso controls on every pursuit rig',()=>{
+  for(let model=0;model<4;model++){
+    const female=infectedFemale(model),seed=5013+model
+    const p=physique(seed,female)
+    const recipe=crowdControls(p)
+    const projected=fitCrowdFrame({...p})
+    assert.deepEqual(crowdControls(projected),recipe)
+    assert.notEqual(projected.waist,p.waist)
+    assert.equal(crowdFrame(seed,female,1700)[1],p.waist/(female?.876:.984)-1)
+    const look={seed,preset:1,stage:3,items:[]}
+    const {morphs}=crowdPerson(look,model)
+    const base=generateAppearance(seed).morphs
+    const id='measure-waist-circ-decr-incr'
+    assert.equal(morphs[id],(base[id]??0)+bodyShape(recipe,morphs.gender)[id])
+  }
+})
 test('all Humanoit face controls move visible landmarks and preserve left-right residuals',()=>{
   assert.equal(faceControls.length,37)
   const morph=createMorph(core)

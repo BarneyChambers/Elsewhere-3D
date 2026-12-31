@@ -1,5 +1,22 @@
 # Survivor studio and character generation
 
+## Humanoit
+
+In **New game → Customise survivor**, open **Body → Humanoit**. Pick a build or start shaping your current character. Opening the panel leaves the survivor unchanged. A build changes the body while retaining your face controls, hair, colours, outfit, age and standing height.
+
+- **Build** controls height (145–210 cm), frame, fullness, muscle and age. Use **Torso**, **Legs**, **Arms** and **Head** for individual proportions. Enter centimetres to one decimal place or use whole numbers from −100 to 100 for shape controls. The readout shows the height of the fitted preview without shoes.
+- Switch to **Face** for 37 linked controls in eight groups. To edit each side separately, return to **Expert → Separate**. The back button beside **Humanoit** returns to the other character tools.
+- Change **Preview** from **Survivor** to **Zombie I** through **Zombie VI** to see the same person at different stages of infection. Previewing infection leaves your survivor healthy.
+- **Undo** reverses a drag, build choice or import in one step. **Reset build** or **Reset face** restores that part of the look from when you started shaping it. **Done** keeps the edited survivor. Use **Survivor code** to take the whole look to another game.
+
+### Transfer Humanoit settings
+
+Choose **Import .humanoit** on the body or face panel. Select a Humanoit v3 archive or its `project.json`. Review the count of recognised controls and choose **Apply settings**. Files stay on your device.
+
+Momentum projects supply the body sliders, including neutral defaults for unset controls. For MetaHuman projects the game estimates proportions from supported pinned measurements. Unpinned measurements keep the current build. Both formats can transfer named face sliders and an explicit adult age. Projects containing only an external model or preset need editable controls before they can transfer.
+
+The final shape uses Elsewhere's fitted skeleton. Project meshes, textures, poses, attachments and clothing stay in Humanoit. Save the edited survivor in Elsewhere to keep the fitted result.
+
 ## Fitted survivors
 
 Start a new run and open **Customise survivor**. A new survivor uses the H1 editor. Previous survivor codes and their original editor still work. **Classic** switches the draft back. Undo returns to the detailed survivor. The three starters provide an initial look and an animation reference. You can change them, edit your draft and choose **Done** or discard with **Cancel**.
