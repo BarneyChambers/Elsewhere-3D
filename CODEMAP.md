@@ -873,7 +873,8 @@ Game rules and checks for A-STREAM.A09.
 
 Game rules and checks for A-STREAM.A08.
 
-- **Source** [limits](src/world-depth/stream/owner/limits.js)
+- **Source** [limits](src/world-depth/stream/owner/limits.js) · [bounded sector reads](src/world-depth/stream/owner/allocation.js)
+- **Tests** [shared sector records and release ledger](tests/world-depth-stream-allocation.test.mjs) · [A11 replay](evidence/A/A-STREAM.A11/vector.json)
 ### World depth A-SAVE.B15
 
 Game rules and checks for A-SAVE.B15.
