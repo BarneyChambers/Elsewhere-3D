@@ -1,0 +1,130 @@
+[
+  {
+    "ticket": "A-ID.B01",
+    "seed": "0",
+    "requestId": 0,
+    "generation": 4,
+    "role": "T010-0001",
+    "slot": 0,
+    "level": 0,
+    "canonicalRole": "T011-0001",
+    "siteId": "cover/50/-1/-1/wood/2",
+    "at": [
+      -178.06555221916585,
+      0,
+      -1450
+    ]
+  },
+  {
+    "ticket": "A-ID.B02",
+    "seed": "0",
+    "requestId": 0,
+    "generation": 4,
+    "role": "T010-0001",
+    "slot": 0,
+    "level": 0,
+    "canonicalRole": "T011-0001",
+    "siteId": "cover/50/-1/-1/wood/2",
+    "at": [
+      -178.06555221916585,
+      0,
+      -1450
+    ]
+  },
+  {
+    "ticket": "A-ID.B03",
+    "seed": "0",
+    "requestId": 0,
+    "generation": 4,
+    "role": "T010-0001",
+    "slot": 0,
+    "level": 0,
+    "canonicalRole": "T011-0001",
+    "siteId": "cover/50/-1/-1/wood/2",
+    "at": [
+      -178.06555221916585,
+      0,
+      -1450
+    ]
+  },
+  {
+    "ticket": "A-ID.B04",
+    "seed": "0",
+    "requestId": 0,
+    "generation": 4,
+    "role": "T010-0001",
+    "slot": 0,
+    "level": 0,
+    "canonicalRole": "T011-0001",
+    "siteId": "cover/50/-1/-1/wood/2",
+    "at": [
+      -178.06555221916585,
+      0,
+      -1450
+    ]
+  },
+  {
+    "ticket": "A-ID.B05",
+    "seed": "0",
+    "requestId": 0,
+    "generation": 4,
+    "role": "T010-0001",
+    "slot": 0,
+    "level": 0,
+    "canonicalRole": "T011-0001",
+    "siteId": "cover/50/-1/-1/wood/2",
+    "at": [
+      -178.06555221916585,
+      0,
+      -1450
+    ]
+  },
+  {
+    "ticket": "A-ID.B06",
+    "seed": "0",
+    "requestId": 0,
+    "generation": 4,
+    "role": "T010-0001",
+    "slot": 0,
+    "level": 0,
+    "canonicalRole": "T011-0001",
+    "siteId": "cover/50/-1/-1/wood/2",
+    "at": [
+      -178.06555221916585,
+      0,
+      -1450
+    ]
+  },
+  {
+    "ticket": "A-ID.B07",
+    "seed": "0",
+    "requestId": 0,
+    "generation": 4,
+    "role": "T010-0001",
+    "slot": 0,
+    "level": 0,
+    "canonicalRole": "T011-0001",
+    "siteId": "cover/50/-1/-1/wood/2",
+    "at": [
+      -178.06555221916585,
+      0,
+      -1450
+    ]
+  },
+  {
+    "ticket": "A-ID.B08",
+    "seed": "0",
+    "requestId": 1,
+    "generation": 4,
+    "role": "T010-0001",
+    "slot": 0,
+    "level": 0,
+    "canonicalRole": "T011-0001",
+    "siteId": "cover/50/-1/-1/wood/2",
+    "at": [
+      -178.06555221916585,
+      0,
+      -1450
+    ]
+  }
+]

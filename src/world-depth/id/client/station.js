@@ -6,9 +6,8 @@ import {resolveRole} from '../../../../Elsewhere/src/world-depth/id/contract.js'
 import {readResolveRole} from '../../../../Elsewhere/src/world-depth/id/owner/read.js'
 import {gameFormat} from '../../../saves.js'
 import {bindResolveRole} from './bind.js'
-import {intentResolveRole} from './intent.js'
+import {seamResolveRole} from './index.js'
 import {presentResolveRole} from './present.js'
-import {secondaryResolveRole} from './secondary.js'
 import {syncResolveRole} from './sync.js'
 import {unavailableResolveRole} from './unavailable.js'
 
@@ -138,12 +137,8 @@ export function stationBinding(world,entry,features,consumer,prior){
   if(entry.id!==siteId)bindings.push({role:entry.id,aliasOf:siteId,slot})
   const plan={version:1,key,seed:world.seed,bindings}
   const input={role:entry.id,planKey:key,schema:1,entity,slot,level}
-  const {state,context}=inspectRole(world,plan,input)
-  const {reply,...service}=context
-  requireAnswer(reply.data)
-  const pending=requireAnswer(intentResolveRole(state,input,{...service,world}))
-  const answer=requireAnswer(secondaryResolveRole(state,input,{...context,world,consumer,
-    previous:pending.receipt,entry:site,featureId:siteId}))
+  const answer=requireAnswer(seamResolveRole({planKey:key,revision:0},input,
+    {world,plan,consumer,entry:site,generation:0,requestId:0}))
   // Forward the acknowledged value itself. Each route executes its own
   // read and only reattaches services imported by that game installation.
   const delivery=answer.delivery

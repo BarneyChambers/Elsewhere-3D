@@ -1928,7 +1928,8 @@ Game rules and checks for A-PACK.K01.
 
 Game rules and checks for Replay station requests after a restore and compare both workers with the public inspector.
 
-- **Source** [station](src/world-depth/id/client/station.js)
+- **Source** [station](src/world-depth/id/client/station.js) · [client entry](src/world-depth/id/client/index.js) · [read and acknowledge a live role](src/world-depth/id/client/seam.js)
+- **Tests** [role client](tests/world-depth-id-client.test.mjs) · [sibling controls](tests/role-identity/client.json)
 - **Tests** [role generated stations.test](tests/role-generated-stations.test.mjs)
 - **Tests** [role secondary publication.test](tests/role-secondary-publication.test.mjs)
 - **Tests** [role station workers.test](tests/role-station-workers.test.mjs)
