@@ -212,8 +212,10 @@ function escort(g,car){
   // from this car's actual starting position, then follow the same lane.
   drive(g,car,sub(from,start.p)[0]-2.68,-101,-14,1.56)
   advance(g,.91,{jump:true},30)
+  // Pull up at the pack. Stopping short and doubling back on foot
+  // leaves the companion fighting the street crowd behind the car.
   for(const leg of [[-14,-101,24],[-28,-109,32],[-38,-113,22,3.8],[-42,-109,15,3.7],
-    [-50,-87,32],[-61,-53,48],[-68,-37,26],[-61,-34,20],[-45,-24,25]])drive(g,car,...leg)
+    [-50,-87,32],[-61,-53,48],[-68,-37,26],[-61,-34,20],[-41,-23,25]])drive(g,car,...leg)
   advance(g,1.5,{jump:true},30)
   assert(!g.dead,'survived the trip to Ashmouth Way')
   assert(car.hp>0&&Math.abs(car.v)<.1&&car.fuel<fuel)
@@ -224,8 +226,6 @@ function escort(g,car){
   assert(!g.driving&&!g.partner.ride&&car.parked)
   const boot=g.boot()
   assert.equal(g.transfer(boot,'beans',1,true),1)
-  walk(g,at(-42.4,-21),.5)
-  walk(g,at(-40,-22),.5)
   walk(g,g.partner.home.p,1.7)
   advance(g,2)
   assert(g.partner.settled&&together(g))

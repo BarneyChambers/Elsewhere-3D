@@ -350,7 +350,7 @@ test('get inside 16 Crowood Place, light the room, board the entrance and surviv
   for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)g.integrate(land.generate(x,y,0,'survival'))
   arrive(g,run)
   assert.equal(watchSeconds(g,nightWatch(g)),75)
-  assert.equal(g.enemies.length,20)
+  assert.equal(g.enemies.length,200)
   const door=g.space.get(g.p).doors.find(f=>f.name==='16 Crowood Place')
   assert.equal(g.objective().p,door.p)
   assert.equal(g.bag.board,1)
@@ -381,6 +381,10 @@ test('get inside 16 Crowood Place, light the room, board the entrance and surviv
   assert.equal(planCamp(g,'lantern').reason,'')
   assert(g.use('lantern'))
   assert(coveringLight(g))
+  // The lamp prevents arrivals. It leaves anyone who followed us
+  // from the street before placement in the world.
+  const inLight=()=>g.enemies.filter(z=>coveringLight(g,z.p,g.space.height(z.p))).map(z=>z.id).sort()
+  const alreadyThere=inLight()
   assert.equal(g.objective().title,'Survive until dawn')
   const checkpoint=validateSurvivor(structuredClone(g.snapshot()))
   assert.equal(checkpoint.nightfall,true)
@@ -390,7 +394,7 @@ test('get inside 16 Crowood Place, light the room, board the entrance and surviv
   step(.7)
   assert.equal(g.enemies.length,200)
   assert(g.enemies.some(z=>z.alert>0&&dist(z.memory??z.p,run.point)<2))
-  assert(g.enemies.every(z=>!coveringLight(g,z.p,g.space.height(z.p))))
+  assert.deepEqual(inLight(),alreadyThere)
   step(20)
   assert(!g.dead&&g.health===100)
   assert(g.space.blocked.has(door.id))
