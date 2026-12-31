@@ -1,0 +1,14 @@
+{
+  "ticket": "A-TRIP.A03",
+  "source": "src/world-depth/trip/examples.json",
+  "version": 1,
+  "input": {"trip":"out","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"h","phase":"reserved"},
+  "offers": [
+    {"priority":99,"seed":"Neighbour"},
+    {"priority":1,"seed":"Quay🌊"}
+  ],
+  "expected": {"eligible":[1],"revision":1,"held":7,"charged":0,"balance":12,"stop":"g/boarding/head"},
+  "refusal": {"reason":"no_candidate","field":"candidates"},
+  "unchanged": ["revision","history","active","stop","balance","people","cargo","driver"],
+  "callers": ["src/world-depth/trip/owner/order.js"]
+}
