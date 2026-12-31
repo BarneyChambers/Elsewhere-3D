@@ -7,12 +7,17 @@ const smooth=v=>v*v*(3-2*v)
 // Calibration is in the prop's moving local frame. Leave the authored
 // reload, pocket, action stroke and exchange poses free to release a hand.
 export function graspFrame(actor,g){
-  const f=actor.fieldPose
-  if(!f?.show||!g.equip?.gun||actor.blade||f.blend<.01)return
+  const f=actor.blade?actor.fight.weapon:actor.fieldPose
+  if(actor.blade?f.style.family==='fist':!f?.show||!g.equip?.gun||f.blend<.01)return
   const frame=actor.fittedGrasp??={basis:new Quaternion(),origin:new Vector3()}
   q.copy(actor.root.quaternion).invert()
   frame.origin.copy(f.position).sub(actor.root.position).applyQuaternion(q)
   frame.basis.multiplyQuaternions(q,f.rotation)
+  frame.tool=actor.blade?f.style:null
+  if(frame.tool){
+    frame.right=1-smooth(actor.weaponHands.remaining||0)
+    return frame
+  }
   frame.fit=weaponFit(g.equip.gun,g.gunOptics?.[g.equip.gun])
   const r=f.cycle
   let release=Math.max(r.turn,r.travel,r.work,r.clasp,r.lower)
@@ -26,7 +31,7 @@ export function graspFrame(actor,g){
 // A fixed wrist socket shifts a large palm through the stock and leaves a
 // small hand suspended. Use the middle knuckle to align the grip instead.
 export function gripPoint(d,pose,hand,frame){
-  if(!frame)return
+  if(!frame||frame.tool)return
   const {fit,basis,origin}=frame,left=hand===pose.at.hand_l
   const weight=left?frame.weight:frame.right
   if(!weight)return
@@ -52,7 +57,7 @@ const wrap={
   thumb_01_r:-.68,index_01_r:-1.17,middle_01_r:-.43,ring_01_r:-.36,pinky_01_r:-.42
 }
 export function closeFingers(node,frame){
-  if(!frame||!node.name.includes('_01_'))return
+  if(!frame||frame.tool||!node.name.includes('_01_'))return
   const {basis,fit}=frame,left=node.name.endsWith('_l')
   const weight=left?frame.weight:frame.right
   if(!weight)return

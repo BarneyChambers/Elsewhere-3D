@@ -80,6 +80,54 @@ test('crowd spacing cannot force a miss with a short weapon at point-blank range
   }
 })
 
+test('swinging tools carry through the impact beat, with a weighted frying pan resting outside the thigh',async()=>{
+  const bytes=new Uint8Array(readFileSync('assets/characters/hiker.glb'))
+  const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes.buffer,'')
+  const mesh=root.getObjectByProperty('isSkinnedMesh',true)
+  const actor=new Survivor({material:uniforms=>new ShaderMaterial({uniforms})},'hiker',{root,mesh,animations})
+  const g=world({mode:'explore',outfit:'hiker'})
+  const weapon=actor.fight.weapon
+  try{
+    for(const id of ['fw149','fw126','fw110','fw125','fw122']){
+      const style=blades[id],pan=id==='fw149'
+      const span=pan?.322:style.length*.0009
+      assert(selectGun(g,id))
+      actor.reset()
+      function step(age){
+        const a=g.melee.active
+        if(a){a.age=age;g.attack=1-age/a.move.end}
+        g.time+=1/120
+        actor.pose(g,g.time,1/120)
+        root.updateMatrixWorld(true)
+        return new Vector3(0,0,span).applyQuaternion(weapon.rotation).add(weapon.position)
+      }
+      for(let i=0;i<30;i++)step()
+      const rest=step().sub(root.position).applyQuaternion(root.quaternion.clone().invert())
+      if(pan){
+        assert.ok(rest.x<-.31&&rest.y<.8&&rest.z<.47,'pan held out in front '+rest.toArray())
+        const face=new Vector3(0,-1,0).applyQuaternion(weapon.rotation).applyQuaternion(root.quaternion.clone().invert())
+        assert.ok(Math.abs(face.z)>.36,'pan vanishes edge-on from behind')
+      }
+      for(const kind of ['rising','return','turn']){
+        const move=weaponMove(style,kind)
+        g.melee.active={kind,style,move,age:0,step:0}
+        const dt=1/120
+        const before=step(move.hit-dt)
+        const contact=step(move.hit)
+        const normal=new Vector3(0,-1,0).applyQuaternion(weapon.rotation)
+        const after=step(move.hit+dt)
+        const entering=contact.clone().sub(before),leaving=after.clone().sub(contact)
+        const tag=id+' '+kind
+        assert.ok(entering.length()>dt*2.5,tag+' decelerated before contact')
+        assert.ok(leaving.length()>dt*2.5,tag+' stalled at impact')
+        assert.ok(entering.angleTo(leaving)<.46,tag+' changes direction on impact')
+        if(pan)assert.ok(normal.dot(entering.normalize())>.78,tag+' edge-on pan')
+        g.melee.reset(g)
+      }
+    }
+  }finally{actor.dispose()}
+})
+
 for(const name of Object.keys(outfits))test(name+' keeps the handle planted at rest, during the wind-up and through contact',async()=>{
   const bytes=new Uint8Array(readFileSync('assets/characters/'+name+'.glb'))
   const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes.buffer,'')

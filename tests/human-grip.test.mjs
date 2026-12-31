@@ -107,6 +107,82 @@ test('both hands and the visible prop stay together as adult height varies, incl
   }finally{library.dispose()}
 })
 
+// Probe the clothed actor after both stages of IK. The source rig's palm
+// socket alone can be correct with a visible thumb hanging off the shaft.
+test('the frying pan and sledgehammer stay inside closed fitted hands through a strike',async()=>{
+  const library=await createLibrary(read,async()=>new Texture())
+  const actor=await fighter('hiker',library),g=world({mode:'explore',outfit:'hiker'})
+  try{
+    for(const id of ['fw149','fw125']){
+      const {body,pose}=aim(actor,g,id,.5)
+      const weapon=actor.fight.weapon
+      g.focus=false
+      g.melee.start(g)
+      const strike=g.melee.active
+      for(const t of [0,.48,1,1.3,1.9]){
+        strike.age=t<1?t*strike.move.hit:strike.move.hit+(t-1)*(strike.move.end-strike.move.hit)
+        g.time+=1/60
+        actor.pose(g,g.time,1/60)
+        actor.root.updateMatrixWorld(true)
+        const q=weapon.rotation.clone().invert()
+        const local=p=>p.sub(weapon.position).sub(actor.humanPropOffset).applyQuaternion(q)
+        const {skinIndex}=body.geometry.attributes
+        for(const side of id==='fw149'?['r']:['r','l']){
+          const offset=side==='l'?.222:0,radius=id==='fw149'?.017:.019
+          const finger=pose.nodes.map(j=>j.name.endsWith('_'+side)&&j.name.match(/^(thumb|index|middle|ring|pinky)_/)?.[1])
+          const closest=new Map(),p=new V()
+          let inside=0,total=0
+          for(let i=0;i<skinIndex.count;i++){
+            const digit=finger[skinIndex.getX(i)]
+            if(!digit)continue
+            local(body.getVertexPosition(i,p).applyMatrix4(body.matrixWorld))
+            if(Math.abs(p.z-offset)>.063)continue
+            const r=Math.hypot(p.x,p.y)
+            if(r<radius-.005)inside++
+            total++
+            closest.set(digit,Math.min(r,closest.get(digit)??Infinity))
+          }
+          const tag=id+' '+side+' phase '+t
+          assert.equal(closest.size,5,tag)
+          for(const [digit,r] of closest)assert.ok(r<radius+.01,tag+' '+digit+' misses grip at '+r)
+          assert.ok(inside<.025*total,tag+' buried finger samples '+inside+'/'+total)
+        }
+      }
+      g.melee.reset(g)
+    }
+  }finally{actor.dispose();library.dispose()}
+})
+
+test('long handles do not flip the palm or sleeve on a backhand or its recovery',async()=>{
+  const library=await createLibrary(read,async()=>new Texture())
+  const actor=await fighter('hiker',library),g=world({mode:'explore',outfit:'hiker'})
+  try{
+    for(const id of ['fw122','fw125']){
+      const {pose}=aim(actor,g,id,.5)
+      g.focus=false
+      const dt=1/60
+      for(let i=0;i<24;i++){g.time+=dt;actor.pose(g,g.time,dt)}
+      const joints=pose.limbs.flatMap(({hand,fore})=>[hand,fore])
+      const last=joints.map(j=>j.rotation.clone())
+      g.melee.linkUntil=g.time+.1
+      g.melee.index=1
+      g.melee.start(g)
+      const swing=g.melee.active
+      assert.equal(swing.kind,'return')
+      for(let age=0;age<swing.move.end;age+=dt){
+        swing.age=age
+        g.time+=dt
+        actor.pose(g,g.time,dt)
+        joints.forEach((j,i)=>{
+          assert.ok(last[i].angleTo(j.rotation)<.95,id+' '+j.name+' at '+age)
+          last[i].copy(j.rotation)
+        })
+      }
+      g.melee.reset(g)
+    }
+  }finally{actor.dispose();library.dispose()}
+})
+
 test('fitted hands leave the prop on reload and settle on their original contacts',async()=>{
   const library=await createLibrary(read,async()=>new Texture())
   const actor=await fighter('hiker',library),g=world({mode:'explore',outfit:'hiker'})

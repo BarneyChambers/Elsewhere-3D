@@ -2849,7 +2849,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Tests** [public bank sharing and extension lifetime](tests/human-library.test.mjs)
 - **Source** [seat, foot rail and palm contact](src/human/seat-fit.js) · [fitted seated poses](tests/human-seat.test.mjs)
 - **Tools** [offline compiler](tools/human/compile.mjs) · [input verification](tools/human/compile-inputs.mjs) · [content cache](tools/human/compile-cache.mjs) · [tests](tests/human-compile.test.mjs) · [setup](docs/Human-compiler.md)
-- **Source** [Fitted grasp](src/human/grasp.js) · [Street and first person review](tools/human/live-review.mjs)
+- **Source** [Fitted grasp](src/human/grasp.js) · [Melee hand placement](src/human/handle.js) · [Street and first person review](tools/human/live-review.mjs)
 - **Tools** [Batch population](tools/human/population.mjs) · [Population and audit tests](tests/human-batch.test.mjs)
 - **Source** [Terrain contacts](src/human/terrain.js) · [Grounding checks](tests/human-terrain.test.mjs) · [Slope and step review](docs/Human-terrain.md)
 - **Source** [Optional torso overlap guard](src/human/folds.js)
