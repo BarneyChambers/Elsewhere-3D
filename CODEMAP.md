@@ -683,6 +683,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LAB.A12
+
+Game rules and checks for A-LAB.A12.
+
+- **Tools** [overlap](tools/world-depth/lab/owner/overlap.js)
 ### World depth A-LAB.A09
 
 Game rules and checks for A-LAB.A09.
