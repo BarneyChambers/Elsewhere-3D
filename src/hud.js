@@ -95,9 +95,12 @@ export function mainMenu(saved,settings){
   // WebKit on macOS can skip buttons without an explicit tab index.
   for(const control of $('home').querySelectorAll('button'))control.tabIndex=0
 }
-export function loading(text,fraction,detail){
+export function loading(text,fraction,detail,seconds=0){
   $('loading').hidden=false
   const title=$('loadName'),status=$('loadDetail'),track=$('loadTrack')
+  // Keep the elapsed time outside the live status announcement.
+  const clock=$('loadClock')
+  if(clock)clock.textContent=seconds?' · '+seconds+'s':''
   if(title.textContent!==text)title.textContent=text
   if(status.textContent!==detail)status.textContent=detail
   const progress=Math.round(fraction*100)

@@ -130,6 +130,15 @@ test('cancelling after draw and before presentation still suppresses the checkpo
   assert.equal(state.waiters.size,0)
 })
 
+test('shader progress counts finished jobs even if the first one is still compiling',async()=>{
+  let pending=true
+  const gl={info:{programs:[{isReady:()=>!pending},{isReady:()=>true},{isReady:()=>true}]}}
+  const progress=[]
+  await linkedPrograms(gl,()=>true,()=>{pending=false},(done,total)=>progress.push([done,total]))
+  assert.deepEqual(progress,[[2,3],[3,3]])
+  await linkedPrograms(gl,()=>false,assert.fail,assert.fail)
+})
+
 test('a superseded graphics program is never polled against a replacement context',async()=>{
   let ready=false,reads=0,paints=0
   const gl={info:{programs:[{isReady(){reads++;return ready}}]}}

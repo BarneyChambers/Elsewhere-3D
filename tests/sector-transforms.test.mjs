@@ -213,6 +213,27 @@ function firstFrame(parallel){
   return {view,compiled,rendered,disposed,previous}
 }
 
+test('early terrain and delayed outfit samples use the world lights while the depth pass stays unlit',async()=>{
+  const {view}=firstFrame(true)
+  view.effect=new Scene()
+  view.depthMat=new MeshBasicMaterial()
+  const seen=new Set()
+  const {compile,render}=view.gl
+  function check(root,scene){
+    const lit=scene===view.scene||root.children.some(m=>m.isHemisphereLight)
+    root.traverse(m=>{
+      if(m.material===view.depthMat){assert.equal(lit,false);seen.add('depth')}
+      if(m.material?.defines?.TERRAIN){assert.ok(lit);seen.add('terrain')}
+      if(m.material?.defines?.TAILORED){assert.ok(lit);seen.add('outfit')}
+    })
+  }
+  view.gl.compile=function(root,cam,target){check(root,target);compile.call(this,root)}
+  view.gl.render=function(root){check(root);render.call(this,root)}
+  view.prepareSurfaces()
+  await view.preparePrograms(()=>true,'survival')
+  assert.deepEqual(seen,new Set(['terrain','depth','outfit']))
+})
+
 for(const parallel of [true,false])test('the first outfit transfer cannot trigger cold shader links, parallel='+parallel,async()=>{
   const {view,compiled,rendered,disposed,previous}=firstFrame(parallel)
   await view.preparePrograms(()=>true,'survival')
