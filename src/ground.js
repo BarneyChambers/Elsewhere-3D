@@ -544,6 +544,7 @@ function jointSpan(data,k,step,v){
   const left=1<<(a>>3),right=1<<(b>>3)
   if(!((left&groundJoint.loose)&&(right&groundJoint.sealed)||
        (right&groundJoint.loose)&&(left&groundJoint.sealed)))return 0
+  if(data[k-step+3]!==255||data[k+step+3]!==255)return 0
   const lo=Math.min(a,b)&248,hi=Math.max(a,b)&248
   return v>=lo+3&&v<=hi+4?hi-lo:0
 }
@@ -552,7 +553,7 @@ function jointSpan(data,k,step,v){
 // drive and a lawn is code 5 (water), even if neither was ever painted.
 // Snap edge texels to a locally present ink. Continuous AO and road paint
 // stay untouched. Run this once in the generation worker, never per frame.
-function repairTexel(data,k,v,row,stencil,dryEdge,fringe){
+function repairTexel(data,k,v,row,stencil,dryEdge,fringe,joints){
   if(v%8===4&&
     (k+4<data.length&&v===data[k+4]||k>=4&&v===data[k-4])&&
     (k+row<data.length&&v===data[k+row]||k>=row&&v===data[k-row])){
@@ -576,13 +577,19 @@ function repairTexel(data,k,v,row,stencil,dryEdge,fringe){
     }
   }
   const x=k%row,edge=x===0||x===row-4
-  if(data[k+2]===128&&data[k+3]===255){
+  if(data[k+3]===255){
     const across=edge?0:jointSpan(data,k,4,v)
     const down=k<row||k+row>=data.length?0:jointSpan(data,k,row,v)
     if(across||down){
       const step=across>=down?4:row
       const a=(data[k-step]&248)+4,b=(data[k+step]&248)+4
       data[k]=Math.abs(v-a)<=Math.abs(v-b)?a:b
+      // Keep the fraction of the other material before snapping the
+      // survey ID. As with walkEdge, reserve 3 and 4 for neutral inks.
+      if(joints&&data[k+2]===128&&v>Math.min(a,b)&&v<Math.max(a,b)){
+        const part=Math.round(12*Math.abs(v-data[k])/Math.abs(a-b))
+        if(part>0)joints.push(k*256+(data[k]&248)+(part<=3?part-1:part+1))
+      }
       return
     }
   }
@@ -602,13 +609,13 @@ function repairTexel(data,k,v,row,stencil,dryEdge,fringe){
   data[k]=next>>3===sea&&dryEdge?dryEdge(k)??next:next
 }
 
-export function resolveSurface(data,res,tile,dryEdge,walk=false){
+export function resolveSurface(data,res,tile,dryEdge,walk=false,joints){
   const row=res*4,stencil=[-4,4,-row,row,-row-4,row+4,row-4,4-row]
   const last=data.length-row,fringe=walk?[]:null
   let k=0,materials=0
   for(;k<last;k+=4){
     const v=data[k]
-    if(v!==data[k+4]||v!==data[k+row])repairTexel(data,k,v,row,stencil,dryEdge,fringe)
+    if(v!==data[k+4]||v!==data[k+row])repairTexel(data,k,v,row,stencil,dryEdge,fringe,joints)
     // Four consecutive texels can pass together when each matches
     // its right and lower neighbours. AO and line paint may still vary.
     else if(k+16<=last&&v===data[k+8]&&v===data[k+12]&&v===data[k+16]&&
@@ -619,7 +626,7 @@ export function resolveSurface(data,res,tile,dryEdge,walk=false){
   }
   // No row below the final scanline. Keep all hot-loop reads in range.
   for(;k<data.length;k+=4){
-    repairTexel(data,k,data[k],row,stencil,dryEdge,fringe)
+    repairTexel(data,k,data[k],row,stencil,dryEdge,fringe,joints)
     materials|=1<<(data[k]>>3)
   }
   // Apply the sub-texel amounts after the neighbourhood pass so they
@@ -630,6 +637,18 @@ export function resolveSurface(data,res,tile,dryEdge,walk=false){
   }
   if(tile)tile.terrainMaterials=materials
   return data
+}
+
+// Apply only after the surveyed shoulders, banks and rock faces. Their
+// data takes priority. Blue 127 is inside the unpainted tolerance and
+// distinguishes a dry joint from a ploughed shoulder (129) or kerb.
+export function finishJoints(mask,joints){
+  for(const stamp of joints){
+    const k=stamp>>>8
+    if(mask[k]!==((stamp&248)+4)||mask[k+2]!==128||mask[k+3]!==255)continue
+    mask[k]=stamp&255
+    mask[k+2]=127
+  }
 }
 
 // At low detail several neighbouring asphalt/soil samples can blend to
@@ -1100,8 +1119,9 @@ export function paint(tile,res=1024) {
   ctx.restore()
   if(!ctx.isContextLost?.())brush=ctx
   const walk=!!tile.shireWalks?.length||roads.some(([f])=>roadEdge(f).walk)
+  const joints=[]
   const mask=resolveSurface(groundMask(ctx,res,walk),res,tile,
-    dryRoadEdges(tile,res,baseMaterial,roads,sorted),walk)
+    dryRoadEdges(tile,res,baseMaterial,roads,sorted),walk,joints)
   blendApproaches(mask,res,tile)
   for(const stamp of clipped)edgeShade(mask,res,...stamp)
   // The road edge is a continuous distance field, whether gravel or
@@ -1138,6 +1158,7 @@ export function paint(tile,res=1024) {
   if(tile.batter&&tile.terrainMaterials&(1<<field))trimCrops(mask,res,tile)
   if(tile.banks)paintBanks(mask,res,tile.banks)
   if(tile.formations?.length)paintFormations(mask,res,tile,mats)
+  finishJoints(mask,joints)
   return mask
 }
 
