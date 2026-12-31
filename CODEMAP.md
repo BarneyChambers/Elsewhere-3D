@@ -1502,6 +1502,13 @@ A returning host can rebuild a district guide from its saved survey even when th
 - **Source** [Recover a staged survey or inspect an unstaged visit](src/world-depth/reg/client/sync.js)
 - **Tests** [Replay regional client exchanges](tests/world-depth-reg-client.test.mjs) and [check each publication phase](evidence/A/A-REG.B06/vector.json)
 
+### World depth A-REG.B07
+
+The worker and room share one checked route hint. They read the measured distance and first turn from the original reservation after matching the acknowledged request and any reopened survey.
+
+- **Source** [Project the district journal into Field Map directions](src/world-depth/reg/client/secondary.js)
+- **Tests** [Compare the three regional return routes with their recorded headings](evidence/A/A-REG.B07/vector.json)
+
 ### World depth A-SAVE.A06
 
 Game rules and checks for A-SAVE.A06.

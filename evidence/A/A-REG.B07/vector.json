@@ -1,0 +1,13 @@
+{
+  "ticket": "A-REG.B07",
+  "schema": 1,
+  "source": "Elsewhere/src/world-depth/reg/examples.json",
+  "input": {"kind": "refresh", "id": "district/7", "expectedRevision": 7},
+  "expected": [
+    {"heading": "east", "metres": 276, "road": false},
+    {"heading": "west", "metres": 324, "road": false},
+    {"heading": "south", "metres": 108, "road": true}
+  ],
+  "refusal": {"code": "binding_conflict", "field": "outcome.destination"},
+  "unchanged": ["destination", "returnHint", "route"]
+}

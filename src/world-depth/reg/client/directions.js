@@ -1,4 +1,4 @@
-import {requestRoute,recoverRoute} from './home.js'
+import {routeDirections} from './home.js'
 import {checkDistrictGuide} from '../../id/client/check-districts.js'
 
 // Worker and room use precisely the same measured, permission-checked
@@ -14,24 +14,11 @@ export function districtDirections(world,task,authority){
   const {planKey,region,language,reservations}=survey
   const rows=[]
   for(const row of reservations){
-    const {destination:{role,countyFunction},width,returnHint,reservationEligible,travelEligible}=row
+    const {role}=row.destination
     if(!roles.has(role))continue
-    if(!reservationEligible||travelEligible||!returnHint)return null
-    if(task.id!==undefined){
-      const reply=requestRoute(row,task,authority)
-      if(!reply||reply.status==='waiting')return null
-    }
-    if(known.includes(role)){
-      const host=authority==='host'
-      const recovered=recoverRoute(row,world,host?task.actor??'host':'worker',host?'reconnect':'reload')
-      const view=recovered?.view
-      if(!view||view.region!==region||view.language!==language||view.siteId!==row.destination.siteId||
-        view.role!==role||view.countyFunction!==countyFunction||view.width!==width||
-        view.eligible!==reservationEligible||view.travelEligible!==travelEligible||
-        view.metres!==returnHint.metres||(view.road!==null)!==returnHint.road)return null
-      rows.push({role,countyFunction,width,reservationEligible:view.eligible,travelEligible:view.travelEligible,
-        heading:returnHint.heading,metres:view.metres,road:view.road!==null})
-    }else rows.push({role,countyFunction,width,reservationEligible,travelEligible,...returnHint})
+    const directions=routeDirections(row,world,task,authority,known.includes(role))
+    if(!directions)return null
+    rows.push(directions)
   }
   if(rows.length!==roles.size)return null
   return {...answer,guide:{planKey,region,language,rows}}

@@ -13,6 +13,7 @@ import {intentCompileRegions} from './intent.js'
 import {receiveCompileRegions} from './receive.js'
 import {bindCompileRegions} from './bind.js'
 import {syncCompileRegions} from './sync.js'
+import {secondaryCompileRegions} from './secondary.js'
 import {homeCensus,homePair,homeRegionRequest} from './census.js'
 
 export {homeRegionRequest}
@@ -205,4 +206,26 @@ export function recoverRoute(row,world,actor,action){
     envelope:{schema:1,result,identity:live.receipt}}
   const reply=syncCompileRegions(saved,{action,record},{...context,actor,acknowledged:null})
   return reply.ok?reply.receipt:null
+}
+
+// The correlation and the full outcome stay in this worker or host.
+// Legacy unnumbered reads still use the retained owner observation.
+export function routeDirections(row,world,task,authority='worker',known=false){
+  const source=sources.get(row)
+  if(!source||source.world!==world)return null
+  let outcome=source.outcome
+  if(task.id!==undefined){
+    const reply=requestRoute(row,task,authority)
+    if(!reply||reply.status==='waiting')return null
+    const history=source.journals.get(authority).history
+    outcome=history.find(entry=>entry.command.id===reply.id)?.outcome
+  }
+  let view=null
+  if(known){
+    const host=authority==='host'
+    view=recoverRoute(row,world,host?task.actor??'host':'worker',host?'reconnect':'reload')?.view
+    if(!view)return null
+  }
+  const checked=secondaryCompileRegions(row,outcome,view)
+  return checked.ok?checked.receipt:null
 }

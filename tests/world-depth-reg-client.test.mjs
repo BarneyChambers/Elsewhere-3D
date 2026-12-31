@@ -6,11 +6,14 @@ import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {world} from './fixture.mjs'
 import {MapControls} from '../src/map-controls.js'
 import {receiveCompileRegions} from '../src/world-depth/reg/client/receive.js'
+import {bindCompileRegions} from '../src/world-depth/reg/client/bind.js'
 import {intentCompileRegions} from '../src/world-depth/reg/client/intent.js'
 import {syncCompileRegions} from '../src/world-depth/reg/client/sync.js'
+import {secondaryCompileRegions} from '../src/world-depth/reg/client/secondary.js'
 import intent from '../evidence/A/A-REG.B04/vector.json' with {type:'json'}
 import denied from '../evidence/A/A-REG.B05/vector.json' with {type:'json'}
 import sync from '../evidence/A/A-REG.B06/vector.json' with {type:'json'}
+import secondary from '../evidence/A/A-REG.B07/vector.json' with {type:'json'}
 
 // Capture the owner's read separately from the reply under test. Each
 // consumer starts with a fresh deserialised exchange and no cached view.
@@ -162,5 +165,40 @@ test('A-REG.B06 recovers one publication from a saved survey even after losing t
     assert.equal(syncCompileRegions(saved,{action:'reload',record:late},host).reason,'binding_conflict')
     assert.equal(syncCompileRegions(state,{action:'reload'},host).ok,false)
     assert.equal(syncCompileRegions(state,{action:'reload',record},host).ok,true)
+  }
+})
+
+test('A-REG.B07 both guide consumers keep the accepted route on a crossed delivery',()=>{
+  for(const [index,row] of examples.cases.entries()){
+    const {state:saved,context,envelope}=exchange(row)
+    const {request}=context,payer='worker'
+    const bound=bindCompileRegions(saved,envelope,{...context,settlement:request.settlements[0]})
+    assert.ok(bound.ok,bound.reason)
+    const {ok,reason,receipt}=receiveCompileRegions(saved,wire(envelope),context)
+    const first=intentCompileRegions({saved,pending:null,history:[]},secondary.input,{...context,payer})
+    const command=first.next.pending
+    const ack=intentCompileRegions(first.next,{kind:'ack',id:command.id},{...context,payer,
+      observation:{command,outcome:{ok,reason,receipt}},reply:{command,envelope}})
+    assert.equal(ack.receipt.status,'acknowledged')
+    const record={actor:payer,revision:saved.revision,request,envelope}
+    const reopened=syncCompileRegions(saved,{action:'reload',record},{...context,actor:payer,acknowledged:null})
+    const {outcome}=ack.receipt,prior=wire(bound.receipt)
+    const shown=secondaryCompileRegions(bound.receipt,outcome)
+    assert.ok(shown.ok,shown.reason)
+    assert.deepEqual(shown.receipt,{role:receipt.destination.role,countyFunction:receipt.destination.countyFunction,
+      width:receipt.width,reservationEligible:true,travelEligible:false,...secondary.expected[index]})
+    assert.deepEqual(secondaryCompileRegions(bound.receipt,outcome,reopened.receipt.view),shown)
+    const crossed=wire(outcome)
+    crossed.receipt.destination.progressKey='different reservation'
+    const failed=secondaryCompileRegions(bound.receipt,crossed)
+    assert.equal(failed.reason,secondary.refusal.code)
+    assert.equal(failed.receipt.field,secondary.refusal.field)
+    assert.equal(failed.next,bound.receipt)
+    assert.deepEqual(failed.events,[])
+    for(const field of secondary.unchanged)assert.deepEqual(failed.next[field],prior[field])
+    const changed=wire(reopened.receipt.view)
+    changed.metres++
+    assert.equal(secondaryCompileRegions(bound.receipt,outcome,changed).receipt.field,'view')
+    assert.deepEqual(secondaryCompileRegions(bound.receipt,outcome),shown)
   }
 })
