@@ -6,12 +6,51 @@ import {modifiers,generateAppearance,decodeAppearance,encodeAppearance} from '..
 import {createMorph,decodeCore} from '../src/human/core.js'
 import {bodyShape,bodyControls,ageCharacter,rollCharacter} from '../src/human/creator.js'
 import {fromStarter} from '../src/human/editor-model.js'
+import {bodySession,bodyFitter,builds,readBuild} from '../src/human/body-studio.js'
+import {defaults} from '../src/human/humanoit/parameters.js'
+import {SurvivorDraft} from '../src/wardrobe/studio-draft.js'
 import {starterDNA} from '../src/wardrobe/identity.js'
 import {crowdPerson} from '../src/human/crowd.js'
 import {distributionNotices} from '../tools/distribution.mjs'
 
 const core=decodeCore(gunzipSync(readFileSync('assets/human/core.bin')))
 const publicIds=new Set(modifiers.filter(m=>!m.adult).map(m=>m.id))
+test('fitted builds round trip the controls, including coupled limb lengths',()=>{
+  for(const values of [...Object.values(builds),{legLength:43,thighLength:-63,ankles:24,arch:48,footWidth:39}]){
+    const settings=readBuild(bodyShape(values,.5),173)
+    for(const {id} of bodyControls)assert.ok(Math.abs(settings[id]-(values[id]??defaults[id]))<=1,id)
+  }
+})
+
+test('body presets and centimetre edits preserve the survivor and round trip through one gesture',()=>{
+  const fitter=bodyFitter(core)
+  for(const outfit of ['hiker','female-mechanic']){
+    const human=encodeAppearance(fromStarter(outfit,starterDNA(outfit)))
+    const start=decodeAppearance(human)
+    const draft=new SurvivorDraft({human,outfit})
+    const session=bodySession(start,fitter)
+    const looks=new Set()
+    for(const [name,recipe] of Object.entries(builds)){
+      const values={...defaults,...recipe,age:session.initial.age}
+      for(const height of [145,173,210]){
+        const changed=session.edit({...values,height})
+        assert.equal(changed.style,start.style)
+        assert.equal(changed.state,start.state)
+        assert.equal(changed.morphs.gender,start.morphs.gender)
+        draft.sculpt(changed,'height')
+        const measured=fitter.measure(decodeAppearance(draft.profile.human).morphs)
+        assert.ok(Math.abs(measured-height)<.15,name+' '+height+' measured '+measured)
+      }
+      looks.add(draft.profile.human)
+      draft.end()
+      draft.undo()
+      assert.equal(draft.profile.human,human)
+    }
+    assert.equal(looks.size,6)
+    assert.equal(session.edit(session.initial),start)
+    assert.equal(encodeAppearance(start),human)
+  }
+})
 test('all Humanoit body controls move the actual clothed rig without a private target',()=>{
   const morph=createMorph(core)
   assert.equal(bodyControls.length,29)

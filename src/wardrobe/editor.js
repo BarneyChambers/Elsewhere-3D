@@ -66,7 +66,7 @@ export function mountEditor(fitting,app,stand){
     action('more'+i).setAttribute('aria-expanded','true')
     options.scrollIntoView({block:'nearest',inline:'nearest'})
   }
-  const sculpt=mountSculpt({box,stand,fitting,rigs:[...rig.options].map(o=>o.value),getDraft:()=>draft,history,refresh:()=>refresh(),refreshPreview,report})
+  const sculpt=mountSculpt({box,stand,fitting,stage,rigs:[...rig.options].map(o=>o.value),getDraft:()=>draft,history,refresh:()=>refresh(),refreshPreview,report})
   const detailed=one('.sculptStudio')
   function render(){
     const values=draft.values
