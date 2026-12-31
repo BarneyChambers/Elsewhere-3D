@@ -2,6 +2,7 @@ import {modifiers,generateAppearance} from '../../Elsewhere/characters/appearanc
 import {controls,normalized,configure} from './humanoit/parameters.js'
 import {sculpt} from './humanoit/shape.js'
 import {ageHead,ageBody} from './humanoit/age.js'
+import {shapeFace,portraitControls} from './humanoit/face.js'
 
 export {controls as bodyControls}
 const table=new Map(modifiers.filter(m=>!m.adult).map(m=>[m.id,m]))
@@ -118,7 +119,7 @@ export function ageCharacter(person,years){
   return {...person,morphs}
 }
 
-export function createCharacter(person,physique){
+export function createCharacter(person,physique,traits){
   const m=person.morphs
   const mass=2*(m.weight-.5),power=2*(m.muscle-.5)
   const frame=2*((m.proportions??.5)-.5)
@@ -138,7 +139,8 @@ export function createCharacter(person,physique){
   for(const [id,value] of Object.entries(build)){
     if(table.get(id).category!=='macro'&&value)morphs[id]=clamp((m[id]??0)+value)
   }
+  shapeFace(morphs,portraitControls(person.seed,traits))
   return ageCharacter({...person,morphs},m.age??30)
 }
 
-export const rollCharacter=(seed,profile)=>createCharacter(generateAppearance(seed,profile))
+export const rollCharacter=(seed,profile,options)=>createCharacter(generateAppearance(seed,profile,options))

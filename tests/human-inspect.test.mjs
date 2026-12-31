@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {AnimationMixer,OrthographicCamera,Texture,Vector3} from 'three'
-import {encodeAppearance,decodeAppearance,generateAppearance,modifiers,profileNames,styleOptions} from '../Elsewhere/characters/appearance.js'
+import {encodeAppearance,decodeAppearance,modifiers,profileNames,styleOptions} from '../Elsewhere/characters/appearance.js'
+import {rollCharacter} from '../src/human/creator.js'
 import {thumbnailTiles,tileColumns,tileSize,profileSeed,tileIndex} from '../src/human/thumbnails.js'
 import {createLibrary,HumanAvatar} from '../src/human/avatar.js'
 import {motionReference} from '../tools/human/benchmark.mjs'
@@ -45,7 +46,7 @@ test('each public style and profile resolves to exactly one fully clothed, repro
       assert.equal(person.style.scars,0)
     }
     if(group==='beard')assert.ok(person.morphs.gender>.8)
-    if(group==='profile')assert.deepEqual(person,generateAppearance(profileSeed(id),id))
+    if(group==='profile')assert.equal(encodeAppearance(person),encodeAppearance(rollCharacter(profileSeed(id),id)))
     else if(!crossed)assert.equal(person.style[group],id)
     else assert.ok(['top','bottom','feet'].includes(group)&&id==='none')
     const rear=group==='hair'&&['long01','braid01','ponytail01'].includes(id)

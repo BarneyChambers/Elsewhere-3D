@@ -2806,6 +2806,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Source** [character library](src/human/library.js) · [skinned avatar](src/human/avatar.js) · [live pose](src/human/live.js) · [game lighting](src/human/lighting.js) · [character shader warmup](src/human/arrival.js) · [inventory mapping](src/human/wardrobe.js)
 - **Source** [Humanoit character creation](src/human/creator.js) · [body controls and proportions](src/human/humanoit/parameters.js) · [anatomical sculpt](src/human/humanoit/shape.js) · [relative ageing](src/human/humanoit/age.js)
 - **Source** [body fitting and presets](src/human/body-studio.js) · [Humanoit editor and zombie preview](src/human/body-panel.js)
+- **Source** [Humanoit face controls and portrait landmarks](src/human/humanoit/face.js)
 - **Vendor** [Humanoit MIT notice](src/human/humanoit/LICENSE)
 - **Tests** [player and infected creation](tests/humanoit.test.mjs)
 - **Source** [anatomy catalogue](src/human/editor-model.js) · [sculpt controls](src/human/studio.js) · [studio styles](src/human/studio.css)

@@ -1,5 +1,5 @@
 import {rollCharacter} from './creator.js'
-import {bodyEntry,mountBodyPanel} from './body-panel.js'
+import {bodyEntry,faceEntry,mountBodyPanel} from './body-panel.js'
 import {decodeAppearance,profileNames,relatedAppearance,varyAppearance} from '../../Elsewhere/characters/appearance.js'
 import {attachSculpt,dragHandle} from './direct.js'
 import {profileSeed,tileIndex,tileColumns} from './thumbnails.js'
@@ -101,7 +101,7 @@ export function mountSculpt({box,stand,fitting,stage,rigs,getDraft,history,refre
   }
   const close=()=>['Face','Eyes','Profile','Hair','Skin'].includes(state.region)
   const body=mountBodyPanel({fitting,stage,read,write,getDraft,report})
-  const editingBody=()=>state.humanoit&&state.region==='Body'&&!state.query&&!!fitting.library
+  const editingBody=()=>state.humanoit&&['Face','Body'].includes(state.region)&&!state.query&&!!fitting.library
   const direct=stand.parentElement.querySelector('#directSculpt')
   const activate=attachSculpt(stand,fitting,{
     read,edit(start,handle,dx,dy){
@@ -136,9 +136,9 @@ export function mountSculpt({box,stand,fitting,stage,rigs,getDraft,history,refre
     const reset=panel.querySelector('[data-sculpt="reset"]')
     if(editingBody()){
       controls=[]
-      body.render(el)
+      body.render(el,state.region==='Face')
       if(height)fitting.readHeight(height,torsoScale)
-      reset.textContent='Reset build'
+      reset.textContent=state.region==='Face'?'Reset face':'Reset build'
       el.scrollTop=0
       return
     }
@@ -151,6 +151,7 @@ export function mountSculpt({box,stand,fitting,stage,rigs,getDraft,history,refre
       groups.get(m.category).push(m)
     }
     const rows=[]
+    if(!state.query&&state.region==='Face')rows.push(faceEntry)
     if(!state.query&&state.region==='Body')rows.push(bodyEntry+'<div class="sculptPresets">'+select('sculptPreset','Character profile',profileNames,state.preset)+
       btn('roll','Randomise')+btn('vary','Vary')+btn('family','Relative')+'</div>'+
       '<details class="sculptProfiles" '+(state.profiles?'open':'')+'><summary>Starting looks <small>'+profileNames.length+
@@ -312,10 +313,10 @@ export function mountSculpt({box,stand,fitting,stage,rigs,getDraft,history,refre
     if(key==='humanoit'){
       if(!fitting.library)return report('Wait for the model to load.')
       state.humanoit=!state.humanoit
-      fitting.setView(false,'Body')
+      fitting.setView(close(),state.region)
     }else if(Object.hasOwn(regions,key)){
       report('')
-      state.humanoit=false
+      if(!['Body','Face'].includes(key))state.humanoit=false
       state.region=key
       if(key==='Outfit')fitting.layerPreview=false
       state.query=''

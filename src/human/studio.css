@@ -188,6 +188,8 @@
 .buildActions label{font:500 16px/1.2 Barlow,sans-serif;color:#b2cbd0}
 .creation .buildActions select.infected{border-color:#ce795f;color:#ffb19a}
 .buildZones{background:#0b202b;border-bottom:var(--sculpt-rule);gap:1px}
+.faceZones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.bodyEntry .buildMark svg:only-child{width:100%;color:var(--studio-accent)}
 .creation .sculptStudio .buildZones button{padding-inline:4px;flex:1}
 .creation .sculptStudio [data-restore-body]{min-width:30px;color:#8aa8b1;font-size:20px;padding:3px}
 @container sheet (max-width:1010px) or (max-height:650px){

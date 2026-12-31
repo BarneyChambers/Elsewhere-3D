@@ -1,8 +1,9 @@
 import {
-  decodeAppearance,encodeAppearance,generateAppearance,modifiers,normalizeAppearance,populationAt,profileNames,
+  decodeAppearance,encodeAppearance,modifiers,normalizeAppearance,populationAt,profileNames,
   relatedAppearance,stateDefaults,styleOptions
 } from '../../../Elsewhere/characters/appearance.js'
 import {emotions,visemes} from '../../../src/human/face.js'
+import {createCharacter,rollCharacter,ageCharacter} from '../../../src/human/creator.js'
 import {fittingGear,fromStarter,gearChoices,visibleControls} from '../../../src/human/editor-model.js'
 import {garments,presets} from '../../../src/wardrobe/catalogue.js'
 import {dress} from '../../../src/wardrobe/wardrobe.js'
@@ -46,6 +47,7 @@ export function preset(input){
 }
 export function setControl(person,m,value,linked=true){
   if(!controls.includes(m))throw Error('Unknown inspector control')
+  if(m.id==='age'&&value>=m.min&&value<=m.max)return preset(ageCharacter(person,value))
   const key=m.style?'style':m.state?'state':'morphs'
   const part={...person[key],[m.id]:value}
   if(linked&&m.mirror)part[m.mirror]=value
@@ -53,7 +55,7 @@ export function setControl(person,m,value,linked=true){
 }
 
 export const starter=name=>preset(fromStarter(name,starterDNA(name)))
-export const newPerson=(seed,profile,options={})=>preset(generateAppearance(seed,profile,options))
+export const newPerson=(seed,profile,options={})=>preset(rollCharacter(seed,profile,options))
 export const facePages=8
 export const facesPerPage=30
 export const sheetLabels={
@@ -90,7 +92,7 @@ export function sheetPlan(id,{person,page=0,weights=defaultWeights,options={}}){
     view:{...initialView,angle:0,...view}})
   const body={framing:'Body',clip:'Idle_Loop',angle:-14}
   const plain=modified(p,{style:{hat:'none',beard:'none',stubble:0},state:stateDefaults})
-  const population=(i)=>preset(populationAt(seed,i,{...options,weights}))
+  const population=(i)=>preset(createCharacter(populationAt(seed,i,{...options,weights})))
   switch(id){
     case 'faces': case 'structure':
       Object.assign(plan,{columns:6,width:232,height:226})

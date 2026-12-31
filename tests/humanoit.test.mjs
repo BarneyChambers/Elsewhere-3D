@@ -8,6 +8,7 @@ import {bodyShape,bodyControls,ageCharacter,rollCharacter} from '../src/human/cr
 import {fromStarter} from '../src/human/editor-model.js'
 import {bodySession,bodyFitter,builds,readBuild} from '../src/human/body-studio.js'
 import {defaults} from '../src/human/humanoit/parameters.js'
+import {faceControls,shapeFace,portraitControls,readFace} from '../src/human/humanoit/face.js'
 import {SurvivorDraft} from '../src/wardrobe/studio-draft.js'
 import {starterDNA} from '../src/wardrobe/identity.js'
 import {crowdPerson} from '../src/human/crowd.js'
@@ -15,6 +16,24 @@ import {distributionNotices} from '../tools/distribution.mjs'
 
 const core=decodeCore(gunzipSync(readFileSync('assets/human/core.bin')))
 const publicIds=new Set(modifiers.filter(m=>!m.adult).map(m=>m.id))
+test('all Humanoit face controls move visible landmarks and preserve left-right residuals',()=>{
+  assert.equal(faceControls.length,37)
+  const morph=createMorph(core)
+  for(const {id,target} of faceControls){
+    const a=shapeFace({},{[id]:-55}),b=shapeFace({},{[id]:55})
+    assert.ok(Object.keys(a).every(k=>publicIds.has(k)),id)
+    assert.equal(readFace(a,{})[id],-55,id)
+    if(target.mirror)assert.equal(a[target.id],a[target.mirror])
+    const before=morph.set(a).slice(),after=morph.set(b)
+    assert.ok(core.vertex.some(v=>[0,1,2].some(j=>Math.abs(before[v*3+j]-after[v*3+j])>.0001)),id)
+  }
+  const seed=812
+  const shape=portraitControls(seed)
+  const linked=shapeFace({'l-eye-scale-decr-incr':.08},shape)
+  assert.ok(Math.abs(linked['l-eye-scale-decr-incr']-linked['r-eye-scale-decr-incr']-.08)<1e-6)
+  assert.deepEqual(portraitControls(seed),shape)
+  assert.notDeepEqual(portraitControls(seed+1),shape)
+})
 test('fitted builds round trip the controls, including coupled limb lengths',()=>{
   for(const values of [...Object.values(builds),{legLength:43,thighLength:-63,ankles:24,arch:48,footWidth:39}]){
     const settings=readBuild(bodyShape(values,.5),173)

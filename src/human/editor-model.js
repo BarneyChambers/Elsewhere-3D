@@ -129,5 +129,5 @@ export function fromStarter(outfit,legacy){
     irisLeft:iris,irisRight:iris,browColor:hair,beardColor:hair,grey:(v[0]/64)**2,
     beardLength:.43,top:'shirt',bottom:'pants',feet:'boots',hat:'none',
     ...starterStyles[outfit]})
-  return createCharacter(person,physique(seed,female,v))
+  return createCharacter(person,physique(seed,female,v),v)
 }

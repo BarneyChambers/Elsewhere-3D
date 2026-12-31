@@ -96,6 +96,14 @@
       "reviewer": "Codex (technical checks)",
       "date": "2026-12-24",
       "evidence": "Offline game capture ?visit=village-en from src/district-visits.js. Verified rendering, 864 × 544 conversion with tools/district-cards.mjs and arrival in tests/district-cards.test.mjs. Public release approval pending."
+    },
+    {
+      "path": "assets/human/thumbnails.webp",
+      "sha256": "6d340e022b8ea9afa4430fd6a85b7fd6bd429283adc0213920b9daf1a3f1f2c7",
+      "status": "pending",
+      "reviewer": "Codex (technical checks)",
+      "date": "2026-12-31",
+      "evidence": "Rendered offline with tools/human/thumbnails.mjs. Inspected the 1024 × 1024 WebP and verified 63 nonempty tiles. tests/human-inspect.test.mjs checks the Humanoit starter portraits against their public game recipes."
     }
   ]
 }

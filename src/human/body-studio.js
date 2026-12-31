@@ -1,6 +1,7 @@
 import {createMorph} from './core.js'
 import {bodyControls,bodyShape,ageCharacter} from './creator.js'
 import {defaults} from './humanoit/parameters.js'
+import {readFace,shapeFace} from './humanoit/face.js'
 
 // These are shape recipes, not prebuilt characters. Clothes, face, gender,
 // hairstyle and the underlying seeded identity stay with the player.
@@ -94,6 +95,7 @@ export function bodySession(person,fitter){
   const cm=fitter.measure(person.morphs)
   const initial=readBuild(person.morphs,cm)
   const base=bodyShape(initial,person.morphs.gender)
+  Object.assign(initial,readFace(person.morphs,base))
   function edit(values){
     if(Object.keys(initial).every(k=>values[k]===initial[k]))return person
     const next=values.age===initial.age?person:ageCharacter(person,values.age)
@@ -103,6 +105,7 @@ export function bodySession(person,fitter){
       const macro=['weight','muscle','proportions'].includes(key)
       morphs[key]=limit((morphs[key]??0)+(target-base[key]),macro?0:-1,1)
     }
+    shapeFace(morphs,values,initial)
     // A legacy body can be outside the editor's stature range. Keep its
     // original height until the player explicitly moves the height slider.
     fitter.fit(morphs,values.height===initial.height?cm:values.height)
