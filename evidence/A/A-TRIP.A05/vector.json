@@ -1,0 +1,8 @@
+{
+  "ticket": "A-TRIP.A05",
+  "source": "src/world-depth/trip/examples.json",
+  "version": 1,
+  "input": {"trip":"out","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"h","phase":"reserved"},
+  "expected": {"ok":true,"input":{"trip":"out","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"h","phase":"reserved"},"events":[],"reason":null,"category":null,"recovery":null,"receipt":"expected.receipt"},
+  "negative": {"state":{},"input":{"trip":"out","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"h","phase":"reserved"},"context":{"clear":false},"expected":{"ok":false,"input":null,"events":[],"reason":"landing_unavailable","receipt":{"field":"context.clear","previous":null},"category":"denied","recovery":"wait_for_clearance"}}
+}

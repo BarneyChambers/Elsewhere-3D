@@ -1,0 +1,9 @@
+{
+  "ticket": "A-TRIP.A10",
+  "source": "src/world-depth/trip/examples.json",
+  "version": 1,
+  "input": {"trip":"out","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"h","phase":"reserved"},
+  "candidates": [{"id":"west","priority":7,"input":{"trip":"west","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"w","phase":"reserved"}},{"id":"closed","priority":9,"input":{"trip":"closed","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"unserved","hold":"u","phase":"reserved"}},{"id":"out","priority":7,"input":{"trip":"out","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"h","phase":"reserved"}},{"id":"early","priority":1,"input":{"trip":"early","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"e","phase":"reserved"}}],
+  "expected": "expected",
+  "negative": {"state":{},"input":{"trip":"out","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"h","phase":"reserved"},"context":{"clear":false},"candidates":[{"id":"west","priority":7,"input":{"trip":"west","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"w","phase":"reserved"}},{"id":"out","priority":7,"input":{"trip":"out","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"h","phase":"reserved"}}],"expected":{"ok":false,"events":[],"reason":"landing_unavailable","receipt":{"field":"context.clear","previous":null}}}
+}

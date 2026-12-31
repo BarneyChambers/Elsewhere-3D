@@ -1,0 +1,8 @@
+{
+  "ticket": "A-TRIP.A01",
+  "source": "src/world-depth/trip/examples.json",
+  "version": 1,
+  "input": {"trip":"out","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"h","phase":"reserved"},
+  "expected": "expected",
+  "negative": {"state":{},"input":{"carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"h","phase":"reserved"},"context":{},"expected":{"ok":false,"events":[],"reason":"missing_field","receipt":{"field":"input.trip","previous":null}}}
+}

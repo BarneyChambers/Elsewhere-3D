@@ -11,7 +11,7 @@ import {Land} from '../src/tiles.js'
 import {MINUTES_PER_SECOND} from '../src/climate.js'
 import {advanceCalendar} from '../src/world-depth/clock/contract.js'
 import {settleJourney as transition} from '../src/world-depth/trip/contract.js'
-import {schemaSettleJourney} from '../src/world-depth/trip/owner/schema.js'
+import {settleJourney as issueJourney} from '../src/world-depth/trip/owner/index.js'
 import {receiveSettleJourney} from '../src/world-depth/trip/client/receive.js'
 import {saveWorld,restoreWorld} from '../Elsewhere/src/saves.js'
 import {tile,dist,heading,sub,tileKey} from '../src/geo.js'
@@ -94,7 +94,7 @@ function packet(s,input,clock,clear=true){
 }
 
 function settleJourney(state,input,context){
- const data=schemaSettleJourney(state,input,context)
+ const data=issueJourney(state,input,context)
  assert.deepEqual(data,transition(state,input,context))
  const {schema,planKey,role,epoch:generation}=state
  const reply=copy({schema,planKey,role,generation,id:context.command.id,data})

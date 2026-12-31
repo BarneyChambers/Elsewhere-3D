@@ -119,7 +119,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Restore a neighbourhood story | [picture](src/neighbourhood/plates.js) → [other address](src/neighbourhood/streets.js) → [action](src/neighbourhood/stories.js) → [journal](src/neighbourhood/archive.js) | [gold corners](tests/neighbourhood-stories.test.mjs) |
 | Build an island sector | [Atlas · survey](https://github.com/BarneyChambers/Elsewhere/blob/main/src/isle-survey.js) → [tiles](src/tiles.js) → [isles](src/isles.js) → [roads](src/isle-roads.js) → [levels](src/levels.js) | [island routes](tests/isles.test.mjs) |
 | Ride between island platforms | [Atlas · rail](https://github.com/BarneyChambers/Elsewhere/blob/main/src/isle-rail.js) → [guideways](src/isle-transit.js) → [vehicles](src/isle-carriages.js) → [boarding](src/transit.js) → [trip](src/train-trip.js) | [return journeys](tests/island-transit.test.mjs) |
-| Check a passenger and a pack through a transfer | [S1 test boarding](tests/world-depth-trip-handoff.test.mjs) → [leg and hold](src/world-depth/trip/owner/schema.js) → [pinned itinerary](src/world-depth/trip/contract.js) → [validated reply and choices](src/world-depth/trip/client/receive.js) | [Fares and return offers](tests/world-depth-trip-boundary.test.mjs) · [two S1 legs and reload](tests/world-depth-trip-handoff.test.mjs) |
+| Check a passenger and a pack through a transfer | [S1 test boarding](tests/world-depth-trip-handoff.test.mjs) → [settleJourney](src/world-depth/trip/owner/index.js) → [pinned itinerary](src/world-depth/trip/contract.js) → [validated reply and choices](src/world-depth/trip/client/receive.js) | [Fares and return offers](tests/world-depth-trip-boundary.test.mjs) · [two S1 legs and reload](tests/world-depth-trip-handoff.test.mjs) |
 | Reach a surface train | [Atlas · stop sequence](https://github.com/BarneyChambers/Elsewhere/blob/main/src/rail-platforms.js) → [halt and station shelters](src/rail-platform.js) → [fixture](src/terminus.js) → [departures](src/transit.js) → [approach gradients](src/panels.js) | [direction and arrival](tests/rail-platforms.test.mjs) · [physical survey](tools/railway-walk.mjs) |
 | Read an Arabic rail platform | [services and supports](src/rail-platform.js) → [platform clocks and headings](src/arabian-rail.js) → [canopies](src/arabian-rail-roofs.js) | [train access and signs](tests/arabian-rail.test.mjs) |
 | Locate a metro entrance in Arabic-speaking streets | [station style](src/station-styles.js) → [network badge](src/arabian-metro.js) → [open gateways and glazed arcades](src/arabian-metro-arches.js) · [vaults and metal pavilions](src/arabian-metro-vaults.js) → [working descent](src/underworld-station.js) | [street signs and access](tests/arabian-metro.test.mjs) |
@@ -888,11 +888,14 @@ Game rules and checks for A-ARC.B12.
 
 Check the host observation and every competing itinerary before ranking a trip. Saved commands retain their original receipts.
 
+- **Source** [Host entry](src/world-depth/trip/owner/index.js) · [Settlement and checkpoint operations](src/world-depth/trip/owner/public.js)
 - **Source** [Eligible offers](src/world-depth/trip/owner/eligible.js) · [Atomic fare and party update](src/world-depth/trip/owner/commit.js)
 - **Source** [Reopen a pending leg](src/world-depth/trip/owner/resume.js) · [Concurrent reservations](src/world-depth/trip/owner/overlap.js)
 - **Tests** [Journey owner](tests/world-depth-trip-owner.test.mjs) · [Neighbouring world](evidence/A/A-TRIP.A03/vector.json)
 - **Tests** [Interrupted fare lock](evidence/A/A-TRIP.A06/vector.json) · [Resumed diversion](evidence/A/A-TRIP.A09/vector.json)
 - **Tests** [Two reservations at one revision](evidence/A/A-TRIP.A12/vector.json)
+- **Tests** [Request fields](evidence/A/A-TRIP.A01/vector.json) · [Current source](evidence/A/A-TRIP.A02/vector.json) · [Accepted transition](evidence/A/A-TRIP.A04/vector.json) · [Recovery](evidence/A/A-TRIP.A05/vector.json)
+- **Tests** [Ranking](evidence/A/A-TRIP.A07/vector.json) · [Capacity](evidence/A/A-TRIP.A08/vector.json) · [Published events](evidence/A/A-TRIP.A10/vector.json) · [Allocation](evidence/A/A-TRIP.A11/vector.json)
 
 ### World depth A-TRIP.A07
 
