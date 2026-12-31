@@ -1,0 +1,18 @@
+{
+  "ticket": "A-STREAM.A11",
+  "schema": 1,
+  "state": {"planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"Moss\",\"world\",1]","revision":0},
+  "input": {"sector":[0,0],"bounds":[-8,-8,8,8],"lod":0,"consumers":["west","east"],"epoch":5,"bytes":128},
+  "context": {
+    "pair":{"game":"37e5f57aa2d2e53fcee13791141577f7bdf1e1aa","atlas":"1e24c13ebc4c9e59c594a5428da73d9939ec0949","pin":"1e24c13ebc4c9e59c594a5428da73d9939ec0949","generator":"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da"},
+    "seed":"Moss","id":"open","payer":"host","target":[0,0],"expectedRevision":0,"phase":"ready","handle":"local","frame":true,"ground":true,
+    "skippedInteractive":2,"mainThreadStalls":1
+  },
+  "expected": {
+    "delta":{"visits":1,"skippedInteractive":2,"mainThreadStalls":1,"retainedObjects":1,"cacheBytes":128},
+    "afterRelease":{"handles":0,"records":0,"bytes":0},
+    "effects":[["bind","local"],["dispose","local"]]
+  },
+  "late":{"epoch":4,"id":"late","handle":"unused","expectedRevision":1,"reason":"stale_epoch","field":"input.epoch","discard":["unused"]},
+  "unchanged":["planKey","revision","stream","lastReceipt"]
+}
