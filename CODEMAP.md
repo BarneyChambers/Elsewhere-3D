@@ -683,6 +683,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-SCENE.K02
+
+Game rules and checks for A-SCENE.K02.
+
+- **Source** [examples](src/world-depth/scene/examples.json)
+- **Tests** [world depth scene contract.test](tests/world-depth-scene-contract.test.mjs)
 ### World depth A-TRIP.B09
 
 Game rules and checks for A-TRIP.B09.
