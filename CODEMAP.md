@@ -690,6 +690,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-STREAM.B06
+
+Game rules and checks for A-STREAM.B06.
+
+- **Source** [sync](src/world-depth/stream/client/sync.js)
 ### World depth A-STREAM.B03
 
 Game rules and checks for A-STREAM.B03.
