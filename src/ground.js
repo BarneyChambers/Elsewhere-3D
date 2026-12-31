@@ -18,7 +18,7 @@ import {paintBanks} from './waterscapes.js'
 import {paintFormations} from './geomorphology.js'
 import {dryWash} from './shore.js'
 import {motorSite,forecourtAxis} from './motor-sites.js'
-import {roadMaterials,roadSurface,villageLane,villageTarBlue} from './road-profile.js'
+import {groundJoint,roadMaterials,roadSurface,villageLane,villageTarBlue} from './road-profile.js'
 
 // Splat field. Red selects a material, green is occlusion and blue is painted
 // markings. The shader samples full resolution repeating textures in metres.
@@ -535,6 +535,19 @@ function walkEdge(c,v,k,fringe){
   return t<=.5?pavementInk:c
 }
 
+// A partly covered pixel on the next scanline can be a perfect match
+// for a third ink. Prefer two solid samples across the edge to a closer
+// number along it. Shadows can round either endpoint down by one.
+function jointSpan(data,k,step,v){
+  const a=data[k-step],b=data[k+step]
+  if(a===b||(a&7)<3||(a&7)>4||(b&7)<3||(b&7)>4)return 0
+  const left=1<<(a>>3),right=1<<(b>>3)
+  if(!((left&groundJoint.loose)&&(right&groundJoint.sealed)||
+       (right&groundJoint.loose)&&(left&groundJoint.sealed)))return 0
+  const lo=Math.min(a,b)&248,hi=Math.max(a,b)&248
+  return v>=lo+3&&v<=hi+4?hi-lo:0
+}
+
 // Canvas blends the numeric material channel too. Halfway between a dirt
 // drive and a lawn is code 5 (water), even if neither was ever painted.
 // Snap edge texels to a locally present ink. Continuous AO and road paint
@@ -562,8 +575,18 @@ function repairTexel(data,k,v,row,stencil,dryEdge,fringe){
       return
     }
   }
-  let best=256,next=v
   const x=k%row,edge=x===0||x===row-4
+  if(data[k+2]===128&&data[k+3]===255){
+    const across=edge?0:jointSpan(data,k,4,v)
+    const down=k<row||k+row>=data.length?0:jointSpan(data,k,row,v)
+    if(across||down){
+      const step=across>=down?4:row
+      const a=(data[k-step]&248)+4,b=(data[k+step]&248)+4
+      data[k]=Math.abs(v-a)<=Math.abs(v-b)?a:b
+      return
+    }
+  }
+  let best=256,next=v
   for(let i=0;i<8;i++){
     const a=k+stencil[i]
     if(a<0||a>=data.length||edge&&Math.abs(a%row-x)>4)continue

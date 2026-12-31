@@ -1,10 +1,38 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {resolveSurface} from '../src/ground.js'
+import {groundInk,mats,resolveSurface} from '../src/ground.js'
+import {roadMaterials} from '../src/road-profile.js'
 import {vegetation,fruitStems} from '../src/flora.js'
 import {Batch} from '../src/mesh.js'
 import {bounds,centerBox,HALF,lerp} from '../src/geo.js'
+
+test('slanted dry lots retain both real surfaces without inventing a third ink',()=>{
+  const size=32
+  // At one-third coverage the numeric mix of lawn and concrete is
+  // exactly the water code. Its neighbours must not adopt that code.
+  for(const [earth,lot] of [[mats.grass,mats.concrete],[mats.blend,mats.concrete],
+    [mats.grass,mats.asphalt],[mats.soil,mats.paving],[roadMaterials.sand,roadMaterials.brick]]){
+    for(const vertical of [true,false])for(const reverse of [true,false]){
+      const data=new Uint8Array(size*size*4),tile={}
+      const index=(i,j)=>4*(vertical?i+j*size:j+i*size)
+      for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+        const x=reverse?size-1-i:i
+        const t=Math.max(0,Math.min(1,x-11-j/9))
+        data.set([Math.round(groundInk(earth)*(1-t)+groundInk(lot)*t),181+j,128,255],index(i,j))
+      }
+      resolveSurface(data,size,tile)
+      assert.equal(tile.terrainMaterials,(1<<earth)|(1<<lot))
+      for(let j=1;j<size-1;j++)for(let i=1;i<size-1;i++){
+        const x=reverse?size-1-i:i,k=index(i,j)
+        assert.equal(data[k]>>3,x-11-j/9>.5?lot:earth)
+        assert.equal(data[k+1],181+j)
+        assert.equal(data[k+2],128)
+        assert.equal(data[k+3],255)
+      }
+    }
+  }
+})
 
 test('terrain edge repair preserves the original tie order, row boundaries and other channels',()=>{
   const hash=createHash('sha256')
