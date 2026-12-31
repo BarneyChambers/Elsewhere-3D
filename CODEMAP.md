@@ -884,6 +884,13 @@ Game rules and checks for A-SAVE.B15.
 Game rules and checks for A-ARC.B12.
 
 - **Source** [fallback](src/world-depth/arc/client/fallback.js)
+### Journey admission and settlement
+
+Check the host observation and every competing itinerary before ranking a trip. Saved commands retain their original receipts.
+
+- **Source** [Eligible offers](src/world-depth/trip/owner/eligible.js)
+- **Tests** [Journey owner](tests/world-depth-trip-owner.test.mjs) · [Neighbouring world](evidence/A/A-TRIP.A03/vector.json)
+
 ### World depth A-TRIP.A07
 
 Game rules and checks for A-TRIP.A07.
