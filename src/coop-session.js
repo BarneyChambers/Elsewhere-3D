@@ -1,5 +1,6 @@
 import {suppressMotel} from './motel-guest.js'
 import {clearDistrictVisits} from './world-depth/id/client/district-walk.js'
+import {releaseCompileRegions} from './world-depth/reg/client/release.js'
 import {clearGuide} from './world-depth/arc/client/places.js'
 import {CoopWorld} from './coop-world.js'
 import {checkpoint,restoreCheckpoint,applyShared} from './coop-save.js'
@@ -954,11 +955,7 @@ export class CoopSession{
     this.lastPose=null;this.nextPose=0
   }
   watchDistricts(onLost,onReady){
-    this.districtLost=onLost
-    this.districtReady=onReady
-    return ()=>{
-      if(this.districtLost===onLost)this.districtLost=this.districtReady=null
-    }
+    return releaseCompileRegions(this,onLost,onReady)
   }
   resetDistricts(){
     this.districtRequest?.finish(null)
@@ -979,6 +976,7 @@ export class CoopSession{
   detach(){
     interruptCounter(this.replica)
     this.resetDistricts()
+    this.releaseDistrictWatch?.()
     this.waitingCounter=this.counterReceipt=null
     this.roomRecovery=null
     clearGuide(this.game)

@@ -76,6 +76,8 @@ export class MapControls{
     this.group='nearby'
   }
   bind(canvas,schedule){
+    this.unwatchDistricts?.()
+    if(this.request&&this.group==='districts')this.stopSearch()
     this.schedule=schedule
     const m=this.map,session=m.app?.online
     const visible=()=>this.group==='districts'&&m.app?.online===session&&m.app.map===m&&
@@ -123,6 +125,7 @@ export class MapControls{
   }
   dispose(){
     this.unwatchDistricts?.()
+    this.unwatchDistricts=null
     clearTimeout(this.speech)
     this.stopSearch()
     const controls=$('mapControls')

@@ -1,0 +1,8 @@
+{
+  "ticket": "A-REG.B09",
+  "schema": 1,
+  "input": ["attach", "attach", "replace_session", "late_lost", "late_ready", "current_ready", "close"],
+  "expected": {"updates": 1, "oldRequestsCancelled": 1, "activeAfterClose": 0},
+  "refusal": {"code": "obsolete_listener", "events": []},
+  "unchanged": ["marker", "districtStops"]
+}

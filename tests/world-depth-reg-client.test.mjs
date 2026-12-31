@@ -5,6 +5,7 @@ import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {world} from './fixture.mjs'
 import {MapControls} from '../src/map-controls.js'
+import {CoopSession} from '../src/coop-session.js'
 import {receiveCompileRegions} from '../src/world-depth/reg/client/receive.js'
 import {bindCompileRegions} from '../src/world-depth/reg/client/bind.js'
 import {intentCompileRegions} from '../src/world-depth/reg/client/intent.js'
@@ -17,6 +18,7 @@ import denied from '../evidence/A/A-REG.B05/vector.json' with {type:'json'}
 import sync from '../evidence/A/A-REG.B06/vector.json' with {type:'json'}
 import secondary from '../evidence/A/A-REG.B07/vector.json' with {type:'json'}
 import visibility from '../evidence/A/A-REG.B08/vector.json' with {type:'json'}
+import release from '../evidence/A/A-REG.B09/vector.json' with {type:'json'}
 
 // Capture the owner's read separately from the reply under test. Each
 // consumer starts with a fresh deserialised exchange and no cached view.
@@ -238,4 +240,54 @@ test('A-REG.B08 only the original seat sees its confirmed personal footprint',as
   assert.equal(replies.length,1)
   assert.equal(visibleTo(owner,hidden),expected.replacement)
   for(const field of visibility.unchanged)assert.deepEqual(g[field],before[field])
+})
+
+test('A-REG.B09 a replaced map releases its pending read and ignores old room notifications',()=>{
+  const g=world({mode:'explore'}),original=new CoopSession({}),next=new CoopSession({})
+  original.game=next.game=g
+  g.marker=[5,3]
+  g.districtStops={planKey:viewWorldKey(g.seed),rows:wire(denied.input.stops)}
+  const saved={marker:g.marker,districtStops:g.districtStops}
+  const app={game:g,panelId:'map',online:original}
+  const map=app.map={g,app,draw(){assert.fail('an obsolete room changed the Field Map')}}
+  const controls=new MapControls(map),prior=globalThis.document
+  let cancelled=0
+  const updates=[]
+  try{
+    globalThis.document={getElementById:()=>null}
+    controls.group='districts'
+    controls.findDistrict=remember=>updates.push(remember)
+    controls.bind({},()=>{})
+    const lost=original.districtLost,ready=original.districtReady
+    original.districtRequest={finish(result){
+      assert.equal(result,null)
+      original.districtRequest=null
+      cancelled++
+    }}
+    controls.bind({},()=>{})
+    // Old callbacks are stale even while the same session remains visible.
+    lost()
+    ready()
+    const rebound=original.districtReady
+    app.online=next
+    controls.bind({},()=>{})
+    rebound()
+    assert.deepEqual(updates,release.refusal.events)
+    assert.equal(original.districtReady,null)
+    assert.equal(original.districtLost,null)
+    assert.equal(cancelled,release.expected.oldRequestsCancelled)
+    const current=next.districtReady
+    current()
+    assert.deepEqual(updates,[false])
+    controls.dispose()
+    controls.dispose()
+    current()
+    assert.equal(updates.length,release.expected.updates)
+    assert.equal([next.districtReady,next.districtLost].filter(Boolean).length,release.expected.activeAfterClose)
+    for(const field of release.unchanged)assert.equal(g[field],saved[field])
+  }finally{
+    controls.dispose()
+    if(prior===undefined)delete globalThis.document
+    else globalThis.document=prior
+  }
 })

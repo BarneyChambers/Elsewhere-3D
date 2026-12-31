@@ -1516,6 +1516,13 @@ A room returns only the requesting player's confirmed footprints and guide. Repl
 - **Source** [Limit a district update to its original seat](src/world-depth/reg/client/visibility.js)
 - **Tests** [Check private visits across a seat replacement](evidence/A/A-REG.B08/vector.json)
 
+### World depth A-REG.B09
+
+Rebinding the Field Map or leaving a room retires pending district checks and their callbacks. A temporary disconnect keeps the current map subscribed to the next read.
+
+- **Source** [Release a room's district listeners](src/world-depth/reg/client/release.js)
+- **Tests** [Replay delayed notifications after switching rooms](evidence/A/A-REG.B09/vector.json)
+
 ### World depth A-SAVE.A06
 
 Game rules and checks for A-SAVE.A06.
