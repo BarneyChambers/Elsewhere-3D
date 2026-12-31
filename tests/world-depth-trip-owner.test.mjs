@@ -2,10 +2,19 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fixture from '../src/world-depth/trip/examples.json' with {type: 'json'}
 import admission from '../evidence/A/A-TRIP.A03/vector.json' with {type: 'json'}
+import publication from '../evidence/A/A-TRIP.A06/vector.json' with {type: 'json'}
+import {commitSettleJourney} from '../src/world-depth/trip/owner/commit.js'
 import {orderSettleJourney} from '../src/world-depth/trip/owner/order.js'
 import {eligibleSettleJourney} from '../src/world-depth/trip/owner/eligible.js'
 
 const {state, input, context, expected} = fixture
+
+function packet(snapshot, step, leg = input) {
+  const {id, gameMs, tick, clear, phase} = fixture.journey[step]
+  const payload = {...leg, phase}
+  const command = {...context.command, id, revision: snapshot.revision, payload, target: payload.trip}
+  return [payload, {...context, clear, command, clock: {...context.clock, gameMs, tick}}]
+}
 
 function offer({seed, priority}) {
   const local = structuredClone(context)
@@ -67,4 +76,36 @@ test('A-TRIP.A03 never borrows host authority, clearance or a current observatio
   assert.equal(retry.next, expected.next)
   assert.deepEqual(retry.receipt, expected.receipt)
   assert.deepEqual(retry.events, [])
+})
+
+test('A-TRIP.A06 interruption on either side of a lock publishes one whole debit and one durable receipt', () => {
+  const base = structuredClone(expected.next)
+  const request = packet(base, publication.step)
+  assert.equal(base.schema, publication.version)
+  assert.deepEqual(request[0], publication.input)
+  const interrupted = commitSettleJourney(base, ...request)
+  assert.deepEqual(base, expected.next)
+  for (const [key, value] of Object.entries(publication.before)) assert.equal(base.history.at(-1).receipt[key], value)
+  const result = commitSettleJourney(structuredClone(base), ...request)
+  assert.deepEqual(result, interrupted)
+  assert.equal(result.receipt, result.next.history.at(-1).receipt)
+  assert.ok(Object.isFrozen(result.receipt.cargo[0]))
+  assert.ok(Object.isFrozen(result.events[0]))
+  assert.equal(result.events.length, 1)
+  assert.equal(result.events[0].charged, publication.expected.charged)
+  for (const [key, value] of Object.entries(publication.expected)) assert.equal(result.receipt[key], value)
+  for (const key of publication.unchanged) assert.deepEqual(result.next[key], base[key])
+  const saved = JSON.parse(JSON.stringify(result.next))
+  const replay = commitSettleJourney(saved, ...request)
+  assert.equal(replay.next, saved)
+  assert.deepEqual(replay.events, [])
+  assert.deepEqual(replay.receipt, result.receipt)
+  const refused = commitSettleJourney(saved, ...packet(saved, publication.refusal.step))
+  assert.equal(refused.reason, publication.refusal.reason)
+  assert.equal(refused.receipt.field, publication.refusal.field)
+  assert.equal(refused.next, saved)
+  assert.deepEqual(refused.events, [])
+  const cancelled = commitSettleJourney(base, ...packet(base, 'cancel'))
+  assert.equal(cancelled.next.active, null)
+  assert.equal(cancelled.next.balance, base.funds)
 })

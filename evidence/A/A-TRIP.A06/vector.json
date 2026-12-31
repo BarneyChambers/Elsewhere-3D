@@ -1,0 +1,13 @@
+{
+  "ticket": "A-TRIP.A06",
+  "source": "src/world-depth/trip/examples.json",
+  "version": 1,
+  "base": "expected.next",
+  "input": {"trip":"out","carrier":"v","party":["p","child"],"loads":["bag"],"from":"g/boarding/head","to":"b","hold":"h","phase":"locked"},
+  "step": "lock",
+  "before": {"revision":1,"held":7,"balance":12,"phase":"reserved"},
+  "expected": {"revision":2,"held":0,"charged":7,"balance":5,"phase":"locked","frame":"carrier"},
+  "refusal": {"step":"lateCancel","reason":"committed_leg","field":"input.phase"},
+  "unchanged": ["driver","people","cargo","stop","routes"],
+  "callers": ["tests/world-depth-trip-owner.test.mjs"]
+}
