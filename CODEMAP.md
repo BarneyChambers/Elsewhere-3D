@@ -129,7 +129,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Match an animal to its animated pose | [view](src/wildlife-view.js) → [skinning](src/fauna-skin.js) → [contacts](src/cattle.js) → [wildlife](src/wildlife.js) | [animal interactions](tests/fauna-hits.test.mjs) |
 | Load a playable sector | [Atlas · world](https://github.com/BarneyChambers/Elsewhere/blob/main/src/world.js) → [worker](src/worker.js) → [street-lots](src/street-lots.js) → [tiles](src/tiles.js) → [sector-packet](src/sector-packet.js) → [game](src/game.js) → [space](src/space.js) | [world](tests/world.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [space-grid](tests/space-grid.test.mjs) |
 | Draw the scene | [tiles](src/tiles.js) → [mesh](src/mesh.js) → [renderer](src/renderer.js) → [shaders](src/shaders.js) → [local-lights](src/local-lights.js) → [sector-culling](src/sector-culling.js) | [mesh](tests/mesh.test.mjs) · [render](tests/render.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) |
-| Check a late sector reply | [request fields](src/world-depth/stream/owner/schema.js) → [sector lifetime](src/world-depth/stream/contract.js) → [verified reply](src/world-depth/stream/client/receive.js) | [lost view and retained collision](tests/world-depth-stream-boundary.test.mjs) · [two observers](tests/world-depth-stream-occupancy.test.mjs) |
+| Check a late sector reply | [sector operation](src/world-depth/stream/owner/index.js) → [request fields](src/world-depth/stream/owner/schema.js) → [sector lifetime](src/world-depth/stream/contract.js) → [verified reply](src/world-depth/stream/client/receive.js) | [lost view and retained collision](tests/world-depth-stream-boundary.test.mjs) · [two observers](tests/world-depth-stream-occupancy.test.mjs) |
 | Trace movement through delayed terrain | [flight path, waiting ground and worker priority](src/sector-stream.js) → [frame timings](src/performance-trace.js) → [journey](tools/stream-journey.mjs) | [motion](tests/stream-journey.test.mjs) · [tile queue](tests/sector-stream.test.mjs) · [reported waits](tests/performance-trace.test.mjs) |
 | Trace crowded sectors | [scenery](src/scenery.js) · [label atlas](src/label-atlas.js) · [vehicles](src/vehicles.js) → [timings](src/performance-trace.js) | [sector survey](tools/scene-survey.mjs) · [scenery](tests/scenery.test.mjs) · [trace](tests/performance-trace.test.mjs) |
 | Recover after interrupted input | [pointer and buttons](src/game-pointer.js) · [wheel and controller](src/drive-input.js) → [play clock and interruptions](src/play-clock.js) → [focus and screen changes](src/main.js) | [minute replays](tests/play-clock.test.mjs) · [simulated permissions](tests/game-pointer.test.mjs) · [reconnection](tests/gearbox.test.mjs) · [offline camera checks](tools/input-review.mjs) |
@@ -848,7 +848,8 @@ Game rules and checks for A-LAB.A07.
 
 Game rules and checks for A-STREAM.A13.
 
-- **Source** [migrate](src/world-depth/stream/owner/migrate.js)
+- **Source** [migrate](src/world-depth/stream/owner/migrate.js) · [sector operation](src/world-depth/stream/owner/index.js) · [effects and recovery](src/world-depth/stream/owner/public.js)
+- **Tests** [sector owner](tests/world-depth-stream-owner.test.mjs) · [command and refusal vectors](tests/stream/owner.json)
 ### World depth A-STREAM.A12
 
 Game rules and checks for A-STREAM.A12.
