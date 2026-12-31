@@ -693,6 +693,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-STREAM.B10
+
+Game rules and checks for A-STREAM.B10.
+
+- **Source** [focus](src/world-depth/stream/client/focus.js)
 ### World depth A-STREAM.B06
 
 Game rules and checks for A-STREAM.B06.
