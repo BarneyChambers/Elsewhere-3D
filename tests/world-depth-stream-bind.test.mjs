@@ -7,6 +7,8 @@ import {unavailableSetResidency} from '../src/world-depth/stream/client/unavaila
 import recovery from '../evidence/A/A-STREAM.B05/vector.json' with {type:'json'}
 import {visibilitySetResidency} from '../src/world-depth/stream/client/visibility.js'
 import visibility from '../evidence/A/A-STREAM.B08/vector.json' with {type:'json'}
+import {progressSetResidency} from '../src/world-depth/stream/client/progress.js'
+import progress from '../evidence/A/A-STREAM.B11/vector.json' with {type:'json'}
 import vector from '../evidence/A/A-STREAM.B02/vector.json' with {type:'json'}
 
 function send(state, input, context) {
@@ -162,4 +164,49 @@ test('A-STREAM.B08 does not forward private fields added to the visit record', (
   const result = visibilitySetResidency(state, input, context, access, access.owner)
   assert.equal(result.owner.retainedObjects, 1)
   assert.equal(Object.hasOwn(result.owner, 'notes'), false)
+})
+
+test('A-STREAM.B11 settles the latest generation in either order regardless of paint timing', () => {
+  const open = {...vector.context, ...vector.steps[0].request, id:'open', expectedRevision:0}
+  const state = setResidency(vector.state, vector.input, open).next
+  function dispatch(base, input, context, ids) {
+    const {reply, ...packet} = send(base, input, context)
+    reply.id = packet.requestId = ids.id
+    assert.equal(reply.generation, ids.epoch)
+    const reader = {}
+    const access = {state:base, input, requestId:ids.id, generation:ids.epoch, local:reader}
+    return {request:{input, context:packet, access, reader}, reply}
+  }
+  const first = dispatch(vector.state, vector.input, open, progress.first)
+  const input = {...vector.input, ...progress.input}
+  const context = {...vector.context, ...progress.context}
+  const before = structuredClone({state, input, context})
+  const second = dispatch(state, input, context, progress.second)
+  const current = second.request
+  assert.equal(progressSetResidency(state, null).status, 'idle')
+  assert.equal(progressSetResidency(state, first.request).status, 'superseded')
+  for (const [frame, last, cosmetic] of progress.paint) {
+    const wait = progressSetResidency(state, current, null, {frame, last})
+    assert.equal(wait.status, 'pending')
+    assert.equal(wait.cosmetic, cosmetic)
+  }
+  for (const [i, order] of [[first, second], [second, first]].entries()) {
+    const results = order.map(item => progressSetResidency(state, current, item, {frame:9,last:8}))
+    assert.deepEqual(results.map(item => item.status), progress.expected.orders[i])
+    const accepted = results.find(item => item.status === 'resolved')
+    assert.equal(accepted.display.shared.status, progress.expected.status)
+    assert.equal(accepted.display.local.control, progress.expected.control)
+    assert.equal(accepted.cosmetic, false)
+    assert.equal(results.find(item => item.status === 'superseded').display, null)
+  }
+  const wrong = {request:current, reply:first.reply}
+  assert.equal(progressSetResidency(state, current, wrong).status, 'superseded')
+  const changed = {request:current, reply:{...second.reply, data:null}}
+  const rejected = progressSetResidency(state, current, changed)
+  assert.equal(rejected.status, progress.invalid.status)
+  assert.equal(rejected.display.reason, progress.invalid.reason)
+  assert.equal(rejected.display.local.success, false)
+  const retry = dispatch(state, input, context, progress.second)
+  assert.equal(progressSetResidency(state, retry.request, second).status, 'superseded')
+  for (const key of progress.unchanged) assert.deepEqual({state, input, context}[key], before[key])
 })

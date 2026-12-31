@@ -1,0 +1,13 @@
+{
+  "ticket":"A-STREAM.B11",
+  "schema":1,
+  "start":"A-STREAM.B02",
+  "input":{"epoch":6,"bytes":192},
+  "context":{"phase":"ready","id":"swap","handle":"new","frame":true,"ground":true,"expectedRevision":1},
+  "first":{"epoch":5,"id":20},
+  "second":{"epoch":6,"id":21},
+  "expected":{"orders":[["superseded","resolved"],["resolved","superseded"]],"status":"resident","control":true},
+  "paint":[[8,null,true],[9,8,false],[12,8,true]],
+  "invalid":{"reason":"unavailable","status":"rejected"},
+  "unchanged":["state","input","context"]
+}
