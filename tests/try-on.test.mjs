@@ -113,7 +113,7 @@ test('a spare print replaces the displayed jacket without changing the active co
 
 test('a suit displaces incompatible gear and a complete suit replaces its own pack only once',()=>{
   const g=start()
-  g.bag={ruck:1,coat:1,water:9}
+  g.bag={ruck:1,coat:1,found_spaceSuit:18}
   g.equip={body:'coat',back:'ruck'}
   const state=snapshot(g),solo=tryOn(g,suit)
   assert.deepEqual(solo.remove,['coat','ruck'])

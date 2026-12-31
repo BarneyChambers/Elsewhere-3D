@@ -31,7 +31,7 @@ for(const level of [0,5,10]){
     }
     assert.equal((html.match(/Mastered/g)||[]).length,level===10?8:0)
     g.equip={}
-    close(g.capacity,17+.6*level)
+    close(g.capacity,170+6*level)
     g.stamina=100
     exert(g,1)
     close(100-g.stamina,.839/(1+.035*level))

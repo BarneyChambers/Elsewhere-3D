@@ -96,9 +96,9 @@ for(const [id,name,w,note,icon='box'] of [
 item('roadTin','Reserve petrol tin','Supplies',1.05,'fuel',{action:'Add 1 L',value:2,
   note:'Exactly one litre. Fill beside a parked petrol vehicle using 1 scrap. On foot, use at a stopped petrol vehicle with room in its tank.'})
 for(const [id,name,slot,note,carry=0] of [
-  ['satchel','Canvas satchel','back','An extra row of pockets. Easy to carry.',3],
-  ['pack','Trail pack','back','A sturdy walking pack with three rows of storage.',8],
-  ['ruck','Expedition pack','back','A large framed pack for the long road.',12],
+  ['satchel','Canvas satchel','back','An extra row of pockets. Easy to carry.',30],
+  ['pack','Trail pack','back','A sturdy walking pack with three rows of storage.',80],
+  ['ruck','Expedition pack','back','A large framed pack for the long road.',120],
   ['cargo','Cargo trousers','legs','Room for tools in the thigh pockets.'],
   ['jacket','Field jacket','body','Four patch pockets and a windproof lining.'],['vest','Padded vest','armour','Reduces incoming damage.'],
   ['coat','Insulated coat','body','Protects against cold and rain.'],['gloves','Work gloves','hands','Stronger strikes and less fatigue.'],

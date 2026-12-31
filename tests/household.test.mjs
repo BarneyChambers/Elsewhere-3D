@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {advance,aimAt,flat,world} from './fixture.mjs'
+import {advance,aimAt,flat,heavyCargo,world} from './fixture.mjs'
 import {planRoom} from '../src/interior.js'
 import {recordDwelling} from '../Elsewhere/src/dwellings.js'
 import {walkingGrid} from '../src/floor-space.js'
@@ -192,7 +192,7 @@ test('a sink draws its own reserve only after cutoff and only for successful fil
   g.interact()
   assert.deepEqual(g.taps,{})
   g.clock++
-  g.bag={empty:4,water:34}
+  g.bag={...heavyCargo,empty:4,water:1}
   assert(!g.use('empty'))
   assert.deepEqual(g.taps,{})
   g.bag={empty:4}

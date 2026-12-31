@@ -102,7 +102,7 @@ test('fastest is not always shortest at the flood gauge, with a turn into the cu
 
 test('burden, pain and thirst can put upstream banks out of reach without stranding an exhausted swimmer',()=>{
   const g=live(flood,4320),upstream=bankPlans(g)[2]
-  g.bag.wood=52;g.water=4;g.pain=45;g.stamina=0
+  g.bag.wood=520;g.water=4;g.pain=45;g.stamina=0
   assert.equal(mobility(g),.52)
   const report=footingReport(g)
   assert.ok(report.wet.rate>report.stroke)

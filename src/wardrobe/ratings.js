@@ -221,12 +221,12 @@ for(const [cut,{id}] of recoverable){
     gear.mitigation=Math.round(gear.biteResistance*59)/100
     // The load-bearing frame supports its own accessories. The full
     // suit, pack and helmet still leave less room than a hiking pack.
-    if(cut==='eodSuit')gear.carry=12
-    if(cut==='powerSuit')gear.carry=15
-    if(cut==='spaceSuit')gear.carry=9
+    if(cut==='eodSuit')gear.carry=120
+    if(cut==='powerSuit')gear.carry=150
+    if(cut==='spaceSuit')gear.carry=90
   }
   if(slot==='undershirt'||slot==='socks')gear.insulation=Math.max(1,Math.round(gear.warmth*24))
-  if(slot==='backpack')gear.carry=cut==='eodPack'?8:Math.round(gear.storage/2)
+  if(slot==='backpack')gear.carry=cut==='eodPack'?80:10*Math.round(gear.storage/2)
   if(['roundShield','heaterShield','riotShield'].includes(cut))gear.mitigation=.1
 }
 // The heavy shell trades mobility and pocket space for greater protection.

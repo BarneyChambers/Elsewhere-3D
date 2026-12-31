@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {world,flat,aimAt} from './fixture.mjs'
+import {world,flat,aimAt,heavyCargo} from './fixture.mjs'
 import {campWork,workOrders} from '../src/camp/work.js'
 import {bracedHealth,contacts,wear} from '../src/camp/state.js'
 import {liftQuote} from '../src/camp/handling.js'
@@ -111,7 +111,7 @@ test('bottling chooses the largest complete exchange and stale repeats cannot dr
   assert(!submit(g,key))
   assert.deepEqual(workOrders(g,s),[])
   s.litres=4
-  g.bag={empty:6,wood:26}
+  g.bag={...heavyCargo,empty:6}
   assert.equal(job(g,s,'draw4'),undefined)
   assert(submit(g,job(g,s,'draw1')))
   assert.equal(g.bag.empty,5)
@@ -260,7 +260,7 @@ test('an emergency door clear drops its timber at full pockets and a sound kit h
   for(const damaged of [true,false]){
     const [g,s]=camp('board')
     if(damaged)s.hp=17
-    g.bag={wood:27}
+    g.bag={...heavyCargo,wood:1}
     aimAt(g,s.p,1)
     if(damaged){
       const clear=choiceIntent(g)
@@ -276,7 +276,7 @@ test('an emergency door clear drops its timber at full pockets and a sound kit h
     }
     assert(!g.space.blocked.has('gate'))
     assert(!g.structures.length)
-    assert.deepEqual(g.bag,{wood:27})
+    assert.deepEqual(g.bag,{...heavyCargo,wood:1})
     const [part]=g.drops.filter(d=>d.kind==='dropped')
     assert.deepEqual(part.p,g.p)
     assert.deepEqual(g.cache[part.id],damaged?{wood:1}:{board:1})

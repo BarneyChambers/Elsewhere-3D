@@ -18,7 +18,7 @@ import {transcribe} from '../src/finds.js'
 import {outfitPlan} from '../src/wardrobe/dressing.js'
 import {clothingManifest} from '../src/wardrobe/ratings.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
-import {world,flat,advance,aimAt} from './fixture.mjs'
+import {world,flat,advance,aimAt,heavyCargo} from './fixture.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
@@ -240,7 +240,7 @@ test('a guest can preview a dropped dye but owns it only after the host commits 
     step()
     assert(!b.fabrics&&!b.bag[id])
     assert.deepEqual(a.storedFabrics[key][id],original)
-    if(overflow)b.bag.scrap=200
+    if(overflow)b.bag={...heavyCargo,water:2}
     host.send=send
     step()
     assert(!a.cache[key]&&!a.storedFabrics[key]&&!b.storedFabrics[mirror.id])
@@ -1491,7 +1491,7 @@ test('an outfit paid for during a change of gear arrives as one complete labelle
     host.send=()=>false
     assert.equal(wearSet(b,f.id,plan.key),0)
     step()
-    if(overflow)b.bag.scrap=150
+    if(overflow)b.bag={...heavyCargo,water:2}
     else assert(b.give('found_beanie')&&b.use('found_beanie'))
     host.send=send
     step()

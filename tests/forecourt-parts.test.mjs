@@ -11,7 +11,7 @@ import {markRoadCar,startRoadWork} from '../src/road-recovery.js'
 import {buildOrder,orderCode} from '../src/coach/catalogue.js'
 import {spawnCar} from '../src/exploration-cars.js'
 import {salvageWheel} from '../src/motor-service.js'
-import {advance} from './fixture.mjs'
+import {advance,heavyCargo} from './fixture.mjs'
 import {car,forecourt,station} from './forecourt-fixture.mjs'
 
 const take=(g,p,key)=>collectParts(g,p.id,exchangeQuote(g,p,key)?.token)
@@ -64,10 +64,10 @@ test('quotes reserve nothing, reject material or bag changes and price both carr
   const wheel=exchangeQuote(g,a,'wheel')
   g.bag.wire++
   assert.equal(collectParts(g,a.id,wheel.token),false)
-  g.bag={wire:1,fuel:9}
+  g.bag={...heavyCargo,wire:1}
   assert.equal(collectParts(g,a.id,wheel.token),false)
   assert.match(exchangeQuote(g,a,'wheel').error,/Weight limit/)
-  assert.deepEqual(g.bag,{wire:1,fuel:9})
+  assert.deepEqual(g.bag,{...heavyCargo,wire:1})
   g.bag={cloth:1,radio:1,coffee:1,bandage:1,coins:1,ticket:1,matches:1,water:1,tape:1,parts:1,rag:1,seed:1}
   const full=exchangeQuote(g,a,'lash')
   assert.match(full.error,/Pockets full/)

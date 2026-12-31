@@ -544,7 +544,7 @@ Start [next to two travel cases](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3
 
 Look for **Clock market** or **Street market** on the local map in town. Zoom in for individual stalls. At a counter press **E** to search it or trade, or **Tab** to see what's within reach. The stalls carry different stock. Fill an empty bottle at the fountain, sit on benches and check the town clock from any side. Market layouts follow the open space behind the shops, leaving the surrounding buildings and streets in place.
 
-New survivors get 12 pocket slots and a 17 kg initial limit. The optional combat kit leaves three slots free in Survival. Characters with the kit start with 360 shared ammo in Survival and Exploration, or 540 in Horde. A pouch holds 600. Existing saves retain their own supplies. Wear the canvas satchel straight from Vicinity to gain six slots, even when every pocket is full. Cargo trousers, a field jacket and an expedition pack together bring the total to 54 slots. Horde starts with a vest. Exploration leaves camping supplies near the starting point.
+New survivors get 12 pocket slots and a 170 kg weight limit. Each Fitness level adds 6 kg. A full pocket grid can still block a pickup even when there’s weight to spare. The optional combat kit leaves three slots free in Survival. Characters with the kit start with 360 shared ammo in Survival and Exploration, or 540 in Horde. A pouch holds 600. Existing saves retain their own supplies. Wear the canvas satchel straight from Vicinity to gain six slots, even when every pocket is full. Cargo trousers, a field jacket and an expedition pack together bring the total to 54 slots. Horde starts with a vest. Exploration leaves camping supplies near the starting point.
 
 Scroll below the pockets in Tab to reach the equipment rack. It holds the original five rack items and your current loan separately. With the combat kit off, search the specialist locations listed in the Armoury. Recovered equipment uses regular inventory space. Older test saves gain the rack once. Discarded items stay discarded on reload.
 
@@ -602,11 +602,11 @@ Unassigned commercial lots can host eight local businesses. Look for the painted
 | Stop | What to look for |
 | --- | --- |
 | Sunray Motors | A road atlas and a toolbox with a repair kit, parts and scrap. |
-| Petrel Air Tours | A flight bag adds 18 slots and 10 kg. Parachute silk can become a bag or be salvaged. |
+| Petrel Air Tours | A flight bag adds 18 slots and 100 kg. Parachute silk can become a bag or be salvaged. |
 | Comet Cycle Works | A reusable bell draws infected to the spot you rang it. Unroll the tool kit to get a wrench, tape and wire. |
 | Copper Kettle | Share out a biscuit tin or make a single coffee on the road with a flask, coffee and water. A fire gives you two cups. |
 | Starling Photo | Mounted slides point to hidden supplies. Carry a camera and telephoto lens together to zoom down to 12 degrees. |
-| Northline Freight | A leather satchel adds 12 slots and 6 kg. Unclaimed parcels contain one of nine assortments. |
+| Northline Freight | A leather satchel adds 12 slots and 60 kg. Unclaimed parcels contain one of nine assortments. |
 | Daybreak Fruit Co. | Take an orange or risk carrying a crate of five. Unpacking preserves the expiry date. |
 | Night Owl Radio | Turn a valve, wire and parts into a radio. Wind a hand generator to trade five energy for 35% torch charge. |
 

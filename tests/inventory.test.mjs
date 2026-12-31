@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {flat,world} from './fixture.mjs'
+import {flat,heavyCargo,world} from './fixture.mjs'
 import {items,contents} from '../src/items.js'
 import {fits,incomingSpace,packing,roomFor,slotLimit,storedCount,placeStack} from '../src/packing.js'
 import {equipmentComparison} from '../src/equipment-comparison.js'
@@ -162,7 +162,7 @@ test('each wearable storage tier is obtainable in ordinary generated loot',()=>{
   assert(g.give('cargo'));assert(g.use('cargo'))
   assert(g.give('ruck'));assert(g.use('ruck'))
   assert.equal(slotLimit(g.equip),54)
-  assert.equal(g.capacity,29)
+  assert.equal(g.capacity,290)
 })
 test('equip directly from Vicinity when full, never lose contents on downgrade, stow or drop',()=>{
   const g=world()
@@ -320,14 +320,14 @@ test('gear comparisons use the displaced piece, effective condition and actual p
   const before=structuredClone([g.bag,g.equip])
   const text=equipmentComparison(g,'ruck','source')
   assert.match(text,/Canvas satchel/)
-  assert.match(text,/\+18 slots · \+9 kg limit · 13 \/ 36 slots after/)
+  assert.match(text,/\+18 slots · \+90 kg limit · 13 \/ 36 slots after/)
   assert.match(equipmentComparison(g,'satchel'),/Pockets full/)
   assert.deepEqual([g.bag,g.equip],before)
   const f=place(g,'worn',[0,-1],{ruck:1})
   assert.equal(takeNearby(g,f.id,'ruck',1,true),1)
   assert.equal(packing(g).used,13)
   assert.equal(packing(g).limit,36)
-  assert.equal(g.capacity,29)
+  assert.equal(g.capacity,290)
   g.equip.body='jacket';g.bag.jacket=1
   assert.match(equipmentComparison(g,'coat','source'),/-6 slots · \+11 insulation/)
   g.garments.jacket={wet:100,dirt:0,wear:0}
@@ -338,7 +338,7 @@ test('snapshot row quotes match live transactions for full, partial, hooked and 
   const g=world({testKit:false})
   for(const [bag,equip,testKit] of [
     [{},{},false],[{wire:7,radio:11},{},false],[{lantern:1,warden:1,radio:13},{},false],
-    [{water:34,wire:2},{},false],[{water:35,wire:2},{},false],
+    [{...heavyCargo,water:2,wire:2},{},false],[{...heavyCargo,water:3,wire:2},{},false],
     [{satchel:1,radio:17,water:1},{back:'satchel'},false],
     [{wire:2},{back:'ruck'},false],[{radio:8,ammo:50},{},true]
   ]){
@@ -389,8 +389,8 @@ test('crafting checks the entire exchange, including slot capacity',()=>{
 })
 test('a full load keeps the empty bottle on drink, or places it at the feet when slots are exhausted',()=>{
   const g=world()
-  g.bag={water:3,wood:25}
-  assert.equal(g.load,17)
+  g.bag={...heavyCargo,water:2}
+  assert.equal(g.load,170)
   assert(g.use('water'));assert.equal(g.bag.empty,1)
   g.water=40;g.bag={water:2,radio:11}
   assert(g.use('water'))

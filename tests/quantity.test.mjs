@@ -107,11 +107,11 @@ test('a stowed last bag projects the actual lower limits and the destination wei
   g.cache.box={water:1}
   f.capacity=3
   const preview=amountHint(g,f,g.cache.box,'ruck',1,true,1)
-  assert.match(preview.text,/Pack after · 1 \/ 12 slots · 0.26 \/ 17 kg/)
+  assert.match(preview.text,/Pack after · 1 \/ 12 slots · 0.26 \/ 170 kg/)
   assert.match(preview.text,/Storage after · 2.18 \/ 3 kg/)
   assert.equal(moveAmount(g,f,'ruck',1,true),1)
   assert.equal(g.equip.back,undefined)
-  assert.equal(g.capacity,17)
+  assert.equal(g.capacity,170)
   assert.equal(g.load,.26)
 })
 test('take all reports remaining items and can resume after freeing space',()=>{

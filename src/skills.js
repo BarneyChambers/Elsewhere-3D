@@ -1,6 +1,6 @@
 // The simulation and the journal read the same curves. Keep this file
 // independent of items, actors and the renderer so saved XP needs no UI.
-export const carryBonus=level=>level*.6
+export const carryBonus=level=>level*6
 export const endurance=level=>1+.035*level
 export const campIntegrity=level=>145+5*level
 export const healing=level=>1+level*.035

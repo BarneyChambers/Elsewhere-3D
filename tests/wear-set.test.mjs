@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {world} from './fixture.mjs'
+import {heavyCargo,world} from './fixture.mjs'
 import {items} from '../src/items.js'
 import {dressButton} from '../src/inventory.js'
 import {packing} from '../src/packing.js'
@@ -64,14 +64,17 @@ test('the dedicated game derives the exact pieces afresh and refuses remote, sta
 })
 
 test('a set fits together even when the first individual piece exceeds the weight limit',()=>{
-  const {g,f,plan}=set(49),before=plan()
+  const {g,f,plan}=set(49)
+  g.bag={...heavyCargo}
+  const before=plan()
   assert.equal(before.reason,'')
-  assert.equal(g.wearFrom(f,'found_eodHelmet'),1)
-  assert.equal(g.wearFrom(f,'found_eodSuit'),0)
+  assert.equal(g.wearFrom(f,'found_tacticalGloves'),1)
+  assert.equal(g.wearFrom(f,'found_eodHelmet'),0)
   assert.equal(wearSet(g,f.id,before.key),0)
   const remaining=plan()
   assert.equal(remaining.reason,'')
   assert.equal(wearSet(g,f.id,remaining.key),4)
+  assert.equal(g.capacity,370)
   assert(g.load<=g.capacity)
   assert.equal(g.equip.back,'found_eodPack')
 })
@@ -85,12 +88,14 @@ test('a blocked helmet, filled pack or worn replacement leaves everything in pla
   assert.equal(wearSet(g,f.id,key),0)
   assert.deepEqual(snapshot(g),before)
   assert(g.use('found_shades'))
-  g.bag.scrap=20
-  assert.match(plan().reason,/Weight/)
-  before=snapshot(g)
-  assert.equal(wearSet(g,f.id,key),0)
-  assert.deepEqual(snapshot(g),before)
-  delete g.bag.scrap
+  // The bomb suit now increases carrying capacity by more than its own
+  // weight. Try the chef uniform to exercise a genuinely blocked set.
+  const full=set(19)
+  full.g.bag={...heavyCargo}
+  assert.match(full.plan().reason,/Weight/)
+  before=snapshot(full.g)
+  assert.equal(wearSet(full.g,full.f.id,full.plan().key),0)
+  assert.deepEqual(snapshot(full.g),before)
   assert(g.give('found_toque')&&g.use('found_toque'))
   const next=plan()
   assert.equal(next.replacements,1)

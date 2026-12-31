@@ -116,7 +116,8 @@ test('a whole stack can fit where one batch cannot, and an overweight output lea
   assert.equal(nextCraft(g).count,2)
   assert(send(g,'batch',both.token))
   assert.deepEqual(g.bag,{seed:16*11,thread:4})
-  g.bag={water:30,...recipeFor('chains').cost}
+  // 168.6 kg plus 1.28 kg of inputs, replaced with 2.7 kg of chains.
+  g.bag={found_eodSuit:7,found_heavyPlate:1,found_scbaPack:1,...recipeFor('chains').cost}
   const before={...g.bag}
   const heavy=quote(g,'chains',1)
   assert(heavy.after.load>heavy.after.capacity)

@@ -117,10 +117,10 @@ test('postal and flight bags have distinct storage, recipes, and fitted bodies f
   const g=traveller({silk:1,thread:2,cloth:2,postbag:1})
   assert.ok(g.craft('flightbag'))
   assert.ok(g.use('flightbag'))
-  assert.equal(g.capacity,27)
+  assert.equal(g.capacity,270)
   assert.equal(slotLimit(g.equip),30)
   assert.ok(g.use('postbag'))
-  assert.equal(g.capacity,23)
+  assert.equal(g.capacity,230)
   assert.equal(slotLimit(g.equip),24)
   for(const name of ['female-mechanic','hiker','fisherman']){
     const counts=new Set()
