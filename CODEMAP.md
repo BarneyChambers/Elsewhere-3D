@@ -1484,6 +1484,7 @@ Open the Field Map to record a visit. The worker or room verifies the player’s
 The Field Map matches each request to an independently measured district and a fresh role check. Retries keep their original ID. The player saves only visited positions and the pin. Reopening a save checks the route again.
 
 - **Source** [Keep the original request until the worker or room confirms the measured district](src/world-depth/reg/client/intent.js)
+- **Tests** [Retry an older confirmation while a new visit is pending](evidence/A/A-REG.B04/vector.json)
 - **Tests** [Recover an open Field Map without repeating a visit](tests/district-reconnect.test.mjs)
 - **Tests** [Walk all 28 public approaches and return in each tile order](tests/fixtures/district-circuit.mjs)
 

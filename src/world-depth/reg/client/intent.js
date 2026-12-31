@@ -1,4 +1,6 @@
 import { receiveCompileRegions } from './receive.js';
+import { countyFunctions as functions, districtBriefs, requiredRoles as roles }
+  from '../../../../Elsewhere/src/world-depth/reg/contract.js';
 
 // The client journal is separate from the saved atlas state. The host owns
 // delivery, the authoritative request and the independently retained survey.
@@ -11,9 +13,6 @@ const revision = value => Number.isSafeInteger(value) && value >= 0;
 const exact = (value, keys) => record(value) && Object.keys(value).length === keys.length &&
   keys.every(key => own(value, key));
 const copy = value => JSON.parse(JSON.stringify(value));
-const functions = ['coastal chain', 'wetlands and resort shore', 'bay metropolis',
-  'farm, industrial and lake', 'upland and forest'];
-const roles = Array.from({ length: 28 }, (_, i) => 'DS' + String(i + 1).padStart(2, '0'));
 const surfaces = ['ground', 'terrace', 'deck'];
 const fields = ['county', 'functions', 'terrain', 'language', 'settlements', 'borders', 'coverage'];
 const triggers = ['interaction', 'refresh', 'import'];
@@ -89,13 +88,23 @@ function validOutcome(outcome, command) {
   }
   const r = outcome.receipt;
   const d = r.destination;
-  return outcome.ok === true && outcome.reason === null && r.schema === 1 && r.planKey === command.planKey &&
-    record(d) && d.schema === 1 && d.canonicalRole === command.role && d.slot === 0 && d.level === 0 &&
+  // A bare retry may have no live envelope. Accept only the receiver's
+  // reservation fields, never an injected permission or a different brief.
+  const brief = districtBriefs[command.role];
+  return outcome.ok === true && outcome.reason === null &&
+    exact(r, ['schema','planKey','county','region','language','destination','eligible',
+      'requiredExtension','returnCell','route','width','anchors','functions']) &&
+    r.schema === 1 && r.planKey === command.planKey && text(r.region, 128) &&
+    exact(d, ['planKey','schema','role','canonicalRole','entity','siteId','at','level',
+      'slot','progressKey','countyFunction','cell','settlement','surface']) &&
+    d.schema === 1 && d.canonicalRole === command.role && d.slot === 0 && d.level === 0 &&
     Array.isArray(d.at) && d.at.length === 3 && Number.isSafeInteger(d.at[0]) &&
     Number.isFinite(d.at[1]) && Number.isSafeInteger(d.at[2]) &&
     d.siteId === command.target + '/' + d.at[0] + '/' + d.at[2] &&
-    command.payload.settlements.includes(d.settlement) && functions.includes(d.countyFunction) &&
-    surfaces.includes(d.surface) && Array.isArray(r.requiredExtension) &&
+    command.payload.settlements.includes(d.settlement) && d.countyFunction === brief.county &&
+    command.payload.terrain.includes(d.surface) && Array.isArray(r.requiredExtension) &&
+    r.requiredExtension.length <= brief.tags.length &&
+    Array.from(r.requiredExtension).every((tag, i) => brief.tags.includes(tag) && r.requiredExtension.indexOf(tag) === i) &&
     r.county === command.target && r.language === command.payload.language && r.eligible === true &&
     r.destination?.role === command.role && r.destination.planKey === command.planKey &&
     r.destination.entity === JSON.stringify([command.planKey, 'entity', command.role, 0]) &&
@@ -103,7 +112,7 @@ function validOutcome(outcome, command) {
     r.anchors === 28 && r.functions === 5 && r.returnCell === 0 && r.width === 6 &&
     Array.isArray(r.route) && r.route.length > 1 && r.route.length <= 29 &&
     r.route[0] === d.cell && r.route.at(-1) === 0 &&
-    r.route.every((v, i) => revision(v) && v < 29 && r.route.indexOf(v) === i);
+    Array.from(r.route).every((v, i) => revision(v) && v < 29 && r.route.indexOf(v) === i);
 }
 
 function journalFailure(state) {

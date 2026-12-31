@@ -1,0 +1,26 @@
+{
+  "ticket": "A-REG.B04",
+  "schema": 1,
+  "source": "Elsewhere/src/world-depth/reg/examples.json",
+  "payer": "worker",
+  "input": [
+    {"kind": "interaction", "id": "map/1", "expectedRevision": 7},
+    {"kind": "refresh", "id": "map/1", "expectedRevision": 7},
+    {"kind": "ack", "id": "map/1"},
+    {"kind": "import", "id": "map/1", "expectedRevision": 7},
+    {"kind": "refresh", "id": "map/2", "expectedRevision": 7},
+    {"kind": "ack", "id": "map/1"},
+    {"kind": "ack", "id": "map/2"}
+  ],
+  "expected": [
+    {"status": "requested", "pending": "map/1", "completed": 0, "dispatch": true},
+    {"status": "waiting", "pending": "map/1", "completed": 0, "dispatch": false},
+    {"status": "acknowledged", "pending": null, "completed": 1, "dispatch": false},
+    {"status": "replayed", "pending": null, "completed": 1, "dispatch": false},
+    {"status": "requested", "pending": "map/2", "completed": 1, "dispatch": true},
+    {"status": "replayed", "pending": "map/2", "completed": 1, "dispatch": false},
+    {"status": "acknowledged", "pending": null, "completed": 2, "dispatch": false}
+  ],
+  "refusal": {"code": "invalid_state", "field": "state.history[0]"},
+  "unchanged": ["saved"]
+}
