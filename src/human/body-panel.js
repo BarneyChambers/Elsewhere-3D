@@ -2,6 +2,7 @@ import {bodyControls} from './creator.js'
 import {defaults} from './humanoit/parameters.js'
 import {builds,bodySession,bodyFitter} from './body-studio.js'
 import {faceControls} from './humanoit/face.js'
+import {readProject} from './humanoit/project.js'
 
 const groups=[...new Set(bodyControls.map(c=>c.group))]
 const controls=[...bodyControls,{id:'age',label:'Age',group:'Body',min:18,max:90,step:1}]
@@ -104,11 +105,43 @@ export function mountBodyPanel({fitting,stage,read,write,getDraft,report}){
       (face?'':'<div class="buildChoices" role="group" aria-label="Build presets">'+buttons+'</div>')+
       '<div class="buildActions"><label>Preview <select data-infection aria-label="Body preview">'+
       [...stage.options].map((o,i)=>'<option value="'+i+'">'+(i?'Zombie '+o.textContent.split(' ').at(-1):'Survivor')+'</option>').join('')+
-      '</select></label></div>'+
+      '</select></label><button type="button" data-project="open">Import .humanoit</button>'+
+      '<input type="file" data-project-file accept=".humanoit,.json" aria-label="Humanoit project" hidden></div>'+
+      '<div class="projectNote" hidden><p role="status"></p>'+
+      '<button type="button" data-project="apply" hidden>Apply settings</button>'+
+      '<button type="button" data-project="cancel">Cancel</button></div>'+
       '<div class="buildZones'+(face?' faceZones':'')+'" role="group" aria-label="'+area+' region">'+(face?faceGroups:groups).map(g=>
         '<button type="button" data-zone="'+g+'">'+(g==='Body'?'Build':g)+'</button>').join('')+'</div>'+
       '<div class="buildRows"></div></section>'
     root=el.firstElementChild
+    const picker=root.querySelector('[data-project-file]'),note=root.querySelector('.projectNote')
+    const submit=note.querySelector('[data-project="apply"]')
+    let pending,requested
+    const dismiss=()=>{
+      requested=pending=null
+      note.hidden=true
+      picker.value=''
+    }
+    picker.onchange=async()=>{
+      const request=requested={},before=getDraft().profile
+      pending=null
+      submit.hidden=true
+      note.hidden=false
+      const message=note.querySelector('p')
+      message.textContent='Reading local project…'
+      try{
+        const result=await readProject(picker.files[0],state.values.height)
+        if(!picker.isConnected||request!==requested)return
+        if(before!==getDraft()?.profile)throw Error('The character changed. Select the project again.')
+        pending={...result,before}
+        const {bodyCount,faceCount,engine,values}=result
+        message.textContent=engine+' · '+bodyCount+' body · '+faceCount+' face'+
+          (values.age?' · Age '+values.age:'')+'. Keeps your outfit, hair and colours. No meshes or attachments.'
+        submit.hidden=false
+      }catch(error){
+        if(picker.isConnected&&request===requested)message.textContent=error.message
+      }finally{if(request===requested)picker.value=''}
+    }
     preview()
     populate()
     root.oninput=e=>{
@@ -145,8 +178,18 @@ export function mountBodyPanel({fitting,stage,read,write,getDraft,report}){
       const b=e.target.closest('button')
       if(!b||b.dataset.sculpt)return
       e.stopPropagation()
-      const {zone,figure,restoreBody}=b.dataset
-      if(zone){
+      const {zone,figure,restoreBody,project}=b.dataset
+      if(project==='open')picker.click()
+      else if(project==='cancel')dismiss()
+      else if(project==='apply'&&pending){
+        if(getDraft().profile!==pending.before)report('Character changed. Select the project again.')
+        else{
+          apply({...state.values,...pending.values})
+          populate()
+          report('Humanoit settings applied. Undo to revert.')
+        }
+        dismiss()
+      }else if(zone){
         if(face)faceGroup=zone
         else group=zone
         populate()

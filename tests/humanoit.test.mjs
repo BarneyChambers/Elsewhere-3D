@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {zipSync,strToU8} from 'three/addons/libs/fflate.module.js'
 import {modifiers,generateAppearance,decodeAppearance,encodeAppearance} from '../Elsewhere/characters/appearance.js'
 import {createMorph,decodeCore} from '../src/human/core.js'
 import {bodyShape,bodyControls,ageCharacter,rollCharacter} from '../src/human/creator.js'
@@ -9,6 +10,7 @@ import {fromStarter} from '../src/human/editor-model.js'
 import {bodySession,bodyFitter,builds,readBuild} from '../src/human/body-studio.js'
 import {defaults} from '../src/human/humanoit/parameters.js'
 import {faceControls,shapeFace,portraitControls,readFace} from '../src/human/humanoit/face.js'
+import {readProject,projectSettings} from '../src/human/humanoit/project.js'
 import {SurvivorDraft} from '../src/wardrobe/studio-draft.js'
 import {starterDNA} from '../src/wardrobe/identity.js'
 import {crowdPerson} from '../src/human/crowd.js'
@@ -125,4 +127,39 @@ test('the standalone distribution includes the Humanoit permission notice',()=>{
   const notice=distributionNotices('game').find(([name])=>name.includes('Humanoit'))
   assert.match(notice[1],/Avetis Zakharyan and Humanoit contributors/)
   assert.match(notice[1],/Permission is hereby granted/)
+  assert.ok(distributionNotices('game').some(([name,text])=>name.includes('fflate')&&text.includes('Arjun Barrett')))
+})
+
+test('a local Humanoit archive and its JSON transfer only editable, public settings',async()=>{
+  const doc={version:3,engine:'momentum',preset:'neutral',targets:{height:183,frame:31,legLength:-18,cupsize:1},
+    head:{values:{browDepth:-20,cheekVolume:66,earAngle:31,unknown:1}},detail:{age:44},look:{top:'none'},
+    attachments:{body:'ignored'},pose:'sitting'}
+  const bytes=strToU8(JSON.stringify(doc))
+  const archive=zipSync({'project.json':bytes,'assets/mesh':strToU8('ignored')})
+  const settings=await readProject(new Blob([archive]))
+  assert.deepEqual(settings,await readProject(new Blob([bytes])))
+  assert.equal(settings.bodyCount,29)
+  assert.equal(settings.faceCount,3)
+  assert.deepEqual(settings.values,{...defaults,height:183,frame:31,legLength:-18,browDepth:-20,cheekVolume:66,earAngle:31,age:44})
+  const person=rollCharacter(622)
+  const session=bodySession(person,bodyFitter(core))
+  const fitted=session.edit({...session.initial,...settings.values})
+  assert.equal(fitted.morphs.age,44)
+  assert.equal(fitted.style,person.style)
+  assert.equal(fitted.state,person.state)
+  assert.equal(fitted.morphs.cupsize,undefined)
+  assert.notEqual(encodeAppearance(fitted),encodeAppearance(person))
+})
+
+test('MetaHuman pins fit a partial recipe while unsupported or broken projects leave the draft alone',async()=>{
+  const doc={version:3,engine:'epic',targets:{0:173,1:110,4:81,28:-1.2,29:.6}}
+  const {values}=projectSettings(doc)
+  assert.deepEqual(values,{height:173,chest:50,waist:0,frame:60,muscle:39})
+  for(const invalid of [{},null,{...doc,version:4},{...doc,engine:'unrecognised'},{...doc,targets:{}},
+    {...doc,targets:{0:NaN}},{...doc,targets:{0:'174'}},{...doc,detail:{age:3}},
+    {...doc,head:{values:{eyeSize:1e5}}},{...doc,engine:'momentum',targets:{waist:-101}}])
+    assert.throws(()=>projectSettings(invalid))
+  for(const input of [new Blob(),new Blob(['PK']),new Blob(['bad JSON']),new Blob([zipSync({'other.json':strToU8('{}')})]),
+    new Blob([zipSync({'project.json':new Uint8Array(2700001)})]),{size:256000001}])
+    await assert.rejects(readProject(input),/Humanoit|humanoit/)
 })
