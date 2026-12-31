@@ -1,0 +1,30 @@
+{
+  "ticket": "A-REG.B06",
+  "schema": 1,
+  "source": "Elsewhere/src/world-depth/reg/examples.json",
+  "actor": "visitor",
+  "phase": "resolved",
+  "input": [
+    {"action": "unload"},
+    {"action": "reload"},
+    {"action": "reconnect"},
+    {"action": "unload"},
+    {"action": "reconnect"},
+    {"action": "unload"},
+    {"action": "reload"},
+    {"action": "reconnect"}
+  ],
+  "acknowledgeAt": 4,
+  "expected": [
+    {"phase": "resolved", "pending": true, "acknowledged": false, "visible": false},
+    {"phase": "published", "pending": false, "acknowledged": false, "visible": true},
+    {"phase": "published", "pending": false, "acknowledged": false, "visible": true},
+    {"phase": "published", "pending": false, "acknowledged": false, "visible": false},
+    {"phase": "acknowledged", "pending": false, "acknowledged": true, "visible": true},
+    {"phase": "acknowledged", "pending": false, "acknowledged": true, "visible": false},
+    {"phase": "acknowledged", "pending": false, "acknowledged": true, "visible": true},
+    {"phase": "acknowledged", "pending": false, "acknowledged": true, "visible": true}
+  ],
+  "refusal": {"actor": "stranger", "code": "binding_conflict", "field": "context.acknowledged.actor"},
+  "unchanged": ["planKey", "revision", "lastReceipt", "regionSync.record"]
+}
