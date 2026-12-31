@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import fixture from '../src/world-depth/trip/examples.json' with {type: 'json'}
 import admission from '../evidence/A/A-TRIP.A03/vector.json' with {type: 'json'}
 import publication from '../evidence/A/A-TRIP.A06/vector.json' with {type: 'json'}
+import restart from '../evidence/A/A-TRIP.A09/vector.json' with {type: 'json'}
 import {commitSettleJourney} from '../src/world-depth/trip/owner/commit.js'
+import {resumeSettleJourney} from '../src/world-depth/trip/owner/resume.js'
 import {orderSettleJourney} from '../src/world-depth/trip/owner/order.js'
 import {eligibleSettleJourney} from '../src/world-depth/trip/owner/eligible.js'
 
@@ -108,4 +110,51 @@ test('A-TRIP.A06 interruption on either side of a lock publishes one whole debit
   const cancelled = commitSettleJourney(base, ...packet(base, 'cancel'))
   assert.equal(cancelled.next.active, null)
   assert.equal(cancelled.next.balance, base.funds)
+})
+
+test('A-TRIP.A09 reload after reservation reproduces lock and movement, then diverts the same party once', () => {
+  let manifest = structuredClone(expected.next)
+  for (const [index, step] of restart.steps.entries()) {
+    const request = packet(manifest, step)
+    if (index === 0) assert.deepEqual(request[0], restart.input)
+    const original = commitSettleJourney(manifest, ...request)
+    const checkpoint = resumeSettleJourney.checkpoint(manifest, ...request)
+    assert.equal(checkpoint.schema, restart.version)
+    assert.equal(checkpoint.revision, manifest.revision)
+    assert.deepEqual(checkpoint.state, manifest)
+    assert.notEqual(checkpoint.state, manifest)
+    assert.ok(!Object.hasOwn(checkpoint, 'events'))
+    const saved = JSON.parse(JSON.stringify(checkpoint))
+    const reopened = resumeSettleJourney.restore(saved, manifest, request[1])
+    assert.deepEqual(reopened, original)
+    for (const [key, value] of Object.entries(restart.expected[index])) assert.equal(reopened.receipt[key], value)
+    for (const key of restart.unchanged) assert.deepEqual(reopened.next[key], state[key])
+    const retry = resumeSettleJourney.restore(saved, reopened.next, request[1])
+    assert.equal(retry.next, reopened.next)
+    assert.deepEqual(retry.events, [])
+    assert.deepEqual(retry.receipt, original.receipt)
+    manifest = reopened.next
+  }
+})
+
+test('A-TRIP.A09 a corrupted checkpoint or a stale grant cannot replace the live fare or crew', () => {
+  const base = expected.next
+  const request = packet(base, 'lock')
+  const checkpoint = resumeSettleJourney.checkpoint(base, ...request)
+  for (const change of [
+    row => { row.revision++ },
+    row => { row.state.history[0].receipt.cargo[0].serial = 'changed' },
+    row => { row.context.command.id = 'other' },
+    row => { row.extra = true },
+    row => Object.defineProperty(row, 'state', {get: () => assert.fail('state getter')})
+  ]) {
+    const broken = structuredClone(checkpoint)
+    change(broken)
+    const denied = resumeSettleJourney.restore(broken, base, request[1])
+    assert.equal(denied.reason, restart.refusal.reason)
+    assert.equal(denied.receipt.field, restart.refusal.field)
+    assert.equal(denied.next, base)
+    assert.deepEqual(denied.events, [])
+  }
+  assert.equal(resumeSettleJourney.restore(checkpoint, base, {...request[1], epoch: 1}).reason, 'wrong_epoch')
 })
