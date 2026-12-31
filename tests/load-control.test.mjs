@@ -29,7 +29,7 @@ test('status updates keep a single focused cancel button and expose the true pro
   const title={},status={},track={setAttribute(k,v){this[k]=v},firstElementChild:{style:{}}}
   let focus=0
   const button={hidden:true,focus(){focus++}},screen={hidden:true}
-  const ui={loading:screen,loadName:title,loadDetail:status,loadTrack:track,cancelLoad:button}
+  const ui={loading:screen,loadName:title,loadDetail:status,loadTrack:track,cancelLoad:button,loadClock:{}}
   globalThis.document={getElementById:id=>ui[id]}
   t.after(()=>{delete globalThis.document})
   const control=new LoadControl(button)
@@ -42,6 +42,11 @@ test('status updates keep a single focused cancel button and expose the true pro
   assert.equal(screen.hidden,false)
   assert.equal(track['aria-valuenow'],95)
   assert.equal(track.firstElementChild.style.width,'95%')
+  loading('Ridge',.95,'Compiling shaders · 32 of 38 ready',16)
+  assert.equal(status.textContent,'Compiling shaders · 32 of 38 ready')
+  assert.equal(ui.loadClock.textContent,' · 16s')
+  loading('Ridge',.96,'Preparing the first frame…')
+  assert.equal(ui.loadClock.textContent,'')
   assert.equal(focus,1)
   assert.equal(control.stop(),true)
   assert.equal(control.stop(),false)

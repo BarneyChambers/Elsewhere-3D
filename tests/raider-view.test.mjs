@@ -381,7 +381,8 @@ test('frozen severed sleeves keep their fitted weave, old grip, floor and shadow
   const live=street.actors.get(a.id),fit=street.fittings.cache.get(a.id).mesh
   const tex=fit.material.uniforms.poses.value
   const stride=tex.image.width*4,prior=tex.image.data.slice(live.slot*stride,(live.slot+1)*stride)
-  tex.onUpdate()
+  tex.onUpdate?.()
+  const version=tex.version
   strike(g,a,rightArm,true)
   sync(0)
   const fx=street.wounds
@@ -398,7 +399,8 @@ test('frozen severed sleeves keep their fitted weave, old grip, floor and shadow
   assert.deepEqual(frame,prior)
   assert.ok(row>live.slot)
   assert.deepEqual(tex.image.data.slice(row*stride,(row+1)*stride),prior)
-  assert.ok(tex.updateRanges.some(r=>r.start===row*stride&&r.count===stride))
+  assert.equal(tex.version,version+1,'frozen and live rows share one upload')
+  assert.equal(tex.updateRanges.length,0)
   assert.equal(mesh.material,fit.material)
   assert.notEqual(mesh.geometry.attributes.dye.array.buffer,fit.geometry.attributes.dye.array.buffer)
   assert.ok(mesh.geometry.index.count<fit.geometry.index.count/2)
@@ -864,7 +866,7 @@ test('each issued model matches the right palm and keeps a recognisable fallback
   }
 })
 
-test('a full remote roster retains independent rows, partial uploads and pausing through a rebase',()=>{
+test('a full remote roster shares one bounded pose upload without unpack state reads or updates while paused',()=>{
   const {street,view,g,add,sync}=fixture()
   view.quality=0;view.settings.quality=2
   street.fittings.pool={available:false}
@@ -884,7 +886,8 @@ test('a full remote roster retains independent rows, partial uploads and pausing
   }
   check()
   assert.equal(tex.updateRanges.length,0)
-  tex.onUpdate()
+  assert.ok(tex.image.data.byteLength<=256*1024)
+  tex.onUpdate?.()
   const first=tex.version,a=roster[0],e=street.actors.get(a.id)
   const before=e.weapon.position.clone()
   view.origin=[82,-61];a.p=[109,0]
@@ -894,11 +897,13 @@ test('a full remote roster retains independent rows, partial uploads and pausing
   check()
   a.state='aim';a.shotAt=g.time
   sync(.008)
-  assert.deepEqual(tex.updateRanges,[{start:row*e.slot,count:row}])
+  assert.equal(tex.version,first+1)
+  assert.deepEqual(tex.updateRanges,[],'partial updates synchronously query WebGL unpack state')
   assert.ok(e.flash.visible)
   tex.dispatchEvent({type:'dispose',contextLost:true})
   assert.equal(tex.updateRanges.length,0)
   sync(.2)
+  assert.equal(tex.version,first+2,'all 48 rows coalesce on the next tick')
   assert.equal(tex.updateRanges.length,0)
   check()
   view.settings.quality=0

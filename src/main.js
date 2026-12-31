@@ -557,14 +557,20 @@ class App{
     this.online?.suspend()
     this.tileStream=new SectorStream(this.world,g)
     const tiles=prepared||startingSectors(g.p)
-    let lighting
+    let lighting,waiting
+    const terrainEnd=prepared||this.view.programsReady ? .85 : .52
+    const progress=(done,total)=>{
+      if(waiting==null)return
+      const seconds=Math.floor((performance.now()-waiting)/1000)
+      loading(start.town,terrainEnd+(.9-terrainEnd)*done/total,'Compiling shaders · '+done+' of '+total+' ready',seconds)
+    }
     const arrived=(d,n)=>{
       g.integrate(d);this.view.addTile(d,true)
       if(!n&&!this.graphicsLost){
-        lighting=this.graphics.warm(this.view,g.mode,()=>!signal?.aborted&&this.game===g).then(()=>null,error=>error)
+        lighting=this.graphics.warm(this.view,g.mode,()=>!signal?.aborted&&this.game===g,progress).then(()=>null,error=>error)
       }
       const fraction=(n+1)/tiles.length
-      loading(start.town,prepared ? .72+.13*fraction : .21+.64*fraction,n<3?'Building streets and terrain…':'Placing supplies and survivors…')
+      loading(start.town,prepared ? .72+.13*fraction : .21+(terrainEnd-.21)*fraction,n<3?'Building streets and terrain…':'Placing supplies and survivors…')
     }
     const capacity=sectorWorkers(navigator)
     if(capacity>1&&!this.survey&&(flyTo||g.flight||g.pilot?.airborne))this.surveyFlight(g)
@@ -581,7 +587,8 @@ class App{
       }
     }else await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes,undefined,g.mode,signal,g.nonce)
     signal?.throwIfAborted()
-    loading(start.town,.88,'Preparing light and shadows…')
+    waiting=performance.now()
+    loading(start.town,terrainEnd,'Preparing light and shadows…')
     const error=await lighting
     signal?.throwIfAborted()
     if(error)throw error
@@ -670,6 +677,7 @@ class App{
       unstage?.()
     }
     signal?.throwIfAborted()
+    loading(start.town,1,'Ready')
     this.progress.finish(signal)
     this.loading=false;this.started=performance.now()
     this.metrics.ready=this.started-this.loadBegan;this.metrics.first=this.started-first

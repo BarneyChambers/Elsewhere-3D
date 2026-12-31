@@ -742,7 +742,7 @@ export class View {
     // compile a new program in the middle of a frame.
     const {gl,cam,depthMat}=this
     if(!gl.extensions.has('KHR_parallel_shader_compile')){
-      gl.compile(new THREE.Mesh(this.doorGeo[0],this.cockpit.prepare(this)),cam)
+      gl.compile(new THREE.Mesh(this.doorGeo[0],this.cockpit.prepare(this)),cam,this.scene)
       return
     }
     const previous=gl.getRenderTarget(),geo=this.doorGeo[0]
@@ -753,12 +753,17 @@ export class View {
       if(colour)mesh.setColorAt(0,new THREE.Color())
       return mesh
     }
-    for(const material of [this.mat,terrain,this.windowMat,this.skylineMaterial,depthMat,this.cockpit.prepare(this),this.props.material])group.add(new THREE.Mesh(geo,material))
+    for(const material of [this.mat,terrain,this.windowMat,this.skylineMaterial,this.cockpit.prepare(this),this.props.material])group.add(new THREE.Mesh(geo,material))
     this.wildSample=instanced(wild,true)
-    group.add(this.wildSample,instanced(depthMat,false),instanced(depthMat,true),new THREE.SkinnedMesh(geo,depthMat))
+    group.add(this.wildSample)
+    const shadows=new THREE.Group()
+    shadows.add(new THREE.Mesh(geo,depthMat),instanced(depthMat,false),instanced(depthMat,true),new THREE.SkinnedMesh(geo,depthMat))
     try{
       gl.setRenderTarget(this.frame)
-      gl.compile(group,cam)
+      // Program keys include light counts even for custom materials.
+      // Only shadow cameras draw without the world's sky and sun.
+      gl.compile(group,cam,this.scene)
+      gl.compile(shadows,cam)
       if(this.humanSample)gl.compile(this.humanSample,cam)
       gl.setRenderTarget(null)
       gl.compile(this.effect,this.ortho)
@@ -766,18 +771,19 @@ export class View {
       gl.setRenderTarget(previous)
     }
   }
-  async restorePrograms(current,mode){
+  async restorePrograms(current,mode,progress){
     this.ticketSheet?.restore()
     this.programsReady=false
-    await this.preparePrograms(current,mode,true)
+    await this.preparePrograms(current,mode,true,progress)
   }
-  async preparePrograms(current=()=>true,mode,restore=false){
+  async preparePrograms(current=()=>true,mode,restore=false,progress){
     const {gl,scene,cam}=this
     if(this.programsReady&&this.preparedMode===mode)return
     // Some drivers defer attribute and uniform discovery until the first
     // draw even after parallel linking. Exercise the dashboard once before
     // the initial frame. Its actual car-specific trim is fitted on boarding.
     const sample=new THREE.Mesh(this.doorGeo[0],this.cockpit.prepare(this))
+    humanLights(sample)
     // Compiling alone still defers the first log checks and uniform lookups
     // on some drivers. Prime the horizon and wildlife before boarding can
     // turn the camera, without drawing placeholder pixels.
@@ -836,7 +842,7 @@ export class View {
         }finally{
           gl.setRenderTarget(previous)
         }
-        await linkedPrograms(gl,current)
+        await linkedPrograms(gl,current,undefined,progress)
       }
       if(!current())return
       if(this.wildSample){

@@ -158,8 +158,7 @@ export class RaiderWounds extends WoundView{
     if(!this.free.length)this.retire(0)
     const slot=this.free.pop(),tex=model.poses,row=tex.image.height-1-slot
     tex.image.data.set(frame,row*frame.length)
-    if(tex.userData.resident)tex.addUpdateRange(row*frame.length,frame.length)
-    tex.needsUpdate=true
+    model.poseDirty=true
     view.scene.add(mesh)
     this.parts.push({mesh,frame,slot,row,bit,at:event.at,base,y,velocity,stop,duration,up,floor,height,
       center,initial,final,axis:along.applyQuaternion(final),roll:r(-2.9,2.9)})

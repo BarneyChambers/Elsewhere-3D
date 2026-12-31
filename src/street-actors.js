@@ -104,12 +104,6 @@ function townPoses({root,mesh},clips){
   }
   mixer.uncacheRoot(root)
   const poses=new THREE.DataTexture(data,sk.bones.length*4,height,THREE.RGBAFormat,THREE.FloatType)
-  // A partial upload is only safe once the immutable rows are resident.
-  poses.onUpdate=()=>{poses.userData.resident=true}
-  poses.addEventListener('dispose',()=>{
-    poses.userData.resident=false
-    poses.clearUpdateRanges()
-  })
   poses.needsUpdate=true
   return poses
 }
@@ -390,14 +384,7 @@ export class StreetActors{
     e.next=time+(lod===2?.1:1/24)*(elapsed>=0?1:.5+e.phase*.5)
     const start=e.slot*bones.length
     tex.image.data.set(bones,start)
-    if(tex.userData.resident){
-      if(tex.updateRanges.length<liveRows)tex.addUpdateRange(start,bones.length)
-      else{
-        tex.clearUpdateRanges()
-        tex.userData.resident=false
-      }
-    }
-    tex.needsUpdate=true
+    model.poseDirty=true
   }
   encounters(view,g,n,near,mid,far){
     const list=this.order,m=this.frame,origin=view.origin
@@ -469,6 +456,13 @@ export class StreetActors{
     }
     this.props.end()
     this.wounds?.sync(view,g)
+    // Partial DataTexture writes make Three read back GL unpack state
+    // mid-draw. Coalesce the live and frozen rows into one contiguous
+    // upload per changed rig (96 × 149 RGBA floats, below 224 KiB).
+    for(const model of this.models)if(model.poseDirty){
+      model.poses.needsUpdate=true
+      model.poseDirty=false
+    }
     return n
   }
   sync(view,g,n,peers){

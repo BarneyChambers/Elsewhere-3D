@@ -89,12 +89,12 @@ export class GraphicsRecovery{
       releaseBindings(view,app)
     }
   }
-  async warm(view,mode,active=()=>true){
+  async warm(view,mode,active=()=>true,progress){
     const token=this.epoch,current=()=>token===this.epoch&&active()
     if(!current())return
     try{
-      if(this.pendingView===view)await view.restorePrograms(current,mode)
-      else await view.preparePrograms(current,mode)
+      if(this.pendingView===view)await view.restorePrograms(current,mode,progress)
+      else await view.preparePrograms(current,mode,false,progress)
       if(current())this.pendingView=null
     }catch(error){
       if(current())throw error
@@ -163,7 +163,22 @@ export class GraphicsRecovery{
 
 // Poll the renderer program list at frame boundaries. A lost
 // context invalidates its former programs, even if another one is ready.
-export async function linkedPrograms(gl,current,waitFrame=frame){
-  const programs=gl.info.programs.slice()
-  while(current()&&programs.some(p=>p.isReady&&!p.isReady()))await waitFrame()
+export async function linkedPrograms(gl,current,waitFrame=frame,progress){
+  let pending=gl.info.programs.slice()
+  const total=pending.length,unready=p=>p.isReady&&!p.isReady()
+  let next=0
+  while(current()&&pending.length){
+    // Sample all outstanding links once a second for the display. On
+    // intervening frames stop at the first unfinished job as usual.
+    if(progress&&performance.now()>=next){
+      pending=pending.filter(unready)
+      progress(total-pending.length,total)
+      if(!pending.length)return
+      next=performance.now()+1000
+    }else if(!pending.some(unready)){
+      progress?.(total,total)
+      return
+    }
+    await waitFrame()
+  }
 }
