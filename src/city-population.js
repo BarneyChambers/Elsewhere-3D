@@ -1,5 +1,5 @@
 import {add,clamp,dist,dist2,hash,normal,random,sub,unit} from './geo.js'
-import {populateAt,presentAt} from './population.js'
+import {lastVisible,populateAt,presentAt} from './population.js'
 import {MAX_INFECTED} from './horde-rules.js'
 import {relayDefence} from './mission-rules.js'
 
@@ -7,6 +7,7 @@ import {relayDefence} from './mission-rules.js'
 // arrivals their full allowance in the existing surface actor pool.
 export const cityPopulation=200
 export const cityHouseholds=MAX_INFECTED-cityPopulation-2*relayDefence.count
+export const streetResident=z=>z.id.startsWith('street/')
 
 // Use the local street survey, not the name of the last town visited.
 // Adjacent blocks cover a park or an intersection on a sector boundary.
@@ -24,6 +25,14 @@ export function cityBlock(g){
     if(mass>=80)return true
   }
   return false
+}
+
+// Recycle distant bystanders behind a moving player. Waiting until the
+// entire old block unloads leaves a gap between it and the next block.
+export function behindBlock(g,z){
+  const [vx,vz]=g.velocity
+  const speed=Math.hypot(vx,vz)
+  return speed>.35&&((z.p[0]-g.p[0])*vx+(z.p[1]-g.p[1])*vz)<-116*speed
 }
 
 // Stable places along mapped pavements, crossings and pedestrian paths.
@@ -56,6 +65,8 @@ export function citySites(d){
 
 export function cityArrivals(g){
   const choices=[]
+  const [vx,vz]=g.velocity
+  const speed=Math.hypot(vx,vz)
   for(const d of g.space.sectors.values()){
     if(dist2(g.p,d.origin)>(populateAt+96)**2)continue
     d.spawned??=new Set()
@@ -63,10 +74,16 @@ export function cityArrivals(g){
       const range=dist2(g.p,f.p)
       if(range<26**2||range>populateAt**2||d.spawned.has(f.id)||d.deferred?.get(f.id)>g.time||
         Object.hasOwn(g.killed,f.id)||!presentAt(g,f))continue
-      // Give close blocks more weight while retaining arrivals beyond
-      // the farthest visibility band for an approaching vehicle.
-      choices.push({d,f,rank:f.order*(1+(range/10000)**2)})
+      // Walking forward closes the visible cone to new arrivals. Prefer
+      // the next streets just beyond the farthest visible silhouette
+      // instead of spending every new place behind the survivor.
+      let rank=f.order*(1+(range/10000)**2)
+      if(speed>.35&&range>(lastVisible+6)**2){
+        const ahead=((f.p[0]-g.p[0])*vx+(f.p[1]-g.p[1])*vz)/speed
+        if(ahead>112)rank=f.order*.035
+      }
+      choices.push({d,f,rank})
     }
   }
-  return choices.sort((a,b)=>a.rank-b.rank||a.f.id.localeCompare(b.f.id))
+  return choices.sort((a,b)=>a.rank-b.rank||(a.f.id<b.f.id?-1:1))
 }

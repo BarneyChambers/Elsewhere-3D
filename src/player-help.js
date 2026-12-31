@@ -96,7 +96,7 @@ export const helpTopics=[
       'At a closed entrance with a clear viewer, stop inside and press **Shift + L** or tap **Peephole**. Use **]** to select the door if a switch is in reach. Look around, then press **Esc** to lower the lens. Time keeps running and the door can give way.',
       'Turn towards a clear patch of floor. Press **Shift + F** to preview the watch lantern and **E** to place it. The green circle covers **24 metres** on this floor. A lit campfire covers **8 metres** outdoors.',
       'No lantern left? Press **Shift + F** on foot to see the recipe. You need one battery, one wire and one scrap metal. Choose **Find** beside a missing ingredient to look for supplies nearby.',
-      'Keep quiet and step away from the windows. Busy streets can fill with ten times as many infected at night. A few wander through quiet farmland and woods. They hear farther and the fastest can outrun you. At dawn, break sight to shake off pursuers.'
+      'Keep quiet and step away from the windows. City streets stay crowded day and night. Smaller towns can draw up to ten times their daytime numbers after dark. A few wander through farmland and woods. At night they hear farther and the fastest can outrun you. Break sight to shake off pursuers.'
     ],note:'Lights stop new spawns. Infected already nearby can still walk in. Use the map to check the lit area and board any broken ground-floor windows.'},
   {id:'loot',title:'Find a chef’s uniform and compare loot chances',
     intro:'Start in **Tab → Find items**. Search for **chef outfit** and select the jacket. Check the matching outfit to see which pieces you already carry.',

@@ -3,8 +3,8 @@ import {populateAt,presentAt,roamingGround,spawnExposed} from './population.js'
 import {NIGHT_POPULATION,nightWatch} from './night-watch.js'
 import {coveringLight} from './camp-light.js'
 
-// The two relay waves still need room in a 250-actor layer. At full
-// presence, twenty daytime residents can draw 180 night visitors. Scale
+// Away from dense city blocks, the two relay waves still need room in a
+// 250-actor layer. Twenty daytime residents can draw 180 night visitors. Scale
 // both budgets together and retain the world's individual presence roll.
 export const dayCapacity=g=>20*(g.rules?.population??1)
 export const nightVisitor=z=>z.id.startsWith('night/')
@@ -148,7 +148,10 @@ export function* nightArrivals(g,{sites,count,visitors},prefix,present=new Set(g
 
 // Never erase a silhouette, a combatant or a body. Visitors that survive
 // until daylight drift away, then leave the simulation out of sight.
-export function retiring(z,prefix){
-  return nightVisitor(z)&&(!prefix||!z.id.startsWith(prefix))&&!z.alert&&!z.attack&&!z.stagger&&
+export function bystander(z){
+  return !z.alert&&!z.attack&&!z.stagger&&
     !z.ingress&&!z.vault&&!z.support&&!z.descent&&!z.flight&&!z.ragdoll
+}
+export function retiring(z,prefix){
+  return nightVisitor(z)&&(!prefix||!z.id.startsWith(prefix))&&bystander(z)
 }

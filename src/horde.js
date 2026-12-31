@@ -38,9 +38,9 @@ import {costumeFor} from './wardrobe/costume-loot.js'
 import {spendField} from './field-state.js'
 import {PURSUIT_SPEED,pursuitSpeed} from './pace.js'
 import {nightWatch,NIGHT_AGGRESSION,NIGHT_POPULATION,pursuitLimit,nightSprintDistance} from './night-watch.js'
-import {dayCapacity,nightArrivals,nightPrefix,nightRoster,nightVisitor,retiring,streetWatched,surfaceSites} from './night-population.js'
+import {bystander,dayCapacity,nightArrivals,nightPrefix,nightRoster,nightVisitor,retiring,streetWatched,surfaceSites} from './night-population.js'
 import {roadSites,roadView} from './road-population.js'
-import {cityBlock,cityPopulation,cityHouseholds,cityArrivals} from './city-population.js'
+import {behindBlock,cityBlock,cityPopulation,cityHouseholds,cityArrivals,streetResident} from './city-population.js'
 import {recoilDistance} from './combat.js'
 import {swipeReaches} from './swipe-contact.js'
 import {VehicleContacts,infectedWear} from './vehicle-contact.js'
@@ -1179,11 +1179,12 @@ export class Horde{
       const far=dist2(z.p,g.p)>(g.mode==='horde'?lastVisible+6:populateAt+10)**2
       if(z.hp>0){
         if(g.mode!=='horde'){
-          if(far){
+          const street=streetResident(z)
+          if(far||street&&bystander(z)&&behindBlock(g,z)&&!streetWatched(g,z.p,z.floorY)){
             // A U-turn can keep the street's sector loaded. Release the
             // original site only after the actor and home have both left
             // view. Deaths and injuries belong to the run, not this mark.
-            if(!z.metro&&!z.force&&!nightVisitor(z)&&z.home&&dist2(z.home,g.p)>populateAt**2){
+            if(street||!z.metro&&!z.force&&!nightVisitor(z)&&z.home&&dist2(z.home,g.p)>populateAt**2){
               for(const d of g.space.sectors.values())if(d.spawned?.delete(z.id))break
             }
             return false
