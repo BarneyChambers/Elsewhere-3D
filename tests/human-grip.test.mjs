@@ -183,6 +183,40 @@ test('long handles do not flip the palm or sleeve on a backhand or its recovery'
   }finally{actor.dispose();library.dispose()}
 })
 
+test('a tall survivor reaches a nearby target without folding the wrist under the handle',async()=>{
+  const library=await createLibrary(read,async()=>new Texture())
+  const actor=await fighter('hiker',library),g=world({mode:'explore',outfit:'hiker'})
+  const person=generateAppearance(992,'Builder')
+  person.morphs.height=.88
+  equipHuman(g,encodeAppearance(person))
+  const dt=1/60
+  try{
+    for(const id of ['fw142','fw143','fw125','fw149']){
+      assert.ok(selectGun(g,id))
+      actor.reset()
+      for(let i=0;i<18;i++){g.time+=dt;actor.pose(g,g.time,dt)}
+      const {at}=actor.humanAvatar.pose
+      g.melee.linkUntil=g.time+.1
+      g.melee.index=id==='fw142'||id==='fw125'?2:0
+      g.melee.start(g)
+      const swing=g.melee.active
+      swing.point={p:[0,-1.13],y:1.21}
+      for(let age=0;age<swing.move.end;age+=dt){
+        swing.age=age
+        g.time+=dt
+        actor.pose(g,g.time,dt)
+        actor.root.updateMatrixWorld(true)
+        const wrist=pos(at.hand_r.bone)
+        const fore=wrist.clone().sub(pos(at.lowerarm_r.bone))
+        const palm=pos(at.middle_01_r.bone).sub(wrist)
+        const flex=fore.angleTo(palm)
+        assert.ok(flex<(id==='fw149'?1.1:1.5),id+' folds through '+flex+' rad at '+age)
+      }
+      g.melee.reset(g)
+    }
+  }finally{actor.dispose();library.dispose()}
+})
+
 test('fitted hands leave the prop on reload and settle on their original contacts',async()=>{
   const library=await createLibrary(read,async()=>new Texture())
   const actor=await fighter('hiker',library),g=world({mode:'explore',outfit:'hiker'})

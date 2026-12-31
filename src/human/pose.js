@@ -1,5 +1,5 @@
 import {gripPoint,closeFingers} from './grasp.js'
-import {fitHandles,wrapHandle} from './handle.js'
+import {fitHandles,handlePole,wrapHandle} from './handle.js'
 import {settle,seatPalms} from './seat-fit.js'
 import {plantFeet} from './terrain.js'
 import {Bone,Group,Quaternion,Skeleton,Vector3} from 'three'
@@ -230,7 +230,7 @@ export class AdaptiveSkeleton{
       d.copy(hand.sourcePoint).add(this.propOffset)
       gripPoint(d,this,hand,grasp)
       d.y-=this.root.position.y
-      reach(arm,fore,hand,d)
+      reach(arm,fore,hand,d,tool?handlePole(this,grasp,arm,fore,hand,d):undefined)
     }
     for(const j of this.fingers){
       j.rotation.copy(j.parent.rotation)
