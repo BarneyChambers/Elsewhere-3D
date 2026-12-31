@@ -103,7 +103,11 @@ test('swinging tools carry through the impact beat, with a weighted frying pan r
       }
       for(let i=0;i<30;i++)step()
       const rest=step().sub(root.position).applyQuaternion(root.quaternion.clone().invert())
-      if(pan)assert.ok(rest.x<-.31&&rest.y<.8&&rest.z<.47,'pan held out in front '+rest.toArray())
+      if(pan){
+        assert.ok(rest.x<-.31&&rest.y<.8&&rest.z<.47,'pan held out in front '+rest.toArray())
+        const face=new Vector3(0,-1,0).applyQuaternion(weapon.rotation).applyQuaternion(root.quaternion.clone().invert())
+        assert.ok(Math.abs(face.z)>.36,'pan vanishes edge-on from behind')
+      }
       for(const kind of ['rising','return','turn']){
         const move=weaponMove(style,kind)
         g.melee.active={kind,style,move,age:0,step:0}

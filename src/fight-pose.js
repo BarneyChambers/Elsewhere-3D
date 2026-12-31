@@ -446,8 +446,9 @@ class MeleePose{
     const pitch=mix(idle-(saw?.29:two?.89:hanging?1.69:1.4)*guard,tilt-.22*offset,drive)
       -lift*coil+lift*(overhead?.51:.62)*follow*(1-low*.52)+.034*step-.12*block+buzz+actor.balance.carryPitch
     const yaw=mix(two?.516:hanging?-.328:-.191,aim-dir*offset,drive)+arc*cross+.19*guard+.041*step+actor.balance.carryYaw
-    // The pan hangs edge-on and turns its broad underside into the arc.
-    const bank=(pan?mix(1.1,dir*roll,drive):.081+dir*roll*(drive+coil*.44+follow*.34))+.177*block+actor.balance.carryRoll
+    // Show the pan's face from behind the hip, roll it up to guard
+    // and turn the broad underside into the strike.
+    const bank=(pan?mix(.56+.54*guard,dir*roll,drive):.081+dir*roll*(drive+coil*.44+follow*.34))+.177*block+actor.balance.carryRoll
     rotation.setFromEuler(angle.set(pitch,yaw,bank,'YXZ')).premultiply(root.quaternion)
     const windX=back?(two?.195:.317):point?.052:two?.069:.143
     const fan=dir*follow*(sweep||chain?.246:point?.038:.143)
