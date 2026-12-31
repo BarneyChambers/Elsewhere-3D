@@ -663,6 +663,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.B12
+
+Game rules and checks for A-HOST.B12.
+
+- **Source** [fallback](src/world-depth/host/client/fallback.js)
 ### World depth A-SAVE.B15
 
 Game rules and checks for A-SAVE.B15.
