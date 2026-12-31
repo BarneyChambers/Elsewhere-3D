@@ -1,4 +1,5 @@
-import {decodeAppearance,generateAppearance,profileNames,relatedAppearance,varyAppearance} from '../../Elsewhere/characters/appearance.js'
+import {rollCharacter} from './creator.js'
+import {decodeAppearance,profileNames,relatedAppearance,varyAppearance} from '../../Elsewhere/characters/appearance.js'
 import {attachSculpt,dragHandle} from './direct.js'
 import {profileSeed,tileIndex,tileColumns} from './thumbnails.js'
 import {regions,coverageChoices,gearChoices,turnForGear,fromStarter,visibleControls,sculpt,words,fieldValue,restoreArea} from './editor-model.js'
@@ -243,7 +244,7 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
       }else readout(range,m,v)
     }else if(el.id==='sculptPreset'){
       state.preset=el.value
-      write(generateAppearance(seed(),state.preset))
+      write(rollCharacter(seed(),state.preset))
       render()
     }else if(el.id==='adultPack'){
       const file=el.files?.[0]
@@ -283,7 +284,7 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
       const {cut,choice}=b.dataset
       if(cut==='profile'){
         state.profiles=true
-        write(generateAppearance(profileSeed(choice),choice))
+        write(rollCharacter(profileSeed(choice),choice))
         render()
         panel.querySelector('[data-cut="profile"][aria-pressed="true"]')?.focus({preventScroll:true})
       }else{
@@ -314,7 +315,7 @@ export function mountSculpt({box,stand,fitting,rigs,getDraft,history,refresh,ref
       fitting.layerPreview=false
     }else if(key==='restore'){
       draft.restoreDetailed(fitting.starterCode)
-    }else if(key==='roll')write(generateAppearance(seed(),state.preset))
+    }else if(key==='roll')write(rollCharacter(seed(),state.preset))
     else if(key==='vary')write(varyAppearance(person,seed()))
     else if(key==='family')write(relatedAppearance(person,seed()))
     else if(key==='save'){
