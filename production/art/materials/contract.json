@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "encoding": "unorm8",
+  "maps": {
+    "base": {"space": "sRGB", "channels": ["red", "green", "blue"]},
+    "normal": {"space": "linear", "basis": "tangent", "handedness": "+Y", "channels": ["x", "y", "z"]},
+    "optical": {"space": "linear", "channels": ["occlusion", "perceptualRoughness", "metalCoverage"], "optionalAlpha": "response"}
+  },
+  "pairFields": {
+    "size": "positive integer texels along U and V",
+    "repeatMetres": "positive metres along U and V",
+    "texelsPerMetre": "measured positive texels per metre along U and V",
+    "roughness": "inclusive minimum and maximum perceptual roughness in [0,1]"
+  },
+  "orientations": ["+U", "-U", "+V", "-V"],
+  "requiredLists": ["useZones", "weatherZones", "sourceHistory", "compatibility"],
+  "calibration": {
+    "squareMetresPerSide": 1,
+    "sphereRadiusMetres": 0.5,
+    "lightDegrees": [-60, 0, 60],
+    "maxChannelSteps": 1,
+    "maxTiltDegrees": 1,
+    "maxScaleError": 0.01
+  }
+}

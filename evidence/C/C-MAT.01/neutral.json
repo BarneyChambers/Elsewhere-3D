@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "encoding": "unorm8",
+  "maps": {
+    "base": {"space": "sRGB", "channels": ["red", "green", "blue"]},
+    "normal": {"space": "linear", "basis": "tangent", "handedness": "+Y", "channels": ["x", "y", "z"]},
+    "optical": {"space": "linear", "channels": ["occlusion", "perceptualRoughness", "metalCoverage", "response"]}
+  },
+  "size": [512, 512],
+  "repeatMetres": [1, 1],
+  "texelsPerMetre": [512, 512],
+  "orientation": "+U",
+  "roughness": [0.5, 0.5],
+  "useZones": ["reference"],
+  "weatherZones": ["dry"],
+  "sourceHistory": ["Original procedural neutral test swatch v1"],
+  "compatibility": ["calibration"]
+}

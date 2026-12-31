@@ -698,6 +698,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+### Material interchange
+
+Check scale, tangent orientation and colour transfer before packing. Run `node tools/material-calibration.mjs` to regenerate the three reference views and the decoded control.
+
+- **Tools** [map contract](production/art/materials/contract.json) · [material reader](tools/material-reader.mjs) · [reference lighting](tools/material-calibration.mjs)
+- **Tests** [channel and scale checks](tests/material-interchange.test.mjs) · [neutral control and light views](evidence/C/C-MAT.01/)
+
 ### World depth A-PACK.B03
 
 Game rules and checks for A-PACK.B03.
