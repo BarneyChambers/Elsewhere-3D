@@ -19,9 +19,9 @@ export function registerProducts(item,provision,make){
   for(const [id,name,kg,icon,value,note,action] of specials){
     item(id,name,'Finds',kg,icon,{value,note,action,...(id==='citrus'?{perish:5760}:{})})
   }
-  item('postbag','Postal satchel','Equipment',.72,'pack',{slot:'back',slots:12,carry:6,value:9,
+  item('postbag','Postal satchel','Equipment',.72,'pack',{slot:'back',slots:12,carry:60,value:9,
     note:'Chestnut leather, brass buckles and room for two rounds of post.'})
-  item('flightbag','Petrel flight bag','Equipment',1.02,'pack',{slot:'back',slots:18,carry:10,value:14,
+  item('flightbag','Petrel flight bag','Equipment',1.02,'pack',{slot:'back',slots:18,carry:100,value:14,
     note:'Light canvas reinforced with silk. A silver wing badge above the front pocket.'})
   make('flightbag',{silk:1,cloth:2,thread:2})
   provision('orange','Daybreak orange',.19,11,14,'Sweet and easy to peel. A little winter sunshine.',{value:2,perish:5760,mood:7,energy:5})

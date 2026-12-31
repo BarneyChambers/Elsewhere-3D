@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {world,flat,input,advance} from './fixture.mjs'
+import {world,flat,input,advance,heavyCargo} from './fixture.mjs'
 import {workPlan,startRoadWork,markRoadCar,nearbyRoad,roadTarget,pourReserve,stepRoadWork} from '../src/road-recovery.js'
 import {remainingLitres} from '../src/petrol.js'
 import {validateSurvivor} from '../src/survivor-save.js'
@@ -197,7 +197,7 @@ test('no deposit, pending award or detached gesture survives interruption or a c
     if(reason==='damage')g.health--
     if(reason==='drift')donor.p[1]+=.3
     if(reason==='sealed')donor.sealed=true
-    if(reason==='weight')g.bag.fuel=15
+    if(reason==='weight')Object.assign(g.bag,heavyCargo)
     if(reason==='attack')g.attack={}
     if(reason==='board')g.board={id:donor.id}
     if(reason==='loot')g.cache[f.id].scrap=1
@@ -226,9 +226,9 @@ test('boot stock, pack capacity, donor reserve and a real nearby crew member are
   donor.fuel=1.99
   assert.match(workPlan(g,source,'draw').error,/0.5 L/)
   donor.fuel=2
-  g.bag.fuel=15
+  g.bag={...heavyCargo,scrap:1}
   assert.ok(workPlan(g,source,'draw').error)
-  delete g.bag.fuel
+  g.bag={scrap:1}
   g.partner={health:50,follow:true,joined:true,outfit:'female-mechanic',p:[15,0],y:0}
   const plan=workPlan(g,source,'draw')
   assert.ok(plan.helper&&plan.noise===13&&plan.seconds<3)

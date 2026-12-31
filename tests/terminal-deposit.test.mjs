@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {heavyCargo} from './fixture.mjs'
 import {gameFormat} from '../src/saves.js'
 import {World} from '../Elsewhere/src/world.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
@@ -194,7 +195,7 @@ function alternatives(held,site){
   const restored=copy(held),ack=pendingDeposit(restored,site,site.alias)
   const cancel={...ack,phase:'cancel'}
   const blocked=copy(held)
-  blocked.bag.water=95
+  Object.assign(blocked.bag,heavyCargo)
   expectDenied(blocked,site,cancel,'storage_full')
   const released=depositCoins(restored,site,cancel,host(restored))
   assert.ok(released.ok,released.reason)

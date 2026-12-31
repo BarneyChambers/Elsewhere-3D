@@ -70,7 +70,7 @@ test('a steep walk is a grade rather than a fall and still honours current mobil
   assert.match(edgeName(uphill),/41° uphill/)
   g.camYaw=Math.PI
   assert.match(edgeName(approach(g)),/41° downhill/)
-  g.camYaw=0;g.bag.wood=60
+  g.camYaw=0;g.bag.wood=600
   const report=footingReport(g)
   assert.ok(report.load>report.capacity&&report.walk<2)
   assert.match(footingPanel({},g),/Overloaded.*ordinary slopes/)

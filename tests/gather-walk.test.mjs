@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {flat,input,world} from './fixture.mjs'
+import {flat,heavyCargo,input,world} from './fixture.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
@@ -125,7 +125,7 @@ test('full stacks send the walker to a smaller yield, and blocked picks never re
   g.space.remove('1:0')
   assert(!beginGatherWalk(g,plan))
   assert.match(gatherWalk(g).reason,/Pockets full/)
-  g.bag={wood:27}
+  g.bag={...heavyCargo,water:2}
   assert.match(gatherWalk(g).reason,/Weight limit/)
   assert(!g.tradeskills)
   assert(!g.marker)

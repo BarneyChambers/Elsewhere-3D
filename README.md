@@ -83,7 +83,7 @@ Start **[First broadcast](docs/Play.md#first-broadcast-in-wrenwall)** on Prince 
 | --- | --- |
 | ![Two survivors riding together in the front of a pickup](docs/screens/passenger.jpg) | ![The Hiker searching a desk beside a second-storey window](docs/screens/upstairs.jpg) |
 
-You start with [12 pockets and a 17 kg limit](docs/Play.md#pockets-and-looting). Leave room for food, bandages and a coat for cold nights. Trade at the street market or store spare gear in the boot of a car.
+You start with [12 pockets and a 170 kg limit](docs/Play.md#pockets-and-looting). Leave room for food, bandages and a coat for cold nights. Trade at the street market or store spare gear in the boot of a car.
 
 In **Cross country**, you have five days of mains power and eight of running water. In **After the grid**, both are off when you arrive. One battery buys a fridge another 12 hours. Each household sink has three bottles of water in reserve.
 

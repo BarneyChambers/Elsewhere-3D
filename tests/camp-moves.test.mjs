@@ -126,7 +126,7 @@ test('a captured target stays in place if the source changes, the bag is too hea
   const stamina=g.stamina
   g.cache[s.id].wood=1
   assert(!action(g,request))
-  g.cache[s.id].wood=31
+  g.cache[s.id].wood=310
   assert.match(liftQuote(g,s).reason,/kg/)
   assert.match(plan(g,s).reason,/kg/)
   g.cache[s.id]={}

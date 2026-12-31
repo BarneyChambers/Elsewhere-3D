@@ -1,6 +1,9 @@
 import {Game} from '../src/game.js'
 import {SIZE,GRID,tileKey} from '../src/geo.js'
 export const input={w:false,a:false,s:false,d:false,jump:false,looking:false,hit:false,slow:false,run:false}
+// 169 kg in eight pockets. Keep room for four new stacks when testing
+// whether the last kilogram of a starter pack can take an exchange.
+export const heavyCargo=Object.freeze({found_eodSuit:7,found_spaceSuit:1})
 export function flat(i=0,j=0,solids=[]){
   return {key:tileKey(i,j),origin:[SIZE*i,SIZE*j],heights:new Float32Array((GRID+1)**2),features:[],
     rooms:[],solids,doors:[],spawns:[],containers:[],fixtures:[],vehicles:[],wrecks:[]}

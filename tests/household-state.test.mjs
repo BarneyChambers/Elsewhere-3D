@@ -198,7 +198,7 @@ test('search compares real insulation, weather loss, space and incompatible gear
   const before=wire([g.cache,g.bag,g.equip,g.storedFabrics])
   assert.match(wardrobeNote(g,f,'found_satinShirt'),/Green · plain · When worn · \+1 insulation/)
   assert.equal(wardrobeNote(g,f,'coat'),'')
-  assert.match(layerDifference(g,'pack'),/Pocket limit \+18 · Carry limit \+8 kg/)
+  assert.match(layerDifference(g,'pack'),/Pocket limit \+18 · Carry limit \+80 kg/)
   assert.match(layerDifference(g,'trainers'),/Footstep radius 100% → 64% · More effort to run/)
   assert.equal(layerDifference(g,'water'),'')
   assert.deepEqual(wire([g.cache,g.bag,g.equip,g.storedFabrics]),before)

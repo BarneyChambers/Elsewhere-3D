@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {world,flat,aimAt} from './fixture.mjs'
+import {world,flat,aimAt,heavyCargo} from './fixture.mjs'
 import {atBench,maxBatch,craftPlan} from '../src/craft-plan.js'
 import {recipeList,recipeFor,renderCraft,followRecipe,previousRecipe,revealRecipe} from '../src/recipe-panel.js'
 import {items,preparations} from '../src/items.js'
@@ -109,9 +109,9 @@ test('emptying a real bench leaves a crafting action, checking distance again at
 })
 test('crafting rejects an overweight exchange before taking any materials',()=>{
   const g=world({testKit:false})
-  g.bag={cloth:4,thread:4,water:32}
+  g.bag={...heavyCargo,wire:1,cloth:4,thread:4}
   const r=recipeFor('satchel'),before={...g.bag}
-  assert(craftPlan(g,r,2).reason)
+  assert.match(craftPlan(g,r,2).reason,/Weight limit/)
   assert(!g.craft('satchel',2))
   assert.deepEqual(g.bag,before)
 })

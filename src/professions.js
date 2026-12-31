@@ -180,5 +180,5 @@ export const rewards={
   'AGR-10':{id:'winterpear',art:'seed',weight:.03,action:'Plant',note:'Plant by a vegetable plot for a perennial crop of pears every 18 hours, even in frost.'},
   'RNG-10':{id:'ridgeline',art:'map',weight:.18,action:'Survey',note:'Select a route or waypoint on the map to read the ascent and descent over nearby ground.'},
   'STG-10':{id:'pier',art:'cassette',weight:.062,action:'Listen',note:'A live recording of the final encore. Restores mood and energy once every two hours.'},
-  'PST-10':{id:'routezero',art:'postbag',weight:.85,slot:'back',slots:30,carry:12,note:'Airmail bag with five rows of pockets and 12 kg of extra carrying capacity.'}
+  'PST-10':{id:'routezero',art:'postbag',weight:.85,slot:'back',slots:30,carry:120,note:'Airmail bag with five rows of pockets and 120 kg of extra carrying capacity.'}
 }
