@@ -14,7 +14,7 @@ import {signWidth} from './label-atlas.js'
 import {signalGlass} from './signals.js'
 import {fasciaBeam,fasciaSpill} from './shop-light.js'
 import {porchGround} from './awning.js'
-import {villageTarBlue} from './road-profile.js'
+import {groundJoint,villageTarBlue} from './road-profile.js'
 import {grimeFinish} from './road-dirt.js'
 import {styleVertex} from './body-style.js'
 import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint} from './vehicle-finish.js'
@@ -1433,31 +1433,42 @@ uniform sampler2D signs;
  bool snowCleared(int m){
    return m==4||m==14||m==15||m==13||m==3||(m>=20&&m<=26);
  }
- // Pavers, asphalt and cleared fraction. Decode the dry texel
- // before filtering so a material number can never blend into water.
- vec3 walkSample(ivec2 p,ivec2 size){
+ // Pavers, asphalt, cleared fraction and neighbouring surface coverage.
+ // Reuse the four pavement taps. Decode dry inks before filtering
+ // so a material number can never blend into water.
+ vec4 walkSample(ivec2 p,ivec2 size,uint other,out int neighbour){
    vec4 ink=texelFetch(splat,clamp(p,ivec2(0),size-1),0);
-   if(ink.a!=1.)return vec3(0.);
+   neighbour=-1;
+   if(ink.a!=1.)return vec4(0.);
    int code=int(ink.r*255.+.5),m=code>>3,k=code&7;
+   if((other&(1u<<uint(m)))!=0u)neighbour=m;
+   float edgeWeight=float(neighbour>=0);
+   if(k!=3&&k!=4&&abs(ink.b-127./255.)<.001){
+     float part=float(k<3?k+1:k-1)/12.;
+     return vec4(float(m==3),float(m==4),float(snowCleared(m)),abs(edgeWeight-part));
+   }
    if(m==27||(m<=19&&k!=3&&k!=4&&abs(ink.b-129./255.)<.001)){
      float offset=k<3?float(k):k>=5?float(k-2):6.;
-     return vec3(0.,0.,1.-offset/6.);
+     if(offset<6.)neighbour=-1;
+     return vec4(0.,0.,1.-offset/6.,edgeWeight);
    }
    if(m==3){
      float road=float(max(0,3-k))/6.,soil=float(max(0,k-4))/6.;
-     return vec3(1.-road-soil,road,1.-soil);
+     return vec4(1.-road-soil,road,1.-soil,abs(edgeWeight-soil));
    }
    float edge=k==3?0.:float((k+4)&7)/12.;
-   if(m==4)return vec3(edge,1.-edge,1.);
-   if(m<=2||m==19)return vec3(edge,0.,edge);
-   return vec3(0.,0.,snowCleared(m)?1.:0.);
+   if(m==4)return vec4(edge,1.-edge,1.,edgeWeight);
+   if(m<=2||m==19)return vec4(edge,0.,edge,abs(edgeWeight-edge));
+   return vec4(0.,0.,snowCleared(m)?1.:0.,edgeWeight);
  }
- vec3 walkBlend(vec2 xy,ivec2 size){
+ vec4 walkBlend(vec2 xy,ivec2 size,uint other,out int neighbour){
    vec2 grid=xy*vec2(size)-.5;
    ivec2 p=ivec2(floor(grid));
    vec2 f=fract(grid);
-   vec3 a=mix(walkSample(p,size),walkSample(p+ivec2(1,0),size),f.x);
-   vec3 b=mix(walkSample(p+ivec2(0,1),size),walkSample(p+ivec2(1,1),size),f.x);
+   int l,r,u,v;
+   vec4 a=mix(walkSample(p,size,other,l),walkSample(p+ivec2(1,0),size,other,r),f.x);
+   vec4 b=mix(walkSample(p+ivec2(0,1),size,other,u),walkSample(p+ivec2(1,1),size,other,v),f.x);
+   neighbour=max(max(l,r),max(u,v));
    return mix(a,b,f.y);
  }
 #endif
@@ -1662,18 +1673,44 @@ void main(){
  // Antialiased wheel paths can round the same blue value up or down
  // during source-over blending. Keep the finish continuous across them.
  bool laneTar=m==21&&band==255.&&abs(inkCell.b*255.-${villageTarBlue}.)<2.5;
+ const uint looseMask=${groundJoint.loose}u,sealedMask=${groundJoint.sealed}u;
+ uint surfaceBit=1u<<uint(m);
+ bool hardSide=(surfaceBit&sealedMask)!=0u;
+ uint other=hardSide?looseMask:(surfaceBit&looseMask)!=0u?sealedMask:0u;
+ bool walk=m<=4||m==19||m==27||abs(inkCell.b-129./255.)<.001;
+ int original=m,earth=-1;
+ float jointCoverage=1.;
  if(d<42.&&band==255.&&!river&&!underBridge&&!riverCut&&
-    (m<=4||m==19||m==27||abs(inkCell.b-129./255.)<.001)&&(subcell<3||subcell>4||abs(mask.r-inkCell.r)>.0009)){
-   vec3 blend=walkBlend(st,size);
+    (walk||other!=0u)&&(subcell<3||subcell>4||abs(mask.r-inkCell.r)>.0009)){
+   int neighbour;
+   vec4 blend=walkBlend(st,size,other,neighbour);
    float close=1.-smoothstep(29.,42.,d);
    // The loose shoulder is swept by tyres and ploughs. Let the strip
    // fade into snow over its full width where there is no raised curb.
    float cleared=blend.x>.0?smoothstep(.09,.91,blend.z):blend.z;
-   swept=mix(swept,cleared,close);
+   if(walk)swept=mix(swept,cleared,close);
    // Keep the edge crisp. Reconstruct the fraction before deciding
    // which side needs the asphalt underneath the local paving bond.
    float stone=m==3?1.-blend.y:blend.x;
-   paved=mix(paved,smoothstep(.34,.66,stone),close);
+   if(walk)paved=mix(paved,smoothstep(.34,.66,stone),close);
+   // A partly covered texel can be the only trace of the other ink
+   // in the four taps. Look across it, never along the edge.
+   if(neighbour<0&&blend.w>.12&&abs(inkCell.b-127./255.)<.001){
+     ivec2 across=ivec2(sign(.5-fract(st*vec2(size))));
+     vec4 tap=texelFetch(splat,clamp(cell+across,ivec2(0),size-1),0);
+     int peer=int(tap.r*255.+.5)>>3;
+     if(tap.a==1.&&(other&(1u<<uint(peer)))!=0u)neighbour=peer;
+   }
+   bool shoulder=subcell!=3&&subcell!=4&&
+     (abs(inkCell.b-129./255.)<.001||(m==27&&inkCell.b>=128./255.));
+   if(neighbour>=0&&blend.w*close>.024&&!bank&&!shoulder){
+     // Run the actual hard finish once. Blend back to ground cover
+     // after its paving bond and wet highlights, before road paint.
+     earth=hardSide?neighbour:m;
+     if(!hardSide)m=neighbour;
+     paved=float(m==3);
+     jointCoverage=mix(float(hardSide),hardSide?1.-blend.w:blend.w,close);
+   }
  }
  if(m==4||m==15||m==14||(m>=20&&m<=23)||(m==3&&paved<1.)){
    vec3 coarse,fine,tar;
@@ -1721,7 +1758,7 @@ void main(){
    }
    // At a resurfacing joint both asphalt mixes wear back towards
    // the same aggregate. Neutral road and paving codes are untouched.
-   if(m>=20&&m<=23&&(subcell<3||subcell>4)){
+   if(m>=20&&m<=23&&(subcell<3||subcell>4)&&hardSide&&abs(inkCell.b-127./255.)>.001){
      float wear=float(subcell<3?subcell+4:subcell-4)/6.;
      albedo=mix(albedo,aggregate,wear);
    }
@@ -1771,19 +1808,6 @@ void main(){
    n=normalize(n+vec3((fract(courses.x)-.5)*crown,0.,(fract(courses.y)-.5)*crown)*(m==25?.42:.11));
    spec=surfaceWet*(.11+.28*crown);
    reflectivity=surfaceWet*(m==25?.28:.095)*(1.-joint);
- }else if(m>=27){
-   // Gravel, compacted fines, dark earth, ferric clay and loose sand.
-   vec3 grain=tex(4,uv*(m==27?.92:.35));
-   vec3 tint=m==27?vec3(.429,.409,.351):m==28?vec3(.545,.457,.335):
-     m==29?vec3(.351,.25,.151):m==30?vec3(.543,.257,.14):vec3(.751,.625,.419);
-   float rough=m==27?1.35:m==28?.47:m==31?.23:.84;
-   float dust=.94+rough*(grain.g-.36+grit*1.45)+broad*.34;
-   if(m==31)dust+=.055*sin(dot(uv,vec2(11.,3.))+broad*27.)*(1.-smoothstep(9.,33.,d));
-   float damp=surfaceWet*smoothstep(.19,.55,broad+grit+grain.g*.32);
-   albedo=tint*dust*(1.-damp*.39);
-   n=normalize(n+vec3(grain.r-.396,0.,grain.b-.2)*rough*.46);
-   spec=.08*damp;
-   reflectivity=(m==29||m==30)?.137*damp:.012*damp;
  }else if(m==5){
    float w,edge=0.;
    // A unit bearing always has a non-zero pair. Closed water carries
@@ -1886,6 +1910,27 @@ void main(){
    float fres=pow(1.-sat(dot(-ray,n)),3.8);
    reflectivity=(.063+.88*fres)*(1.-edge*.67)*(1.-bubbles);
    spec=.139*(1.-bubbles);
+ }
+ // Evaluate the same ground cover at a joint and in the open. Preserve
+ // the climate weights, wet gravel and village mowing on the edge.
+ int finish=m;
+ vec3 hardBase=albedo;
+ if(earth>=0)m=earth;
+ if(m>=27){
+   // Gravel, compacted fines, dark earth, ferric clay and loose sand.
+   vec3 grain=tex(4,uv*(m==27?.92:.35));
+   vec3 tint=m==27?vec3(.429,.409,.351):m==28?vec3(.545,.457,.335):
+     m==29?vec3(.351,.25,.151):m==30?vec3(.543,.257,.14):vec3(.751,.625,.419);
+   float rough=m==27?1.35:m==28?.47:m==31?.23:.84;
+   float dust=.94+rough*(grain.g-.36+grit*1.45)+broad*.34;
+   if(m==31)dust+=.055*sin(dot(uv,vec2(11.,3.))+broad*27.)*(1.-smoothstep(9.,33.,d));
+   float damp=surfaceWet*smoothstep(.19,.55,broad+grit+grain.g*.32);
+   albedo=tint*dust*(1.-damp*.39);
+   if(earth<0){
+     n=normalize(n+vec3(grain.r-.396,0.,grain.b-.2)*rough*.46);
+     spec=.08*damp;
+     reflectivity=(m==29||m==30)?.137*damp:.012*damp;
+   }
  }else if(m==19){
    // Cover follows world coordinates across sectors. Existing fine noise
    // breaks up the transition without changing either end of the gradient.
@@ -1929,7 +1974,7 @@ void main(){
      spec=.04+.17*wet;
    }
  }else if(m==16)albedo=tex(6,uv*.34);
- else {
+ else if(m==0||m==9||m==10){
    albedo=tex(4,uv*.28);
    if(m==10){
      int code=band==255.?int(round(inkCell.b*255.)):128;
@@ -1949,6 +1994,8 @@ void main(){
    }
    if(m==9)albedo*=.79;
  }
+ vec3 looseBase=albedo;
+ if(earth>=0){albedo=hardBase;m=finish;}
  // Wet turf and exposed stone share a narrow band of dark, saturated
  // soil. Keep the true metre cell for footing, wakes and occlusion.
  if(shallows&&m!=5){
@@ -2208,6 +2255,18 @@ void main(){
    spec+=.23*sheen;
    reflectivity+=sheen*(.052+.71*waterFresnel);
    n=normalize(mix(n,vec3(0.,1.,0.),sheen*.55));
+ }
+ if(earth>=0){
+   // A few centimetres of fine soil settle between stones. Texture
+   // variation follows the world, even while the sector origin moves.
+   vec3 soil=tex(4,uv*(317./1024.));
+   float edge=jointCoverage*(1.-jointCoverage)*4.;
+   float weight=smoothstep(.08,.92,jointCoverage+edge*((soil.g-.31)*.48+(grit-.07)*.79));
+   albedo=mix(looseBase,albedo,weight);
+   albedo=mix(albedo,soil*(1.-surfaceWet*.26),.18*edge);
+   spec*=weight;
+   reflectivity*=weight;
+   m=original;
  }
  if(hem.y>.0){
    albedo+=vec3(.28,.339,.374)*hem.y;

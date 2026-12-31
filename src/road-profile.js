@@ -19,6 +19,13 @@ export const boreProfile=Array.from({length:11},(_,i)=>{
 export const roadMaterials={asphalt:4,concrete:13,fresh_asphalt:20,worn_asphalt:21,patched_asphalt:22,
   chipseal:23,brick:24,cobblestone:25,paving_stones:26,gravel:27,compacted:28,dirt:29,clay:30,sand:31}
 export const roadSurfaces=Object.keys(roadMaterials)
+// The worker and the terrain shader must agree on the two sides of a
+// dry ground joint. Keep kerbs, water, crops and sports courts distinct.
+const materialBits=(...ids)=>ids.reduce((bits,id)=>bits|(1<<id),0)>>>0
+export const groundJoint={
+  loose:materialBits(0,1,2,7,9,19,27,28,29,30,31),
+  sealed:materialBits(3,4,13,20,21,22,23,24,25,26)
+}
 const aliases={ground:'dirt',earth:'dirt',grass:'dirt',unpaved:'dirt',fine_gravel:'gravel',sett:'cobblestone',
   bricks:'brick',concrete_plates:'concrete','concrete:plates':'concrete'}
 export function roadSurface(t){
