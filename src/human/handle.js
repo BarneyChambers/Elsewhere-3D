@@ -40,7 +40,7 @@ function handle(frame,left){
 // Calibrate the palm against the index and little knuckles in bind space.
 // This makes finger spacing and wrist reach follow the survivor's actual
 // hand measurements, independent of the scan providing the motion.
-function fit(pose,frame,left){
+function fit(pose,frame,left,long=false){
   const side=left?'l':'r',sign=left?-1:1
   const hand=pose.at['hand_'+side],first=pose.at['index_01_'+side],last=pose.at['pinky_01_'+side]
   const {axis,centre,radius,inverse,offset}=handle(frame,left)
@@ -55,9 +55,9 @@ function fit(pose,frame,left){
   line.subVectors(hand.bind,index).applyQuaternion(bind)
   const pad=radius+.015
   to.subVectors(hand.parent.sourcePoint,centre).applyQuaternion(inverse.copy(axis).invert())
-  const pitch=Math.max(-.48,Math.min(.59,Math.atan2(-to.z-.009,Math.hypot(to.x,to.y))+.12))
+  const pitch=Math.max(-.48,Math.min(long?.9:.59,Math.atan2(-to.z-.009,Math.hypot(to.x,to.y))+.12))
   q.setFromAxisAngle(across,pitch)
-  line.applyQuaternion(q).add(p.set(sign*pad,.014,-.009))
+  line.applyQuaternion(q).add(p.set(sign*pad,.014,long?0:-.009))
   if(frame.tool.family!=='saw'||!left)to.subVectors(hand.sourcePoint,centre).applyQuaternion(inverse)
   const roll=Math.atan2(to.y,to.x)-Math.atan2(line.y,line.x)
   axis.multiply(inverse.setFromAxisAngle(along,roll))
@@ -69,8 +69,25 @@ function fit(pose,frame,left){
 }
 
 export function fitHandles(pose,frame){
-  fit(pose,frame,false)
-  if(frame.tool.grip&&frame.tool.n!==150)fit(pose,frame,true)
+  const {n,grip,family}=frame.tool
+  // The lower hand of a long shaft can lie more diagonally across
+  // the palm than the hand on a crossbar, side rail or short grip.
+  const long=grip&&family!=='saw'&&n!==150&&(n<137||n>139)
+  fit(pose,frame,false,long)
+  frame.main.long=long
+  if(grip&&n!==150)fit(pose,frame,true)
+}
+
+// A tall arm folds further for the same grip. Guide its elbow opposite
+// the palm in the bend plane, retaining enough of the sampled direction
+// to keep the elbow from flipping as the shaft swings across the body.
+export function handlePole(pose,frame,arm,fore,hand,target){
+  if(!frame.main.long||hand!==pose.at.hand_r)return
+  const axis=z.subVectors(target,arm.point).normalize()
+  const pole=x.subVectors(fore.point,arm.point).normalize()
+  const span=y.copy(pole).addScaledVector(axis,-pole.dot(axis)).length()
+  const palm=line.copy(pose.at.middle_01_r.offset).applyQuaternion(hand.rotation).normalize()
+  return pole.addScaledVector(palm,-.95*span*frame.right)
 }
 
 // Aim each bone tangentially around the grip, using its current distance
