@@ -1,0 +1,13 @@
+{
+  "ticket": "A-REG.B05",
+  "schema": 1,
+  "input": {
+    "stops": [{"role": "DS01", "at": [5, 0, 3]}],
+    "marker": [5, 3],
+    "first": {"known": ["DS02"], "here": null},
+    "retry": {"known": ["DS01"], "here": null}
+  },
+  "refusal": {"code": "invalid_reply", "action": "refresh_visits"},
+  "expected": {"preview": null, "inputLocked": false, "verified": ["DS01"]},
+  "unchanged": ["marker", "districtStops"]
+}

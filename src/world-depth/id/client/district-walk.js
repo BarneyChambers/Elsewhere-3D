@@ -1,5 +1,6 @@
 import {viewWorldKey} from '../../../../Elsewhere/app/view-link.js'
 import {districtBriefs} from '../../../../Elsewhere/src/world-depth/reg/contract.js'
+import {unavailableCompileRegions} from '../../reg/client/unavailable.js'
 import {dist} from '../../../geo.js'
 import {applyRoute} from '../../../itinerary.js'
 import {fieldStep,fieldWalk} from '../../../ground-walk.js'
@@ -95,16 +96,16 @@ export function publishDistrictVisits(g,book,current,guide){
 // Reopen remembered stops only after the worker verifies them against the
 // active world. A new stop also needs the very same survivor still on foot
 // in the same clear spot, with the same map open, when the reply arrives.
-export async function checkFootprints(g,world,remember,current){
-  if(!local(g))return 'Visited districts are available in solo Explore.'
+export async function checkFootprints(g,world,remember,current,deny=reason=>unavailableCompileRegions(reason).message){
+  if(!local(g))return deny('solo_only')
   const previous=g.districtStops,seed=g.seed
   const stops=previous??{planKey:viewWorldKey(seed),rows:[]}
   const foot=remember?districtFoot(g):null
-  if(remember&&!foot)return 'Stand on clear public ground on foot to check your position.'
+  if(remember&&!foot)return deny('blocked')
   const survey=districtSurvey(g)
   if(!survey){
     clearDistrictVisits(g)
-    return 'Could not verify the current district entrance. Try again.'
+    return deny('invalid_sample')
   }
   const {barriers,access}=survey
   const task={seed,stops,foot,...access&&{barriers,access}}
@@ -113,13 +114,13 @@ export async function checkFootprints(g,world,remember,current){
   if(!current())return
   if(previous!==g.districtStops||!local(g)||!survey.current()||!districtReply(task,answer)){
     clearDistrictVisits(g)
-    return 'Could not verify visited districts. Try again.'
+    return deny('invalid_reply')
   }
   const rows=stops.rows.filter(row=>answer.known.includes(row.role))
   let note=remember?'No district confirmed at your feet.':'Checked your visited districts.'
   if(foot&&answer.here){
     if(!onFoot(g)||dist(g.p,point(foot))>.01||Math.abs(g.y-foot[1])>.01||!clear(g.space,foot))
-      return 'Your position changed. Check again on clear ground.'
+      return deny('moved')
     if(!answer.known.includes(answer.here)){
       const visit={role:answer.here,at:foot}
       rows.push(visit)

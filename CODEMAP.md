@@ -1488,6 +1488,13 @@ The Field Map matches each request to an independently measured district and a f
 - **Tests** [Recover an open Field Map without repeating a visit](tests/district-reconnect.test.mjs)
 - **Tests** [Walk all 28 public approaches and return in each tile order](tests/fixtures/district-circuit.mjs)
 
+### World depth A-REG.B05
+
+The Field Map clears an unverified preview and offers a fresh check after a moved player, failed survey or dropped room connection. The player's marker and saved visits survive.
+
+- **Source** [Choose a recovery action for the district list](src/world-depth/reg/client/unavailable.js)
+- **Tests** [Reject a foreign visit and retry on the same map](evidence/A/A-REG.B05/vector.json)
+
 ### World depth A-REG.B06
 
 A returning host can rebuild a district guide from its saved survey even when the original reply was lost. A late reply must match the same actor, world, revision and measured approach.

@@ -285,8 +285,8 @@ class App{
     mainMenu(this.saved,this.settings);update('messages','')
     document.title='Elsewhere 3D'
   }
-  checkDistrictVisits(g,remember,current){
-    return checkRoomVisits(this.online,g,remember,current)
+  checkDistrictVisits(g,remember,current,deny){
+    return checkRoomVisits(this.online,g,remember,current,deny)
   }
   async lobby(room=null){
     if(this.online?.state==='closed')this.online=null

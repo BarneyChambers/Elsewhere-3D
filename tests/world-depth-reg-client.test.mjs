@@ -2,10 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import examples from '../Elsewhere/src/world-depth/reg/examples.json' with {type:'json'}
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {viewWorldKey} from '../Elsewhere/app/view-link.js'
+import {world} from './fixture.mjs'
+import {MapControls} from '../src/map-controls.js'
 import {receiveCompileRegions} from '../src/world-depth/reg/client/receive.js'
 import {intentCompileRegions} from '../src/world-depth/reg/client/intent.js'
 import {syncCompileRegions} from '../src/world-depth/reg/client/sync.js'
 import intent from '../evidence/A/A-REG.B04/vector.json' with {type:'json'}
+import denied from '../evidence/A/A-REG.B05/vector.json' with {type:'json'}
 import sync from '../evidence/A/A-REG.B06/vector.json' with {type:'json'}
 
 // Capture the owner's read separately from the reply under test. Each
@@ -66,6 +70,47 @@ test('A-REG.B04 dispatches each district intent once and preserves a newer pendi
       assert.equal(bad.next,changed)
       assert.deepEqual(bad.events,[])
     }
+  }
+})
+
+test('A-REG.B05 a rejected visit clears the preview and the same map can retry',async()=>{
+  const {input,expected,refusal}=denied
+  const g=world({mode:'explore'})
+  g.districtStops={planKey:viewWorldKey(g.seed),rows:wire(input.stops)}
+  g.marker=wire(input.marker)
+  const old={marker:g.marker,districtStops:g.districtStops}
+  const results=[input.first,input.retry]
+  const app={game:g,panelId:'map',world:{ask(operation,task){
+    assert.equal(operation,'districts')
+    assert.equal(task.foot,null)
+    return wire(results.shift())
+  }}}
+  const map=app.map={g,app,center:g.p.slice(),preview:{key:'unchecked'},draw(){}}
+  const controls=new MapControls(map),prior=globalThis.document
+  const button={setAttribute(name,value){this[name]=value}},updates={}
+  try{
+    globalThis.document={getElementById:id=>({mapDistrict:button,mapUpdates:updates})[id]}
+    controls.group='districts'
+    await controls.findDistrict(false)
+    assert.equal(map.preview,expected.preview)
+    assert.equal(map.searching,null)
+    assert.equal(button['aria-busy'],String(expected.inputLocked))
+    assert.equal(controls.districtDenial.reason,refusal.code)
+    assert.equal(controls.districtDenial.action,refusal.action)
+    assert.match(updates.textContent,/Could not verify visited districts/)
+    assert.doesNotMatch(updates.textContent,/Saved destination|Checked your|DS0/)
+    for(const key of denied.unchanged)assert.equal(g[key],old[key])
+    await controls.findDistrict(false)
+    assert.equal(controls.districtDenial,null)
+    assert.match(updates.textContent,/Checked your visited districts/)
+    for(const role of expected.verified)assert.ok(updates.textContent.includes(role))
+    assert.deepEqual(results,[])
+    assert.deepEqual(g.districtStops.rows,input.stops)
+    assert.deepEqual(g.marker,input.marker)
+  }finally{
+    controls.dispose()
+    if(prior===undefined)delete globalThis.document
+    else globalThis.document=prior
   }
 })
 

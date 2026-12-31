@@ -2,6 +2,7 @@ import {meetingMode,nextMeeting,welcomeMeeting} from './courtyard-meeting.js'
 import {clamp,dist,heading,sub,readableDistance} from './geo.js'
 import {viewSeed,viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {checkFootprints,districtNote,districtTarget} from './world-depth/id/client/district-walk.js'
+import {unavailableCompileRegions} from './world-depth/reg/client/unavailable.js'
 import {mapPlaces,placeGroups} from './map-places.js'
 import {upperDestination} from './itinerary.js'
 import {facingText,relativePlace} from './map-bearing.js'
@@ -68,8 +69,6 @@ export function mapControls(floorKey){
   </div>`
 }
 
-const districtRetry='Room connection interrupted. Check visited districts again after reconnecting.'
-
 export class MapControls{
   constructor(map){
     this.map=map
@@ -83,11 +82,7 @@ export class MapControls{
       m.app.panelId==='map'&&m.app.game===m.g&&session.game===m.g
     this.unwatchDistricts=session?.watchDistricts?.(()=>{
       if(!visible())return
-      this.stopSearch()
-      m.preview=null
-      this.commandNote=districtRetry
-      m.draw()
-      this.announce(districtRetry)
+      this.refuseDistrict(unavailableCompileRegions('disconnected'))
     },()=>{
       // A returning room may already have saved the visit. Refresh just
       // the open list. Never repeat the player's confirmation or walk.
@@ -234,7 +229,16 @@ export class MapControls{
     if(busy)this.map.searching=null
     this.request=null
     this.commandNote=''
+    this.districtDenial=null
     if(busy&&this.map.app?.map===this.map&&this.map.app.panelId==='map')this.updatePin()
+  }
+  refuseDistrict(denial){
+    this.stopSearch()
+    this.districtDenial=denial
+    this.map.preview=denial.preview
+    this.commandNote=denial.message
+    this.map.draw()
+    this.announce(denial.message)
   }
   async findDistrict(remember=true){
     const m=this.map,{g,app}=m,world=app.world,online=app.online
@@ -248,25 +252,27 @@ export class MapControls{
     this.announce(this.commandNote)
     let note
     try{
-      note=app.online?await app.checkDistrictVisits(g,remember,active):await checkFootprints(g,world,remember,active)
-    }catch{note='Could not verify visited districts. Try again.'}
+      note=app.online?await app.checkDistrictVisits(g,remember,active,unavailableCompileRegions):
+        await checkFootprints(g,world,remember,active,unavailableCompileRegions)
+    }catch{note=unavailableCompileRegions('invalid_reply')}
     if(!active()){
       if(this.request===request)this.stopSearch()
       return
     }
+    if(!note||online?.state==='retry')return this.refuseDistrict(unavailableCompileRegions('disconnected'))
+    if(typeof note!=='string')return this.refuseDistrict(note)
     this.stopSearch()
     const visits=mapPlaces(g,m.center,{},[],'','districts')
     const nearby=visits.find(v=>dist(g.p,v.p)>.8)
     const saved=target&&marker===g.marker&&visits.find(v=>dist(marker,v.p)<.01)
     this.restoreKey=(target?saved:nearby??visits[0])?.key??''
-    if(!note||online?.state==='retry')note=districtRetry
     this.commandNote=note+(saved?' Saved destination '+saved.name+'.':target?
       ' Waypoint kept. Choose a checked visit before walking.':nearby?' Nearest other visit · '+nearby.name+' · '+nearby.location:'')
     m.draw()
     this.announce(this.commandNote+this.districtLabel())
   }
   districtLabel(){
-    if(this.group!=='districts'||this.request)return ''
+    if(this.group!=='districts'||this.request||this.districtDenial)return ''
     const text=districtNote(this.map.g,this.selectedPlace())
     return text?' \u00b7 '+text:''
   }

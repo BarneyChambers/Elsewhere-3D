@@ -1,16 +1,17 @@
 import {publishDistrictVisits,clearDistrictVisits} from './district-walk.js'
 import {validDistrictStops,districtSurvey} from './visited.js'
+import {unavailableCompileRegions} from '../../reg/client/unavailable.js'
 
 // Only a confirmed, personal host reply can populate the online list.
 // A replacement socket or a closed map cannot confirm a late survey.
-export async function checkRoomVisits(session,g,remember,current){
+export async function checkRoomVisits(session,g,remember,current,deny=reason=>unavailableCompileRegions(reason).message){
   if(!current())return
   const socket=session.ws,survey=districtSurvey(g,{replica:true})
   const active=()=>current()&&g===session.game&&socket===session.ws&&socket?.readyState===1&&
     session.dedicated&&session.simReady&&session.districtVersion===1&&!session.suspended&&g.mode==='explore'
   if(!active()||!survey){
     clearDistrictVisits(g)
-    return 'Visited districts need a connected Explore room with district support.'
+    return deny('room_only')
   }
   session.districtRequest?.finish(null)
   const seq=session.districtSeq=(session.districtSeq??0)+1
@@ -36,13 +37,13 @@ export async function checkRoomVisits(session,g,remember,current){
   if(session.districtSeq!==seq||!current())return
   if(!active()){
     clearDistrictVisits(g)
-    return 'Room connection interrupted. Check visited districts again after reconnecting.'
+    return deny('disconnected')
   }
   if(!answer||!survey.current()||!validDistrictStops(answer.book,g.seed)||
      answer.here!==null&&!answer.book.rows.some(row=>row.role===answer.here)||
      !publishDistrictVisits(g,answer.book,active,answer.guide)){
     clearDistrictVisits(g)
-    return 'Could not confirm this visit. Check again on clear ground.'
+    return deny('unconfirmed')
   }
   if(!remember)return 'Checked your visited districts.'
   return answer.here?'Visited '+answer.here+' · reserved ground.':'No district confirmed at your feet.'
