@@ -16,6 +16,7 @@ import {transferPlan} from '../src/transfer-plan.js'
 import {withinReach} from '../src/vicinity.js'
 import {applyCommand} from '../src/world-depth/host/contract.js'
 import {roomCampAction} from '../src/world-depth/host/owner/room-camp.js'
+import {heavyCargo} from './fixture.mjs'
 
 const source='drop/camp-kit'
 const idle={w:false,s:false,a:false,d:false,jump:false,run:false}
@@ -310,8 +311,12 @@ function compareBulk(create){
       const site=kit(g),chest=g.cache[source]
       let command=packAction('all','supplies')
       if(mode==='weight'||mode==='search'){
-        for(let i=0;i<500&&transferPlan(g,site,chest,'wall').max>0;i++)assert.ok(g.give('wood'))
+        // Leave one kilogram and four pockets. Timber alone fills the pockets first.
+        for(const [id,n] of Object.entries(g.bag))assert.ok(g.give(id,-n))
+        assert.ok(g.exchange(heavyCargo))
+        assert.equal(g.capacity-g.load,1)
         assert.equal(transferPlan(g,site,chest,'wall').max,0)
+        assert.equal(transferPlan(g,site,chest,'bedroll').max,1)
         if(mode==='search'){
           search(g)
           command=menuAction('all',undefined,site)
