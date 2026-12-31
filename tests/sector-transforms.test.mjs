@@ -252,6 +252,12 @@ for(const parallel of [true,false])test('prepare both character distances before
   assert.equal(group.parent,null)
   assert.equal(group.children.filter(m=>m.isHemisphereLight).length,1)
   assert.equal(group.children.filter(m=>m.isDirectionalLight).length,1)
+  // A different light count changes the Three.js program key. In
+  // particular, a cold reflection must reuse the prepared actor shaders.
+  for(const layer of [0,2,3]){
+    const types=group.children.filter(m=>m.isLight&&m.layers.isEnabled(layer)).map(m=>m.type)
+    assert.deepEqual(types,['HemisphereLight','DirectionalLight'],'actor lights on camera layer '+layer)
+  }
   assert.deepEqual(meshes.map(m=>m.material.customProgramCacheKey()),[
     'hm-skin-3','hm-skin-3-mid','outfit-v2-cloth','outfit-v2-eyes','outfit-v2-mouth','outfit-v2-hair','equipment-v1'
   ].map(key=>key+'-world-v1'))

@@ -8,6 +8,7 @@ import {skies} from './climate.js'
 import {heavyInfected} from './infected-identity.js'
 import {visitorSite} from './night-population.js'
 import {roadsideSites} from './road-population.js'
+import {citySites} from './city-population.js'
 import {sendLights,readLights} from './coop-lights.js'
 import {autoWear,items,change} from './items.js'
 import {infected,MAX_INFECTED,openReach,exposedSurvivor} from './horde.js'
@@ -133,6 +134,7 @@ function validActor(row){
 function findSpawn(g,id){
   if(id.startsWith('night/'))return visitorSite(g,id)
   for(const d of g.space.sectors.values()){
+    if(id.startsWith('street/'+d.key+'/'))return citySites(d).find(f=>f.id===id&&presentAt(g,f))
     if(id.startsWith('verge/'+d.key+'/'))return roadsideSites(d).find(f=>f.id===id&&presentAt(g,f))
     const slot=d.spawns.find(f=>f.id===id)||d.cluster?.spots.find(f=>f.id===id)
     if(slot)return slot

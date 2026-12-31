@@ -38,8 +38,9 @@ import {costumeFor} from './wardrobe/costume-loot.js'
 import {spendField} from './field-state.js'
 import {PURSUIT_SPEED,pursuitSpeed} from './pace.js'
 import {nightWatch,NIGHT_AGGRESSION,NIGHT_POPULATION,pursuitLimit,nightSprintDistance} from './night-watch.js'
-import {dayCapacity,nightArrivals,nightPrefix,nightRoster,nightVisitor,retiring,streetWatched,surfaceSites} from './night-population.js'
+import {bystander,dayCapacity,nightArrivals,nightPrefix,nightRoster,nightVisitor,retiring,streetWatched,surfaceSites} from './night-population.js'
 import {roadSites,roadView} from './road-population.js'
+import {behindBlock,cityBlock,cityPopulation,cityHouseholds,cityArrivals,streetResident} from './city-population.js'
 import {recoilDistance} from './combat.js'
 import {swipeReaches} from './swipe-contact.js'
 import {VehicleContacts,infectedWear} from './vehicle-contact.js'
@@ -429,7 +430,7 @@ function areaInfected(g,d,f,q,group){
     z.floorY=g.space.ground(q)
     z.yaw=f.yaw
   }
-  z.radius=f.wreck?2.6:group?5.2:3.6
+  z.radius=f.wreck?2.6:group?5.2:streetResident(z)?10:3.6
   return withInjury(g,z)
 }
 function dropBelongings(g,z){
@@ -771,6 +772,8 @@ export class Horde{
     // Keep the inactive layer for the return trip, outside this layer's budget.
     const limit=dayCapacity(g),prefix=underground?'':nightPrefix(nightWatch(g))
     const road=!underground&&roadView(g,limit),reserveAhead=road?.reserve||0
+    const city=!underground&&cityBlock(g),streetLimit=city?cityPopulation*(g.rules?.population??1):0
+    let outdoors=0,households=0
     let daylight=limit,visitors=0
     let remaining=MAX_INFECTED
     // Living metro occupants can leave interest before their home sectors
@@ -780,8 +783,14 @@ export class Horde{
     const count=z=>{
       remaining--
       if(underground)return
+      if(city&&z.hp>0&&!z.force&&!z.id.startsWith('chase/')){
+        if(z.resident)households++
+        else outdoors++
+      }
       if(nightVisitor(z))visitors++
-      else if(!z.force&&!z.id.startsWith('chase/'))daylight--
+      // The pavement population fills gaps after authored encounters.
+      // Leave their budget available at the next streamed junction.
+      else if(!z.force&&!z.id.startsWith('chase/')&&(!city||!streetResident(z)))daylight--
     }
     for(const z of g.enemies){
       if(!!z.metro===underground)count(z)
@@ -791,7 +800,7 @@ export class Horde{
     // Neighbouring seats seed in sequence before the moving grid is
     // rebuilt. Share their newly admitted bodies as well as their IDs,
     // or a second camera can double the budget at dusk and on joining.
-    if(!underground&&g.metroParty?.size>1&&(daylight+reserveAhead>0||prefix)){
+    if(!underground&&g.metroParty?.size>1&&(city||daylight+reserveAhead>0||prefix)){
       streets=new Set(g.enemies.map(z=>z.id))
       for(const peer of g.metroParty.values()){
         if(peer===g||peer.dead)continue
@@ -814,7 +823,8 @@ export class Horde{
       const spawned=d.spawned
       if(spawned.has(f.id)||streets?.has(f.id)||!remaining&&!entry?.staged)return
       if(!!f.metro!==underground||residents?.has(f.id))return
-      if(f.room&&g.raids?.holds(f.room))return
+      if(city&&!f.room&&outdoors>=streetLimit)return
+      if(f.room&&(city&&households>=cityHouseholds||g.raids?.holds(f.room)))return
       if(f.metro&&g.rules?.population<1&&roll(hash(f.id,g.seedInt),731)>=g.rules.population){
         spawned.add(f.id)
         return
@@ -898,6 +908,10 @@ export class Horde{
         remaining--
       }
       if(f.metro)party?.set(f.id,resident)
+      else if(city){
+        if(f.room)households++
+        else outdoors++
+      }
       return true
     }
     // A newly streamed sector cannot measure the whole settlement alone.
@@ -908,6 +922,7 @@ export class Horde{
       // Let road encounters borrow from the night headroom. Keep both
       // relay waves available, even when sunset catches a car at speed.
       let extra=Math.min(reserveAhead,daylight+reserveAhead,daylight+limit*(NIGHT_POPULATION-1)-visitors)
+      if(city)extra=Math.min(extra,streetLimit-outdoors)
       if(extra>0){
         const strip=Array.isArray(sectors)?sectors:g.space.sectors.values()
         for(const {d,f,group} of roadSites(g,strip,sites,road)){
@@ -918,6 +933,18 @@ export class Horde{
       for(const {d,f,group} of sites){
         if(daylight<=0||!remaining)break
         if(addOne(d,f,group))daylight--
+      }
+      if(city){
+        // The same infected stay on the streets through dusk and dawn.
+        // Night still changes their hearing, pursuit and attack timing.
+        if(outdoors<streetLimit&&remaining){
+          for(const {d,f} of cityArrivals(g)){
+            if(!g.space.get(f.p)||!roamingGround(g.space,f.p,g.space.height(f.p)))continue
+            addOne(d,f)
+            if(outdoors>=streetLimit||!remaining)break
+          }
+        }
+        return
       }
       if(!prefix||!remaining||visitors>=limit*(NIGHT_POPULATION-1))return
       const roster=nightRoster(g,sites,limit)
@@ -1156,11 +1183,13 @@ export class Horde{
       const far=dist2(z.p,g.p)>(g.mode==='horde'?lastVisible+6:populateAt+10)**2
       if(z.hp>0){
         if(g.mode!=='horde'){
-          if(far){
-            // A U-turn can keep the street's sector loaded. Release the
-            // original site only after the actor and home have both left
-            // view. Deaths and injuries belong to the run, not this mark.
-            if(!z.metro&&!z.force&&!nightVisitor(z)&&z.home&&dist2(z.home,g.p)>populateAt**2){
+          const street=streetResident(z)
+          if(far||street&&bystander(z)&&behindBlock(g,z)&&!streetWatched(g,z.p,z.floorY)){
+            // A U-turn can keep the sector loaded. Only release an
+            // authored site after its home is gone too. Pavement sites
+            // must pass the camera check again on re-entry. The run
+            // keeps the death and injury records in either case.
+            if(street||!z.metro&&!z.force&&!nightVisitor(z)&&z.home&&dist2(z.home,g.p)>populateAt**2){
               for(const d of g.space.sectors.values())if(d.spawned?.delete(z.id))break
             }
             return false

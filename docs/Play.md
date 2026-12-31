@@ -369,7 +369,9 @@ Each estimate uses the local weather and your current clothing. It assumes you s
 
 In Survival, dusk and dawn follow the sun at your location. **Nightfall in** under the compass counts down in minutes and seconds of play. The watch turns orange and sounds a bell at one minute, then tolls again with ten seconds left. The last five seconds tick down. At sunset, the watch switches to **Dawn in**. The clock pauses with a solo game. Travel, sleep and changing latitude can change the time left.
 
-**The busiest neighbourhoods can go from 20 to 200 infected at sunset.** Crowds gather around occupied streets and busy destinations. An isolated farmhouse draws far fewer visitors. Expect a few scattered wanderers in deep woods and open country. Arrivals need clear, dry ground out of sight, beyond the reach of camp lights. Streets you cleared during the day can fill again after dusk. A visitor you kill stays dead for that night, even across midnight and reloads.
+**City streets stay crowded day and night.** At full Infected presence, Survival aims for 200 living infected on the surrounding streets, plus residents inside buildings. They gather along pavements, crossings and footpaths. Their numbers scale with your presence setting. As you move, the game fills streets ahead out of sight. It needs clear, dry ground beyond the reach of camp lights. A blocked street or a fight with bodies still on the ground can leave fewer places available. Kills and wounds survive a return trip.
+
+Outside the city, smaller settlements can draw up to ten times their daytime numbers at sunset. An isolated farmhouse draws far fewer visitors. Expect a few scattered wanderers in deep woods and open country. A visitor you kill stays dead for that night, even across midnight and reloads.
 
 At speed, watch both verges. A loud engine can draw infected out of side streets and across your lane. Busy roads have more people along the shoulders than remote tracks. Slow down early if you need a clear stopping distance.
 

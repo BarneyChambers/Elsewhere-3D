@@ -4,8 +4,13 @@ export function humanLights(scene){
   const sky=new HemisphereLight(0xe0edff,0xa18b73,1.47)
   const sun=new DirectionalLight(0xffefda,2.6)
   sun.position.set(-2,3,2)
-  sky.layers.enable(3)
-  sun.layers.enable(3)
+  // Keep the reflection (2) and wardrobe (3) on the prepared light
+  // counts. Otherwise the first reflected actor links a second shader
+  // for each visible material in the middle of a frame.
+  for(const light of [sky,sun]){
+    light.layers.enable(2)
+    light.layers.enable(3)
+  }
   scene.add(sky,sun)
   return (u,room)=>{
     const day=u.day.value

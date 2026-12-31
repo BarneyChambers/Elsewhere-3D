@@ -19,6 +19,21 @@ function screen(g=world()){
   return {g,get,paint,events,el:get('nightWatch'),text:id=>get('watch'+id).textContent}
 }
 
+test('the city watch warns about night aggression without promising another population multiplier',()=>{
+  const {g,paint,text}=screen()
+  const street=g.space.get(g.p)
+  street.census={town:16,language:'en'}
+  street.streets={residents:211,lanes:[{a:[0,0],b:[0,30],width:6,way:'road'}]}
+  const sunset=nightWatch(g).end
+  paint(sunset-.1)
+  paint(sunset)
+  assert.match(text('Signal'),/hear farther/)
+  const dawn=nightWatch(g).end
+  paint(dawn-.1)
+  paint(dawn)
+  assert.match(text('Signal'),/remain crowded/)
+})
+
 test('the countdown uses playable seconds, holds on pause, tolls at each warning and becomes a dawn clock',()=>{
   const {g,events,el,get,text,paint}=screen()
   const sunset=nightWatch(g).end

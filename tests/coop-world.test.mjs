@@ -698,6 +698,31 @@ test('a street guest can defeat a real night visitor while the leader is undergr
   assert(!a.enemies.some(z=>z.id===visitor.id))
 })
 
+test('a split guest can clear a real city pavement site while the leader is on the tracks',()=>{
+  const {a,b,step,host}=interchange()
+  for(const g of [a,b]){
+    g.clock=720
+    const d=g.space.get(g.p)
+    d.census={town:517}
+    d.streets={residents:150,lanes:[{a:[-58,30],b:[58,30],way:'main',width:8}]}
+  }
+  a.y=-16
+  step()
+  b.horde.seedArea()
+  const walker=b.enemies.find(z=>z.id.startsWith('street/'))
+  assert(walker)
+  assert(!a.enemies.some(z=>z.id===walker.id))
+  b.horde.hurt(walker,500)
+  step()
+  assert(Object.hasOwn(a.killed,walker.id))
+  host.receive({kind:'intent',seq:12,commands:[['condition',walker.id+'x',0,0,false]]})
+  assert.deepEqual(Object.keys(a.killed),[walker.id])
+  a.y=0
+  a.horde.seedArea()
+  assert(a.enemies.some(z=>z.id.startsWith('street/')))
+  assert(!a.enemies.some(z=>z.id===walker.id))
+})
+
 test('a street guest reports a wound while the leader is on the tracks',()=>{
   const {a,b,step}=interchange()
   const z=infected('street',[26,0],a.seedInt)

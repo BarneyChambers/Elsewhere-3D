@@ -1,4 +1,5 @@
 import {nightWatch,watchSeconds,NIGHT_POPULATION} from './night-watch.js'
+import {cityBlock} from './city-population.js'
 import {coveringLight,isLamp} from './camp-light.js'
 import {keyName} from './control-labels.js'
 import {clamp,pad2} from './geo.js'
@@ -31,6 +32,10 @@ function observe(g,watch,seconds){
   return g.time<state.until
 }
 
+function streetChange(g,night){
+  if(cityBlock(g))return night?'Infected hear farther':'Streets remain crowded'
+  return night?'Towns · Up to '+NIGHT_POPULATION+'× infected':'The streets are thinning'
+}
 function watchHint(g,night,urgent,lit){
   if(lit)return 'In the light · No new spawns'
   if(night||!urgent)return ''
@@ -140,8 +145,7 @@ export function drawWatch(g,get,visible){
   if(!visible)return
   const urgent=!night&&seconds<=60,final=urgent&&seconds<=10
   const lit=!reveal&&!!coveringLight(g)
-  const hint=reveal?(night?'Towns · Up to '+NIGHT_POPULATION+'× infected':'The streets are thinning'):
-    watchHint(g,night,urgent,lit)
+  const hint=reveal?streetChange(g,night):watchHint(g,night,urgent,lit)
   const label=night?'Dawn in':'Nightfall in'
   const title=reveal?(night?'Nightfall':'Daybreak'):''
   change(el.dataset,'sky',night?'night':final?'last':urgent?'dusk':'day')
