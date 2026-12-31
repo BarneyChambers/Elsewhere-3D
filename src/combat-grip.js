@@ -137,9 +137,9 @@ class Palm{
     const target=this.center.copy(goal).addScaledVector(direction,-mix(length,.067,push)).addScaledVector(normal,-.019*push)
     this.place(target,root,blend,0)
   }
-  solve(arm,at,root){
+  solve(arm,at,root,mode){
     const target=this.center.copy(at).add(this.socket).sub(this.offset)
-    this.place(target,root,1,arm.side*1.3)
+    this.place(target,root,1,mode==='melee'?null:arm.side*1.3)
   }
   place(target,root,blend,bias){
     const {arm}=this,{upper,wrist,hand}=arm
@@ -159,8 +159,11 @@ class Palm{
     // about the forearm, with the angle seam on the back of the hand.
     const delta=body.copy(this.orientation).multiply(this.relative).multiply(roll.copy(down).invert())
     const x=delta.x*below.x+delta.y*below.y+delta.z*below.z
-    const spin=2*Math.atan2(x,delta.w)-bias
-    const twist=clamp(Math.atan2(Math.sin(spin),Math.cos(spin))+bias,-3.17,3.17)
+    const spin=2*Math.atan2(x,delta.w)-(bias??0)
+    // The backhand can take a long handle across the angle seam. Blend
+    // that twist toward a neutral sleeve, leaving the grasp itself exact.
+    const twist=bias===null?2*Math.atan2(Math.sin(spin),1.76+Math.cos(spin)):
+      clamp(Math.atan2(Math.sin(spin),Math.cos(spin))+bias,-3.17,3.17)
     up.premultiply(roll.setFromAxisAngle(above,twist*.215))
     down.premultiply(roll.setFromAxisAngle(below,twist*.658))
     upper.quaternion.setFromRotationMatrix(upper.parent.matrixWorld).invert().multiply(up).normalize()
@@ -321,9 +324,9 @@ export class WeaponHands{
     if(n>=137&&n<=139)right.grip(-pi/2,0,.43,.74)
     else if(f==='fist')right.grip(-pi/2,0,.16,.99,0,0,.005)
     else if(n===133)right.grip(-pi/2,0,.54,.73,0,.061,.033)
-    // The dominant elbow sits below the butt on a two-handed handle.
-    // Pronate into the blow as the leading hand pulls the shaft forward.
-    else if(two&&f!=='saw'&&n!==150)right.grip(0,0,mix(-1.47,1.09,pose.drive),.82)
+    // Keep the wrist below the butt through the release. Crossing the
+    // shaft's centreline would roll the palm over during the recovery.
+    else if(two&&f!=='saw'&&n!==150)right.grip(0,0,mix(-1.28,-1.91,pose.drive),.82)
     else right.grip(0,0,.98,style.length<400?.96:.82)
     if(two){
       if(f==='saw')left.grip(0,-pi/2,-.91,.75,.02,0,0)

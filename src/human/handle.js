@@ -53,10 +53,12 @@ function fit(pose,frame,left){
   // A power grip runs diagonally across the palm. Keep the wrist on
   // the same side of the shaft as the reference forearm.
   line.subVectors(hand.bind,index).applyQuaternion(bind)
-  q.setFromAxisAngle(across,left?.38:.56)
   const pad=radius+.015
+  to.subVectors(hand.parent.sourcePoint,centre).applyQuaternion(inverse.copy(axis).invert())
+  const pitch=Math.max(-.48,Math.min(.59,Math.atan2(-to.z-.009,Math.hypot(to.x,to.y))+.12))
+  q.setFromAxisAngle(across,pitch)
   line.applyQuaternion(q).add(p.set(sign*pad,.014,-.009))
-  to.subVectors(hand.sourcePoint,centre).applyQuaternion(inverse.copy(axis).invert())
+  if(frame.tool.family!=='saw'||!left)to.subVectors(hand.sourcePoint,centre).applyQuaternion(inverse)
   const roll=Math.atan2(to.y,to.x)-Math.atan2(line.y,line.x)
   axis.multiply(inverse.setFromAxisAngle(along,roll))
   inverse.copy(axis).invert()

@@ -298,14 +298,29 @@ const strokes={
   fist:   [.09,.12,.47,.083,.062,.37],
   thrust: [.17,.14,.16,.132,.042,.31],
   saw:    [.32,.21,.19,.049,.029,.18],
-  chain:  [1.58,.73,1.26,.031,.268,.54]
+  chain:  [1.58,.73,.34,.031,.268,.54]
 }
+const panStroke=[1.05,1.49,.68,.08,.341]
 const sword={family:'sweep',grip:0,length:907,mass:1.21}
 const bump=(x,peak,end)=>smooth(x/peak)*(1-smooth((x-peak)/(end-peak)))
+
+// Ease into the backswing, then carry the head of the tool through the
+// strike. The two cubic segments share a nonzero velocity at contact in
+// seconds, even when the attack and recovery have unequal durations.
+// Only the simulation's hit pause should arrest the tool at that instant.
+function swing(pose,move,wind,recover,apex,size){
+  const run=move.hit*(1-apex),through=.31
+  const exit=(move.end-move.hit)*through
+  const speed=Math.min(1.48/run,1.78/exit)
+  const u=clamp((wind-apex)/(1-apex)),v=clamp(recover/through)
+  pose.coil=size*(wind<apex?smooth(wind/apex):1-smooth(u)+speed*run*u*u*(1-u))
+  pose.follow=size*(.84*smooth(v)+speed*exit*v*(1-v)*(1-v))*(1-smooth((recover-through)/.61))
+}
 
 class MeleePose{
   position=new V()
   rotation=new Q()
+  contactAngle=new Q()
   angle=new Euler()
   inverse=new Q()
   mid=new V()
@@ -329,9 +344,14 @@ class MeleePose{
     const reverse=kind==='return',final=kind==='turn',counter=kind==='riposte'
     const dir=this.dir=reverse?-1:1
     const size=(counter?.29:final?1.13:reverse?.91:1)*(.93+.13*heavy)
-    const anticipate=point?.35:f==='chain'?.56:.46
-    const coil=this.coil=bump(wind,anticipate,1)*size
-    const follow=this.follow=bump(recover,point?.16:saw?.32:.274,point?.67:.87)*size
+    const anticipate=point?.35:f==='chain'?.56:.46+.055*heavy
+    this.swinging=!point&&!saw
+    if(a&&this.swinging)swing(this,a.move,wind,recover,anticipate,size)
+    else{
+      this.coil=bump(wind,anticipate,1)*size
+      this.follow=bump(recover,point?.16:saw?.32:.274,point?.67:.87)*size
+    }
+    const {coil,follow}=this
     const start=counter?0:point?.154:.239
     const drive=this.drive=smooth((wind-start)/(1-start))*
       (1-smooth((recover-(saw?.36:point?.028:.062))/(saw?.56:point?.59:.78)))
@@ -385,7 +405,8 @@ class MeleePose{
     const a=g.melee?.active,f=style.family,two=style.grip>0
     const saw=f==='saw',fist=f==='fist',point=fist||f==='stab'||f==='thrust'
     const overhead=f==='chop',sweep=f==='sweep',chain=f==='chain'
-    const [arc,lift,roll,pull,rise]=strokes[f]
+    const pan=style.n===149
+    const [arc,lift,roll,pull,rise]=pan?panStroke:strokes[f]
     const heavy=clamp(style.mass/2.6)
     const step=Math.sin(actor.phase)*actor.move*(1-drive)
     const breath=.006*Math.sin(actor.breath)
@@ -412,24 +433,28 @@ class MeleePose{
     const forward=Math.max(.198,goal.z-contactZ)
     const tilt=clamp(Math.atan2(contactY-goal.y,forward),-.49,1.07)
     const aim=clamp(Math.atan2(goal.x-contactX,forward),-.84,.84)
-    const idle=(saw?.211:two?.344:fist?.513:chain?1.16:style.length<400?.759:.47)
-      -low*(chain?.62:two?.214:.107)
+    // A hanging tool rests outside the knee. Keep the longer heads
+    // and a crouched swing clear of the floor without hiking the wrist.
+    const hanging=this.swinging&&!two&&!chain
+    const idle=(saw?.211:two?.344:fist?.513:chain?1.16:hanging?mix(.93,.39,smooth((length-.44)/.47)):.759)
+      -low*(chain?.62:two?.214:hanging?.29:.107)
     const back=dir<0
     const cross=dir*(follow-coil)
     // Strike with the face of the club or the taped blade of the
     // hockey stick, both offset from the shaft after the wrist rolls.
     const offset=style.n===143?.167:style.n===142?.082:0
-    const pitch=mix(idle-(saw?.29:two?.89:1.4)*guard,tilt-.22*offset,drive)
+    const pitch=mix(idle-(saw?.29:two?.89:hanging?1.69:1.4)*guard,tilt-.22*offset,drive)
       -lift*coil+lift*(overhead?.51:.62)*follow*(1-low*.52)+.034*step-.12*block+buzz+actor.balance.carryPitch
-    const yaw=mix(two?.516:-.191,aim-dir*offset,drive)+arc*cross+.19*guard+.041*step+actor.balance.carryYaw
-    const bank=.081+dir*roll*(drive+coil*.44+follow*.34)+.177*block+actor.balance.carryRoll
+    const yaw=mix(two?.516:hanging?-.328:-.191,aim-dir*offset,drive)+arc*cross+.19*guard+.041*step+actor.balance.carryYaw
+    // The pan hangs edge-on and turns its broad underside into the arc.
+    const bank=(pan?mix(1.1,dir*roll,drive):.081+dir*roll*(drive+coil*.44+follow*.34))+.177*block+actor.balance.carryRoll
     rotation.setFromEuler(angle.set(pitch,yaw,bank,'YXZ')).premultiply(root.quaternion)
     const windX=back?(two?.195:.317):point?.052:two?.069:.143
     const fan=dir*follow*(sweep||chain?.246:point?.038:.143)
-    const homeX=two?-.113:fist?-.179:-.264
-    const homeY=saw?-.317:two?-.249:fist?-.16:-.306
-    const high=guard*(saw?.069:two?.163:.241)
-    const homeZ=saw?.314:two?.286:.27
+    const homeX=two?-.113:fist?-.179:hanging?-.31:-.264
+    const homeY=saw?-.317:two?-.249:fist?-.16:hanging?-.414:-.306
+    const high=guard*(saw?.069:two?.163:hanging?.348:.241)
+    const homeZ=saw?.314:two?.286:hanging?.146+.115*guard:.27
     // Keep the butt of the long handles and the extinguisher body
     // outside the chest as the wrists cross back over the shoulder.
     const clearance=f==='thrust'||style.n===133?.322:style.n===125?.294:saw||style.n===150?.266:two?.21:.117
@@ -447,19 +472,22 @@ class MeleePose{
       if(pass){
         const line=this.side.copy(goal).applyQuaternion(root.quaternion).add(mid).sub(anchor)
         const span=line.length(),offset=style.n===111?-.081:style.n===103?-.031:0
-        const face=this.up.set(0,offset,Math.max(.1,span)).normalize().applyQuaternion(rotation)
-        const aim=this.lean.setFromUnitVectors(face,line.normalize())
+        // Correct the centre of the sweep for reach. Correcting its
+        // animated head instead would pin it to a foe before contact.
+        const neutral=this.swinging?this.contactAngle.setFromEuler(angle.set(tilt,aim,bank,'YXZ')).premultiply(root.quaternion):rotation
+        const face=this.up.set(0,offset,Math.max(.1,span)).normalize().applyQuaternion(neutral)
+        const correction=this.lean.setFromUnitVectors(face,line.normalize())
         const weight=this.contact*smooth((span-.142)/.204)
-        rotation.premultiply(this.swivel.identity().slerp(aim,weight))
+        rotation.premultiply(this.swivel.identity().slerp(correction,weight))
       }
       left.socket.set(0,saw?.126:style.n===150?.082:0,style.grip*.001)
       actor.weaponHands.melee(actor,this,two)
       right.constrain(anchor)
       if(two){left.constrain(anchor);right.constrain(anchor)}
     }
-    right.solve(main,anchor,root)
+    right.solve(main,anchor,root,'melee')
     this.position.copy(main.palm).applyMatrix4(main.hand.matrixWorld)
-    if(two)left.solve(off,this.position,root)
+    if(two)left.solve(off,this.position,root,'melee')
     else{
       // A counterweight for a long arc, a compact guard for short tools.
       const brace=fist?1:guard+(1-guard)*(.43*coil+.82*drive+.53*follow)
@@ -468,7 +496,7 @@ class MeleePose{
       left.grip(-1.49-.79*brace,0,-.25,.48+.32*guard+.15*drive)
       left.prepare(root,root.quaternion,palm)
       left.constrain(palm)
-      left.solve(off,palm,root)
+      left.solve(off,palm,root,'melee')
       actor.bend.x=fist?1:left.bend
     }
   }

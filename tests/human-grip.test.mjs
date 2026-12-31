@@ -153,6 +153,36 @@ test('the frying pan and sledgehammer stay inside closed fitted hands through a 
   }finally{actor.dispose();library.dispose()}
 })
 
+test('long handles do not flip the palm or sleeve on a backhand or its recovery',async()=>{
+  const library=await createLibrary(read,async()=>new Texture())
+  const actor=await fighter('hiker',library),g=world({mode:'explore',outfit:'hiker'})
+  try{
+    for(const id of ['fw122','fw125']){
+      const {pose}=aim(actor,g,id,.5)
+      g.focus=false
+      const dt=1/60
+      for(let i=0;i<24;i++){g.time+=dt;actor.pose(g,g.time,dt)}
+      const joints=pose.limbs.flatMap(({hand,fore})=>[hand,fore])
+      const last=joints.map(j=>j.rotation.clone())
+      g.melee.linkUntil=g.time+.1
+      g.melee.index=1
+      g.melee.start(g)
+      const swing=g.melee.active
+      assert.equal(swing.kind,'return')
+      for(let age=0;age<swing.move.end;age+=dt){
+        swing.age=age
+        g.time+=dt
+        actor.pose(g,g.time,dt)
+        joints.forEach((j,i)=>{
+          assert.ok(last[i].angleTo(j.rotation)<.95,id+' '+j.name+' at '+age)
+          last[i].copy(j.rotation)
+        })
+      }
+      g.melee.reset(g)
+    }
+  }finally{actor.dispose();library.dispose()}
+})
+
 test('fitted hands leave the prop on reload and settle on their original contacts',async()=>{
   const library=await createLibrary(read,async()=>new Texture())
   const actor=await fighter('hiker',library),g=world({mode:'explore',outfit:'hiker'})
