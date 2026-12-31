@@ -78,7 +78,7 @@ import {conversation,crewTab} from './contact.js'
 import {ticketPreview} from './crew/ticket-panel.js'
 import {profile} from './company.js'
 import {icon,button,esc,identifier} from './icons.js'
-import {$,square} from './hud.js'
+import {$,square,packWeight} from './hud.js'
 import {autoWear,items,weight} from './items.js'
 import {supplyGuide} from './supply-guide.js'
 import {showItemStudy,studyButton} from './item-study.js'
@@ -773,10 +773,11 @@ export function panel(app,change){
       g.checkStorage(f.id)
       const a=g.cache[f.id]||{},context=priceContext(pack)
       const used=usedSlots(pack.bag,pack.equip,pack.testKit,pack.loan,pack.loanCount),limit=slotLimit(pack.equip)
-      const capacity=pack.load.toFixed(1)+' of '+pack.capacity.toFixed(1)+' kg · '+used+' / '+limit+' slots · '+Math.max(0,limit-used)+' free'
+      const capacity=`<div class="lootCapacity">${packWeight(pack.load,pack.capacity)}
+        <span>${used} / ${limit} slots · ${Math.max(0,limit-used)} free</span></div>`
       const {supplies,clothing}=lootCounts([{bag:a}]),stacks=supplies+clothing
       const wanted=g.shopping?.length?listedUnits(neededItems(g),a):0
-      title=groundName(g,f);tag=f.storage?'Search':'Search   /   '+capacity;size=f.storage?'wide':''
+      title=groundName(g,f);tag='Search';size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
       const bike=car&&isBike(car)&&coachPlan(car)
       const office=!app.online&&parcelOffice(g,f)
@@ -809,7 +810,7 @@ export function panel(app,change){
       const camp=f.caravan?'<div class="vehicleService">'+button('camp:cook','Cook on stove','fire')+
         button('camp:rest','Rest 4 h','camp')+button('camp:pin','Mark camp','map')+'</div>':''
       const rest=car&&!bike&&g.driving===car.id?button('carSleep','Sleep in car · 2 h','camp','',cap('sleep')):''
-      body=camp+(spentSpare(g,f)?'':wreckStrip(g,f))+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
+      body=capacity+camp+(spentSpare(g,f)?'':wreckStrip(g,f))+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
         roadPanel(app,f)+
         cooling+label+jobPanel(g,f)+pressReading(g,f)+bakeReading(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}
           <div class="searchCount">${stacks} stack${stacks===1?'':'s'}<span>More below ↓</span></div>
@@ -817,7 +818,7 @@ export function panel(app,change){
           ${supplies&&clothing?`<button class="wearSet takeSupplies" data-do="all:supplies"><strong>Take supplies</strong><span>${supplies} stack${supplies===1?'':'s'} · Leave clothing</span></button>`:''}
           ${dressButton(g,f,a)}
           <div class="list" id="searchRows" role="group" aria-label="Supplies" tabindex="-1" data-source-id="${esc(f.id)}">${displayBag(pack,a,'take',context,f)}</div>${pocketOdds(f)}</section>
-        ${f.storage?'<section><h3>Backpack</h3><div class="searchCount">'+capacity+'<span>More below ↓</span></div><div class="list" id="stowRows" role="group" aria-label="Backpack" tabindex="-1" data-source-id="'+esc(f.id)+'">'+displayBag(pack,pack.bag,'stow',context,f)+'</div></section>':''}</div>`+
+        ${f.storage?'<section><div class="searchCount"><h3>Backpack</h3><span>More below ↓</span></div><div class="list" id="stowRows" role="group" aria-label="Backpack" tabindex="-1" data-source-id="'+esc(f.id)+'">'+displayBag(pack,pack.bag,'stow',context,f)+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one, or choose Qty to move an exact amount.</p>':'')+
         actions(close,button('pack','Backpack','pack','',cap('pack')),f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary',cap('takeAll')))
       break

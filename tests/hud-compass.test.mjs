@@ -148,6 +148,20 @@ function hud(t,mode='explore'){
   return {g,layers,directions,calls}
 }
 
+test('carried weight updates on foot without a map or hints and keeps overload warnings visible',t=>{
+  const {g,layers}=hud(t,'survival')
+  const read=()=>{
+    drawHud(g,{project:()=>null},{minimap:false,hints:false},{})
+    return layers.condition.innerHTML
+  }
+  g.bag={water:1}
+  assert.match(read(),/aria-valuetext="0\.5 of 170 kg"/)
+  assert(g.give('pack')&&g.use('pack'))
+  assert.match(read(),/aria-valuetext="1\.64 of 250 kg"/)
+  g.bag.found_eodSuit=12
+  assert.match(read(),/aria-valuenow="250" aria-valuetext="265\.64 of 250 kg · Over limit"[\s\S]*Overloaded/)
+})
+
 test('the quest log shows both steps and points to actual gun supplies until the last pickup',t=>{
   const {g,layers}=hud(t,'survival')
   g.readyAtSpawn()

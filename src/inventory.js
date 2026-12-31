@@ -26,7 +26,7 @@ import {coversEquipment,hiddenBy} from './wardrobe/ratings.js'
 import {stackNote,takeAllNote} from './wardrobe/recovery.js'
 import {autoWear,items,weight} from './items.js'
 import {rack,equipped} from './field-kit.js'
-import {actionSlots} from './hud.js'
+import {actionSlots,packWeight} from './hud.js'
 import {canUse,bindable,binding,bindAction,slotLabel,actionName} from './action-bar.js'
 import {cap,keyText} from './control-labels.js'
 import {incomingSpace,packing,placeStack,roomFor,slotBonus,shoulder,stackSize,storedCount,onRack} from './packing.js'
@@ -211,7 +211,8 @@ function inventoryHTML(g,state,near,selected,sort,scope,counts){
   const free=limit-used
   const label=free<0?(-free)+' over':free?free+' free':'Full'
   return `<div class="locker" role="dialog" aria-modal="true" aria-label="Inventory">
-    <div class="invBar"><div><span class="invInlay">${icon('compass',20)} DAY ${String(g.day).padStart(2,'0')}</span><span>${esc(region)}</span></div>
+    <div class="invBar invTop"><div><span class="invInlay">${icon('compass',20)} DAY ${String(g.day).padStart(2,'0')}</span><span>${esc(region)}</span></div>
+      ${packWeight(g.load,g.capacity)}
       <nav><button data-do="findGoods" class="findGoods">Find items</button><button data-inv="armory" class="armoryButton">Armoury</button><button data-do="craft">${icon('craft',16)} Crafting ${cap('craft')}</button><button data-do="journal">${icon('book',16)} Journal ${cap('journal')}</button>
       <button data-do="close" aria-label="Close inventory">Close ${cap('back')} ${icon('x',19)}</button></nav></div>
     <div class="invColumns">
@@ -233,7 +234,7 @@ function inventoryHTML(g,state,near,selected,sort,scope,counts){
         <div class="invHead"><h2>Inventory</h2>
           ${context.plan?`<button class="listCount" data-do="findGoods:planning" aria-label="Shopping list, ${context.plan.missing} supplies missing">★ ${listStatus}</button>`:''}
           <span class="spaceFlag${free<=0?' atLimit':''}">${label}</span></div>
-        <div class="invGauge"><span>${used} / ${limit} slots</span><span>${g.load.toFixed(1)} / ${g.capacity.toFixed(1)} kg</span></div>
+        <div class="invGauge"><span>${used} / ${limit} slots</span></div>
         <div class="invGaugeTrack"><i style="width:${Math.min(100,100*used/limit)}%"></i></div>
         <div class="invScroll" id="pocketList">${slots(g,selected,state.groups,valueOf)}</div>
         ${detail(g,selected,valueOf,outfit)}
