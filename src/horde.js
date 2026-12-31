@@ -430,7 +430,7 @@ function areaInfected(g,d,f,q,group){
     z.floorY=g.space.ground(q)
     z.yaw=f.yaw
   }
-  z.radius=f.wreck?2.6:group?5.2:3.6
+  z.radius=f.wreck?2.6:group?5.2:streetResident(z)?10:3.6
   return withInjury(g,z)
 }
 function dropBelongings(g,z){
@@ -788,7 +788,9 @@ export class Horde{
         else outdoors++
       }
       if(nightVisitor(z))visitors++
-      else if(!z.force&&!z.id.startsWith('chase/'))daylight--
+      // The pavement population fills gaps after authored encounters.
+      // Leave their budget available at the next streamed junction.
+      else if(!z.force&&!z.id.startsWith('chase/')&&(!city||!streetResident(z)))daylight--
     }
     for(const z of g.enemies){
       if(!!z.metro===underground)count(z)
@@ -821,6 +823,7 @@ export class Horde{
       const spawned=d.spawned
       if(spawned.has(f.id)||streets?.has(f.id)||!remaining&&!entry?.staged)return
       if(!!f.metro!==underground||residents?.has(f.id))return
+      if(city&&!f.room&&outdoors>=streetLimit)return
       if(f.room&&(city&&households>=cityHouseholds||g.raids?.holds(f.room)))return
       if(f.metro&&g.rules?.population<1&&roll(hash(f.id,g.seedInt),731)>=g.rules.population){
         spawned.add(f.id)
@@ -919,6 +922,7 @@ export class Horde{
       // Let road encounters borrow from the night headroom. Keep both
       // relay waves available, even when sunset catches a car at speed.
       let extra=Math.min(reserveAhead,daylight+reserveAhead,daylight+limit*(NIGHT_POPULATION-1)-visitors)
+      if(city)extra=Math.min(extra,streetLimit-outdoors)
       if(extra>0){
         const strip=Array.isArray(sectors)?sectors:g.space.sectors.values()
         for(const {d,f,group} of roadSites(g,strip,sites,road)){
@@ -935,8 +939,8 @@ export class Horde{
         // Night still changes their hearing, pursuit and attack timing.
         if(outdoors<streetLimit&&remaining){
           for(const {d,f} of cityArrivals(g)){
-            if(!roamingGround(g.space,f.p,g.space.height(f.p)))continue
-            if(addOne(d,f))g.enemies.at(-1).radius=10
+            if(!g.space.get(f.p)||!roamingGround(g.space,f.p,g.space.height(f.p)))continue
+            addOne(d,f)
             if(outdoors>=streetLimit||!remaining)break
           }
         }
@@ -1181,9 +1185,10 @@ export class Horde{
         if(g.mode!=='horde'){
           const street=streetResident(z)
           if(far||street&&bystander(z)&&behindBlock(g,z)&&!streetWatched(g,z.p,z.floorY)){
-            // A U-turn can keep the street's sector loaded. Release the
-            // original site only after the actor and home have both left
-            // view. Deaths and injuries belong to the run, not this mark.
+            // A U-turn can keep the sector loaded. Only release an
+            // authored site after its home is gone too. Pavement sites
+            // must pass the camera check again on re-entry. The run
+            // keeps the death and injury records in either case.
             if(street||!z.metro&&!z.force&&!nightVisitor(z)&&z.home&&dist2(z.home,g.p)>populateAt**2){
               for(const d of g.space.sectors.values())if(d.spawned?.delete(z.id))break
             }

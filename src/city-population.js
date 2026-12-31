@@ -30,6 +30,7 @@ export function cityBlock(g){
 // Recycle distant bystanders behind a moving player. Waiting until the
 // entire old block unloads leaves a gap between it and the next block.
 export function behindBlock(g,z){
+  if(!g.velocity)return false
   const [vx,vz]=g.velocity
   const speed=Math.hypot(vx,vz)
   return speed>.35&&((z.p[0]-g.p[0])*vx+(z.p[1]-g.p[1])*vz)<-116*speed
@@ -65,7 +66,7 @@ export function citySites(d){
 
 export function cityArrivals(g){
   const choices=[]
-  const [vx,vz]=g.velocity
+  const [vx,vz]=g.velocity||[0,0]
   const speed=Math.hypot(vx,vz)
   for(const d of g.space.sectors.values()){
     if(dist2(g.p,d.origin)>(populateAt+96)**2)continue
@@ -85,5 +86,5 @@ export function cityArrivals(g){
       choices.push({d,f,rank})
     }
   }
-  return choices.sort((a,b)=>a.rank-b.rank||(a.f.id<b.f.id?-1:1))
+  return choices.sort((a,b)=>a.rank-b.rank||(a.f.id<b.f.id?-1:a.f.id>b.f.id?1:0))
 }

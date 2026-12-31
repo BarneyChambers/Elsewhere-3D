@@ -48,6 +48,18 @@ test('a walk across several city blocks keeps populated streets ahead without pl
   }
 })
 
+test('arriving street crowds leave room for authored encounters in the next block',()=>{
+  const g=district()
+  const d=g.space.get(g.p)
+  d.spawns.push({id:'supply/guard',p:[30,30]})
+  g.horde.seedArea()
+  assert.equal(living(g).length,200)
+  g.horde.hurt(g.enemies[0],500)
+  g.horde.seedArea()
+  assert.ok(g.enemies.some(z=>z.id==='supply/guard'))
+  assert.equal(living(g).length,200)
+})
+
 test('a full city observes the local presence setting and reserves both relay waves',()=>{
   for(const population of [0,.25,.5,.75,1]){
     const g=district({rules:{...standardRules,population}})
