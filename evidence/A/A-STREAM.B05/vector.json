@@ -1,0 +1,10 @@
+{
+  "ticket":"A-STREAM.B05",
+  "schema":1,
+  "start":"A-STREAM.B02",
+  "input":{"consumers":["east"]},
+  "context":{"phase":"release","id":"drop","expectedRevision":1},
+  "expected":{"reason":"sector_in_use","field":"input.consumers","view":{"locked":false,"preview":null,"success":false,"action":"retain"}},
+  "retry":{"id":"keep","status":"resident","revision":2,"resources":1,"collision":"local"},
+  "unchanged":["planKey","revision","stream","lastReceipt"]
+}
