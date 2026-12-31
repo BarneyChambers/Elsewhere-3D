@@ -737,8 +737,8 @@ Game rules and checks for A-STREAM.B07.
 
 Game rules and checks for A-STREAM.B03.
 
-- **Source** [present](src/world-depth/stream/client/present.js) · [live sector bindings](src/world-depth/stream/client/bind.js) · [recovery actions](src/world-depth/stream/client/unavailable.js)
-- **Tests** [sector handoff](tests/world-depth-stream-bind.test.mjs) · [B02 replay](evidence/A/A-STREAM.B02/vector.json) · [B05 retry](evidence/A/A-STREAM.B05/vector.json)
+- **Source** [present](src/world-depth/stream/client/present.js) · [live sector bindings](src/world-depth/stream/client/bind.js) · [recovery actions](src/world-depth/stream/client/unavailable.js) · [audience views](src/world-depth/stream/client/visibility.js)
+- **Tests** [sector handoff](tests/world-depth-stream-bind.test.mjs) · [B02 replay](evidence/A/A-STREAM.B02/vector.json) · [B05 retry](evidence/A/A-STREAM.B05/vector.json) · [B08 visibility](evidence/A/A-STREAM.B08/vector.json)
 ### World depth A-STREAM.B04
 
 Game rules and checks for A-STREAM.B04.

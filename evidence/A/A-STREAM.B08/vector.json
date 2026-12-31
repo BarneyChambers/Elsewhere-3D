@@ -1,0 +1,14 @@
+{
+  "ticket":"A-STREAM.B08",
+  "schema":1,
+  "start":"A-STREAM.B02",
+  "input":{"consumers":["private-west","private-east"]},
+  "context":{"phase":"ready","frame":true,"ground":true,"handle":"private-handle","id":"private-open","expectedRevision":0,"skippedInteractive":7,"mainThreadStalls":3},
+  "expected":{
+    "shared":{"status":"resident"},
+    "local":{"locked":false,"preview":null,"success":true,"action":null,"control":true},
+    "owner":{"number":1,"skippedInteractive":7,"mainThreadStalls":3,"cacheBytes":128,"retainedObjects":1},
+    "denied":{"ok":false,"events":[],"reason":"unavailable","local":null,"shared":null,"owner":null}
+  },
+  "unchanged":["state","input","context"]
+}

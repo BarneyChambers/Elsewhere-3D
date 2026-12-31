@@ -5,6 +5,8 @@ import {bindSetResidency} from '../src/world-depth/stream/client/bind.js'
 import {presentSetResidency} from '../src/world-depth/stream/client/present.js'
 import {unavailableSetResidency} from '../src/world-depth/stream/client/unavailable.js'
 import recovery from '../evidence/A/A-STREAM.B05/vector.json' with {type:'json'}
+import {visibilitySetResidency} from '../src/world-depth/stream/client/visibility.js'
+import visibility from '../evidence/A/A-STREAM.B08/vector.json' with {type:'json'}
 import vector from '../evidence/A/A-STREAM.B02/vector.json' with {type:'json'}
 
 function send(state, input, context) {
@@ -112,4 +114,52 @@ test('A-STREAM.B05 excludes delayed, forged and incomplete frames from success',
     assert.deepEqual(failed.events, [])
     assert.equal(failed.next, state)
   }
+})
+
+test('A-STREAM.B08 sends only the permitted sector report to each audience', () => {
+  const state = {...vector.state, inventory:{id:'private-cargo'}, points:[29, 33]}
+  const input = {...vector.input, ...visibility.input}
+  const context = send(state, input, {...vector.context, ...visibility.context})
+  const request = {state, input, context}
+  const before = structuredClone(request)
+  const access = {state, input, requestId:context.requestId, generation:context.generation,
+    owner:{}, shared:{}, local:{}}
+  const {expected} = visibility
+  const view = (token, scope = access) => visibilitySetResidency(state, input, context, scope, token)
+  for (const key of ['shared','owner','local']) {
+    const result = view(access[key])
+    assert.deepEqual(result, {
+      ok:true, events:[], reason:null, shared:expected.shared,
+      local:key === 'local' ? expected.local : null,
+      owner:key === 'owner' ? expected.owner : null
+    })
+    assert.doesNotMatch(JSON.stringify(result), /private|points|planKey|inventory|sector|Moss/)
+    assert.equal(Object.isFrozen(result.shared), true)
+  }
+  for (const reader of [null, 'owner', {owner:true}, structuredClone(access.owner)]) {
+    assert.deepEqual(view(reader), expected.denied)
+  }
+  for (const change of [{state:structuredClone(state)}, {input:structuredClone(input)},
+    {generation:6}, {requestId:23}, {shared:access.owner}]) {
+    assert.deepEqual(view(access.owner, {...access, ...change}), expected.denied)
+  }
+  for (const key of visibility.unchanged) assert.deepEqual(request[key], before[key])
+  const opaque = new Proxy({}, {get:assert.fail, getOwnPropertyDescriptor:assert.fail})
+  assert.deepEqual(visibilitySetResidency(opaque, opaque, opaque, access, {}), expected.denied)
+  context.reply.data.events[0].handle = 'private-fake'
+  assert.deepEqual(view(access.shared), expected.denied)
+  assert.equal(view(access.local).local.action, 'request_fresh_reply')
+  assert.doesNotMatch(JSON.stringify(view(access.local)), /private|handle|Moss/)
+})
+
+test('A-STREAM.B08 does not forward private fields added to the visit record', () => {
+  const {input} = vector
+  const open = {...vector.context, ...vector.steps[0].request, id:'open', expectedRevision:0}
+  const state = setResidency(vector.state, input, open).next
+  state.stream.visit.notes = 'private-debug'
+  const context = send(state, input, {...vector.context, phase:'inspect', id:'read', expectedRevision:1})
+  const access = {state, input, requestId:context.requestId, generation:context.generation, owner:{}}
+  const result = visibilitySetResidency(state, input, context, access, access.owner)
+  assert.equal(result.owner.retainedObjects, 1)
+  assert.equal(Object.hasOwn(result.owner, 'notes'), false)
 })
