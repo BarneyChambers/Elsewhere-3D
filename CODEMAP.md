@@ -684,6 +684,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-LAB.A09
+
+Game rules and checks for A-LAB.A09.
+
+- **Tools** [resume](tools/world-depth/lab/owner/resume.js)
 ### World depth A-SCENE.K02
 
 Game rules and checks for A-SCENE.K02.
