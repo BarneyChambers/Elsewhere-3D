@@ -73,10 +73,17 @@ function stalls({box,post}){
   }
 }
 
-function checkout({box,post,bar}){
+function checkout({box,post,bar,m}){
   box(0,0,.038,2.382,1.023,.811,blue,T.enamel)
   box(0,0,.806,2.514,1.106,.099,metal,T.metal)
   box(-.296,0,.904,1.737,.963,.046,black,T.treadPlate)
+  if(m.coarse){
+    box(.901,-.361,.902,.104,.104,.52,iron,T.metal)
+    box(.902,-.313,1.313,.572,.151,.362,iron,T.enamel)
+    box(-1.117,-.426,.925,.07,.07,.78,iron,T.metal)
+    box(-1.117,-.426,1.641,.23,.227,.317,0x589452,T.light)
+    return
+  }
   for(let i=0;i<10;i++)box(-1.107+i*.17,0,.947,.011,.933,.009,iron,T.metal)
   box(.783,0,.91,.374,.564,.053,glass,T.screen)
   box(.908,-.359,.902,.494,.314,.107,iron,T.enamel)

@@ -56,6 +56,7 @@ import {officePlan} from './office-plan.js'
 import {workplacePlan} from './workplace-plan.js'
 import {clinicFitting,hospitalStreet} from './medical-fittings.js'
 import {shopFitting} from './shop-fittings.js'
+import {supermarketFitting} from './supermarket-fittings.js'
 import {serviceFitting} from './service-fittings.js'
 import {partitions} from './partitions.js'
 import {officeCeiling,studioCeiling} from './ceiling.js'
@@ -385,6 +386,7 @@ function fitting(m,f,y,r,style,room,visited,coarse,bay){
   }
   if(room.zones){
     const frame=fittingFrame(m,f,y)
+    if(f.market)return supermarketFitting(frame,f,room.brief.seed,visited)
     if(room.finish.shire&&shireFitting(frame,f,room,style,visited,coarse))return
     if(coarse&&room.business==='hospital'&&room.venue&&hospitalStreet(frame,f,style))return
     if(coarse&&streetFitting(frame,f,style))return
