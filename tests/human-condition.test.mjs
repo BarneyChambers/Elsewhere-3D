@@ -83,6 +83,7 @@ test('grey hair and flyaway opacity reuse the standard material sample',()=>{
     material.onBeforeCompile(shader)
     const fs=shader.fragmentShader.replace('#include <map_fragment>',ShaderChunk.map_fragment)
     assert.ok(fs.includes('vec4 sampledDiffuseColor'))
+    assert.match(fs,/float loose=[^;]*sampledDiffuseColor\.a/)
     assert.equal(fs.match(/texture2D\(\s*map\s*,/g)?.length,1)
   }finally{a.dispose()}
 })

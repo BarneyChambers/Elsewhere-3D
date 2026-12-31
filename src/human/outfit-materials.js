@@ -265,7 +265,8 @@ export function outfitMaterial(name,map){
           diffuseColor.rgb*=(1.+(.14+exposure.z*.21)*filament)*(1.-exposure.x*.29);
           // Thin loose locks and whiskers. Keep the dense cap opaque
           // so infection never exposes the back of intersecting cards.
-          float loose=vFibre.x<.5?1.-smoothstep(.62,1.45,vFibre.y):1.;
+          float loose=vFibre.x<.5?
+            (1.-smoothstep(.3,.84,vFibre.y))*(1.-smoothstep(.18,.62,sampledDiffuseColor.a)):1.;
           diffuseColor.a*=1.-exposure.w*loose*(.28+.17*filament);
           diffuseColor.rgb*=mix(vec3(1.),vec3(.78,.84,.79),exposure.w);
         }
