@@ -1,0 +1,15 @@
+{
+  "ticket": "A-REG.B08",
+  "schema": 1,
+  "input": {
+    "role": "guest",
+    "epoch": 3,
+    "rows": [
+      {"role": "DS01", "at": [5, 0, 3]},
+      {"role": "DS02", "at": [19, 2, 31]}
+    ]
+  },
+  "expected": {"owner": ["DS01"], "otherSeat": null, "replacement": null},
+  "refusal": {"code": "not_visible", "publicValue": null},
+  "unchanged": ["districtStops", "marker"]
+}

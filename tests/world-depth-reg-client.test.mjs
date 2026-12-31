@@ -10,10 +10,13 @@ import {bindCompileRegions} from '../src/world-depth/reg/client/bind.js'
 import {intentCompileRegions} from '../src/world-depth/reg/client/intent.js'
 import {syncCompileRegions} from '../src/world-depth/reg/client/sync.js'
 import {secondaryCompileRegions} from '../src/world-depth/reg/client/secondary.js'
+import {visibilityCompileRegions} from '../src/world-depth/reg/client/visibility.js'
+import {roomVisits} from '../src/world-depth/id/owner/room-visits.js'
 import intent from '../evidence/A/A-REG.B04/vector.json' with {type:'json'}
 import denied from '../evidence/A/A-REG.B05/vector.json' with {type:'json'}
 import sync from '../evidence/A/A-REG.B06/vector.json' with {type:'json'}
 import secondary from '../evidence/A/A-REG.B07/vector.json' with {type:'json'}
+import visibility from '../evidence/A/A-REG.B08/vector.json' with {type:'json'}
 
 // Capture the owner's read separately from the reply under test. Each
 // consumer starts with a fresh deserialised exchange and no cached view.
@@ -201,4 +204,38 @@ test('A-REG.B07 both guide consumers keep the accepted route on a crossed delive
     assert.equal(secondaryCompileRegions(bound.receipt,outcome,changed).receipt.field,'view')
     assert.deepEqual(secondaryCompileRegions(bound.receipt,outcome),shown)
   }
+})
+
+test('A-REG.B08 only the original seat sees its confirmed personal footprint',async()=>{
+  const {input:{role,epoch,rows},expected,refusal}=visibility
+  const g=world({mode:'explore'}),planKey=viewWorldKey(g.seed)
+  g.districtStops={planKey,rows:wire(rows)}
+  g.marker=[19,31]
+  const owner={g,role,epoch,active:true},visibleTo=visibilityCompileRegions(owner)
+  const outcome={book:{planKey,rows:[rows[0]]},here:null,diagnostic:'private survey',inventory:['private item']}
+  const hidden={get book(){return assert.fail('looked up private coordinates for a different player')}}
+  assert.equal(visibleTo({...owner},hidden),expected.otherSeat)
+  assert.equal(visibleTo({...owner,role:'host'},hidden),expected.otherSeat)
+  const shown=visibleTo(owner,outcome)
+  assert.deepEqual(shown,{book:outcome.book,here:null})
+  assert.deepEqual(shown.book.rows.map(r=>r.role),expected.owner)
+  shown.book.rows[0].at[0]++
+  assert.deepEqual(g.districtStops.rows,rows)
+  const forged=wire(outcome)
+  forged.book.rows[0].at[0]++
+  assert.equal(visibleTo(owner,forged),refusal.publicValue)
+  assert.equal(visibleTo(owner,{...outcome,here:'DS02'}),refusal.publicValue)
+  const before={districtStops:wire(g.districtStops),marker:wire(g.marker)}
+  const replies=[]
+  const visit=roomVisits({current:seat=>seat===owner,send:(seat,m)=>replies.push(m),
+    terrain:{ask:async()=>({known:expected.owner,here:null})},
+    save(){assert.fail('viewing the list wrote a new footprint')}})
+  await visit(owner,{op:'districts',remember:false,seq:1,epoch})
+  assert.deepEqual(replies,[{type:'districts',seq:1,book:outcome.book,here:null}])
+  const delayed=visit(owner,{op:'districts',remember:false,seq:2,epoch})
+  owner.epoch++
+  await delayed
+  assert.equal(replies.length,1)
+  assert.equal(visibleTo(owner,hidden),expected.replacement)
+  for(const field of visibility.unchanged)assert.deepEqual(g[field],before[field])
 })

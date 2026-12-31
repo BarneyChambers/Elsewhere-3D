@@ -1,17 +1,21 @@
 import {viewWorldKey} from '../../../../Elsewhere/app/view-link.js'
 import {districtReply,validDistrictStops,districtSurvey} from '../client/visited.js'
 import {districtFoot} from '../client/district-walk.js'
+import {visibilityCompileRegions} from '../../reg/client/visibility.js'
 
 // The room decides where the player is. The socket supplies one boolean
 // and a request number, never a role, a position or an earlier trail.
 export function roomVisits({terrain,current,send,save}){
   const checking=new WeakMap(),writing=new WeakMap()
   return async function visits(c,m){
-    const {g,epoch}=c,{seq}=m
-    const active=()=>current(c)&&c.epoch===epoch&&c.g===g&&c.active&&!c.travelling&&
+    const {g,epoch,role}=c,{seq}=m
+    const visibleTo=visibilityCompileRegions(c)
+    const active=()=>current(c)&&c.epoch===epoch&&c.g===g&&c.role===role&&c.active&&!c.travelling&&
       !g.dead&&g.mode==='explore'
-    const reply=(book=null,here=null,guide)=>{
-      if(current(c)&&c.epoch===epoch)send(c,{type:'districts',seq,book,here,...guide&&{guide}})
+    const reply=(book=null,here=null,guide,project=visibleTo)=>{
+      if(!current(c)||c.epoch!==epoch)return
+      const result=book&&project(c,{book,here,guide})
+      send(c,{type:'districts',seq,...(result??{book:null,here:null})})
     }
     if(!g||!Number.isSafeInteger(seq)||seq<=0||m.epoch!==epoch)return
     const last=checking.get(c)
@@ -25,7 +29,7 @@ export function roomVisits({terrain,current,send,save}){
         const result=commit()
         if(result)writing.set(g,result)
         if(await result&&active()&&last===checking.get(c)&&last.survey.current())
-          return reply(last.visible,last.here,last.guide)
+          return reply(last.visible,last.here,last.guide,last.visibleTo)
       }catch{}finally{writing.delete(g)}
       return reply()
     }
@@ -68,7 +72,7 @@ export function roomVisits({terrain,current,send,save}){
     // Check at confirmation and again after any older save completes.
     const pending=()=>performance.now()<=until&&stillHere()
     const confirm=()=>pending()&&save(c,next,pending)
-    Object.assign(check,{confirm,here,visible,guide,survey})
+    Object.assign(check,{confirm,here,visible,guide,survey,visibleTo})
     send(c,{type:'districtOffer',seq})
   }
 }

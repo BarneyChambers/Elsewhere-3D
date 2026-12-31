@@ -1509,6 +1509,13 @@ The worker and room share one checked route hint. They read the measured distanc
 - **Source** [Project the district journal into Field Map directions](src/world-depth/reg/client/secondary.js)
 - **Tests** [Compare the three regional return routes with their recorded headings](evidence/A/A-REG.B07/vector.json)
 
+### World depth A-REG.B08
+
+A room returns only the requesting player's confirmed footprints and guide. Replacing the seat or reconnecting invalidates pending deliveries.
+
+- **Source** [Limit a district update to its original seat](src/world-depth/reg/client/visibility.js)
+- **Tests** [Check private visits across a seat replacement](evidence/A/A-REG.B08/vector.json)
+
 ### World depth A-SAVE.A06
 
 Game rules and checks for A-SAVE.A06.
