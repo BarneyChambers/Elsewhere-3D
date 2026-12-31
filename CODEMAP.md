@@ -685,6 +685,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-HOST.A15
+
+Game rules and checks for A-HOST.A15.
+
+- **Source** [range](src/world-depth/host/owner/range.js)
 ### World depth A-LAB.A09
 
 Game rules and checks for A-LAB.A09.
