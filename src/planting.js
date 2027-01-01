@@ -12,6 +12,8 @@ export function shireTreeMode(f){
 // the same plan even when a tile streams in from the other side of town.
 export function planting(env,city,p,seed,mode){
   const k=gridHash(seed+1063,Math.round(p[0]*4),Math.round(p[1]*4))>>>0
+  if(mode==='snag')return 'bare'
+  if(mode==='thorn')return 'umbrella'
   const b=env.biome,g=city?.family
   const hot=(b==='rainforest'||b==='savanna'||env.temperature>.595)&&!city?.frozen
   const frozen=city?.frozen||['taiga','ice','alpine','tundra','glacier'].includes(b)
