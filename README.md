@@ -58,7 +58,7 @@ Choose **New game → Start in the U12 tunnel** to take your own survivor straig
 
 ![A crowd of infected flanks the Hiker on both sides of a Northwick platform](docs/screens/metro-outbreak.jpg)
 
-A clouded eye or a dragging foot can give away a fresh infection. Where you find a zombie also matters. The game draws from [200 occupations](docs/Wiki.md#infected-outfits-and-loot) based on the neighbourhood. Look for medical staff near a clinic. A rare flight doctor carries a medical roll that adds six pockets and leaves your back free for a pack.
+A clouded eye or a dragging foot can give away a fresh infection. Where you find a zombie also matters. The game draws from [200 occupations](docs/Wiki.md#infected-outfits-and-loot) based on the neighbourhood. Look for medical staff near a clinic. A rare flight doctor carries a medical roll that adds 60 slots and leaves your back free for a pack.
 
 - **Break sight.** A [glance, a call and a committed swipe](docs/Play.md#pursuit-and-injuries) give you different chances to escape. Crouch behind cover and quietly change direction. A pursuer can check the first blind corner or follow the last few footsteps. Gunfire and engines carry further.
 - **Draw them away.** Press **Q** to call out or **Shift+G** to throw a lure. A crash can bring a group to the wreck while you slip away.
@@ -83,7 +83,7 @@ Start **[First broadcast](docs/Play.md#first-broadcast-in-wrenwall)** on Prince 
 | --- | --- |
 | ![Two survivors riding together in the front of a pickup](docs/screens/passenger.jpg) | ![The Hiker searching a desk beside a second-storey window](docs/screens/upstairs.jpg) |
 
-You start with [12 pockets and a 170 kg limit](docs/Play.md#pockets-and-looting). Leave room for food, bandages and a coat for cold nights. Trade at the street market or store spare gear in the boot of a car.
+You start with [120 inventory slots and a 170 kg limit](docs/Play.md#pockets-and-looting). Leave room for food, bandages and a coat for cold nights. Trade at the street market or store spare gear in the boot of a car.
 
 In **Cross country**, you have five days of mains power and eight of running water. In **After the grid**, both are off when you arrive. One battery buys a fridge another 12 hours. Each household sink has three bottles of water in reserve.
 

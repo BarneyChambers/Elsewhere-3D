@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
 import {items,recipeFor} from '../src/items.js'
-import {stackSize} from '../src/packing.js'
+import {pockets,stackSize} from '../src/packing.js'
 import {bindable} from '../src/action-bar.js'
 import {sowingPlan,harvestTime,plotPrompt} from '../src/fieldwork.js'
 import {cultivars,packetFor,gardenDishes} from '../src/food/garden.js'
@@ -62,14 +62,15 @@ test('no partial harvest or packet deletion when the second stack would overflow
   assert.ok(g.use('plot')&&g.use('runnerSeeds'))
   const [bed]=g.structures
   g.clock=harvestTime(bed)
-  g.bag={rag:44}
+  const rags=(pockets-1)*stackSize('rag')
+  g.bag={rag:rags}
   const before=structuredClone(bed)
   g.useBuild(bed)
-  assert.deepEqual(g.bag,{rag:44})
+  assert.deepEqual(g.bag,{rag:rags})
   assert.deepEqual(bed,before)
   g.give('rag',-4)
   g.useBuild(bed)
-  assert.deepEqual(g.bag,{rag:40,runner:3,runnerSeeds:1})
+  assert.deepEqual(g.bag,{rag:rags-4,runner:3,runnerSeeds:1})
   g.useBuild(bed)
   assert.equal(g.bag.runnerSeeds,1)
   const invalid=save(g)

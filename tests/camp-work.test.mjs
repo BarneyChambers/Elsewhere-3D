@@ -121,7 +121,7 @@ test('bottling chooses the largest complete exchange and stale repeats cannot dr
 })
 
 test('a thirsty survivor may drink at a barrel with no bottle or free pocket. One job spends one litre',()=>{
-  const [g,s]=camp('collector',{radio:12})
+  const [g,s]=camp('collector',{radio:120})
   s.litres=2.5;g.water=40
   const first=job(g,s,'sip')
   assert(first)
@@ -141,7 +141,7 @@ test('a thirsty survivor may drink at a barrel with no bottle or free pocket. On
   assert(submit(g,next))
   assert.equal(g.water,100)
   assert.equal(s.litres,.5)
-  assert.deepEqual(g.bag,{radio:12})
+  assert.deepEqual(g.bag,{radio:120})
 })
 
 test('a lit fire takes one reserve load or one bottle to put out, preserving the empty bottle',()=>{
@@ -256,7 +256,7 @@ test('a damaged defence can always be broken down for a part. It cannot become a
   }
 })
 
-test('an emergency door clear drops its timber at full pockets and a sound kit has an explicit ground option',()=>{
+test('an emergency door clear drops its timber at the weight limit and a sound kit has an explicit ground option',()=>{
   for(const damaged of [true,false]){
     const [g,s]=camp('board')
     if(damaged)s.hp=17

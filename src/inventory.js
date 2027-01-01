@@ -133,12 +133,23 @@ function nearby(g,sources,valueOf,sort,selected,scope){
   if(!sections&&scope)return `<div class="noVic filtered" role="status"><strong>No ${scope==='needed'?'listed items':scope} in reach</strong>${clickable('Show all','filter:all','Show all nearby items')}</div>`
   return sections||`<div class="noVic">${icon('compass',32)}<strong>Nothing in reach</strong><span>Move closer to supplies, furniture or a parked vehicle.</span></div>`
 }
-function slots(g,selection,groups,valueOf){
+function slots(g,selection,groups,valueOf,expanded){
+  const columns=6
+  let expandable=false
   const grids=groups.map(group=>{
-    const count=group.cells.filter(Boolean).length
+    // Preserve actual cell numbers, including a stack at the far end of a
+    // bag. Keep the next free row available as a drop target in each grid.
+    const rows=new Set(),next=group.cells.indexOf(null)
+    let count=0
+    group.cells.forEach((stack,index)=>{
+      if(stack)count++
+      if(stack||index===next)rows.add(Math.floor(index/columns))
+    })
+    if(rows.size<Math.ceil(group.size/columns))expandable=true
     return `<section class="pockets ${group.id==='overflow'?'excess':''}">
       <div class="invSub"><strong>${group.name}</strong><small>${count} / ${group.size}</small></div>
       <div class="itemGrid">${group.cells.map((stack,index)=>{
+        if(!expanded&&!rows.has(Math.floor(index/columns)))return ''
         const cell=group.start+index
         if(!stack)return '<span class="packSlot free" data-cell="'+cell+'"></span>'
         const {id,n}=stack,i=items[id]
@@ -157,7 +168,8 @@ function slots(g,selection,groups,valueOf){
       ${stamp(id)}<span>${items[id].name}${test?amount(onRack(id,g.bag,true,g.loan,g.loanCount)):''}</span>${binding(g,id)?'<kbd>'+esc(binding(g,id))+'</kbd>':''}</button>`:'<div class="shoulderSlot empty">Empty</div>').join('')}</div></section>`
   }
   const hook=g.bag.lantern?section('Belt hook',['lantern']):''
-  return grids+hook+section('Shoulders',shoulder)+(g.testKit?section('Playtest rack',Object.keys(rack).concat(g.loan||[]),true):'')
+  const html=grids+hook+section('Shoulders',shoulder)+(g.testKit?section('Playtest rack',Object.keys(rack).concat(g.loan||[]),true):'')
+  return {html,expandable}
 }
 function detail(g,id,valueOf,outfit){
   if(id==='torch')return `<div class="invInspect"><div class="invIdentity">${stamp(id)}<div><h3>Torch</h3>
@@ -194,7 +206,7 @@ function detail(g,id,valueOf,outfit){
       clickable('Drop stack','stack:'+id,'Drop stack of '+i.name):''}</div>
   </div>`
 }
-function inventoryHTML(g,state,near,selected,sort,scope,counts){
+function inventoryHTML(g,state,near,selected,sort,scope,counts,expanded){
   const outfit=visibleWardrobe(g).items
   const context=priceContext(g),prices=new Map()
   const valueOf=id=>{
@@ -202,6 +214,7 @@ function inventoryHTML(g,state,near,selected,sort,scope,counts){
     return prices.get(id)
   }
   const {used,limit}=state
+  const grid=slots(g,selected,state.groups,valueOf,expanded)
   const region=g.street||g.town
   const available=near.some(({bag})=>Object.keys(bag).length>0)
   const bulk=takeAllNote(g,near)
@@ -234,9 +247,10 @@ function inventoryHTML(g,state,near,selected,sort,scope,counts){
         <div class="invHead"><h2>Inventory</h2>
           ${context.plan?`<button class="listCount" data-do="findGoods:planning" aria-label="Shopping list, ${context.plan.missing} supplies missing">★ ${listStatus}</button>`:''}
           <span class="spaceFlag${free<=0?' atLimit':''}">${label}</span></div>
-        <div class="invGauge"><span>${used} / ${limit} slots</span></div>
+        <div class="invGauge"><span>${used} / ${limit} slots</span>
+          ${grid.expandable?`<button type="button" data-inv="rows" aria-controls="pocketList" aria-expanded="${expanded}">${expanded?'Compact view':'Show all slots'}</button>`:''}</div>
         <div class="invGaugeTrack"><i style="width:${Math.min(100,100*used/limit)}%"></i></div>
-        <div class="invScroll" id="pocketList">${slots(g,selected,state.groups,valueOf)}</div>
+        <div class="invScroll" id="pocketList">${grid.html}</div>
         ${detail(g,selected,valueOf,outfit)}
       </section>
     </div>
@@ -301,7 +315,7 @@ export function inventory(app,previousClick){
   const selected=app.selected=g.bag[app.selected]||app.selected==='torch'?app.selected:Object.keys(g.bag).find(k=>items[k])
   const oldCanvas=old?.querySelector('#packActor')
   const stampKey=JSON.stringify([g.outfit,g.equip,g.torch,Object.values(g.equip).map(id=>g.fabrics?.[id])])
-  host.innerHTML=inventoryHTML(g,layout,sources,selected,app.packSort||'',scope,counts)
+  host.innerHTML=inventoryHTML(g,layout,sources,selected,app.packSort||'',scope,counts,!!app.showEmptySlots)
   const root=host.querySelector('.locker')
   if(oldCanvas&&oldCanvas.dataset.gear===stampKey)root.querySelector('#packActor').replaceWith(oldCanvas)
   else{
@@ -312,7 +326,8 @@ export function inventory(app,previousClick){
   watchOverflow(root.querySelector('.invFacts'))
   watchOverflow(root.querySelector('.wearGrid'))
   watchOverflow(root.querySelector('#nearList'))
-  watchOverflow(root.querySelector('#pocketList'))
+  const pocketList=root.querySelector('#pocketList')
+  watchOverflow(pocketList)
   const notify=message=>{document.getElementById('packNote').textContent=message}
   const finishPack=()=>{
     // The displayed pocket order can differ from acquisition order. If
@@ -367,6 +382,12 @@ export function inventory(app,previousClick){
   }
   const perform=(key,one=false,cell,count,dye)=>{
     const [cmd,k,id]=key.split(':'),before=g.messages.at(-1)
+    if(cmd==='rows'){
+      app.showEmptySlots=!app.showEmptySlots
+      document.getElementById('pocketList').scrollTop=0
+      inventory(app)
+      return
+    }
     const f=sources[Number(k)]?.f
     const pickup=cmd==='take'||cmd==='pocket'||cmd==='wear'
     if(pickup||cmd==='all'){
@@ -493,9 +514,32 @@ export function inventory(app,previousClick){
   }
   // Explicit pointer capture also works in the embedded browser, where
   // dragging an HTML element can be intercepted by the application shell.
-  let drag
+  let drag,scrollFrame
   const clear=()=>root.querySelectorAll('.invTarget').forEach(el=>el.classList.remove('invTarget'))
-  const cancel=()=>{clear();drag?.ghost?.remove();drag=null}
+  const cancel=()=>{
+    if(scrollFrame!==undefined)cancelAnimationFrame(scrollFrame)
+    scrollFrame=undefined
+    clear();drag?.ghost?.remove();drag=null
+  }
+  // Pointer capture keeps the item in hand while the rows scroll underneath.
+  const highlight=()=>{
+    const at=document.elementFromPoint(drag.x,drag.y)
+    const cell=at?.closest('[data-cell],[data-held],[data-zone]')
+    if(!cell?.classList.contains('invTarget')){clear();cell?.classList.add('invTarget')}
+    if(!pocketList?.isConnected||!pocketList.contains(at))return 0
+    const {top,bottom,height}=pocketList.getBoundingClientRect(),edge=Math.min(26,height/5)
+    if(drag.y<top+edge&&pocketList.scrollTop>0)return -1
+    if(drag.y>bottom-edge&&pocketList.scrollTop+pocketList.clientHeight<pocketList.scrollHeight)return 1
+    return 0
+  }
+  const scrollRows=now=>{
+    scrollFrame=undefined
+    if(!drag?.ghost||!pocketList.isConnected||host.hidden||!drag.direction)return
+    pocketList.scrollTop+=drag.direction*Math.min(32,(now-drag.last)*.65)
+    drag.last=now
+    drag.direction=highlight()
+    if(drag.direction)scrollFrame=requestAnimationFrame(scrollRows)
+  }
   root.onpointerdown=e=>{
     suppress=false
     if(e.button!==0||!e.isPrimary)return
@@ -524,8 +568,12 @@ export function inventory(app,previousClick){
       root.append(ghost)
     }
     drag.ghost.style.transform='translate('+(e.clientX+10)+'px,'+(e.clientY+9)+'px)'
-    const cell=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-cell],[data-held],[data-zone]')
-    if(!cell?.classList.contains('invTarget')){clear();cell?.classList.add('invTarget')}
+    drag.x=e.clientX;drag.y=e.clientY
+    drag.direction=highlight()
+    if(drag.direction&&scrollFrame===undefined){
+      drag.last=performance.now()
+      scrollFrame=requestAnimationFrame(scrollRows)
+    }
   }
   root.onpointerup=e=>{
     if(!drag||e.pointerId!==drag.pointer)return

@@ -42,7 +42,7 @@ test('the counter and rear delivery stock complementary special orders for all e
 })
 
 test('unpacking is atomic, returned mail is stable across saves, each of nine parcels differs',()=>{
-  const capacity={water:1,boots:1,apple:1,rag:1,book:1,beans:1,milk:1,pie:1,bandage:1,cell:1,sugar:1}
+  const capacity={radio:108,water:1,boots:1,apple:1,rag:1,book:1,beans:1,milk:1,pie:1,bandage:1,cell:1,sugar:1}
   for(const k of ['shortbread','toolbox','toolroll','silk','parcel']){
     const g=traveller({...capacity,[k]:1})
     const before={...g.bag}
@@ -118,10 +118,10 @@ test('postal and flight bags have distinct storage, recipes, and fitted bodies f
   assert.ok(g.craft('flightbag'))
   assert.ok(g.use('flightbag'))
   assert.equal(g.capacity,270)
-  assert.equal(slotLimit(g.equip),30)
+  assert.equal(slotLimit(g.equip),300)
   assert.ok(g.use('postbag'))
   assert.equal(g.capacity,230)
-  assert.equal(slotLimit(g.equip),24)
+  assert.equal(slotLimit(g.equip),240)
   for(const name of ['female-mechanic','hiker','fisherman']){
     const counts=new Set()
     for(const id of ['satchel','flightbag','postbag']){

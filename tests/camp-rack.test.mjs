@@ -102,7 +102,7 @@ test('quenching, saving, relighting and a cold pickup preserve only active minut
 })
 
 test('a complete garden harvest keeps seeds, spares and the clock atomic at capacity',()=>{
-  const q=camp({radio:11}),{g,p,s}=q
+  const q=camp({radio:119}),{g,p,s}=q
   p.greens=4;p.growHours=18;p.created-=1110;p.ripe=true
   assert.ok(harvestTime(p)<=g.clock)
   const first=find(q,'leafCrisps')
@@ -112,7 +112,7 @@ test('a complete garden harvest keeps seeds, spares and the clock atomic at capa
   assert.deepEqual(wire(p),old)
   assert.ok(!s.rack)
   assert.ok(campWork(g,two))
-  assert.deepEqual(g.bag,{radio:11,seed:2})
+  assert.deepEqual(g.bag,{radio:119,seed:2})
   assert.equal(p.created,g.clock)
   assert(!p.ripe)
   g.advance(120)
@@ -125,7 +125,7 @@ test('a complete garden harvest keeps seeds, spares and the clock atomic at capa
 })
 
 test('the crate can split old and young portions without exposing or consuming reserved pack supplies',()=>{
-  const q=camp({radio:12}),{g,b}=q
+  const q=camp({radio:120}),{g,b}=q
   g.cache[b.id]={apple:5}
   g.storedExpiry[b.id]={apple:[[g.clock+2,1],[g.clock+11,1],[g.clock+68,3]]}
   const old=find(q,'appleLoops')
@@ -141,7 +141,7 @@ test('the crate can split old and young portions without exposing or consuming r
   assert.ok(serve(q,'rack',true))
   assert.deepEqual(g.cache[b.id],{spoiled:3,appleLoops:1})
   assert.equal(g.storedExpiry[b.id],undefined)
-  assert.deepEqual(g.bag,{radio:12})
+  assert.deepEqual(g.bag,{radio:120})
   save(g)
 })
 
@@ -193,7 +193,7 @@ test('a mixed tray binds each used batch and only charges fresh portions after a
 })
 
 test('a dedicated cook can load from shared storage and claim once into a crowded crate',()=>{
-  const server=camp({radio:12}),{g,b}=server
+  const server=camp({radio:120}),{g,b}=server
   g.cache[b.id]={pear:2}
   g.storedExpiry[b.id]={pear:g.clock+500}
   const h=world({mode:'survival',testKit:false})

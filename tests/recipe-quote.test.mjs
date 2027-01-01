@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {world,flat} from './fixture.mjs'
 import {items,preparations,recipeFor} from '../src/items.js'
 import {trades} from '../src/trade-goods.js'
-import {usedSlots} from '../src/packing.js'
+import {pockets,usedSlots} from '../src/packing.js'
 import {craftLimit,craftPlan} from '../src/craft-plan.js'
 import {recipeQuote,methodsFor,confirmRecipe,remainingExpiry} from '../src/recipe-quote.js'
 import {renderCraft,editRecipe,followRecipe,previousRecipe,refreshRecipe,revealRecipe,recipeList} from '../src/recipe-panel.js'
@@ -105,17 +105,17 @@ test('an exact selection prices practice, focus and sore hands and a stale maxim
 })
 
 test('a whole stack can fit where one batch cannot, and an overweight output leaves every input alone',()=>{
-  const g=shop({seed:16*11,cloth:4})
-  assert.equal(slots(g),12)
+  const g=shop({seed:16*(pockets-1),cloth:4})
+  assert.equal(slots(g),pockets)
   assert.match(quote(g,'thread',1).reason,/Pockets full/)
   const both=quote(g,'thread',2)
   assert.equal(both.reason,'')
-  assert.equal(both.after.slots,12)
+  assert.equal(both.after.slots,pockets)
   pin(g,'thread',2)
   assert.match(atList(g),/Ready to make/)
   assert.equal(nextCraft(g).count,2)
   assert(send(g,'batch',both.token))
-  assert.deepEqual(g.bag,{seed:16*11,thread:4})
+  assert.deepEqual(g.bag,{seed:16*(pockets-1),thread:4})
   // 168.6 kg plus 1.28 kg of inputs, replaced with 2.7 kg of chains.
   g.bag={found_eodSuit:7,found_heavyPlate:1,found_scbaPack:1,...recipeFor('chains').cost}
   const before={...g.bag}
@@ -131,7 +131,7 @@ test('a whole stack can fit where one batch cannot, and an overweight output lea
 })
 
 test('Available shows a whole-stack route and Max reviews its exact, newly affordable amount',()=>{
-  const game=shop({seed:16*11,cloth:4}),app={game,selected:'thread',group:'Available'}
+  const game=shop({seed:16*(pockets-1),cloth:4}),app={game,selected:'thread',group:'Available'}
   const list=renderCraft(app,game).split('<aside')[0]
   assert.match(list,/class="item chosen ready" data-do="select:thread" title="Ready with 2 batches"/)
   assert.match(view(app),/data-do="recipeSize:max"[^>]*>Max 2/)
@@ -149,7 +149,7 @@ test('Available shows a whole-stack route and Max reviews its exact, newly affor
   assert.equal(game.stats.crafted,0)
   game.bag=stock
   assert(send(game,'batch',token))
-  assert.deepEqual(game.bag,{seed:16*11,thread:4})
+  assert.deepEqual(game.bag,{seed:16*(pockets-1),thread:4})
 })
 
 test('a Make refresh keeps the same quantity, nearby filtered row, or search if no choice remains',t=>{
@@ -366,13 +366,13 @@ test('a work order shows what made it into the pack and removes a stale predicte
 })
 
 test('forecast works through a full pack, including the split that leaves a pocket for the ski jacket',()=>{
-  const common={slides:1,coins:1}
+  const common={radio:108,slides:1,coins:1}
   for(const [key,materials,keep,turns] of [
     ['found_medicPack',{rush:16,rag:4,tape:1,sand:3,wood:1,scrap:2,wire:2},common,10],
     ['found_skiJacket',{rag:5,rapeseed:4,scrap:1,wire:1},{...common,ticket:1,diary:1,postcard:1,letter:1,ammo:1},9]
   ]){
     const game=shop({...materials,...keep})
-    assert.equal(slots(game),12)
+    assert.equal(slots(game),pockets)
     pin(game,key)
     const before=wire(game.bag)
     const forecast=assemblyPlan(game)
@@ -405,11 +405,11 @@ test('forecast works through a full pack, including the split that leaves a pock
 })
 
 test('a later blockage, unavailable lesson and lost bench are explained before a planned exchange',()=>{
-  const game=shop({seed:16*11,rag:2}),app={game,selected:'satchel'}
+  const game=shop({seed:16*(pockets-1),rag:2}),app={game,selected:'satchel'}
   assert(editRecipe(app,'recipeView','order'))
   assert.match(view(app),/Twine · Pockets full · free 1 slot/)
   assert.match(view(app),/recipe:cloth" data-recipe-count="2"/)
-  assert.deepEqual(game.bag,{seed:16*11,rag:2})
+  assert.deepEqual(game.bag,{seed:16*(pockets-1),rag:2})
   assert(!game.shopping)
   game.bag={batterycase:2,parts:2}
   pin(game,'cell-salvage',2)
@@ -479,6 +479,8 @@ test('a multi-job forecast follows the new order when a shared material is split
   const g=shop()
   for(const key of ['found_highTops','carrotCoins','lentilSoup'])pin(g,key,2)
   g.bag=Object.fromEntries([...shoppingPlan(g).need].map(([id,v])=>[id,v.wanted]))
+  // Preserve the constrained route that forces a split job.
+  g.bag.radio=108
   const preview=assemblyPlan(g)
   assert(preview.complete)
   assert(preview.route.filter(s=>s.step.key==='thread').length>1)

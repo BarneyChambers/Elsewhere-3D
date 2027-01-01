@@ -86,7 +86,7 @@ test('packing is atomic even if another menu, survivor or stale reference still 
   assert.equal(restored.transfer(copy,'water'),1)
   restored.storedExpiry[copy.id]={}
   const original=restored.bag
-  restored.bag={radio:100}
+  restored.bag={radio:120}
   assert.equal(restored.removeBuild(copy),false)
   assert.ok(restored.structures.includes(copy))
   restored.bag=original

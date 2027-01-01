@@ -4,7 +4,7 @@ import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {Game} from '../src/game.js'
 import {add,basis,heading,sub,tile} from '../src/geo.js'
-import {advance,aimAt} from './fixture.mjs'
+import {advance,aimAt,fillPockets} from './fixture.mjs'
 import {bakeState,breakfast,counterGoods,covered,extra,stale,trayStatus} from '../src/bakery/stock.js'
 import {bakeReading,breakfastLink,ovenStrip} from '../src/bakery/panel.js'
 import {pantry} from '../src/bakery/pantry.js'
@@ -217,6 +217,7 @@ test('a fully stocked pack still needs space for the drink and agrees with the o
   const {g,box}=shop()
   g.reveal(box)
   for(const id of ['apple','maltVinegar','sugar','thread'])assert(g.give(id,2),id)
+  fillPockets(g)
   const quote=recipeQuote(g,recipeFor('appleShrub',g))
   assert.match(quote.reason,/Pockets full/)
   assert(bakeReading(g,box).includes(quote.reason))

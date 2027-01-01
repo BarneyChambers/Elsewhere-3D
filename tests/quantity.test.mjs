@@ -76,7 +76,7 @@ test('an expired part of a carried stack cannot turn a confirmed stow into a sma
 test('a newly split spoiled stack uses a pocket before a quantity is promised or equipped',()=>{
   const {g,f}=crate()
   g.testKit=false
-  g.bag={radio:10,berries:4};g.perishable={berries:[[g.clock,3],[g.clock+30,1]]}
+  g.bag={radio:118,berries:4};g.perishable={berries:[[g.clock,3],[g.clock+30,1]]}
   g.cache.box={wire:4}
   assert.equal(transferPlan(g,f,g.cache.box,'wire').max,0)
   assert.equal(g.bag.berries,4,'preview never mutates the live pack')
@@ -87,13 +87,13 @@ test('a newly split spoiled stack uses a pocket before a quantity is promised or
 test('one auto-equipped item can fit even if a stack of two cannot be packed',()=>{
   const {g,f}=crate()
   g.testKit=false
-  g.bag={radio:12}
+  g.bag={radio:120}
   g.cache.box={cargo:2}
   const plan=transferPlan(g,f,g.cache.box,'cargo')
   assert.equal(plan.max,1)
   const preview=amountHint(g,f,g.cache.box,'cargo',1,false,2)
   assert(preview.wear)
-  assert.match(preview.text,/12 \/ 18 slots/)
+  assert.match(preview.text,/120 \/ 180 slots/)
   assert.equal(moveAmount(g,f,'cargo',2),0)
   assert.equal(moveAmount(g,f,'cargo',1),1)
   assert.equal(g.equip.legs,'cargo')
@@ -107,7 +107,7 @@ test('a stowed last bag projects the actual lower limits and the destination wei
   g.cache.box={water:1}
   f.capacity=3
   const preview=amountHint(g,f,g.cache.box,'ruck',1,true,1)
-  assert.match(preview.text,/Pack after · 1 \/ 12 slots · 0.26 \/ 170 kg/)
+  assert.match(preview.text,/Pack after · 1 \/ 120 slots · 0.26 \/ 170 kg/)
   assert.match(preview.text,/Storage after · 2.18 \/ 3 kg/)
   assert.equal(moveAmount(g,f,'ruck',1,true),1)
   assert.equal(g.equip.back,undefined)
@@ -116,15 +116,15 @@ test('a stowed last bag projects the actual lower limits and the destination wei
 })
 test('take all reports remaining items and can resume after freeing space',()=>{
   const {g,f}=crate()
-  g.cache.box={water:80}
+  g.cache.box={water:400}
   const n=takeContainer(g,f)
-  assert.ok(n>0&&n<80)
-  assert.equal(g.cache.box.water,80-n)
-  assert.match(g.messages.at(-1).text,new RegExp((80-n)+' left'))
+  assert.ok(n>0&&n<400)
+  assert.equal(g.cache.box.water,400-n)
+  assert.match(g.messages.at(-1).text,new RegExp((400-n)+' left'))
   assert.match(g.messages.at(-1).text,/Weight limit|Pockets full/)
   assert.ok(g.give('water',-2))
   assert.equal(takeContainer(g,f),2)
-  assert.equal(g.cache.box.water,78-n)
+  assert.equal(g.cache.box.water,398-n)
 })
 test('dedicated host checks count and live source for both the pack and the open container',()=>{
   const {g,f}=crate()
@@ -197,7 +197,7 @@ test('relay pickup receipts become one summary, even in a bulk transfer with oth
 test('Take all saves the last pockets for marked relay parts in an ordinary boot',()=>{
   for(const server of [false,true]){
     const {g,f}=crate()
-    g.bag={water:1,beans:1,cloth:1,rag:1,soap:1,lure:1,bandage:1,matches:1,herbs:1}
+    g.bag={radio:108,water:1,beans:1,cloth:1,rag:1,soap:1,lure:1,bandage:1,matches:1,herbs:1}
     g.cache.box={coins:2,toolbox:1,reel4:1,lure:2,cell:1,fuse:1}
     g.mission={phase:0,tower:[80,0],cache:'another-source',cachePos:[20,0]}
     if(server){

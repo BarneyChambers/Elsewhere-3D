@@ -198,7 +198,7 @@ An infected with a recorded outfit leaves all the recoverable pieces they wore, 
 
 Click a recovered piece to take and wear it if its equipment slot is empty. If you already have something there, the new piece goes into your backpack. Select it and choose **Equip** to swap. **Take all** packs the clothes with your other supplies. Use **Wear set** to put on the matching layers together. To leave clothing behind choose **Take supplies**.
 
-The eight super-rare occupations together have a one in 1,000 chance per infected. Each carries a bonus unique to that role. The **Flight doctor** carries the **Skylark medical roll**, which adds six pockets and leaves your back free for a pack.
+The eight super-rare occupations together have a one in 1,000 chance per infected. Each carries a bonus unique to that role. The **Flight doctor** carries the **Skylark medical roll**, which adds 60 slots and leaves your back free for a pack.
 
 [Outfit catalogue](../docs/Zombie-outfits.json) · [Occupation and loot rules](../src/professions.js) · [Costumes](../src/infected-costumes.js) · [Loot tests](../tests/professions.test.mjs)
 

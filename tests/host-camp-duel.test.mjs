@@ -25,6 +25,7 @@ import {vicinity} from '../src/vicinity.js'
 import {pickup,searchCamp} from './camp-controls.mjs'
 import {encodeFrame,refreshAfterAction} from '../src/server-frame.js'
 import {transferPlan} from '../src/transfer-plan.js'
+import {items} from '../src/items.js'
 import {applyCommand} from '../src/world-depth/host/contract.js'
 import {roomCampAction,roomCampReply} from '../src/world-depth/host/owner/room-camp.js'
 import {prepareCheckpoint} from '../tools/checkpoint-codec.mjs'
@@ -118,7 +119,7 @@ function arena(world,checkpoint,dedicated=false,invites,database,resume=false){
 }
 
 const wall=g=>g.bag.wall??0
-const stock=g=>g.cache[source].wall??0
+const stock=g=>g.cache[source]?.wall??0
 const bySeat=read=>Object.fromEntries(guests.map(actor=>[actor,read(actor)]))
 
 // A local 250 ms round-trip schedule. Both legitimate commands
@@ -318,12 +319,13 @@ async function checkPickupControls(world){
     assert.deepEqual(view(game),view(actors.guest))
     if(route==='bar')assert.equal(game.actionBar[2],'wall')
     if(route==='all'){
-      // The standard bag fills before the planks fit.
+      // A fresh bag now fits every supply, including both planks.
       const legacy=arena(world).actors.guest
       assert.deepEqual(view(legacy),hostStart)
       assert.equal(action(legacy,packAction('all',null)),true)
       assert.deepEqual(view(game),view(legacy))
-      for(const id of ['bedroll','fire'])assert.equal(game.bag[id],(start[0][id]??0)+1)
+      assert.equal(game.cache[source],undefined)
+      for(const [id,n] of Object.entries(start[1]))assert.equal(game.bag[id],(start[0][id]??0)+n)
     }
     const after=view(game),receipt=online.commandResult.receipt
     room.tick++
@@ -337,7 +339,7 @@ async function checkPickupControls(world){
     assert.equal(room.state.committed.length,1)
     assert.equal(sent.length,messages)
     rows.push({route,seed:world.seed,stock:stock(owner),owned:wall(actors.guest),shown:wall(game),
-      bound:game.actionBar.indexOf('wall'),fire:game.bag.fire,bedroll:game.bag.bedroll,remainingWood:game.cache[source].wood,revision:room.state.worldRevision})
+      bound:game.actionBar.indexOf('wall'),fire:game.bag.fire,bedroll:game.bag.bedroll,remainingWood:game.cache[source]?.wood??0,revision:room.state.worldRevision})
   }
   return rows
 }
@@ -682,7 +684,7 @@ function checkDedicatedSession(world,order){
     for(const role of order){
       const sweep=packAction('all',null)
       assert.equal(roomCampAction(room.shared,role,sweep,26,2600),null)
-      assert.ok(action(actors[role],sweep))
+      assert.equal(action(actors[role],sweep),role===winner)
       room.shared.sync()
     }
     const empty=send(loser)
@@ -781,7 +783,9 @@ function checkDedicatedDelivery(world){
 
     // This actor can still take lighter goods. No wall receipt is due.
     const g=actors.guest2,kit=g.drops.find(d=>d.id===source)
-    for(let i=0;i<200&&transferPlan(g,kit,g.cache[source],'wall').max;i++)assert.ok(g.give('wood'))
+    assert.ok(g.give('wood',Math.floor((g.capacity-g.load-1)/items.wood.weight)))
+    assert.equal(transferPlan(g,kit,g.cache[source],'wall').max,0)
+    assert.ok(transferPlan(g,kit,g.cache[source],'bedroll').max)
     deliver({type:'ready',campVersion:1})
     deliver(frame('guest2'))
     assert.equal(pickup(other.game,'all',other.online),'Waiting for supplies')

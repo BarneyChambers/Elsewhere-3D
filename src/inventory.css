@@ -105,6 +105,8 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .invSub small,.invHead small,.invGauge,.spaceFlag,.turntable small,.invIdentity small{font:var(--mono);text-transform:uppercase;font-size:clamp(10px,.82vw,13px);color:#bbc7c4;letter-spacing:.025em}
 .invSub small,.invHead small{white-space:nowrap}
 .invGauge{color:#e3dcca;font-size:clamp(13px,.95vw,16px);line-height:1.12}
+.invGauge button{padding:3px 7px;font:400 clamp(15px,1.15vw,19px)/1.05 var(--credit);letter-spacing:.04em;text-transform:uppercase;color:var(--warm);border:1px solid #d4c69d63;background:#29434d73}
+.invGauge button:is(:hover,:focus-visible){background:#513f28;border-color:var(--warm)}
 .invGaugeTrack{background:#0005;height:4px;flex:none;margin:7px 0 9px}
 .invGaugeTrack i{display:block;height:100%;background:#eeb563}
 .carried #pocketList>:first-child .invSub{border-top:none;padding-top:4px}

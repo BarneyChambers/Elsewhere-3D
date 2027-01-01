@@ -18,7 +18,7 @@ import {transcribe} from '../src/finds.js'
 import {outfitPlan} from '../src/wardrobe/dressing.js'
 import {clothingManifest} from '../src/wardrobe/ratings.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
-import {world,flat,advance,aimAt,heavyCargo} from './fixture.mjs'
+import {world,flat,advance,aimAt,heavyCargo,fillPockets} from './fixture.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
@@ -275,7 +275,7 @@ test('a backpack filled in transit leaves only the accepted overflow at the gues
   a.cache[f.id]={wood:2}
   step()
   b.transfer(f,'wood',2)
-  b.bag.scrap=200
+  fillPockets(b)
   step()
   assert.equal(b.bag.wood,undefined)
   assert.equal(b.drops.length,1)
@@ -1690,7 +1690,7 @@ test('a guest with room for only part of a paid stack drops the exact remaining 
   a.storedFabrics[f.id]={[id]:{...blue,spares:[{...white,n:1},{...red,n:1}]}}
   step()
   b.transfer(f,id,3)
-  b.bag={found_toque:11}
+  b.bag={found_toque:119}
   b.equip={}
   step()
   assert.equal(b.bag[id],1)
@@ -1737,7 +1737,7 @@ test('food that cannot fit after a pending receipt reaches the ground with the o
   a.storedExpiry[f.id]={berries:dates}
   step()
   b.transfer(f,'berries',3)
-  b.bag.scrap=200
+  fillPockets(b)
   step()
   assert.deepEqual(a.cache[f.id],{})
   assert.equal(b.bag.berries,undefined)

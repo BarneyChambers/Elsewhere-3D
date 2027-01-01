@@ -72,9 +72,9 @@ test('a planted bed keeps local yield through watering, unloading and a save, wi
   // before harvesting, even when an old menu still holds the object.
   assert.equal(h.useBuild(bed),false)
   h.integrate(sector())
-  h.bag={radio:11}
+  h.bag={radio:119}
   h.useBuild(bed)
-  assert.deepEqual(h.bag,{radio:11})
+  assert.deepEqual(h.bag,{radio:119})
   assert(bed.ripe)
   h.bag={}
   h.useBuild(bed)

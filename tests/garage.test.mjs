@@ -60,7 +60,7 @@ test('on foot both faces draw from one persisted reserve, never spent for reject
   g.driving=null;v.p=[13,0];g.p=[1.93,0]
   assert.equal(garageVisit(g,a).v,undefined)
   assert.equal(serviceBay(g,a,'fill'),false)
-  g.bag={fuel:18}
+  g.bag={fuel:1,radio:119}
   assert.equal(serviceBay(g,a,'can'),false)
   assert.deepEqual(g.garages,{})
   g.bag={}

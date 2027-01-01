@@ -18,7 +18,7 @@ test('each dry 128 m square delivers its atlas yield once a day even after loadi
   const w=new World('Unit'),t=flat(),adjacent=flat(-1,0)
   for(const tile of [t,adjacent])tile.fieldwork=fieldSurvey(w,tile.origin)
   const g=world({testKit:false},t)
-  g.bag={radio:12}
+  g.bag={radio:120}
   assert.match(tradePanel(g),/trade:clay/)
   assert(!tradeAction(g,'clay'))
   assert(!g.tradeskills)

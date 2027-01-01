@@ -40,7 +40,7 @@ test('an explicit tap never substitutes a nearby barrel or the river after losin
   assert.equal(b.litres,1)
   assert.deepEqual(g.bag,{water:1})
   assert.equal(g.useBuild(b),false)
-  g.bag={radio:11,empty:2}
+  g.bag={radio:119,empty:2}
   assert.equal(g.useBuild(b),false)
   assert.equal(b.litres,1)
   assert.equal(g.bag.empty,2)
@@ -80,13 +80,13 @@ test('the last drink in a pocket can return its container even in an overloaded 
   for(const id of ['water','dirty','milk','waterjar']){
     const g=bank()
     g.food=g.water=5
-    g.bag={radio:12,[id]:1}
+    g.bag={radio:120,[id]:1}
     if(id==='milk')g.perishable.milk=g.clock+50
     const {used,limit}=packing(g)
     assert(used>limit)
     assert(g.use(id))
     assert.equal(g.water,5+items[id].water)
-    assert.deepEqual(g.bag,{radio:12,[items[id].returns]:1})
+    assert.deepEqual(g.bag,{radio:120,[items[id].returns]:1})
     assert.equal(g.perishable[id],undefined)
     assert.equal(packing(g).used,used)
   }

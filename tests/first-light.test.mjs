@@ -17,7 +17,7 @@ import {makeFrame,applyFrame} from '../src/server-frame.js'
 import {SharedState,restoreState,validateGroup} from '../src/shared-state.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {standardRules} from '../src/world-rules.js'
-import {advance,flat} from './fixture.mjs'
+import {advance,fillPockets,flat} from './fixture.mjs'
 
 const seeds=['Hollow-18PWFT0','Halcyon','Briar-AFCQWT']
 const roles=Object.keys(people)
@@ -186,7 +186,8 @@ test('a missed lamp window calls once, survives a reroute and still accepts a re
   g.horde.hear=()=>assert.fail('repeated call')
   beside(g,next)
   assert.match(g.objective().hint,/Crouch/)
-  g.bag.water=80
+  g.bag.water=6
+  fillPockets(g)
   const bag=structuredClone(g.bag)
   g.crouch=true
   g.tick=12

@@ -223,7 +223,7 @@ test('blocked, hidden, occupied, unsafe, interrupted and overweight gathers neve
   const g=field(waterTile()),f=picks(g).find(f=>f.bank),before=g.clock
   assert(!tradeAction(g,f.command))
   stand(g,f,1.8)
-  g.bag={radio:12}
+  g.bag={radio:120}
   assert(!tradeAction(g,f.command))
   g.bag={}
   for(const key of ['seat','swimming','support','air','driving','vault']){

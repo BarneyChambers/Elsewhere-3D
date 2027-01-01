@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {world} from './fixture.mjs'
+import {fillPockets,world} from './fixture.mjs'
 import {items,preparations,weight} from '../src/items.js'
 import {bidFor,costOf} from '../src/stock/prices.js'
 import {sourceIndex} from '../src/stock/sources.js'
@@ -93,6 +93,7 @@ test('a changed uniform, capacity, loan, threat or altered quote prevents the en
     assert(!unpick(Object.assign(Object.create(g),state),p.token))
   }
   for(const key of ['thread','buckle','zipper','duckCloth','woolYarn','hidePatch','denim','rubberRoll','oiledCloth','lining','batting','laces','webbing'])g.bag[key]=1
+  fillPockets(g)
   const stock={...g.bag}
   assert.match(unpickPlan(g,id,red).reason,/Pockets full/)
   assert(!unpick(g,p.token))

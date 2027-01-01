@@ -68,14 +68,14 @@ test('quotes reserve nothing, reject material or bag changes and price both carr
   assert.equal(collectParts(g,a.id,wheel.token),false)
   assert.match(exchangeQuote(g,a,'wheel').error,/Weight limit/)
   assert.deepEqual(g.bag,{...heavyCargo,wire:1})
-  g.bag={cloth:1,radio:1,coffee:1,bandage:1,coins:1,ticket:1,matches:1,water:1,tape:1,parts:1,rag:1,seed:1}
+  g.bag={cloth:1,radio:119}
   const full=exchangeQuote(g,a,'lash')
   assert.match(full.error,/Pockets full/)
-  assert.equal(full.after.slots,13)
+  assert.equal(full.after.slots,121)
   assert.equal(collectParts(g,a.id,full.token),false)
   assert.deepEqual(g.garages,{})
   assert.equal(g.bag.cloth,1)
-  delete g.bag.radio
+  assert.ok(g.give('radio',-1))
   assert.ok(take(g,a,'lash'))
   assert.equal(g.bag.cloth,undefined)
   assert.equal(g.bag.wire,1)
