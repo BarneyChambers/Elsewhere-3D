@@ -6,13 +6,16 @@ import {resolveRole} from '../Elsewhere/src/world-depth/id/contract.js'
 import {countyFunctions,requiredRoles} from '../Elsewhere/src/world-depth/reg/contract.js'
 import {orderCompileRegions} from '../Elsewhere/src/world-depth/reg/owner/order.js'
 import {evaluateCompileRegions} from '../Elsewhere/src/world-depth/reg/owner/evaluate.js'
-import vector from './fixtures/region-order-preserved.json' with {type:'json'}
+import {liveExample} from './survey-replay.mjs'
+import archivedOrder from './fixtures/region-order-preserved.json' with {type:'json'}
 import {Land} from '../src/tiles.js'
 import {Game} from '../src/game.js'
 import {heading,sub,dist,segDist2,tile,SIZE} from '../src/geo.js'
 import {input} from './fixture.mjs'
 import {walkStep,walkingRoute} from '../src/walking-route.js'
 import {groundSurvey,reservePublicAccess} from '../src/world-depth/reg/client/access.js'
+
+const vector=liveExample(archivedOrder)
 
 function make(world,p,sectors,saved){
   const game=new Game({seed:world.seed,p:p.slice(),centre:world.home.p,town:world.home.name,yaw:0},

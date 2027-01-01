@@ -33,12 +33,22 @@ function rekey(input,from,to){
     if(from!==to)assert.ok(!v.includes(to),'mixed generators in '+field)
     if(!v.includes(from))return v
     if(['generator','pin','atlas'].includes(field)&&v===from)return to
-    if(['planKey','key','world'].includes(field))return plan(v)
+    if(['planKey','world'].includes(field))return plan(v)
+    if(field==='key'){
+      const [first,cell,...rest]=JSON.parse(v)
+      if(first===from)return plan(v)
+      assert.ok(Array.isArray(cell)&&cell.length===2&&cell.every(Number.isInteger))
+      return JSON.stringify([plan(first),cell,...rest])
+    }
     if(['id','objective'].includes(field)&&v.startsWith('ew1/'+from+'/'))return v.replace(from,to)
-    assert.ok(['entity','id','progressKey','canonicalProgress'].includes(field),field)
     const [key,kind,...rest]=JSON.parse(v)
-    if(field==='id')assert.ok(kind==='entity'||kind==='direct')
-    else assert.equal(kind,field==='entity'?'entity':'progress')
+    if(field==='id')assert.ok(['entity','direct','routine','calendar','arc'].includes(kind))
+    else if(['progressKey','canonicalProgress'].includes(field))assert.equal(kind,'progress')
+    else {
+      // Calendar subjects also contain an entity tuple in a list.
+      assert.ok(field==='entity'||field==='target'||/^\d+$/.test(field),field)
+      assert.equal(kind,'entity')
+    }
     return JSON.stringify([plan(key),kind,...rest])
   }))
 }

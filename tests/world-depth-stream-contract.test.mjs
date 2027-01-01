@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import examples from '../src/world-depth/stream/examples.json' with { type: 'json' };
+import {liveExample} from './survey-replay.mjs';
+import prior from '../src/world-depth/stream/examples.json' with { type: 'json' };
 import {setResidency} from '../src/world-depth/stream/contract.js';
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js';
 import {at, clip, tile, tileKey} from '../src/geo.js';
 
+const examples = liveExample(prior);
 const copy = value => JSON.parse(JSON.stringify(value));
 const world = seed => JSON.stringify([GENERATOR_ID, seed, 'world', 1]);
 const units = seed => Array.from({length: seed.length}, (_, i) => seed.charCodeAt(i));

@@ -12,19 +12,22 @@ import A01 from './role-life/A01.json' with {type:'json'}
 import A02 from './role-life/A02.json' with {type:'json'}
 import A03 from './role-life/A03.json' with {type:'json'}
 import A04 from './role-life/A04.json' with {type:'json'}
-import A05 from './role-life/A05.json' with {type:'json'}
-import A06 from './role-life/A06.json' with {type:'json'}
-import A07 from './role-life/A07.json' with {type:'json'}
-import A08 from './role-life/A08.json' with {type:'json'}
-import A09 from './role-life/A09.json' with {type:'json'}
-import A10 from './role-life/A10.json' with {type:'json'}
-import A11 from './role-life/A11.json' with {type:'json'}
-import A12 from './role-life/A12.json' with {type:'json'}
-import A13 from './role-life/A13.json' with {type:'json'}
-import A14 from './role-life/A14.json' with {type:'json'}
-import A15 from './role-life/A15.json' with {type:'json'}
-import A16 from './role-life/A16.json' with {type:'json'}
+import savedA05 from './role-life/A05.json' with {type:'json'}
+import savedA06 from './role-life/A06.json' with {type:'json'}
+import savedA07 from './role-life/A07.json' with {type:'json'}
+import savedA08 from './role-life/A08.json' with {type:'json'}
+import savedA09 from './role-life/A09.json' with {type:'json'}
+import savedA10 from './role-life/A10.json' with {type:'json'}
+import savedA11 from './role-life/A11.json' with {type:'json'}
+import savedA12 from './role-life/A12.json' with {type:'json'}
+import savedA13 from './role-life/A13.json' with {type:'json'}
+import savedA14 from './role-life/A14.json' with {type:'json'}
+import savedA15 from './role-life/A15.json' with {type:'json'}
+import savedA16 from './role-life/A16.json' with {type:'json'}
 
+import {liveExample} from './survey-replay.mjs'
+
+const [A05,A06,A07,A08,A09,A10,A11,A12,A13,A14,A15,A16]=[savedA05,savedA06,savedA07,savedA08,savedA09,savedA10,savedA11,savedA12,savedA13,savedA14,savedA15,savedA16].map(liveExample)
 const {chooseRoutine}=life
 const copy=value=>JSON.parse(JSON.stringify(value))
 const same=assert.deepEqual

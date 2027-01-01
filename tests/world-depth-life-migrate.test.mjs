@@ -9,6 +9,7 @@ import {migrateChooseRoutine as migrate} from '../src/world-depth/life/owner/mig
 import {chooseRoutine as write} from './fixtures/life-precursor/writer.mjs'
 import {exercise} from './fixtures/life-precursor/exercise.mjs'
 import archived from './fixtures/life-precursor/observations.json' with {type:'json'}
+import {liveExample} from './survey-replay.mjs'
 import inputs from './fixtures/life-precursor/inputs.json' with {type:'json'}
 import proposed from './fixtures/life-precursor/proposed.json' with {type:'json'}
 
@@ -90,8 +91,8 @@ test('unpublished writer reproduces both archived checkpoints without opening th
 // New controlled writes use two surveyed walks with the current generator
 // and an explicit mode. No historical record is re-keyed or given a mode.
 for(const seed of seeds)test('same-generator resident migration on '+JSON.stringify(seed),t=>{
-  const source=inputs.departures.find(row=>row.seed===seed)
-  const control=proposed.controls.find(row=>row.seed===seed)
+  const source=liveExample(inputs.departures.find(row=>row.seed===seed))
+  const control=liveExample(proposed.controls.find(row=>row.seed===seed))
   const before=JSON.stringify({source,control})
   const {state,input,context,promotion}=copy(source)
   assert.equal(state.planKey,JSON.stringify([GENERATOR_ID,seed,'world',1]))
