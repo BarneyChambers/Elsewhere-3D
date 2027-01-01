@@ -430,7 +430,7 @@ function areaInfected(g,d,f,q,group){
     z.floorY=g.space.ground(q)
     z.yaw=f.yaw
   }
-  z.radius=f.wreck?2.6:group?5.2:streetResident(z)?10:3.6
+  z.radius=f.roam??(f.wreck?2.6:group?5.2:streetResident(z)?10:3.6)
   return withInjury(g,z)
 }
 function dropBelongings(g,z){

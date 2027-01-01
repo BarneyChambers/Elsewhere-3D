@@ -114,6 +114,17 @@ function laneDividers(f,o,offset){
 }
 function curve(ctx,f,p,stage,o){
   const t=f.tags,w=width(t)
+  if(f.fringe?.part==='trail'){
+    if(stage!==1)return
+    if(t.highway==='path'){
+      stroke(ctx,p,soil,w,182)
+      stroke(ctx,p,roadMaterials.dirt,.72,193)
+    }else{
+      stroke(ctx,p,roadMaterials.compacted,w,193)
+      for(const rut of laneDividers(f,o,.78))stroke(ctx,rut,roadMaterials.compacted,.46,146)
+    }
+    return
+  }
   // The junction pass supplies the approach markings on a dry span.
   if(f.atGrade&&stage===2)return
   if(f.abbey&&['bridge','turn','flight','shelf-steps'].includes(f.abbey.kind))return

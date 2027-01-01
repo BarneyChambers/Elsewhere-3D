@@ -1,5 +1,6 @@
 import {add,dist2,hash,inShape,lane,normal,random,sub,TAU,tileAt,unit,width} from './geo.js'
 import {grazeSites,shireFlock} from './shire-herds.js'
+import {holdingWildlife} from './outskirts/encounters.js'
 
 // Distances in metres, gait speeds match the authored in-place cycles.
 function animal(label,focus,radius,walk,trot,shy,feed='graze'){
@@ -76,16 +77,20 @@ export function encounters(d,day,night){
     if(road)group('hooded-crow',r.int(2,5),road.p,road.u)
   }
   const snowy=cold.has(biome)||d.env.temperature<.29
+  const dry=biome==='desert'||biome==='dunes'
   const flock=shireFlock(d,areas,day)
+  const visitors=!flock&&!town&&holdingWildlife(d,areas,day,night,snowy)
+  if(visitors?.kind==='bat'||visitors?.kind==='hooded-crow'&&!result.length)result.push(visitors)
   if(flock)result.unshift(flock)
   else if(fields.length&&r()<.7){
     const area=r.pick(fields)
     const barn=land(area)==='farmyard'
     const kind=r.pick(barn?['pig','pig','dairy-cow','sheep']:['sheep','sheep','dairy-cow','dairy-cow','pig'])
     group(kind,r.int(2,kind==='sheep'?5:3),pasturePoint(area,d,r))
-  }else if(r()<(town?open.length?.35:.07:biome==='desert'||biome==='dunes'?.08:.69)){
+  }else if(visitors&&visitors.kind!=='hooded-crow'&&visitors.kind!=='bat')result.push(visitors)
+  else if(r()<(town?open.length?.35:.07:dry?.14:.69)){
     const spot=open.length?pasturePoint(r.pick(open),d,r):null
-    const wild=snowy?['reindeer','reindeer','moose','mountain-hare','red-fox']:
+    const wild=dry?['red-fox']:snowy?['reindeer','reindeer','moose','mountain-hare','red-fox']:
       town?['red-fox','mountain-hare','hooded-crow']:
       ['roe-deer','roe-deer','mountain-hare','red-fox','red-fox','mountain-hare',biome==='wetland'?'moose':'roe-deer']
     const kind=r.pick(wild)
@@ -94,7 +99,7 @@ export function encounters(d,day,night){
   }
   if(night){
     const at=r.pick(d.lights||[])?.p||add(d.origin,[r(-46,46),r(-46,46)])
-    if(!snowy&&r()<(d.lights?.length?.74:.34))group('bat',r.int(3,6),at)
+    if(!snowy&&visitors?.kind!=='bat'&&r()<(d.lights?.length?.74:.34))group('bat',r.int(3,6),at)
     return result.filter(x=>x.kind!=='hooded-crow')
   }
   return result
