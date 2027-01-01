@@ -55,42 +55,69 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 @container sheet (max-width:180px){.lootCapacity .packWeight{gap:4px;font-size:18px}}
 .invBar button:hover,.deposit:hover,.vicTake:hover,.wearSlot:hover{color:var(--warm)}
 .locker kbd{font-size:11px;padding:2px 5px;line-height:1.14;flex:none}
-.invBottom{font-size:15px;letter-spacing:.02em;color:#cbc9bb}
+/* Keep the actual world behind the inventory. Only the panels carry a dark
+   backing, so the survivor stays in the scene and the horizon is visible. */
+#panel:has(.fieldInventory .invColumns){
+ background:linear-gradient(180deg,#080e13aa,#07101424 17%,#080e121a 48%,#06090ddd);
+ backdrop-filter:blur(7px) saturate(.74);place-items:safe center
+}
+.fieldInventory:has(.invColumns){
+ --pad:clamp(9px,.86vw,17px);--gap:clamp(15px,2.85vw,68px);
+ --shade:#12191ec7;--deep:#0c1116df;--hair:#e7e8de36;--ink:#f4f2e9;
+ width:min(93%,2320px);height:min(96dvh,1520px);color:var(--ink);
+ row-gap:clamp(7px,1.28vh,20px)
+}
+.fieldInventory>.invBar{color:var(--ink);text-shadow:0 1px 4px #040709}
+.fieldInventory>.invTop{gap:8px clamp(12px,2vw,36px)}
+.fieldInventory>.invTop nav{gap:clamp(9px,1.3vw,23px)}
+.fieldInventory>.invTop button{font-size:clamp(16px,1.14vw,22px);text-shadow:inherit}
+.fieldInventory>.invTop button:last-child{color:var(--warm)}
+.invBottom{font-size:clamp(14px,.98vw,18px);letter-spacing:.01em;color:#e8e4db}
 .invBottom span[role=status]{color:#ffdf9e}
+.invBottom>span:last-child{text-align:right}
+.invBottom>span>svg{flex:none}
+.torchSource{display:flex;align-items:center;gap:6px;padding:1px 7px;border:1px solid var(--hair)}
+.torchSource .painted{width:21px}
+
+/* The shortcut strip has the same thirteen positions and assignments as
+   the HUD. Status stays at the edges even when the pockets scroll. */
 .barEditor{
- display:grid;grid-template-columns:minmax(236px,22%) 1fr;gap:var(--gap);align-items:center;
- background:linear-gradient(110deg,#0d2534e6,#061b26ed);padding:9px 15px;border:1px solid var(--hair)
+ display:grid;grid-template-columns:1fr min(56%,1020px) 1fr;gap:clamp(10px,1.6vw,34px);align-items:center;
+ text-shadow:0 1px 4px #000
 }
-.barEditor>div:first-child{display:grid;grid-template-columns:1fr auto;gap:3px;align-items:center}
-.barEditor strong{color:var(--warm);font:400 clamp(17px,1.45vw,25px)/1 var(--credit);text-transform:uppercase;letter-spacing:.06em}
-.barEditor small{grid-column:span 2;font:500 clamp(14px,.96vw,17px)/1.16 Barlow,sans-serif;color:#d5dedd}
-.torchSource{display:flex;align-items:center;gap:6px;padding:1px 7px;border:1px solid var(--hair);font-size:16px}
-.torchSource .painted{width:24px}
-.barKeys{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:clamp(2px,.35vw,7px);width:min(100%,137vh);justify-self:center}
-.barKeys .slot{width:100%;transform:none}
-.barKeys .slot .painted{width:77%;transform:none}
-.barKeys .slot b,.barKeys .slot em{font-size:clamp(12px,1.06vw,22px)}
-.barKeys .slot:hover,.torchSource:hover{background-color:#254444;outline:2px solid var(--warm);outline-offset:-2px}
-@media(max-width:930px){
- .barEditor{grid-template-columns:1fr;gap:6px;padding:6px 10px}
- .barEditor>div:first-child{display:flex;gap:12px;justify-content:space-between}
- .barEditor small{order:1}
+.barKeys{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:clamp(2px,.26vw,6px)}
+.barKeys .slot{width:100%;transform:none;box-shadow:none;background:#101619b8;border:1px solid #e8ecdf61}
+.barKeys .slot.empty{background:#10161975;border-color:#e8ecdf42}
+.barKeys .slot.active{border:2px solid var(--warm);background:#784c22b8}
+.barKeys .slot .painted{width:76%;transform:none}
+.barKeys .slot b,.barKeys .slot em{font-size:clamp(12px,.91vw,19px)}
+.barKeys .slot:hover,.torchSource:hover{background-color:#3c4547;outline:2px solid var(--warm);outline-offset:-2px}
+.bodyStats{display:grid;gap:5px;max-width:285px}
+.survivalStats{display:flex;align-items:center;justify-content:flex-end;gap:clamp(8px,1.2vw,30px)}
+.packVital{display:flex;align-items:center;gap:8px;color:#f3f0e7;font-variant-numeric:tabular-nums}
+.packVital svg{width:clamp(19px,1.45vw,30px);height:auto;filter:drop-shadow(0 2px 2px #0008)}
+.packVital strong{font:var(--mono);font-size:clamp(12px,.87vw,17px)}
+.packVital i{height:5px;flex:1;background:#edf0e73d;box-shadow:0 1px 2px #0007}
+.packVital i b{display:block;height:100%;background:currentColor}
+.bodyStats .packVital:first-child i b{background:#fb9877}
+.bodyStats .packVital strong{text-align:right;min-width:4ch}
+.survivalStats .packVital{flex-direction:column;gap:4px}
+.packVital.critical{color:#ff9b77}
+
+/* Source and selected-item panes share the left column. Inspection always
+   leaves the right-hand storage grid and its drop targets accessible. */
+.invColumns{
+ display:grid;grid-template-columns:1fr 1.08fr 1fr;grid-template-rows:minmax(0,1fr) auto;
+ grid-template-areas:"near survivor carried" "inspect survivor carried";
+ gap:clamp(8px,1.4vh,24px) var(--gap);min-height:0
 }
-@media(max-width:620px){
- .barKeys{grid-template-columns:repeat(7,minmax(0,1fr))}
- .barEditor>div:first-child{flex-wrap:wrap}
-}
-@media(max-height:680px){
- .barEditor{padding-block:5px}
- .barEditor small{font-size:13px}
- .invInspect{max-height:43%;overflow:auto;flex-shrink:0}
-}
-.invColumns{display:grid;grid-template-columns:minmax(250px,1fr) minmax(280px,1.07fr) minmax(358px,1.26fr);gap:var(--gap);min-height:0}
+.vicinity{grid-area:near;align-self:start;max-height:100%}
+.mannequin{grid-area:survivor;display:flex;flex-direction:column;min-height:0;position:relative}
+.carried{grid-area:carried;min-height:0;display:flex;flex-direction:column}
+.invInspect{grid-area:inspect}
 .invPane{min-height:0;position:relative;background:linear-gradient(140deg,#163541e3 0%,#0a2533eb 35%,#081c29f5);border:1px solid #d9b77b99;box-shadow:inset 0 0 0 4px #061a24aa,0 10px 25px #0003;padding:var(--pad);display:flex;flex-direction:column}
 .invPane:before{content:"";position:absolute;left:var(--pad);top:-1px;width:52px;height:3px;background:#eaae4e}
 .locker .invTarget,.locker .packSlot.invTarget{outline:2px solid var(--warm);outline-offset:-2px;background-color:#254444}
-.invHead{padding-bottom:clamp(6px,1.4vh,17px)}
-.invHead h2{font:400 clamp(30px,2.92vw,50px)/1.1 var(--credit);text-transform:uppercase;letter-spacing:.04em;color:#fff0cd;text-shadow:1px 2px #111920}
 .invButton{font:400 clamp(16px,1.25vw,22px)/1.1 var(--credit);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;padding:9px 15px;background:#29434d73;border:1px solid #d4c69d63;justify-content:center}
 .invButton:hover,.vicRow:hover,.shoulderSlot:hover,.wearSlot.filled:hover,.packSlot:hover:not(.free){border-color:var(--warm);background-color:#a269302d}
 .invButton.gold{color:#382019;border-color:#ffcc71;background:linear-gradient(#ffd379,#f6a338);box-shadow:0 2px 0 #9e3f24}
@@ -102,25 +129,68 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .invScroll>*+*{margin-top:12px}
 .invSub{padding:10px 0 8px;border-top:1px solid var(--hair);color:#edbd74}
 .invSub strong{font:400 clamp(17px,1.45vw,24px)/1.1 var(--credit);text-transform:uppercase;letter-spacing:.073em}
-.invSub small,.invHead small,.invGauge,.spaceFlag,.turntable small,.invIdentity small{font:var(--mono);text-transform:uppercase;font-size:clamp(10px,.82vw,13px);color:#bbc7c4;letter-spacing:.025em}
-.invSub small,.invHead small{white-space:nowrap}
-.invGauge{color:#e3dcca;font-size:clamp(13px,.95vw,16px);line-height:1.12}
-.invGauge button{padding:3px 7px;font:400 clamp(15px,1.15vw,19px)/1.05 var(--credit);letter-spacing:.04em;text-transform:uppercase;color:var(--warm);border:1px solid #d4c69d63;background:#29434d73}
-.invGauge button:is(:hover,:focus-visible){background:#513f28;border-color:var(--warm)}
-.invGaugeTrack{background:#0005;height:4px;flex:none;margin:7px 0 9px}
-.invGaugeTrack i{display:block;height:100%;background:#eeb563}
-.carried #pocketList>:first-child .invSub{border-top:none;padding-top:4px}
-.spaceFlag{color:#addbc8;background:#0b2828;border:1px solid #a5d3bc6b;padding:4px 7px}
-.spaceFlag.atLimit{color:#ffbc97;border-color:#e48e4f78;background:#6f2d23}
-.vicRow,.vicTake,.wearSlot,.shoulderSlot{display:flex;align-items:center;gap:10px}
-.vicRow{gap:3px;border:1px solid transparent;border-bottom:1px solid #e9ce9233;background:#071a2577}
-.vicTake{flex:1;padding:8px 6px;line-height:1.12;cursor:inherit}
-.vicTake>span,.wearSlot>span:last-child{flex:1}
-.vicTake .painted{width:clamp(35px,3.65vw,63px)}
-.vicTake small,.wearSlot small{display:block;color:#b8c4be;font-size:clamp(13px,.99vw,16px);font-weight:500;line-height:1.2}
-.vicTake small{margin-top:4px}
+.invSub small{font:var(--mono);text-transform:uppercase;font-size:clamp(11px,.8vw,15px);color:#bbc7c4}
+.invColumns .invPane{border:0;box-shadow:none;background:var(--shade);padding:0}
+.invColumns .invPane:before{display:none}
+.invHead{
+ display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:5px;flex:none;
+ background:#dfdfd6dd;color:#181e21;padding:4px var(--pad);min-height:clamp(34px,4.4vh,58px)
+}
+.invHead h2{grid-column:2;justify-self:center;font:600 clamp(17px,1.3vw,27px)/1.14 Barlow,sans-serif;text-transform:uppercase;letter-spacing:.092em}
+.invHead>:nth-child(2){grid-column:3;justify-self:end}
+.invHead small,.invGauge,.spaceFlag,.turntable small,.invIdentity small{font:var(--mono);text-transform:uppercase;font-size:clamp(11px,.77vw,15px);letter-spacing:.025em}
+.invHead small{color:#263335;text-align:right}
+.invColumns .invHead>.invButton{padding:4px 6px;gap:4px;background:#17252bee;border-color:transparent;color:#ffdc99;box-shadow:none;font-size:clamp(14px,1.1vw,20px)}
+.invHead .invButton kbd{color:inherit;background:none;border-color:currentColor}
+.invHead kbd{color:#121b20;background:none}
+.invColumns summary{cursor:pointer;list-style:none;user-select:none}
+.invColumns summary::-webkit-details-marker{display:none}
+.invColumns summary:focus-visible,.invColumns button:focus-visible{outline:2px solid var(--warm);outline-offset:-2px}
+.invColumns summary:after{
+ content:"";width:8px;height:8px;flex:none;justify-self:end;margin:0 5px 3px 3px;
+ border-right:2px solid;border-bottom:2px solid;transform:rotate(-45deg)
+}
+.invColumns details[open]>summary:after{transform:rotate(45deg)}
+.invColumns summary.invHead:after{grid-column:3}
+.invColumns summary.invHead:is(:hover,:focus-visible){background:#f0eee4}
+.invColumns .invSub{padding:7px var(--pad);color:var(--ink);border:0;background:var(--deep);gap:10px}
+.invColumns .invSub strong{font:600 clamp(15px,1.05vw,21px)/1.12 Barlow,sans-serif;letter-spacing:.035em;overflow-wrap:anywhere}
+.invColumns .invSub small{margin-left:auto;color:#d8d8cb;white-space:nowrap}
+.invColumns summary.invSub:is(:hover,:focus-visible){background:#2b373a;color:var(--warm)}
+.invColumns .invButton{padding:6px 10px;box-shadow:none;font-size:clamp(16px,1.14vw,21px)}
+.invColumns .invButton.gold:not(.invHead *){background:#f7c472}
+.invColumns .invButton.gold:hover{background:#ffe1a3;color:#172126}
+.invColumns .invButton:not(.gold){background:#2831358c;color:var(--ink);border-color:var(--hair)}
+.invColumns .invButton:not(.gold):hover{background:#3d4849;color:var(--warm)}
+/* Vicinity rows stay source-bound even for identical stacks. */
+.vicinity #nearList{padding:0;flex:1 1 auto;min-height:65px}
+.vicinity .invScroll>*+*,#pocketList>*+*{margin-top:7px}
+.vicinity>.stackNote,.vicinity>.takeScope,.vicinity>.priceSort{padding:6px var(--pad);margin:0;flex:none}
+.vicinity>.takeScope+.priceSort{padding-top:0}
+.vicinity .vicSource{background:#0a11156b}
+.vicRow,.vicTake,.shoulderSlot{display:flex;align-items:center;gap:8px}
+.vicRow{border:1px solid transparent;border-bottom:1px solid var(--hair);padding:4px 6px}
+.vicTake{flex:1;line-height:1.1;cursor:inherit;text-align:left;padding:2px}
+.vicTake>span{flex:1;overflow-wrap:anywhere}
+.vicTake .painted{width:clamp(34px,3.05vw,56px)}
+.vicTake small{display:block;color:#c5ccc8;margin-top:3px;font:500 clamp(13px,.91vw,17px)/1.12 Barlow,sans-serif;letter-spacing:.01em}
 .vicTake b{color:var(--warm);font-weight:600}
 .vicTake svg{flex:none}
+.vicControls{display:flex;align-items:center;gap:4px}
+.vicControls .invButton{min-width:33px;padding:5px;margin:0}
+.vicControls .invButton.handTake svg{width:20px;height:20px}
+.vicinity[data-more]>.invHead h2:after{content:' ↓';font:600 16px/1 Barlow,sans-serif}
+.vicControls .invButton.moveCount{font:600 14px/1.1 Barlow,sans-serif;border-radius:0}
+.vicControls .invButton.smallGold{font-size:15px;letter-spacing:.025em;color:var(--warm)}
+.vicinity .depositRow{margin:6px;gap:6px}
+.vicinity .wearSet{margin-top:2px}
+.deposit,.floorTarget{width:100%;font-weight:600;color:#e1e3d6;justify-content:center;border:1px dashed var(--hair);font-size:15px;min-height:35px}
+.floorTarget{font-weight:500;flex:none;color:#d3d6cd}
+.fieldInventory:has(.invGhost) .floorTarget{color:var(--warm);border-color:currentColor}
+.noVic{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:9px 11px;text-align:center;color:#d5d9d7;padding:clamp(13px,1.5vh,25px)}
+.noVic svg{width:21px;color:#dcd9ce}
+.noVic strong{font-weight:500}
+.noVic:not(.filtered)>span{display:none}
 [data-worth]{--worth:#c2d6d9}
 [data-worth=gold]{--worth:#ffce74}
 [data-worth=need]{--worth:#8ee6c2}
@@ -134,100 +204,178 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .priceSort button:hover,.priceSort button:focus-visible{color:white;background:#87afbd2b}
 .priceSort span{gap:5px;color:#f2d098}
 .vicTake .lootTag{color:var(--worth);font:600 clamp(14px,1vw,17px)/1.1 Barlow,sans-serif;white-space:nowrap}
-.vicTake small{font:500 clamp(14px,1vw,17px)/1.1 Barlow,sans-serif;letter-spacing:.01em}
-.vicTake>span{overflow-wrap:anywhere}
 .vicBid{font:var(--mono);font-size:clamp(14px,1.08vw,18px);gap:4px;flex:none;color:var(--worth);justify-content:end}
 .vicRow:is([data-worth=need],[data-worth=gold],[data-worth=warning]){box-shadow:inset 2px 0 var(--worth)}
 .item.searchItem small{color:var(--worth);font:500 clamp(14px,1vw,17px)/1.12 Barlow,sans-serif;margin-top:3px;letter-spacing:.015em;text-transform:none}
 .saleNote{gap:7px;margin-top:6px;color:var(--worth);font:600 clamp(15px,1.07vw,19px)/1.15 Barlow,sans-serif}
 .saleNote svg{flex:none}
 .packSlot:is([data-worth=gold],[data-worth=need],[data-worth=warning])::before{content:'';position:absolute;inset:0 auto auto 0;border:clamp(5px,.44vw,8px) solid transparent;border-left-color:var(--worth);border-top-color:var(--worth)}
-@media(max-width:1190px){
- .vicTake{gap:7px}.vicTake .painted{width:34px}
- .vicTake .lootTag{white-space:normal}
- .priceSort span svg{display:none}
+/* The first two rows are permanent silhouettes. Extra accessory sockets
+   appear only when their item is owned. */
+.invColumns .wornGrid{display:block;flex:none;margin-bottom:7px}
+.wearGrid,.shoulders{display:grid;gap:1px}
+.wearGrid{
+ grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:clamp(49px,8vh,92px);
+ max-height:clamp(99px,16.25vh,185px);overflow:auto;scrollbar-width:thin;scrollbar-color:#c9c7b8 transparent
 }
-.deposit,.floorTarget{width:100%;font-weight:600;color:#d4d1bd;justify-content:center;border:1px dashed var(--hair);margin-top:12px;font-size:16px;min-height:42px}
-.floorTarget{background:#16334177}
-.noVic{display:flex;flex-direction:column;justify-content:center;align-items:center;height:100%;gap:8px;text-align:center;color:#afbfbe;font-size:17px;padding:8%}
-.noVic svg{color:#d4ad6e;margin-bottom:10px}
-.noVic strong{font:400 24px/1.1 var(--credit);text-transform:uppercase;letter-spacing:.07em;color:#eddbb9}
-.mannequin{display:flex;flex-direction:column;min-height:0;position:relative}
+.wornGrid[data-more] .invHead:before{content:"More ↓";grid-column:1;font:var(--mono);font-size:12px}
+.wearSlot{
+ display:grid;position:relative;grid-template-rows:1fr auto;justify-items:center;gap:1px;
+ padding:3px;align-items:center;background:#36434550;border:1px solid #ecf1df13
+}
+.wearSlot:not(.filled){cursor:default;color:#ced1c9}
+.wearSlot .seam,.wearSlot .painted{height:100%;min-height:0;max-width:94%;width:auto}
+.wearSlot .seam{display:grid;aspect-ratio:1;place-items:center;opacity:.34;filter:brightness(0) invert(1)}
+.wearSlot .seam .painted{max-width:100%;width:100%;height:100%}
+.wearSlot small{font:500 clamp(12px,.87vw,16px)/1.06 Barlow,sans-serif;letter-spacing:.014em}
+.wearSlot b,.packSlot b,.packSlot em{
+ position:absolute;font:var(--mono);font-size:clamp(12px,.86vw,16px);line-height:1.1;
+ padding:1px 3px;background:#0d1319c4;right:1px;bottom:1px;color:#fff8e9
+}
+.wearSlot b,.packSlot em{top:2px;bottom:auto;color:var(--warm)}
+.invGauge{
+ flex:none;flex-wrap:wrap;gap:5px 10px;justify-content:start;background:#10181ed9;color:#f4eee1;
+ padding:6px var(--pad);font-size:clamp(13px,.92vw,17px)
+}
+.invGauge button{
+ padding:4px 6px;font:400 clamp(15px,1.13vw,21px)/1.04 var(--credit);letter-spacing:.04em;
+ text-transform:uppercase;color:var(--warm);border:1px solid var(--hair);background:#ede7d90a
+}
+.invGauge button:is(:hover,:focus-visible){background:#513f28;border-color:var(--warm)}
+.invGaugeTrack{background:#0007;height:3px;flex:none}
+.invGaugeTrack i{display:block;height:100%;background:#efbb6b}
+.spaceFlag{color:#b4e4cd;margin-right:auto;font-size:.94em}
+.spaceFlag.atLimit{color:#ffab80}
+#pocketList{padding:0;max-height:100%;scrollbar-color:#c8c9c0 #10171c70}
+#pocketList details{background:#10171db0}
+#pocketList .excess .invSub strong{color:#ff986c}
+.itemGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.packSlot{position:relative;display:grid;place-items:center;aspect-ratio:1;background:#4b565986;border:1px solid #dce5cc38}
+.packSlot.free{background:#303c4055;border-color:#dce5cc2e}
+.packSlot .painted{width:86%;height:auto}
+.shoulders{grid-template-columns:repeat(2,minmax(0,1fr))}
+.shoulderSlot{height:100%;min-height:40px;padding:5px 8px;background:#26313585;border:1px solid var(--hair);line-height:1.14}
+.shoulderSlot .painted{width:clamp(28px,2.75vw,52px)}
+.shoulderSlot span{font-size:clamp(14px,1.03vw,20px);flex:1;overflow-wrap:anywhere}
+.shoulderSlot.empty{justify-content:center;color:#a5b3b3;font-size:.9em}
+.locker .selected{outline:2px solid #ffcb71;outline-offset:-2px;background:#855524aa}
+.locker .worn{border-bottom:3px solid #f6c162}
+/* A rotatable, full-height survivor lives between the two lists. */
 .turntable{flex:1;position:relative;min-height:0;isolation:isolate}
-.turntable:before,.turntable:after{content:"";position:absolute;left:4%;width:92%;z-index:-1}
-.turntable:before{top:0;bottom:0;background:radial-gradient(ellipse closest-side,#e0b26b5c,transparent 100%)}
-.turntable:after{bottom:3.5%;height:5%;border-radius:50%;background:radial-gradient(ellipse closest-side,#05090ad1,transparent 72%)}
-.dialBackdrop{position:absolute;top:11%;left:8%;width:84%;max-height:80%;aspect-ratio:1;border:1px solid #edc17844;border-radius:50%;box-shadow:0 0 0 5px #ffffff04,0 0 0 6px #e2b67321;pointer-events:none}
+.turntable:before,.turntable:after{content:"";position:absolute;left:5%;width:90%;z-index:-1;pointer-events:none}
+.turntable:before{inset-block:0;background:radial-gradient(ellipse closest-side,#b8c2be35,transparent)}
+.turntable:after{bottom:3.5%;height:5%;border-radius:50%;background:radial-gradient(ellipse closest-side,#050709cb,transparent 75%)}
 #packActor{width:100%;height:100%;display:block;transform:scaleY(-1);touch-action:none;cursor:grab;position:absolute;inset:0}
 #packActor:active{cursor:grabbing}
-.turntable small{position:absolute;bottom:0;right:5%;pointer-events:none}
-.wornGrid{margin-top:12px}
-.wornGrid .invSub{border:none;padding-top:0}
-.wearGrid,.shoulders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-.wearGrid{min-height:0;grid-auto-rows:max-content;align-content:start;overflow:auto;scrollbar-width:thin;scrollbar-color:#bf9d69 #0a2332}
-.wearGrid .wearSlot{overflow-wrap:anywhere}
-.wearGrid .wearSlot>span:last-child{min-width:0}
-@media(max-width:800px), (min-width:1001px) and (max-width:1170px){
- .wearGrid .wearSlot small{letter-spacing:.02em}
+.turntable small{position:absolute;bottom:2%;right:2%;display:flex;gap:6px;align-items:center;text-shadow:0 1px 2px #000;pointer-events:none}
+.handsPanel{flex:none;align-self:center;width:min(100%,590px)}
+.handsEmpty,.handsItem{display:flex;align-items:center;gap:8px 12px;min-height:clamp(78px,12vh,168px);padding:var(--pad)}
+.handsEmpty{justify-content:center;color:#d2d6cf}
+.handsEmpty svg{width:clamp(30px,2.4vw,48px);opacity:.72}
+.handsItem{flex-wrap:wrap}
+.handsItem .inGrip{display:flex;gap:12px;flex:1 1 148px;align-items:center;text-align:left}
+.inGrip .painted{width:clamp(43px,4.4vw,90px);max-width:38%}
+.inGrip strong,.inGrip small{display:block;overflow-wrap:anywhere;line-height:1.14}
+.inGrip strong{font-weight:600;font-size:clamp(17px,1.24vw,24px)}
+.inGrip small{font-size:clamp(13px,.96vw,18px);color:#e4dbba;margin-top:4px}
+.handsItem .riskNote{flex-basis:100%;font-size:.92em}
+.handsPanel .invActions{flex:1 1 max-content}
+
+/* Keep the selected stack's actions available while reading long notes. */
+.invInspect{
+ display:flex;flex-direction:column;min-height:0;max-height:clamp(176px,32vh,455px);
+ gap:8px;background:var(--deep);padding:var(--pad);overflow:auto;
+ border-top:2px solid #dfb772;scrollbar-width:thin;scrollbar-color:#c8c9c0 transparent
 }
-.wornGrid[data-overflow] .invSub:after{content:'More gear ↑';font:var(--mono);font-size:12px;color:var(--warm)}
-.wornGrid[data-more] .invSub:after{content:'More gear ↓'}
-@media(min-width:1001px){
- .wornGrid{max-height:54%;display:flex;flex-direction:column}
- .wornGrid .invSub{flex-shrink:0}
-}
-@media(max-width:1000px){
- .wornGrid .wearGrid{max-height:clamp(152px,32vh,300px)}
-}
-.wearSlot,.shoulderSlot{background:#081a24ad;border:1px solid #87abb333;padding:7px;gap:8px;min-height:clamp(47px,6.5vh,71px);font-size:clamp(14px,1.1vw,18px);line-height:1.04;font-weight:600}
-.wearSlot:not(.filled),.shoulderSlot.empty{color:#849da0}
-.wearSlot small{color:#a2b5b6;margin-bottom:3px}
-.wearSlot.filled small{color:#daaf6c}
-.wearSlot:not(.filled){cursor:default}
-.wearSlot .seam,.wearSlot .painted,.shoulderSlot .painted{width:clamp(28px,2.65vw,50px)}
-.wearSlot .seam{text-align:center;border:1px dashed #9ea88e47;aspect-ratio:1;display:grid;place-items:center;flex:none}
-.shoulderSlot span{flex:1}
-.shoulderSlot.empty{justify-content:center}
-.itemGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
-.packSlot{position:relative;aspect-ratio:1;background:radial-gradient(ellipse at center,#1d414f,#122e3e);border:1px solid #dcc79961;display:grid;place-items:center}
-.packSlot.free{background:#06182187;border-color:#7297a747}
-.packSlot .painted{width:86%;height:auto}
-.packSlot b,.packSlot em{position:absolute;font:var(--mono);font-size:clamp(10px,.88vw,14px);padding:0 3px;background:#07121cc9;right:1px;bottom:1px;color:#ffefd6}
-.packSlot em{color:#ffd179}
-.locker .selected{outline:2px solid #ffc760;outline-offset:-2px;background:radial-gradient(ellipse at center,#7b442c,#50281e)}
-.locker .worn{border-bottom:3px solid #f6c162}
-.invInspect{padding-top:12px;margin-top:12px;border-top:1px solid var(--hair)}
+.invFacts{min-height:45px;overflow:auto;scrollbar-width:thin;scrollbar-color:#c8c9c0 transparent}
 .invIdentity{gap:12px}
-.invIdentity .painted{width:clamp(48px,6.48vh,92px)}
-.invIdentity h3{font:400 clamp(22px,1.9vw,33px)/1.08 var(--credit);text-transform:uppercase;letter-spacing:.044em}
-.invIdentity small{color:#e3bb76}
-.invInspect p{margin:8px 0 14px;color:#ced1c6;font-size:clamp(15px,1.07vw,19px)}
-.excess .invSub strong{color:#ff956e}
-@media(min-width:1640px){.invPane{padding:25px}.locker{width:min(93%,1810px)}}
-@media(max-height:790px){
- .locker{--pad:13px}.invHead{padding-bottom:7px}.invButton{padding:7px 12px}.invHead h2{font-size:31px}
- .invInspect{margin-top:7px;padding-top:7px}.invInspect p{margin:6px 0 9px}
- .wearSlot,.shoulderSlot{min-height:40px;padding:4px}.invSub{padding:7px 0}.itemGrid{gap:4px}
+.invIdentity .painted{width:clamp(42px,5.8vh,83px)}
+.invIdentity h3{font:600 clamp(18px,1.3vw,26px)/1.1 Barlow,sans-serif;overflow-wrap:anywhere}
+.invIdentity small{color:#e9c18c}
+.invInspect p{margin:5px 0 8px;color:#dadfd9;font-size:clamp(14px,1vw,18px)}
+.invInspect .saleNote{margin-top:6px;font-size:clamp(14px,.97vw,19px)}
+.invInspect .benefits{margin:6px 0 2px}
+.invInspect[data-overflow]::after{content:'More details ↑';font:500 14px/1 Barlow,sans-serif;color:var(--warm);order:1}
+.invInspect[data-more]::after{content:'More details ↓'}
+.invActions{order:2;flex:none;gap:5px}
+.invActions .invButton{padding:7px clamp(7px,.75vw,13px);flex:1 1 auto;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:1190px){
+ .fieldInventory:has(.invColumns){width:96%;--gap:14px}
+ .invColumns{grid-template-columns:1fr .95fr 1.08fr}
+ .invHead{min-height:34px}
+ .invHead h2{letter-spacing:.045em}
+ .invHead small{font-size:10px}
+ .vicRow{gap:3px}.vicTake{gap:6px}.vicTake .painted{width:32px}
+ .vicTake .lootTag{white-space:normal}
+ .priceSort span svg{display:none}
+ .vicControls{display:grid;gap:2px}
+ .vicControls .invButton{padding:3px 5px}
+ .invGauge{gap:5px}
+ .invGauge button{font-size:14px}
+ .barEditor{grid-template-columns:1fr 57% 1fr}
+ .barKeys .slot b{left:2px;top:1px}
+ .survivalStats{gap:9px}
+ .packVital strong{font-size:12px}
+ .fieldInventory>.invTop nav{gap:10px}
+}
+@media(max-height:740px){
+ .fieldInventory:has(.invColumns){--pad:8px;row-gap:6px}
+ .invColumns{row-gap:7px}
+ .invHead{min-height:31px}
+ .invColumns .invSub{padding-block:6px}
+ .invHead h2{font-size:17px}
+ .handsEmpty,.handsItem{min-height:70px;padding:8px}
+ .invInspect .invIdentity .painted{width:39px}
+ .invInspect p{margin-block:4px}
  .turntable small{display:none}
+ .invBottom{font-size:14px}
+ .barEditor{grid-template-columns:1fr min(55%,810px) 1fr}
 }
 @media(max-width:1000px){
- /* Keep a source heading and one pickup above the drop target. The panel can scroll past Equipped. */
- .locker{width:95%;--gap:12px;grid-template-rows:auto minmax(260px,1fr) min-content auto auto}
- .invColumns{grid-template-columns:1fr 1.17fr;grid-row:span 2;grid-template-rows:subgrid}
- .vicinity{grid-area:1/1}.mannequin{grid-area:2/1}.turntable{display:none}.wornGrid{margin:0}
- .carried{grid-area:1/2/3/3}.invBar button{font-size:17px}.invBar>div span:last-child,.invBottom>span:last-child{display:none}
- .invHead h2{font-size:29px}.invInspect p{font-size:15px}.wearSlot{padding:5px}
+ .fieldInventory:has(.invColumns){--gap:10px;min-height:610px}
+ .invColumns{
+   grid-template-columns:minmax(0,1fr) minmax(0,1.09fr);
+   grid-template-areas:"near carried" "survivor carried" "inspect carried";
+   grid-template-rows:minmax(195px,1fr) auto auto
+ }
+ .fieldInventory>.invTop>div{display:none}
+ .fieldInventory>.invTop nav{margin-inline-start:auto}
+ .fieldInventory>.invTop button{letter-spacing:.035em}
+ .turntable{display:none}
+ .handsEmpty,.handsItem{padding:6px 8px;min-height:48px}
+ .handsItem .inGrip{flex-basis:125px}
+ .handsPanel .invActions{gap:4px}.handsPanel .invButton{padding:5px 7px}
+ .barEditor{grid-template-columns:1fr auto;gap:7px 12px}
+ .barKeys{grid-column:1/-1;grid-row:2;width:min(100%,650px);justify-self:center}
+ .bodyStats{grid-template-columns:repeat(2,1fr);max-width:none;gap:14px}
+ .survivalStats .packVital{flex-direction:row}
+ .packVital{gap:5px}
+ .packVital svg{width:17px}
+ .invBottom>span:last-child{display:none}
 }
 @media(max-width:685px){
  .locker{height:auto;min-height:97dvh;display:flex;flex-direction:column;margin:8px auto;align-self:safe center}
- .invColumns{display:flex;flex-direction:column}.invBar nav{gap:15px}.invBar nav kbd,.invBar button svg,.invBar .invInlay svg{display:none}
- .invBar button{font-size:16px}.invBar .invInlay{font-size:16px}.invBar>div>span:last-child{display:none}
- .invPane{padding:12px}.mannequin{order:1}.invScroll{max-height:48vh;flex:auto}.noVic{padding:12px 0;font-size:15px}.noVic svg,.floorTarget{display:none}
- .invInspect{position:sticky;bottom:0;background:#0b2331}.invBottom{position:sticky;bottom:0;background:#132d3e;padding:8px}
+ .fieldInventory:has(.invColumns){min-height:97dvh;height:auto}
+ .fieldInventory>.invTop{background:#0d171bf7;z-index:2;padding:6px;gap:5px}
+ .invBar nav{gap:8px}.invBar nav kbd,.invBar button svg,.invBar .invInlay svg{display:none}
+ .invBar button,.fieldInventory>.invTop button{font-size:15px;letter-spacing:.01em}
+ .invBar .invInlay{font-size:16px}.invBar>div>span:last-child{display:none}
+ .invColumns{display:flex;flex-direction:column}
+ .invScroll{max-height:45vh;overscroll-behavior-y:auto}
+ #pocketList{max-height:48vh}
+ .vicinity{align-self:stretch;max-height:none}
+ .noVic{padding:13px 0;font-size:15px}
+ .floorTarget{display:none}.fieldInventory:has(.invGhost) .floorTarget{display:flex}
+ .invInspect{order:1;max-height:none}
+ .handsPanel{width:100%}
+ .barEditor{grid-template-columns:1fr;gap:8px}
+ .barKeys{grid-row:auto;grid-template-columns:repeat(7,minmax(0,1fr));max-width:430px}
+ .bodyStats{padding-inline:8px}.survivalStats{justify-content:space-around}
+ .fieldInventory>.invBottom{position:sticky;bottom:0;background:#11191cf7;padding:6px 8px}
+ .turntable{display:block;min-height:clamp(170px,26dvh,250px)}
 }
 
 .invActions,.benefits{display:flex;flex-wrap:wrap;align-items:center}
-.invActions .invButton{padding:7px clamp(8px, .9vw, 14px);flex:1 1 auto}
 .benefits{gap:6px 12px;margin:7px 0 12px;color:#afdbbb}
 .benefits span{display:inline-flex;align-items:center;gap:4px;font-size:15px;line-height:1}
 .benefits .dietLine{flex-basis:100%;gap:7px;line-height:1.25;color:#e1d4bc;flex-wrap:wrap}
@@ -235,17 +383,6 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .benefits .caution{color:#ffad89}
 .invFacts .carePreview{color:#b6e5ca;line-height:1.28;overflow-wrap:anywhere}
 .carePreview b{color:var(--warm)}
-@media(max-height:680px) and (min-width:686px){
- /* Keep the action row whole. Only a long description needs to scroll. */
- .invInspect{display:flex;flex-direction:column;max-height:clamp(43%,167px,52%);padding-top:5px}
- .invFacts{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#bf9d69 #0a2332}
- .invFacts .invIdentity .painted{width:40px}
- .invFacts .saleNote{margin-top:3px}
- .invFacts p,.invFacts .benefits{margin:4px 0 6px}
- .invInspect[data-overflow]::after{content:'More details ↑';font:600 14px/1.15 Barlow;color:var(--warm);margin:3px 0;order:1}
- .invInspect[data-more]::after{content:'More details ↓'}
- .invActions{order:2;flex:none;gap:5px}
-}
 .recipes .item.ready>svg{color:#acdeb8}
 .recipes .item>b{color:#c7aa82;letter-spacing:.01em;font-weight:500}
 .recipes .itemInfo{padding:clamp(13px,2.1vh,24px)}
@@ -528,7 +665,7 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .depositRow{margin-bottom:5px}
 .depositRow .deposit{margin-top:0;padding:5px 6px}
 .lootMass{white-space:nowrap}
-.vicinity[data-more]>.invHead h2::after,.carried[data-more]>.invGauge>span:first-child::after{content:' ↓';color:var(--warm);font:600 16px/1.1 Barlow,sans-serif}
+.carried[data-more]>.invGauge>span:first-child::after{content:' ↓';color:var(--warm);font:600 16px/1.1 Barlow,sans-serif}
 #panel[data-panel-kind=loot]>.sheet{container:sheet / inline-size}
 :root[data-contrast=high] #panel :is(.amountRow button,.packSlot,.vicTake,.invFacts):focus-visible{
  outline-offset:-3px!important;box-shadow:inset 0 0 0 5px #05131a!important

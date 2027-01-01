@@ -139,6 +139,33 @@ function place(g,id,p,loot){
   g.addDrop(p,'bag',id,loot)
   return {...f,id:'drop/'+id}
 }
+test('field inventory keeps carried stacks, Hands and worn storage distinct',t=>{
+  const {html}=openPack(t,{water:2,pack:1},g=>{
+    g.testKit=false
+    g.equip={back:'pack'}
+    place(g,'bottle',[0,0],{water:3})
+  })
+  const view=html()
+  assert.match(view,/data-source-id="drop\/bottle"[\s\S]*?data-inv="carry:0:water"/)
+  assert.match(view,/id="packActor"[\s\S]*?data-zone="hands"[^>]*>[\s\S]*?Drag an item here/)
+  assert.match(view,/data-inv="hold:water"/)
+  assert.doesNotMatch(view,/data-inv="use:water"/)
+  assert.match(view,/data-section="gear"[\s\S]*?data-slot="back" data-held="pack"/)
+  assert.match(view,/data-section="cargo-pack"[\s\S]*?0 \/ 180/)
+  assert.match(view,/data-section="cargo-pockets"[\s\S]*?1 \/ 120/)
+  assert.equal((view.match(/data-zone="bar"/g)||[]).length,13)
+  for(const label of ['Health','Stamina','Food','Water','Energy','Warmth'])
+    assert.ok(view.includes('role="meter" aria-label="'+label+'"'))
+})
+test('the held item keeps its use and stow controls when another item is selected',t=>{
+  const {html}=openPack(t,{water:2,beans:1},g=>{g.equip={};g.heldItem='beans'})
+  const view=html()
+  assert.match(view,/data-zone="hands"[\s\S]*?data-held="beans"/)
+  assert.match(view,/data-inv="use:beans"[^>]*>Eat</)
+  assert.match(view,/data-inv="hold:beans"[^>]*>Stow</)
+  assert.match(view,/data-inv="hold:water"[^>]*>Take in hands</)
+  assert.doesNotMatch(view,/data-inv="use:water"/)
+})
 test('new Survival starts with pockets and a separate shoulder position per long prop',()=>{
   const g=world(),layout=packing(g)
   assert.equal(layout.limit,120)

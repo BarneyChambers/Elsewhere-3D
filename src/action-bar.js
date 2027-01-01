@@ -91,3 +91,6 @@ function useShortcut(g,id){
   }
   return g.use(id)
 }
+
+export const needsHands=id=>['Provisions','Care'].includes(items[id]?.group)&&canUse(items[id])
+export const inHands=g=>g.equip.gun||g.equip.blade||(g.heldItem&&g.bag[g.heldItem]?g.heldItem:undefined)
