@@ -76,7 +76,7 @@ const prepared=new Set(preparations.filter(r=>r.skill==='cook').map(r=>r.id))
 // turn one copy into a premium version of the same cut.
 function clothingPrice(gear){
   const protection=(gear.mitigation||0)*18+gear.chemical*6+gear.fireResistance*5
-  const capacity=gear.storage*1.2+(gear.carry||0)*.07
+  const capacity=gear.storage*.12+(gear.carry||0)*.07
   const fabric=gear.durability*2+gear.weight*1.8+gear.waterproofing*4+(gear.insulation||0)*.55
   return Math.min(45,Math.round(3+fabric+protection+capacity))
 }

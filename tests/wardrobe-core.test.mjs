@@ -217,6 +217,15 @@ test('survivor DNA persists without adding equipment or changing older saves',()
   assert.throws(()=>validateSurvivor(saved),/DNA/)
 })
 
+test('worn gear combines the expanded storage of standard, recovered and rare equipment',()=>{
+  assert.equal(slotLimit({body:'jacket',legs:'cargo',back:'ruck'}),540)
+  assert.equal(slotLimit({back:'postbag'}),240)
+  assert.equal(slotLimit({back:'flightbag'}),300)
+  assert.equal(slotLimit({back:'routezero',neck:'skylark'}),480)
+  assert.equal(slotLimit({back:'found_fieldPack'}),320)
+  assert.equal(items.found_fieldPack.carry,100)
+})
+
 test('cosmetic issue grants no supplies, equipped kit and wear take effect and saves are backward compatible',()=>{
   const g=world({mode:'survival',testKit:false})
   const original=structuredClone(g.bag)
@@ -235,7 +244,7 @@ test('cosmetic issue grants no supplies, equipped kit and wear take effect and s
   const before=visibleWardrobe(g)
   assert.equal(visibleWardrobe(g),before)
   assert(get(before,'workBoots')&&get(before,'daypack'))
-  assert.equal(slotLimit(g.equip),limit+18)
+  assert.equal(slotLimit(g.equip),limit+180)
   g.speed=3;g.rain=.7
   g.advance(15)
   assert(get(visibleWardrobe(g),'workBoots').condition.wet>0)
