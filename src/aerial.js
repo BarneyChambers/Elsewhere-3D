@@ -184,7 +184,7 @@ export function survey(land,fs,o,res,trees,airports,sites=[]){
 // Cache the world-space trunk list, never a previous camera's projection.
 const species={date:4,palm:5,umbrella:6,cypress:7}
 const broad=[0x995b39,0xb27634,0x965330,0xb68846,0x727037,0x927935,0xb48b38]
-export function canopy(land,fs,origin,radius=704,stems){
+export function canopy(land,fs,origin,radius=704,stems,ledges){
   const list=[],cache=land.crowns??=new Map(),w=land.w
   const sites=w.waterscapesIn?.(centerBox(origin,radius+208))??[]
   for(let i=tile(origin[0]-radius);i<=tile(origin[0]+radius);i++){
@@ -192,14 +192,14 @@ export function canopy(land,fs,origin,radius=704,stems){
     for(let j=tile(origin[1]-radius);j<=tile(origin[1]+radius);j++){
       const center=[i*SIZE,j*SIZE],key=tileKey(i,j)
       if(dist2(center,origin)>(radius+93)**2)continue
-      let trees=cache.get(key)
-      if(!trees){
+      let packet=cache.get(key)
+      if(!packet){
         const box=centerBox(center,HALF),halo=pad(box,48)
         column??=fs.filter(f=>f.box[0]<=halo[2]&&f.box[2]>=halo[0])
         const sector=column.filter(f=>hits(f.box,halo))
         const env=w.terrainAt(...center),city=streetDistrict(w,sector,center)
         const stations=sector.filter(f=>f.kind==='point'&&(f.tags.railway||f.tags.amenity==='ferry_terminal'))
-        trees=[]
+        const trees=[]
         const tileData={fs:sector,origin:center,env,stations,seed:w.s,box,world:w,canyons:canyonIn(w,halo)}
         if(sites.length)tileData.waterscapes=sites.filter(s=>hits(s.box,halo))
         tileData.formations=w.formationsIn?.(box)
@@ -236,11 +236,15 @@ export function canopy(land,fs,origin,radius=704,stems){
         }
         vegetation(tileData,emit)
         if(cache.size>=640)cache.delete(cache.keys().next().value)
-        cache.set(key,trees)
+        packet={trees,rocks:tileData.ledges}
+        cache.set(key,packet)
       }
       // The eye can be 222 m off-centre along both axes. Hold a halo
       // beyond every fade so a change of origin never cuts a visible row.
-      for(const crown of trees){
+      if(ledges)for(const group of packet.rocks){
+        if(dist2(group.p,origin)<=radius*radius)ledges.push(group)
+      }
+      for(const crown of packet.trees){
         const reach=Math.min(radius,crown[4]*9+328)
         if(dist2(crown[0],origin)<=reach*reach)(stems&&crown[2]>=9?stems:list).push(crown)
       }
@@ -251,8 +255,8 @@ export function canopy(land,fs,origin,radius=704,stems){
 // Slender bare forks and cactus arms need open space between the stems.
 // Use tapered three-sided branches instead of an opaque deciduous crown.
 // These share the skyline buffer and its full-detail coverage mask.
-export function addBrush(stems,origin,vertex,indices,elevation){
-  for(const [p,h,form,c] of stems){
+export function addBrush(stems,origin,vertex,indices,elevation,fades){
+  for(const [p,h,form,c,limit] of stems){
     const x=p[0]-origin[0],z=p[1]-origin[1],y=elevation(p)
     const spin=gridHash(297,Math.floor(p[0]*2),Math.floor(p[1]*2))*.000012
     const spiny=form===9,w=spiny?.055+h*.045:.037*h
@@ -263,6 +267,7 @@ export function addBrush(stems,origin,vertex,indices,elevation){
         const a0=vertex(x+r*Math.cos(theta),y+a,z+r*Math.sin(theta),c,4)
         if(!i)k=a0
       }
+      fades.push([k,t?6:4,limit])
       if(t){
         for(let i=0;i<3;i++){
           const theta=spin+2.094395*i

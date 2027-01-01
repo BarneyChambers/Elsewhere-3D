@@ -78,12 +78,14 @@ float sat(float v){return clamp(v,0.,1.);}
 float detailWeight(float range){
  return 1.-smoothstep(drawLimit*.68,drawLimit*.98,range);
 }
-bool nearCoverage(vec3 rel){
+float detailRange(vec3 rel){
  // A steep look down from flight should hand the whole distant slope
  // to the horizon mesh. The compressed vertical range belongs to ground
  // cameras, where we want the detailed roofs of nearby tall buildings.
- float range=flight>.5?length(rel):length(vec3(rel.x,rel.y*.36,rel.z));
- float coverage=detailWeight(range);
+ return flight>.5?length(rel):length(vec3(rel.x,rel.y*.36,rel.z));
+}
+bool nearCoverage(vec3 rel){
+ float coverage=detailWeight(detailRange(rel));
  // The threshold is in [0,1). Only the transition band needs a hash.
  if(coverage==1.)return true;
  if(coverage==0.)return false;
@@ -102,9 +104,9 @@ bool fullDetail(vec3 p){
 // Store the layer and its contribution in the opaque colour buffer's
 // unused intermediate alpha values. Preserve the land and water flags
 // everywhere else, including before the aerial chart is ready.
-float flightLayer(float d,bool fine,float alpha){
- if(flight<1.5||detailFade<=0.)return alpha;
- float w=detailWeight(d);
+float flightLayer(vec3 offset,bool fine,float alpha){
+ if(detailFade<=0.)return alpha;
+ float w=detailWeight(detailRange(offset));
  if(w<=0.||w>=1.)return alpha;
  return (fine?.55:.05)+.40*w;
 }
@@ -498,6 +500,10 @@ void main(){
  float footprint=max(length(dFdx(worldPos)),length(dFdy(worldPos)));
  bool canopy=coverage.y>1.5&&coverage.y<2.5;
  bool roof=coverage.y>2.5&&coverage.y<3.5;
+ if(roof&&hillside.w<-.1){
+   float limit=-hillside.w*(127.*9.);
+   if(range>=limit||hash2(gl_FragCoord.xy)<smoothstep(limit-146.,limit,range))discard;
+ }
  vec3 mirror=vec3(0.);
  bool built=coverage.y>.5&&!canopy;
  if(detailFade>.0){
@@ -729,7 +735,7 @@ void main(){
  }
  if(coverage.y>6.5)visibility=pow(sat(visibility),mix(.61,1.,day));
  col=mix(air,col,visibility*appear);
- gl_FragColor=vec4(aerialClouds(col,worldPos),flightLayer(d,false,1.));
+ gl_FragColor=vec4(aerialClouds(col,worldPos),flightLayer(v,false,1.));
 }
 `
 export const skyVertex=`
@@ -3892,8 +3898,10 @@ void main(){
    float rim=pow(1.-max(0.,studio.z),3.)*max(0.,studio.x);
    col=albedo*(vec3(.57,.65,.71)+key*vec3(.87,.77,.58))+rim*vec3(.71,.46,.23);
  }
- #ifdef TERRAIN
- opacity=flightLayer(d,true,opacity);
+ // Mark opaque geometry as well as terrain. Otherwise the checker
+ // pattern on a wall has no near samples for the screen pass to resolve.
+ #if defined(TERRAIN) || defined(STAIR_SHADE)
+ opacity=flightLayer(vp-cameraPosition,true,opacity);
  #endif
  gl_FragColor=vec4(col,opacity);
 }
@@ -3909,7 +3917,7 @@ export const screenFragment=`
 uniform sampler2D frame;
 uniform sampler2D zBuffer;
 uniform vec2 pixel;
-uniform float flight;
+uniform float flight,detailFade;
 uniform vec2 sunScreen,portraitLens;
 uniform vec4 immersion;
 uniform float sunFacing,boost,damage,lowLife,wetLens,focus,lensPower;
@@ -4044,9 +4052,9 @@ void main(){
  if(lensPower<0.){gl_FragColor=vec4(viewerGlass(),1.);return;}
  vec4 sampleFrame=texture(frame,st);
  vec3 c=sampleFrame.rgb;
- if(flight>1.5&&sampleFrame.a>.04&&sampleFrame.a<.96)c=flightResolve(sampleFrame);
- else if(quality>0)c=smoothEdge(c);
  float center=z(st);
+ if(detailFade>.0&&center>48.&&sampleFrame.a>.04&&sampleFrame.a<.96)c=flightResolve(sampleFrame);
+ else if(quality>0)c=smoothEdge(c);
  float j=hash(gl_FragCoord.xy);
  if(quality>0&&center<48.&&sampleFrame.a>.9){
    // Compare opposite samples at each radius. Subtract the local slope
