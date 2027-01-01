@@ -40,7 +40,7 @@ export function controlId(el){
       label.push(k,...data.do.split('~').slice(0,2),el.getAttribute('aria-label'))
       continue
     }
-    const value=zone&&k==='inv'?data[k].replace(/^(take|wear|outfit|deposit|amount|storeAmount):\d+/,'$1'):data[k]
+    const value=zone&&k==='inv'?data[k].replace(/^(take|carry|wear|outfit|deposit|amount|storeAmount):\d+/,'$1'):data[k]
     label.push(k,value)
   }
   if(label.length===3&&!el.id)label.push(el.getAttribute('aria-label')||el.name||el.textContent.trim().slice(0,70))

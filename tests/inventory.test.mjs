@@ -35,7 +35,7 @@ function openPack(t,bag,setup){
   inventory(app)
   function click(inv,detail=1,timeStamp=100,clientX=100,shiftKey=false){
     assert.ok(root.html.includes('data-inv="'+inv+'"'),inv)
-    const source=/^(take|outfit):/.test(inv)?vicinity(g)[Number(inv.split(':')[1])]:null
+    const source=/^(take|carry|outfit):/.test(inv)?vicinity(g)[Number(inv.split(':')[1])]:null
     const target={dataset:{inv},closest(q){
       if(q==='[data-inv]'||q==='.invActions'&&!source)return target
       if(q==='[data-source-id]'&&source)return {dataset:{sourceId:source.f.id}}
@@ -119,19 +119,46 @@ test('a double-click on Drop stack cannot drop the automatically selected item',
 test('Drink can repeat on the same item, but a quick tap on its replacement cannot use a bandage',t=>{
   const {app,g,click}=openPack(t,{water:2,bandage:2})
   g.water=10
+  click('hold:water',0)
+  assert.equal(g.heldItem,'water')
+  assert.equal(g.water,10)
   click('use:water')
   click('use:water',2,150)
   assert.equal(app.selected,'bandage')
-  click('use:bandage',1,210,101)
+  click('hold:bandage',1,210,101)
+  assert.ok(!g.heldItem)
   assert.equal(g.bag.bandage,2)
-  click('use:bandage',0,220)
+  click('hold:bandage',0,220)
+  click('use:bandage',0,230)
   assert.equal(g.bag.bandage,1)
 })
 test('an adjacent action stays available immediately after a stack disappears',t=>{
   const {g,click}=openPack(t,{water:2,beans:1})
   click('stack:water')
-  click('use:beans',1,150,40)
+  click('hold:beans',1,150,40)
+  click('use:beans',0,170,40)
   assert.ok(!g.bag.beans)
+})
+
+test('moving a nearby bottle to Hands takes exactly one without drinking, then allows drinking or stowing',t=>{
+  const {g,click,html}=openPack(t,{},g=>place(g,'bottle',[0,1],{water:2}))
+  g.water=15
+  click('carry:0:water')
+  assert.equal(g.heldItem,'water')
+  assert.equal(g.bag.water,1)
+  assert.equal(g.water,15)
+  assert.equal(vicinity(g)[0].bag.water,1)
+  assert.match(html(),/data-inv="use:water"/)
+  click('hold:water',0,400)
+  assert.ok(!g.heldItem)
+  assert.doesNotMatch(html(),/data-inv="use:water"/)
+  click('hold:water',1,600)
+  click('hold:water',2,640)
+  assert.equal(g.heldItem,'water')
+  click('use:water',0,900)
+  assert.ok(g.water>15)
+  assert.ok(!g.heldItem)
+  assert.ok(!g.bag.water)
 })
 
 function place(g,id,p,loot){
@@ -139,6 +166,33 @@ function place(g,id,p,loot){
   g.addDrop(p,'bag',id,loot)
   return {...f,id:'drop/'+id}
 }
+test('field inventory keeps carried stacks, Hands and worn storage distinct',t=>{
+  const {html}=openPack(t,{water:2,pack:1},g=>{
+    g.testKit=false
+    g.equip={back:'pack'}
+    place(g,'bottle',[0,0],{water:3})
+  })
+  const view=html()
+  assert.match(view,/data-source-id="drop\/bottle"[\s\S]*?data-inv="carry:0:water"/)
+  assert.match(view,/id="packActor"[\s\S]*?data-zone="hands"[^>]*>[\s\S]*?Drag an item here/)
+  assert.match(view,/data-inv="hold:water"/)
+  assert.doesNotMatch(view,/data-inv="use:water"/)
+  assert.match(view,/data-section="gear"[\s\S]*?data-slot="back" data-held="pack"/)
+  assert.match(view,/data-section="cargo-pack"[\s\S]*?0 \/ 180/)
+  assert.match(view,/data-section="cargo-pockets"[\s\S]*?1 \/ 120/)
+  assert.equal((view.match(/data-zone="bar"/g)||[]).length,13)
+  for(const label of ['Health','Stamina','Food','Water','Energy','Warmth'])
+    assert.ok(view.includes('role="meter" aria-label="'+label+'"'))
+})
+test('the held item keeps its use and stow controls when another item is selected',t=>{
+  const {html}=openPack(t,{water:2,beans:1},g=>{g.equip={};g.heldItem='beans'})
+  const view=html()
+  assert.match(view,/data-zone="hands"[\s\S]*?data-held="beans"/)
+  assert.match(view,/data-inv="use:beans"[^>]*>Eat</)
+  assert.match(view,/data-inv="hold:beans"[^>]*>Stow</)
+  assert.match(view,/data-inv="hold:water"[^>]*>Take in hands</)
+  assert.doesNotMatch(view,/data-inv="use:water"/)
+})
 test('new Survival starts with pockets and a separate shoulder position per long prop',()=>{
   const g=world(),layout=packing(g)
   assert.equal(layout.limit,120)
