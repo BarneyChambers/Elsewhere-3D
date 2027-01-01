@@ -186,6 +186,31 @@ function fractures(data,n){
   for(let i=0;i<17;i++)line(r(),r(),r(0,TAU),r.int(22,72),r(.0011,.0031),2)
 }
 
+// Store exposed mineral fragments in the gravel sheet's spare alpha.
+// A chipped facet rises above neutral ground (80), with a darker contact
+// lip underneath. The toroidal stamps span the texture's mip seams.
+function gravelRelief(data,n){
+  const r=random(37639),start=4*n*n*4+3
+  for(let i=start;i<start+4*n*n;i+=4)data[i]=80
+  for(let i=0;i<1230;i++){
+    const x=r()*n,y=r()*n,a=r(0,TAU),c=Math.cos(a),s=Math.sin(a)
+    const radius=(.0023+.0202*r()**3)*n,span=radius*1.56
+    const width=radius*r(.47,.92),slope=r(-.38,.38),peak=r(58,179)
+    const skew=r(-.42,.32),cut=r(.8,1.17)
+    for(let v=Math.ceil(y-span);v<=y+span;v++)for(let u=Math.ceil(x-span);u<=x+span;u++){
+      const dx=u-x,dz=v-y
+      const h=(dx*c+dz*s)/radius,k=(dz*c-dx*s)/width
+      const edge=Math.max(Math.abs(h+.19*k),Math.abs(k+skew*h),(.67*h+.74*k)*cut,.78*k-.53*h,-.69*h-.82*k)
+      if(edge>1.31)continue
+      const id=start+4*(((v%n+n)%n)*n+(u%n+n)%n)
+      const z=clamp(.83+.27*(1-edge)+slope*h)*peak
+      const cap=clamp((1-edge)*4.1)*z,ring=clamp(1-Math.abs(edge-.99)*3.125)
+      const relief=Math.round(clamp(80+cap-ring*68,0,255))
+      data[id]=relief>80||data[id]>80?Math.max(data[id],relief):Math.min(data[id],relief)
+    }
+  }
+}
+
 export async function loadTextures(size=768){
   const bytes=size*size*4
   const data=new Uint8Array(bytes*layers.length)
@@ -218,6 +243,7 @@ export async function loadTextures(size=768){
   const [missing,failed]=await Promise.all([raster,painted])
   villageRelief(data,size)
   fractures(data,size)
+  gravelRelief(data,size)
   const texture=new THREE.DataArrayTexture(data,size,size,layers.length)
   texture.userData.missing=[...missing,...failed]
   texture.wrapS=texture.wrapT=THREE.RepeatWrapping

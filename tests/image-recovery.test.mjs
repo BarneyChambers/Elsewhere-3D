@@ -239,3 +239,17 @@ test('asphalt has repeatable hairlines and intact aggregate even without downloa
   assert.ok(new Set(alpha).size>35,'graded fissure widths')
   assert.deepEqual(a.filter((_,i)=>i%4!==3),plainSheet('road',n).filter((_,i)=>i%4!==3))
 })
+
+test('gravel retains its colour while relief packs both the raised stones and their contact shadows',async t=>{
+  const {flags}=sheets(t)
+  flags.noCanvas=true
+  const n=256,bytes=4*n*n,tex=await loadTextures(n)
+  const a=tex.image.data.slice(4*bytes,5*bytes)
+  tex.dispose()
+  assert.deepEqual(a.filter((_,i)=>i%4!==3),plainSheet('gravel',n).filter((_,i)=>i%4!==3))
+  const relief=a.filter((_,i)=>i%4===3)
+  const exposed=relief.filter(x=>x>116).length/relief.length
+  assert.ok(exposed>.07&&exposed<.41,'proportion of pebble faces: '+exposed)
+  assert.ok(relief.some(x=>x<42)&&relief.some(x=>x>203))
+  assert.ok(new Set(relief).size>116)
+})

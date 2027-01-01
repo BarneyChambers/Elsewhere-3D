@@ -455,10 +455,10 @@ vec3 sedimentColour(vec4 q,float fleck){
  float wash=smoothstep(.11,.74,q.r+fleck*.29);
  float runnel=smoothstep(.63,.99,q.r+fleck*.31);
  float mottling=smoothstep(.13,.91,q.b+fleck*.29);
- vec3 ochre=mix(vec3(.519,.363,.225),vec3(.604,.469,.298),mottling);
- vec3 stone=mix(vec3(.385,.262,.186),vec3(.314,.252,.211),mottling);
+ vec3 ochre=mix(vec3(.513,.351,.276),vec3(.66,.482,.378),mottling);
+ vec3 stone=mix(vec3(.46,.282,.233),vec3(.318,.276,.264),mottling);
  vec3 bank=mix(vec3(.401,.322,.221),vec3(.322,.282,.173),mottling);
- vec3 pigment=mix(ochre,vec3(.701,.561,.379),crest);
+ vec3 pigment=mix(ochre,vec3(.712,.556,.431),crest);
  pigment=mix(pigment,stone,ridge);
  pigment=mix(pigment,bank,wash);
  return mix(pigment,vec3(.582,.476,.342),runnel);
@@ -2001,6 +2001,7 @@ void main(){
  }
  // Evaluate the same ground cover at a joint and in the open. Preserve
  // the climate weights, wet gravel and village mowing on the edge.
+ float clasts=0.;
  int finish=m;
  vec3 hardBase=albedo;
  if(earth>=0)m=earth;
@@ -2009,6 +2010,7 @@ void main(){
    vec3 grain=tex(4,uv*(m==27?.92:.35));
    vec3 tint=m==27?vec3(.429,.409,.351):m==28?vec3(.545,.457,.335):
      m==29?vec3(.351,.25,.151):m==30?vec3(.543,.257,.14):vec3(.751,.625,.419);
+   clasts=m==27?1.:m==28?.26:0.;
    float rough=m==27?1.35:m==28?.47:m==31?.23:.84;
    float dust=.94+rough*(grain.g-.36+grit*1.45)+broad*.34;
    if(m==31)dust+=.055*sin(dot(uv,vec2(11.,3.))+broad*27.)*(1.-smoothstep(9.,33.,d));
@@ -2098,7 +2100,20 @@ void main(){
        // Gravel lenses on a rock pavement, rippled fines on the lee face.
        float scarp=smoothstep(.28,.88,sediment.g+chip*.21);
        float fines=smoothstep(.0,.42,.553-sediment.g);
-       bed*=1.+chip*.233-.19*dryRock*(.23+.77*scarp);
+       bed*=1.+chip*.314-.19*dryRock*(.23+.77*scarp);
+       float pavement=smoothstep(.06,.49,sediment.g+chip*.18);
+       clasts=coat*sat(.21+.91*pavement+.27*sediment.r);
+       if(quality>0&&d<162.){
+         // Water combs the loose coloured strata into parallel rills.
+         // Low-frequency survey gradients connect separate exposures.
+         vec2 fan=mat2(.09375,-.15625,.0625,.3125)*macroUV;
+         float fold=noise2(fan+vec2(3.17,5.31)*broad);
+         float seam=smoothstep(.27,.39,fold)*(1.-smoothstep(.39,.47,fold));
+         float lode=smoothstep(.37,.66,fold+chip*.27);
+         float erosion=clasts*(1.-smoothstep(51.,162.,d));
+         bed*=mix(vec3(1.),mix(vec3(.88,.83,.86),vec3(1.23,1.18,1.16),lode)*(.99-.21*seam),erosion);
+         bed=mix(bed,vec3(.375,.305,.293),.47*erosion*smoothstep(.59,.76,fold-chip*.26));
+       }
        // Drift lines, exposed fissures and pale gravel. Both repeat
        // vectors close on the same world period as the coarse material.
        if(d<80.){
@@ -2120,6 +2135,28 @@ void main(){
      }
      if(m==19)albedo*=mix(soilMoisture(sediment),vec3(1.),min(1.,coat+vc.b));
    }else if((m==1||m==2||m==18)&&!villageTurf)albedo*=soilMoisture(sediment);
+ }
+ if(clasts>.01&&quality>0&&d<48.&&band==255.&&!bank){
+   // Two rotated repeats give a mix of coarse rubble and fine gravel.
+   // Relief and occlusion use the same filtered, world-locked imprint.
+   vec2 drift=vec2(.12*broad,.073*broad+.019*grit);
+   vec2 stoneUV=mat2(.25,.15625,-.15625,.25)*macroUV+drift;
+   float relief=texture(book,vec3(stoneUV,4.)).a-80./255.;
+   float grains=texture(book,vec3(mat2(.59375,-.40625,.40625,.59375)*macroUV-drift,4.)).a-80./255.;
+   float close=clasts*(1.-smoothstep(11.,48.,d));
+   float bare=smoothstep(-.023,.27,relief);
+   float dust=smoothstep(.12,.67,relief+.81*grit+grains*.33);
+   float shade=1.+min(relief,0.)*.97+min(grains,0.)*.91;
+   vec3 broken=mix(vec3(.56,.61,.68),vec3(1.26,1.34,1.4),dust);
+   vec3 chips=mix(vec3(1.),broken,bare)*max(.47,shade+grains*.37);
+   albedo*=mix(vec3(1.),chips,close);
+   if(earth<0){
+     vec3 dx=dFdx(vp),dy=dFdy(vp),a=cross(dy,n),b=cross(n,dx);
+     float det=dot(dx,a),lift=relief*.017+grains*.006+grit*.032;
+     vec3 face=normalize(max(abs(det),.0000007)*n-sign(det)*(a*dFdx(lift)+b*dFdy(lift)));
+     n=normalize(mix(n,face,close*.79));
+     spec+=surfaceWet*bare*.16*close;
+   }
  }
  vec3 looseBase=albedo;
  if(earth>=0){albedo=hardBase;m=finish;}

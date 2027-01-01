@@ -343,3 +343,26 @@ test('ground mist follows smoothed elevation and preserves the clear-air and str
   assert.equal(u.lowMist.value.y,0)
   u.weatherField.value.dispose()
 })
+
+test('low sun under rain keeps a warm rim, cool cloud undersides and usable ground light',()=>{
+  const g=world({mode:'explore'}),u=makeUniforms()
+  const {sunset,sunrise}=celestial(g.seedInt,720,g.p[1])
+  for(const minute of [sunrise+7,sunset-7]){
+    setWeather(g,{minute,sky:'Rain',level:1})
+    const sky=applyWeather(u,g,[0,0],{})
+    assert.ok(sky.rain>.5)
+    const rim=u.horizon.value,base=u.cloudBase.value,edge=u.cloudEdge.value
+    assert.ok(rim.x-rim.z>.32,'horizon keeps its warm colour')
+    assert.ok(base.z-base.x>.045&&base.y<.26,'cool storm shelf')
+    assert.ok(edge.x-base.x>.4&&edge.x-edge.z>.15,'lit cloud edges')
+    assert.ok(u.skyFill.value.x>.44&&u.skyFill.value.z>u.skyFill.value.x)
+    assert.ok(u.directSun.value<.1,'the disc stays veiled')
+  }
+  for(const minute of [0,720]){
+    setWeather(g,{minute,sky:'Rain'})
+    applyWeather(u,g,[0,0],{})
+    assert.equal(u.twilight.value,0)
+    assert.ok(u.horizon.value.z>u.horizon.value.x)
+  }
+  u.weatherField.value.dispose()
+})

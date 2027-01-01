@@ -31,6 +31,8 @@ const stops=[
   [1,          0xc9d5df,0x436b97,0xffefd8,0x8798ac,0xf4f2ea]
 ].map(([altitude,...colors])=>[altitude,...colors.map(rgb)])
 const cover=[0xb3bfc2,0x30495c,0xc9d7e0,0x394756,0xc1cacc].map(rgb)
+// A low gap under the cloud deck lights its rim even while the sun is hidden.
+const afterglow=[0xd07e6e,0x292e49,0xffac86,0x282940,0xe9927b].map(rgb)
 const storm=[0x77838e,0x182837,0x9daebf,0x202934,0x7d8c99].map(rgb)
 const frost=[0xc4d4da,0x5e788c,0xe2ecfa,0x506883,0xe6e8f2].map(rgb)
 const names=['horizon','zenith','tintSun','cloudBase','cloudEdge']
@@ -108,7 +110,9 @@ export function applyWeather(u,g,origin,settings){
     (1-.88*overcast)*(1-f.day)
   const daylight=1-Math.abs(g.clock%1440-720)/(720-f.sunrise)
   const midday=smooth(.172,.829,daylight)
-  const twilight=smooth(-.181,.035,h)*(1-smooth(.246,.676,h))*(1-midday)*(1-.73*overcast)
+  const lowSun=smooth(-.159,.023,h)*(1-smooth(.075,.35,h))*(1-midday)
+  const gap=lowSun*overcast*(1-squall)*(1-clamp(snow))
+  const twilight=smooth(-.181,.035,h)*(1-smooth(.246,.676,h))*(1-midday)*(1-.73*overcast)+.54*gap
   const solarTint=sunrise?.78:1
   const day=f.day*(1-overcast*.086-squall*.122)
   const flashes=flashesAllowed(settings)
@@ -149,6 +153,7 @@ export function applyWeather(u,g,origin,settings){
     const color=u[names[j]].value
     color.copy(start[j+1]).lerp(end[j+1],blend)
     color.lerp(cover[j],f.day*clamp(overcast*.88+.151*haze))
+    color.lerp(afterglow[j],gap)
     color.lerp(storm[j],f.day*squall)
     color.lerp(frost[j],f.day*clamp(snow+.126*g.packSnow))
     color.multiplyScalar(1+(1-f.day)*(.138*moonlight-.14*squall))
@@ -162,6 +167,10 @@ export function applyWeather(u,g,origin,settings){
   ground.set(mix(.181*.761,.424,day),mix(.258*.761,.366,day),mix(.366*.761,.411,day))
   sky.set(mix(.181*1.182,.69,day),mix(.258*1.182,.803,day),mix(.366*1.182,.92,day))
   sky.lerp(u.horizon.value,.19*twilight).multiplyScalar(1-.14*squall)
+  // Soft, twice-scattered light under a coloured bank. Keep the direct
+  // light and extinction tied to the simulated cloud, rain and mist.
+  sky.addScaledVector(afterglow[2],gap*.104)
+  ground.addScaledVector(afterglow[4],gap*.092)
   ground.lerp(sky,.46*ice).multiplyScalar(1-.17*damp)
   // Keep the original street-level extinction. Lift only the local
   // mist above the slowly varying terrain datum, never rain or darkness.

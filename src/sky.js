@@ -215,6 +215,27 @@ vec3 cumulus(vec3 col,vec3 r){
  vec3 bank=mix(cloudBase,cloudEdge,sat(.72-scud*.69+contour*.42-thick*.19));
  pigment=mix(pigment,bank,front*.738);
  pigment*=1.-front*smoothstep(.327,.647,scud)*.32;
+ // Sunlit gaps pick out the ragged lower edge of the cloud shelf.
+ // Use the same moving field for both contours and the dark upper folds.
+ float glow=front*twilight*(1.-storm);
+ if(glow>.001){
+   float light=smoothstep(.04,.23,r.y);
+   float folds=contour*.85+(v.g-.5)*.48+(v.b-.5)*.36+(v.a-.5)*.22;
+   if(quality>0){
+     vec2 uv=p/8192.+cloudUV.xy;
+     vec4 lace=texture(weatherField,uv*11.+(v.gb-.5)*.17);
+     folds+=dot(lace.ga-vec2(.5),vec2(.19,.14));
+   }
+   float cut=d-folds*.39+light*.153;
+   float lining=1.-smoothstep(.021,.227,cut);
+   float opening=1.-smoothstep(-.012,.088,cut);
+   float direction=.39+.61*toward*toward;
+   vec3 shadow=mix(cloudBase*vec3(.77,.93,1.16),cloudEdge,sat(.273+folds*.71-.27*scud-.14*light));
+   vec3 copper=mix(cloudEdge,vec3(1.,.616,.39),toward*.83);
+   vec3 torn=mix(shadow,copper,lining*direction*(1.-.54*light));
+   pigment=mix(pigment,torn,sat(glow*1.63));
+   opacity*=1.-opening*glow*.53;
+ }
  float stroke=(v.a-.5)*.081+(v.b-.5)*.093;
  pigment*=1.+stroke;
  vec3 obscured=mix(col,pigment,opacity*(.829+.168*front));

@@ -235,7 +235,7 @@ void main(){
      float seeds=smoothstep(.36,.92,tuft*.76+shelter*.51);
      // Discrete clumps with much shorter and more widely spaced roots
      // on sand. Match area per plant in mixed and single-cover sectors.
-     growth+=pioneers*min(1.,4.*patchGrid.w*patchGrid.w)*gravel*(.027+.84*seeds);
+     growth+=pioneers*min(1.,4.*patchGrid.w*patchGrid.w)*gravel*(.026+.51*seeds);
    }
  }
  if(r.z>(.427+.606*tuft)*growth)return;
@@ -258,16 +258,16 @@ void main(){
  if(farm)height+=(.072+.277*tuft)*(.74+.37*r.y);
  if(kind==18)height*=1.66;
  if(kind==19)height*=mix((.32+.68*growth)*(1.+.66*smoothstep(3.,3.95,zone)),1.,pioneers);
- if(natural)height*=mix(.56+.31*sward.z+.29*shelter,(.53+.38*shelter)*(.81+.61*fract(19.43*r.y)),pioneers);
+ if(natural)height*=mix(.56+.31*sward.z+.29*shelter,(.51+.52*shelter)*(.63+1.17*fract(19.43*r.y)),pioneers);
  if(kind==12)height*=.35;
  if(swath)height*=code<136?.303:.71+.31*tuft;
  float pressure=(1.-smoothstep(.12,.66,range))*stepWeight;
  height*=scale*(1.-.78*pressure)*(1.-.803*ice);
  vec2 site=root+across*mix(.071,.014+.015*r.x,pioneers);
  float y=ground(site)-.019-.025*r.z-.011*position.x*scale*sin(7.*id+cell.x);
- float width=kind==10?.075+.053*r.z:(.149+.121*r.z)*(1.-.46*pioneers);
+ float width=kind==10?.075+.053*r.z:mix(.149+.121*r.z,.072+.53*height,pioneers);
  vec2 offset=across*width*position.x*scale*(1.-ice*.38)*(.71+.29*h);
- offset+=h*h*height*(perp*(.19+.32*r.y)+sway*(.091+.102*rain));
+ offset+=h*h*height*(perp*(.19+.32*r.y+.54*pioneers)+sway*(.091+.102*rain));
  offset+=h*h*height*windVelocity*(.023+.009*sway.x);
  offset+=.087*h*pressure*delta/max(.05,range);
  vec3 p=(modelMatrix*vec4(site.x+offset.x,y+h*height,site.y+offset.y,1.)).xyz;
@@ -294,6 +294,7 @@ void main(){
  if(farm)dye=code<120?mix(straw,vec3(.83,.692,.303),h*tuft):mix(green,vec3(.64,.713,.227),h*tuft);
  if(swath)dye=mix(green*vec3(.932,1.13,.831),straw,code<136?.057:wilt*(.28+.15*float(code-136)));
  keepTint=kind==10?1.:max(ice,parched);
+ if(pioneers>.0)dye=mix(dye,mix(vec3(.322,.337,.236),vec3(.677,.529,.329),fract(r.x*7.21)),pioneers*.77);
  if(kind==17&&r.x>.74&&h>.81)dye=vec3(.71,.48,.16);
  dye=mix(dye,vec3(.73,.807,.881),ice*.96);
  float ao=mix(.683,1.109,h)*cover.g*1.29;
@@ -421,4 +422,3 @@ export class Meadow extends THREE.Mesh{
     this.map.dispose();this.geometry.dispose();this.material.dispose();this.removeFromParent()
   }
 }
-
