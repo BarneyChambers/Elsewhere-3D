@@ -1,4 +1,5 @@
 import {visibleCamp,activeRadius,drawCoverage} from './camp-light.js'
+import {holdingName} from './outskirts/arrival.js'
 import {usableRoute} from '../Elsewhere/src/routing.js'
 import {noteColours} from './field-log.js'
 import {MapControls,mapControls,mapHint,relativePlace} from './map-controls.js'
@@ -709,6 +710,7 @@ export class FieldMap{
     sheet.harbour=[]
     sheet.marinas=[]
     sheet.military=new Map()
+    sheet.holdings=new Map()
     sheet.formations=[]
     sheet.isles=[]
     for(const f of fs){
@@ -727,6 +729,7 @@ export class FieldMap{
       // Preserve the underlying shoreline, even where it crosses a pier.
       if(f.kind==='area'&&t.leisure==='marina'){sheet.marinas.push(f);continue}
       if(f.militaryRing)sheet.military.set(f.id,f)
+      if(f.fringe?.part==='yard')sheet.holdings.set(f.id,f)
       if(f.hydro)sheet.hydro.push(f)
       if(f.abbey)sheet.abbey.push(f)
       if(f.yard&&!t.highway){
@@ -745,7 +748,8 @@ export class FieldMap{
         if(f.underworld)sheet.roads.push({p:f.p,box:bounds(f.p),width:3.6,color:f.underworld.colour,bore:true})
         else if(f.transit)sheet.tracks.push(f)
         else if(t.highway||t.railway){
-          const color=t.man_made==='pier'?'#efc382':t.railway==='platform_edge'?'#e6bc57':f.ghost?(t.railway?'#ba815e':t.highway==='track'?'#a69a7c':'#837a68'):
+          const color=f.fringe?.part==='trail'?(t.highway==='path'?'#b5a071':'#baa682'):
+            t.man_made==='pier'?'#efc382':t.railway==='platform_edge'?'#e6bc57':f.ghost?(t.railway?'#ba815e':t.highway==='track'?'#a69a7c':'#837a68'):
             f.abbey?(t.highway==='steps'?'#e7ae67':t.bridge?'#ebb98e':'#c2b58e'):
             f.polder?.kind==='bridge'?'#ddb580':t.railway==='subway'?t.colour||'#3f8293':t.railway?'#191d19':street(t)?'#787764':'#9695845e'
           sheet.roads.push({p:f.p,box:bounds(f.p),width:width(t),color,bore:f.port?.kind==='bore'||!!(f.isle&&t.tunnel),broken:f.ghost?.kind==='tram'})
@@ -979,6 +983,11 @@ export class FieldMap{
       }
     }
     const oldTown=new Set()
+    if(this.zoom>=1.16)for(const f of sheet.holdings.values()){
+      const g=f.fringe
+      if(g.kind==='fuel'||g.kind==='shop'||this.zoom<2&&['homes','cottage'].includes(g.kind))continue
+      label(f.focus||g.centre,holdingName(g),['well','water'].includes(g.kind)?'#9ee6fc':'#e4cd9c',1)
+    }
     for(const f of sheet.ghosts){
       const {kind,centre}=f.ghost
       if(oldTown.has(f.id)||!f.tags.name)continue
@@ -1363,4 +1372,3 @@ export class FieldMap{
     this.renderStatus()
   }
 }
-

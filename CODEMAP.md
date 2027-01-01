@@ -2397,6 +2397,7 @@ Follow the atlas parcel from its road gate into the shared building and fuel sys
 
 - **Source** [parcel routing](src/outskirts/build.js) · [shared fittings and ownership](src/outskirts/site.js) · [power, water and communications](src/outskirts/installations.js) · [camp, ruins and lay-by](src/outskirts/shelters.js) · [homes, trade and road stops](src/outskirts/frontage.js) · [industrial yards and quarries](src/outskirts/industry.js) · [distant silhouettes](src/outskirts/horizon.js)
 - **Source** [ground wear, pads and wheel tracks](src/outskirts/paint.js) · [workshop cladding](src/outskirts/cladding.js) · [roaming infected and wildlife](src/outskirts/encounters.js)
+- **Source** [trail signs and arrival names](src/outskirts/arrival.js)
 - **Tests** [site access, supplies and replay](tests/outskirts.test.mjs) · [population, wildlife and route clearance](tests/outskirts-population.test.mjs)
 
 ### Passenger travel
