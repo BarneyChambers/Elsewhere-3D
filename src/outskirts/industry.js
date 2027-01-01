@@ -1,6 +1,7 @@
 import {at,basis,dir,rect,roll,scale} from '../geo.js'
 import {T} from '../surfaces.js'
 import {barrier} from '../streets.js'
+import {benches,quarryColour} from './quarry.js'
 import {fence,parked,placard,plinth,supply} from './site.js'
 
 const safety=0xce8834,steel=0x534e43,concrete=0xaca595
@@ -76,18 +77,8 @@ function freight(g){
 // the cut at different heights, with fresh spoil beside the conveyor.
 function cut(g){
   const {q,m,n,tile,u}=g
-  const stone=roll(g.s,7)<.5?0xb18a62:0x928779
-  for(let i=0;i<5;i++){
-    const z=-10+i*5.36,x=12+roll(g.s,i+35)*3.45,h=3.24+roll(g.s,i+43)*4.47
-    const pad=plinth(g,x+3.87,z,7.74,5.4,h,scale(stone,.88),T.gorgeWall)
-    if(pad){
-      for(let j=0;j<3;j++){
-        const y=pad.y-h*(.23+j*.29)
-        m.box(q(x+3.68,z),y,7.95,.23,5.45,scale(stone,j===1?.72:1.16),T.stone,u)
-      }
-    }
-    plinth(g,x-1.42,z,2.9,5.31,h*.36,stone,T.stone)
-  }
+  const stone=quarryColour(g.s)
+  benches(g)
   for(let i=0;i<9;i++){
     const x=-3.27+i*.93,z=10+roll(g.s,i+12)*5.48,p=q(x,z)
     if(!tile.owns(p))continue
@@ -100,6 +91,10 @@ function cut(g){
     for(const j of [-1,1]){
       const a=q(-5,-4+j*.86),b=q(7,-4+j*.86)
       m.beam(at(a,low),at(b,high),.19,safety,T.rust,4)
+      // The lower chord and Warren truss sit above the clear route.
+      const joint=i=>at(q(-5+i*1.5,-4+j*.86),low+(high-low)*i/8+(i%2?.05:.77))
+      m.beam(joint(0),joint(8),.086,safety,T.rust,4)
+      for(let i=0;i<8;i++)m.beam(joint(i),joint(i+1),.084,safety,T.rust,4)
       for(const [p,h] of [[a,low],[b,high]]){
         const y=tile.h(p)
         m.pole(p,y,h-y,.16,steel,T.metal,4)
@@ -112,7 +107,16 @@ function cut(g){
       const y=low+i*(high-low)/8
       n.beam(at(q(-5+i*1.5,-4.94),y),at(q(-5+i*1.5,-3.06),y),.096,concrete,T.metal)
     }
-    tile.obstacle(q(-3.77,-4),u,2.56,1.89,low-.16,.94)
+    // Sheet-metal feed hopper over the existing low-end obstruction.
+    const lip=rect(q(-3.78,-4),u,2.52,1.87),throat=rect(q(-3.78,-4),u,1.57,1.11)
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4
+      m.quad(at(throat[i],low+.14),at(lip[i],low+1.35),
+        at(lip[j],low+1.35),at(throat[j],low+.14),0xa16236,T.rust)
+      m.beam(at(lip[i],low+1.35),at(lip[j],low+1.35),.064,steel,T.metal,4)
+    }
+    m.box(q(-3.78,-4),low+.91,2.08,.13,1.53,scale(stone,.7),T.gravel,u)
+    tile.obstacle(q(-3.77,-4),u,2.56,1.89,low-.16,1.56)
   }
   supply(g,'survey',-8,-5,'tools','Survey equipment')
   parked(g,'truck',-15,-5,u,false,3)

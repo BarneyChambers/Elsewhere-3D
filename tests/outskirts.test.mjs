@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
-import {add,basis,centerBox,dist,dist2,lerp,normal,tile} from '../src/geo.js'
+import {add,basis,centerBox,dist,dist2,hash,lerp,normal,tile} from '../src/geo.js'
 import {tapReach} from '../src/household.js'
 import {motorSite} from '../src/motor-sites.js'
 import {fringeSkyline} from '../src/outskirts/horizon.js'
 import {contents} from '../src/stock/supplies.js'
 import {T} from '../src/surfaces.js'
 import {fence} from '../src/outskirts/site.js'
+import {benches} from '../src/outskirts/quarry.js'
 
 const w=new World('Sorrel-1UOCYIS'),land=new Land(w)
 function parcel(kind,p,world=w,terrain=land){
@@ -49,6 +50,37 @@ test('chain link follows sloping contact points and leaves the missing bay physi
     assert.equal(d[1],a[1]+h)
     assert.equal(c[1],b[1]+h)
   }
+})
+
+test('quarry benches share their broken skyline with collision on either side of a sector cut',()=>{
+  const origin=[13.4,27],u=[.8,.6],fs=[{id:'cut',fringe:{part:'yard',kind:'quarry',centre:origin,u}}]
+  const inspect=seed=>{
+    const a=[],indices=[]
+    fringeSkyline(fs,origin,()=>12,(x,y,z)=>a.push([x,y,z])-1,indices,1024,seed)
+    assert.ok(indices.length&&indices.every(i=>a[i]?.every(Number.isFinite)))
+    assert.ok(a.length<200)
+    const ledges=a.filter(p=>p[1]>12)
+    assert.ok(new Set(ledges.map(p=>p[1])).size>=8,'individual blasted benches')
+    const faces=[],contacts=[],caps=[]
+    const tile={h:()=>12,solid:(...args)=>contacts.push(args)}
+    const g={q:basis(origin,u),tile,s:hash('cut',seed),m:{quad:(...v)=>faces.push(v),tri:(a,p,b)=>caps.push(a,p,b)},n:{pole(){}}}
+    for(const side of [-1,1]){
+      tile.owns=p=>side<0?p[1]<40:p[1]>=40
+      benches(g)
+    }
+    assert.ok(contacts.length>=80&&contacts.length<140)
+    const foot=faces.filter(([a])=>a[1]<12)
+    assert.equal(foot.length,contacts.length)
+    for(const [left,right,low,h] of contacts){
+      assert.ok(foot.some(([a,,,b])=>dist(left,[a[0],a[2]])<1e-6&&dist(right,[b[0],b[2]])<1e-6))
+      assert.ok(low<12&&h>1)
+    }
+    const crowns=faces.flatMap(f=>f.slice(0,4)).concat(caps)
+    for(const [x,y,z] of ledges)assert.ok(crowns.some(p=>Math.hypot(p[0]-origin[0]-x,p[1]-y,p[2]-origin[1]-z)<1e-6))
+    return a
+  }
+  assert.deepEqual(inspect(87),inspect(87))
+  assert.notDeepEqual(inspect(194),inspect(87))
 })
 
 test('the Sorrel pump and tower are solid, have usable water and a single stash across sector seams',()=>{

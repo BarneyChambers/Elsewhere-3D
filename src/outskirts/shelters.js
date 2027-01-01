@@ -72,7 +72,25 @@ export function ruin(g){
   const {side:s,q,tile,u,m,n}=g
   const burnt=roll(g.s,15)<.46
   const c=burnt?0x806654:0xbda47f,t=burnt?T.brick:T.ashlar
-  const wall=(x,z,w,d,h)=>plinth(g,s*x,z,w,d,h,c,t)
+  const frame=burnt?soot:wood
+  // Preserve the clear opening and sill heights. Break the top courses
+  // over each load-bearing run, even when only half the house is loaded.
+  const wall=(x,z,w,d,h)=>{
+    const pad=plinth(g,s*x,z,w,d,h,c,t)
+    if(!pad)return
+    const along=w>d,count=Math.max(2,Math.ceil(Math.max(w,d)/.51))
+    const span=Math.max(w,d)/count,axis=along?u:g.v
+    const salt=200+Math.round(x*10+z*23)
+    m.box(pad.p,pad.y-h-.12,w+.081,.32,d+.081,scale(c,.66),T.stone,u)
+    for(let i=0;i<count;i++){
+      const k=salt+3*i,r=roll(g.s,k),offset=(i+.5-count*.5)*span
+      const a=along?q(s*x+offset,z):q(s*x,z+offset)
+      if(r<.18)continue
+      const tint=scale(c,.64+.44*roll(g.s,k+1))
+      m.box(a,pad.y-.021,span-.012,.136,.518,tint,T.brick,axis)
+      if(r>.53)n.box(a,pad.y+.109,span-.05,.103,.48,scale(tint,.89),t,axis)
+    }
+  }
   wall(-4.69,1,.53,8.7,2.63)
   wall(-2.2,5.1,4.51,.53,3.06)
   wall(1.51,5.1,2.93,.53,.76)
@@ -83,18 +101,56 @@ export function ruin(g){
   wall(2.94,-3.11,2.21,.53,1.63)
   wall(-3.42,-3.11,2.03,.53,.98)
   wall(-1.92,-3.11,.96,.53,.39)
+  // One gable still carries the ridge and the ends of two rafters.
+  // Hang the collapsed roof above head height, with the door still usable.
+  const gable=q(-.19*s,5.1)
+  if(tile.owns(gable)){
+    const left=q(-4.52*s,5.1),right=q(4.3*s,5.1)
+    const y=Math.max(tile.h(left),tile.h(right),tile.h(gable))+2.56
+    const a=at(left,y+.45),b=at(right,y-.15),peak=at(gable,y+2.33)
+    for(const foot of [a,b]){
+      m.beam(foot,peak,.158,frame,T.wood,4)
+      m.beam(foot,at(gable,y+.29),.149,frame,T.wood,4)
+    }
+    m.beam(peak,at(gable,y+.23),.121,frame,T.wood,4)
+    m.beam(at(right,tile.h(right)+1.56),b,.132,frame,T.wood,4)
+    m.beam(at(left,tile.h(left)+2.27),a,.132,frame,T.wood,4)
+    m.beam(peak,at(q(-.19*s,1.06),y+2.12),.14,frame,T.wood,4,.093,true)
+    m.beam(at(q(-.19*s,3.88),y+2.26),at(q(2.53*s,3.43),y+.82),.115,frame,T.wood,4,.064,true)
+    m.beam(at(q(-.19*s,2.07),y+2.17),at(q(-2.36*s,2.58),y+1.29),.111,frame,T.wood,4,.062,true)
+    tile.solid(left,right,y-.3,.89)
+  }
+  const door=q(.19*s,-3.11)
+  if(tile.owns(door)){
+    const a=q(-1.57*s,-3.11),b=q(1.96*s,-3.11)
+    const top=Math.max(tile.h(a),tile.h(b),tile.h(door))+2.46
+    for(const p of [a,b]){
+      const y=tile.h(p)
+      m.box(p,y,.195,top-y,.36,frame,T.wood,u)
+      tile.obstacle(p,u,.195,.36,y,top-y)
+    }
+    m.box(door,top,3.97,.235,.36,frame,T.wood,u,true)
+    tile.solid(a,b,top,.24,null,.16)
+    const sill=q(2.92*s,-3.11),h=Math.max(...rect(sill,u,2.21,.53).map(p=>tile.h(p)))+1.63
+    m.box(sill,h,2.21,.14,.64,scale(c,.81),T.stone,u)
+    for(let i=0;i<4;i++){
+      const p=q((2.1+i*.52)*s,-3.42),height=1.04+roll(g.s,i+69)*.43
+      m.box(p,h-height,.46,height+.22,.071,scale(frame,1.17+.26*i),T.boards,u)
+    }
+    n.beam(at(q(1.89*s,-3.48),h-.98),at(q(3.94*s,-3.48),h+.13),.073,frame,T.wood,4)
+  }
   const fire=plinth(g,-3.74*s,2.36,1.45,1.63,4.74,burnt?0x53413b:0x924e38,T.brick)
   if(fire){
     const {p,y}=fire
     m.box(p,y,1.63,.23,1.77,c,T.ashlar,u)
     m.box(q(-2.99*s,2.36),y-4.78,.09,1.23,1.09,soot,T.grime,u)
     for(const i of [-1,1])n.pole(q(-3.74*s,2.36+i*.381),y+.23,.51,.22,0x9e5a44,T.clay,6)
-    m.beam(at(q(-4.65*s,1.71),y-1.93),at(q(.37*s,4.88),y-2.26),.135,burnt?soot:wood,T.wood,4)
+    m.beam(at(q(-4.65*s,1.71),y-1.93),at(q(.37*s,4.88),y-2.26),.135,frame,T.wood,4)
   }
   for(let i=0;i<17;i++){
     const x=s*(1.9+roll(g.s,81+i)*4.45),z=-3.89+roll(g.s,101+i)*4.78,p=q(x,z)
     if(!tile.owns(p))continue
-    n.box(p,tile.h(p)-.065,.17+roll(g.s,99+i)*.24,.11+roll(g.s,60+i)*.139,.19,
+    n.box(p,tile.h(p)-.065,.21+roll(g.s,99+i)*.31,.16+roll(g.s,60+i)*.159,.23,
       scale(c,.62+roll(g.s,10+i)*.43),t,dir(i*2.26))
   }
   if(burnt)embers(g,1.41*s,2.02)
