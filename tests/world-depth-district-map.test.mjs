@@ -25,7 +25,8 @@ import {readCheckpoint,saveLocal} from '../src/run-session.js'
 import {Generator} from '../src/files.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {districtPlaces,districtNote,districtWalk} from '../src/world-depth/id/client/district-walk.js'
-import approaches from './fixtures/district-stops.json' with {type:'json'}
+import {liveExample} from './survey-replay.mjs'
+import priorApproaches from './fixtures/district-stops.json' with {type:'json'}
 import {commitPublicAccess} from '../src/world-depth/reg/client/access.js'
 import {CoopSession} from '../src/coop-session.js'
 import {roomVisits} from '../src/world-depth/id/owner/room-visits.js'
@@ -39,6 +40,7 @@ import {syncCompileRegions} from '../src/world-depth/reg/client/sync.js'
 import {intentCompileRegions} from '../src/world-depth/reg/client/intent.js'
 import {districtDirections} from '../src/world-depth/reg/client/directions.js'
 import {walkStep,walkingRoute} from '../src/walking-route.js'
+const approaches=liveExample(priorApproaches)
 const pair={game:gameFormat,atlas:GENERATOR_ID,pin:GENERATOR_ID,generator:GENERATOR_ID}
 const options={cacheScale:.25}
 const copy=x=>JSON.parse(JSON.stringify(x))

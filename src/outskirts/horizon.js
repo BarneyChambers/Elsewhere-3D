@@ -1,4 +1,5 @@
-import {basis,dist2,hash,rect,roll} from '../geo.js'
+import {basis,dist2,hash,rect,roll,scale} from '../geo.js'
+import {quarryColour,quarryPlan} from './quarry.js'
 import {skylineShapes} from '../skyline-shapes.js'
 
 // Append only the characteristic silhouettes. The regular building pass
@@ -40,8 +41,17 @@ export function fringeSkyline(fs,origin,elevation,vertex,indices,res,seed){
       }else if(kind==='farm'){
         shape(19.87,-3.85,4.39,4.39,8.17,0x82918b,0x6b614d)
       }else if(kind==='quarry'){
-        shape(17.24,.7,8.69,25.95,5.74,0x887058,0xa8977e)
-        shape(11.94,.7,3.11,26.2,2.15,0x927756,0xb18a62)
+        const c=quarryColour(s)
+        for(const {low,rim,lip,p,high} of quarryPlan(q,s,elevation)){
+          const base=rim.map(a=>put(a,low-.98,scale(c,.68)))
+          const top=lip.map(([x,h,z])=>put([x,z],h,c))
+          const cap=put(p,high+.08,c)
+          for(let i=0;i<rim.length;i++){
+            const j=(i+1)%rim.length
+            quad(base[i],top[i],top[j],base[j])
+            indices.push(top[i],cap,top[j])
+          }
+        }
       }else if(kind==='salvage'||kind==='depot'){
         if(kind==='depot'){
           shape(-13,-13,6.06,2.44,side<0?5.18:2.59,0x516a6f)

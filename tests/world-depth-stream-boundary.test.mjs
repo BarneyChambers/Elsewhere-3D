@@ -7,13 +7,15 @@ import {depositSite} from '../src/world-depth/id/client/deposit.js'
 import {setResidency} from '../src/world-depth/stream/contract.js'
 import {schemaSetResidency as request} from '../src/world-depth/stream/owner/schema.js'
 import {receiveSetResidency as receive} from '../src/world-depth/stream/client/receive.js'
-import examples from '../src/world-depth/stream/examples.json' with {type:'json'}
+import {liveExample} from './survey-replay.mjs'
+import recordedStream from '../src/world-depth/stream/examples.json' with {type:'json'}
 import {gameFormat} from '../src/saves.js'
 import {HALF,tile} from '../src/geo.js'
 import {Space} from '../src/space.js'
 import {Land,transferList} from '../src/tiles.js'
 import {sectorGeometry} from '../src/sector-culling.js'
 
+const examples=liveExample(recordedStream)
 const copy=x=>JSON.parse(JSON.stringify(x))
 function send(state,input,context,role=null){
   const data=request(state,input,context)

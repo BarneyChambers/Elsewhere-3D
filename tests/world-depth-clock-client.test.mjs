@@ -18,13 +18,16 @@ import {secondaryAdvanceCalendar as secondary} from '../src/world-depth/clock/cl
 import {seamAdvanceCalendar} from '../src/world-depth/clock/client/index.js'
 import examples from '../src/world-depth/clock/examples.json' with {type:'json'}
 import B01 from './role-calendar/B01.json' with {type:'json'}
-import B02 from './role-calendar/B02.json' with {type:'json'}
-import B03 from './role-calendar/B03.json' with {type:'json'}
-import B04 from './role-calendar/B04.json' with {type:'json'}
-import B05 from './role-calendar/B05.json' with {type:'json'}
-import B06 from './role-calendar/B06.json' with {type:'json'}
-import B07 from './role-calendar/B07.json' with {type:'json'}
+import savedB02 from './role-calendar/B02.json' with {type:'json'}
+import savedB03 from './role-calendar/B03.json' with {type:'json'}
+import savedB04 from './role-calendar/B04.json' with {type:'json'}
+import savedB05 from './role-calendar/B05.json' with {type:'json'}
+import savedB06 from './role-calendar/B06.json' with {type:'json'}
+import savedB07 from './role-calendar/B07.json' with {type:'json'}
 
+import {liveExample} from './survey-replay.mjs'
+
+const [B02,B03,B04,B05,B06,B07]=[savedB02,savedB03,savedB04,savedB05,savedB06,savedB07].map(liveExample)
 const copy=value=>JSON.parse(JSON.stringify(value))
 const ids=result=>result.events.map(event=>event.subjects[1])
 const phases=['startup','refresh','rejoin']

@@ -5,10 +5,12 @@ import {planRoute} from '../Elsewhere/src/routing.js'
 import {resolveRole} from '../Elsewhere/src/world-depth/resolve.js'
 import {readResolveRole} from '../Elsewhere/src/world-depth/id/owner/read.js'
 import {saveWorld,restoreWorld} from '../Elsewhere/src/saves.js'
-import examples from '../src/world-depth/arc/examples.json' with {type:'json'}
+import {liveExample} from './survey-replay.mjs'
+import prior from '../src/world-depth/arc/examples.json' with {type:'json'}
 import {moveChapter} from '../src/world-depth/arc/contract.js'
 import {schemaMoveChapter as submit} from '../src/world-depth/arc/owner/schema.js'
 
+const examples=liveExample(prior)
 const copy=x=>JSON.parse(JSON.stringify(x))
 const options={cacheScale:.04}
 

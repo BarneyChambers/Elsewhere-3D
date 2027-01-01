@@ -82,6 +82,23 @@ test('sand vegetation reaches the horizon from the same roots, away from yards a
   assert.deepEqual(canopy(new Land(world),fs,[0,0],318),far)
 })
 
+test('fractional panorama origins interpolate every channel across sector seams and both chart edges',()=>{
+  const w={s:711,terrainAt:x=>x<0?hot:{biome:'upland',temperature:.47,moisture:.68}}
+  for(const origin of [[0,0],[-7646016,4282624]]){
+    const land={w},grid=soilChart(land,origin,144)
+    for(const [u,v] of [[.25,.75],[.5,0],[0,.125],[.984375,.03125]]){
+      const p=[origin[0]+16*u,origin[1]+16*v]
+      const chart=soilChart(land,p,128)
+      assert.equal(chart.length,17*17*4)
+      for(let j=0;j<17;j++)for(let i=0;i<17;i++)for(let c=0;c<4;c++){
+        const a=4*((j+1)*19+i+1)+c,b=a+4*19
+        const top=grid[a]*(1-u)+grid[a+4]*u,bottom=grid[b]*(1-u)+grid[b+4]*u
+        assert.equal(chart[4*(j*17+i)+c],Math.round(top*(1-v)+bottom*v))
+      }
+    }
+  }
+})
+
 test('the horizon and cut terrain use the same four sediment weights after a survey shift',()=>{
   const w={s:711,terrainAt:(x)=>x<0?hot:{biome:'upland',temperature:.47,moisture:.68}}
   const land={w}

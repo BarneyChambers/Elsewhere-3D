@@ -67,13 +67,26 @@ export function soilChart(land,origin,span){
   const x0=origin[0]-span,z0=origin[1]-span
   for(let j=tile(z0);j<=tile(z0+2*span);j++)for(let i=tile(x0);i<=tile(x0+2*span);i++){
     const {grid}=soilSurvey(land,[i*SIZE,j*SIZE])
-    const x=(i*SIZE-HALF-x0)/pitch,z=(j*SIZE-HALF-z0)/pitch
+    // Only integer chart texels can own samples. An unsnapped centre
+    // shifts the first texel inside each tile by the same fractional
+    // distance. Interpolate using the shared final row and column.
+    const left=(i*SIZE-HALF-x0)/pitch,top=(j*SIZE-HALF-z0)/pitch
+    const x=Math.ceil(left),z=Math.ceil(top),u=x-left,v=z-top
     const l=Math.max(0,-x),r=Math.min(steps,width-x)
     for(let row=Math.max(0,-z);row<Math.min(steps,width-z);row++){
-      mask.set(grid.subarray((row*n+l)*4,(row*n+r)*4),((z+row)*width+x+l)*4)
+      const start=((z+row)*width+x+l)*4
+      if(!u&&!v)mask.set(grid.subarray((row*n+l)*4,(row*n+r)*4),start)
+      else for(let col=l;col<r;col++)sample(grid,4*(row*n+col),u,v,mask,start+4*(col-l))
     }
   }
   return mask
+}
+
+function sample(grid,off,u,v,out,base){
+  for(let c=0;c<4;c++){
+    const t=off+c,s=t+n*4
+    out[base+c]=Math.round(mix(mix(grid[t],grid[t+4],u),mix(grid[s],grid[s+4],u),v))
+  }
 }
 
 // The extra attribute follows cut-outs and river-bank splits, whose
@@ -83,11 +96,8 @@ export function soilVertices(grid,data){
   for(let i=0,k=0;i<data.length;i+=STRIDE){
     const x=clamp((data[i]+HALF)/pitch,0,steps),z=clamp((data[i+2]+HALF)/pitch,0,steps)
     const a=Math.min(steps-1,Math.floor(x)),b=Math.min(steps-1,Math.floor(z))
-    const off=4*(a+b*n)
-    for(let c=0;c<4;c++){
-      const t=off+c,s=t+n*4
-      bytes[k++]=Math.round(mix(mix(grid[t],grid[t+4],x-a),mix(grid[s],grid[s+4],x-a),z-b))
-    }
+    sample(grid,4*(a+b*n),x-a,z-b,bytes,k)
+    k+=4
   }
   return bytes
 }

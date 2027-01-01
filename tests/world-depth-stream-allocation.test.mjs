@@ -2,7 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {setResidency} from '../src/world-depth/stream/contract.js'
 import {allocationSetResidency} from '../src/world-depth/stream/owner/allocation.js'
-import vector from '../evidence/A/A-STREAM.A11/vector.json' with {type:'json'}
+import {liveExample} from './survey-replay.mjs'
+import archived from '../evidence/A/A-STREAM.A11/vector.json' with {type:'json'}
+
+const vector=liveExample(archived)
 
 test('A-STREAM.A11 releases one immutable preview after each read scope', () => {
   const {state, input, context, expected, late} = structuredClone(vector)
