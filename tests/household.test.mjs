@@ -167,12 +167,12 @@ test('a sink can exchange a bottle in an overflowing pack without losing water o
   g.p=tap.approach
   aimAt(g,tap.p,tap.y)
   g.bag={}
-  for(const [id,n] of Object.entries({berries:6,empty:1,cloth:1,thread:1,wire:1,cell:1,fuse:1,
+  for(const [id,n] of Object.entries({radio:108,berries:6,empty:1,cloth:1,thread:1,wire:1,cell:1,fuse:1,
     bandage:1,rag:1,soap:1,seed:1,tape:1}))assert(g.give(id,n))
-  assert.equal(packing(g).used,12)
+  assert.equal(packing(g).used,120)
   g.perishable.berries=g.clock+1
   g.advance(1)
-  assert.equal(packing(g).used,13)
+  assert.equal(packing(g).used,121)
   const {empty,...rest}=g.bag
   assert.equal(empty,1)
   assert(g.use('empty',tap))

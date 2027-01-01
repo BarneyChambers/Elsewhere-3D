@@ -103,13 +103,13 @@ test('vicinity previews never write notes. A real pickup opens one distinct unse
 
 test('a full pack never consumes a physical object, and a tin is only opened if both outputs fit',()=>{
   const {g,paper}=shop()
-  g.bag={radio:12}
+  g.bag={radio:120}
   let panel
   g.onPanel=id=>{panel=id}
   g.openLoot(paper)
   assert.equal(panel,'loot')
   assert.equal(g.cache[paper.id].letter,1);assert(!g.finds.length)
-  g.bag={radio:11,firstbox:1}
+  g.bag={radio:119,firstbox:1}
   assert(!g.use('firstbox'));assert.equal(g.bag.firstbox,1)
   g.give('radio',-1);assert(g.use('firstbox'))
   assert.equal(g.bag.bandage,2);assert.equal(g.bag.tablets,1)
@@ -172,7 +172,7 @@ test('exchange quotes apply capacity and wallet, honour inventory, cap daily sup
   const k=Object.keys(a.shelf)[0]
   assert(!a.shelf[a.wanted]);assert(!exchange(g,k))
   assert(!exchange(g,'__proto__'))
-  g.bag={radio:11,coins:75}
+  g.bag={radio:119,coins:75}
   assert(!exchange(g,k));assert.equal(g.bag.coins,75)
   g.bag={coins:75,[a.wanted]:1,scarf:1};g.equip={neck:'scarf'}
   assert(!saleList(g).includes('scarf'))

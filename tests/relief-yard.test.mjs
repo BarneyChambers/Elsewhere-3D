@@ -89,7 +89,7 @@ test('gathering on the slip quotes the same square and day as Trades. It creates
   assert.equal(postAction(g,old.key),false)
   const delayed=find(g,'gather')
   assert.equal(delayed.reason,'')
-  g.bag={radio:12}
+  g.bag={radio:120}
   assert.ok(find(g,'gather').reason)
   assert.equal(postAction(g,delayed.key),false)
   g.bag={}

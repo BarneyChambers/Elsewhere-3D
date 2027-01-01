@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {world} from './fixture.mjs'
+import {heavyCargo,world} from './fixture.mjs'
 import {shoppingPlan} from '../src/shopping.js'
 import {shoppingPage} from '../src/shopping-panel.js'
 import {action,menuAction} from '../src/server-actions.js'
@@ -73,8 +73,8 @@ test('a combined till transaction rechecks reach, day, exact basket, capacity, q
     ({g})=>g.shopping=[],
     ({g})=>g.shopping.splice(1,1),
     ({g})=>g.trades.grocer.shelf.pear=0,
-    ({g})=>g.bag={coins:20,radio:12},
-    ({g})=>g.bag={coins:14,steak:200},
+    ({g})=>g.bag={coins:20,radio:119},
+    ({g})=>g.bag={...heavyCargo,coins:14,wood:1,rag:1},
     ({f})=>f.p=[490,490],
     ({f})=>f.counter=false,
     s=>s.key+='.',

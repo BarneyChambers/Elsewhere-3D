@@ -198,7 +198,7 @@ test('search compares real insulation, weather loss, space and incompatible gear
   const before=wire([g.cache,g.bag,g.equip,g.storedFabrics])
   assert.match(wardrobeNote(g,f,'found_satinShirt'),/Green · plain · When worn · \+1 insulation/)
   assert.equal(wardrobeNote(g,f,'coat'),'')
-  assert.match(layerDifference(g,'pack'),/Pocket limit \+18 · Carry limit \+80 kg/)
+  assert.match(layerDifference(g,'pack'),/Pocket limit \+180 · Carry limit \+80 kg/)
   assert.match(layerDifference(g,'trainers'),/Footstep radius 100% → 64% · More effort to run/)
   assert.equal(layerDifference(g,'water'),'')
   assert.deepEqual(wire([g.cache,g.bag,g.equip,g.storedFabrics]),before)
@@ -292,19 +292,19 @@ test('a swap is specific to its source, reach, current garment and dye, and rech
   assert(!accept(key))
   found.color^=1
   assert.equal(offer(),key)
-  g.bag={boots:1,radio:12}
+  g.bag={boots:1,radio:120}
   assert.equal(packing(g).used,packing(g).limit)
   assert(!offer())
   assert(!accept(key))
   assert.equal(g.cache[f.id][shoes],1)
   assert.equal(g.equip.feet,'boots')
 
-  // With the satchel all 18 slots are full. Wearing the larger pack
+  // With the satchel all 180 slots are full. Wearing the larger pack
   // now makes room for the satchel even though Take cannot fit the pack.
   g.cache[f.id]={pack:1}
   delete g.storedFabrics[f.id]
   g.equip={back:'satchel'}
-  g.bag={satchel:1,radio:18}
+  g.bag={satchel:1,radio:180}
   assert.equal(fits(g,'pack',1),0)
   assert(accept(offer('pack')))
   assert.equal(g.equip.back,'pack')

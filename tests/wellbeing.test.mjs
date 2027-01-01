@@ -271,7 +271,7 @@ test('wrap guidance respects actual injuries, ingredients and pack space for the
   assert.doesNotMatch(conditionPanel(g),/Crafting → Care/)
   g.bleed=1
   assert.match(conditionPanel(g),/Craft a wrap/)
-  g.bag={radio:11,cloth:2}
+  g.bag={radio:119,cloth:2}
   assert.match(conditionPanel(g),/Make 2 cloth wraps together/)
   assert.equal(g.craft('wrap'),false)
   assert.ok(g.craft('wrap',2))

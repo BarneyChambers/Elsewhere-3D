@@ -84,29 +84,31 @@ async function observe(seed){
     assert.equal(vicinity(g).filter(s=>s.f.id===source).length,1)
     const bag={...g.bag},stock={...g.cache[source]},bar=g.actionBar.slice()
     pickup(g,route)
-    for(const id of route==='all'?['wall','bedroll','fire']:['wall']){
-      bag[id]=(bag[id]||0)+1
+    const empty=route==='all'
+    for(const id of empty?Object.keys(stock):['wall']){
+      bag[id]=(bag[id]||0)+stock[id]
       delete stock[id]
     }
+    const remaining=empty?undefined:stock
     if(route==='bar')bar[2]='wall'
     assert.deepEqual({...g.bag},bag)
-    assert.deepEqual({...g.cache[source]},stock)
+    assert.deepEqual(g.cache[source],remaining)
     assert.deepEqual(g.actionBar,bar)
     assert.equal(takeNearby(g,source,'wall'),0)
     const saved=await checkpoint(g)
     assert.equal(saved.bag.wall,1)
-    assert.deepEqual(saved.cache[source],stock)
+    assert.deepEqual(saved.cache[source],remaining)
     const h=start(world,saved)
-    assert.equal(h.drops.filter(f=>f.id===source).length,1)
-    assert.ok(withinReach(h,kit(h)))
+    assert.equal(h.drops.filter(f=>f.id===source).length,empty?0:1)
+    if(!empty)assert.ok(withinReach(h,kit(h)))
     assert.equal(takeNearby(h,source,'wall'),0)
-    assert.equal(moveAmount(h,kit(h),'wall',1),0)
+    assert.equal(moveAmount(h,kit(h)??item,'wall',1),0)
     assert.deepEqual({...h.bag},bag)
-    assert.deepEqual({...h.cache[source]},stock)
+    assert.deepEqual(h.cache[source],remaining)
     assert.deepEqual(h.actionBar,bar)
     const retry=await checkpoint(h)
     assert.equal(retry.bag.wall,1)
-    assert.deepEqual(retry.cache[source],stock)
+    assert.deepEqual(retry.cache[source],remaining)
     rows.push({seed,route,steps,range:dist(g.p,item.p),wall:retry.bag.wall,stock,original:fresh.campCommand,
       command:saved.campCommand,again:retry.campCommand})
   }

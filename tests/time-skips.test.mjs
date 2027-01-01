@@ -278,7 +278,7 @@ test('successful fishing and travel grant their rewards once after ordinary idle
 test('a full pack keeps both the old spoiled fish and the fresh catch',()=>{
   const g=survivor()
   g.swimming=true
-  g.bag={line:1,worms:2,freshfish:1,radio:9}
+  g.bag={line:1,worms:2,freshfish:1,radio:117}
   g.perishable={freshfish:g.clock+1}
   assert(g.use('line'))
   assert.equal(g.bag.spoiled,1)

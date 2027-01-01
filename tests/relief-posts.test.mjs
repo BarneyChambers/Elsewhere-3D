@@ -47,7 +47,7 @@ function next(g){
   g.updateContext()
 }
 
-test('the pennant is optional. A real twelve-pocket survivor can open, see, supply, claim and reopen it',()=>{
+test('the pennant is optional. A survivor with the starter inventory can open, see, supply, claim and reopen it',()=>{
   const g=game()
   const before=wire(g.snapshot())
   assert.equal(Object.hasOwn(before,'postRun'),false)

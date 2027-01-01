@@ -165,9 +165,9 @@ test('unattended properties remain independent, bounded and validated',()=>{
 test('extinguishing is atomic with full pockets and a new barricade remains at risk after departure',()=>{
   const g=camp()
   assert(shelterAction(g,'rescue'))
-  g.equip={};g.bag={water:2,radio:11}
+  g.equip={};g.bag={water:2,radio:119}
   assert(!shelterAction(g,'douse/0'))
-  assert.deepEqual(g.bag,{water:2,radio:11})
+  assert.deepEqual(g.bag,{water:2,radio:119})
   assert.equal(g.shelter[0].stage,1)
   assert(g.advance(1))
   g.bag={wall:1};g.camYaw=Math.PI

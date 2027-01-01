@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {heavyCargo,world} from './fixture.mjs'
+import {world} from './fixture.mjs'
 import {harvestPlan,harvestTime,plotPrompt} from '../src/fieldwork.js'
 import {cultivars,packetFor} from '../src/food/garden.js'
 import {items} from '../src/items.js'
@@ -92,7 +92,7 @@ test('a closed crate quotes live portions, lifting effort and harvest capacity w
 })
 
 test('a partial stack may fit the produce but not the seeds. Quote the true shortfall and preserve the whole bed',()=>{
-  const q=garden({radio:11,greens:1}),{g,bed}=q
+  const q=garden({radio:119,greens:1}),{g,bed}=q
   g.perishable.greens=g.clock+70
   assert.equal(harvestPlan(g,bed).blocked,'Free 1 slot')
   assert.match(plotPrompt(g,bed),/3 greens · Free 1 slot/)
@@ -101,20 +101,21 @@ test('a partial stack may fit the produce but not the seeds. Quote the true shor
   assert.equal(campWork(g,key(q,'pick')),false)
   assert.match(g.messages.at(-1).text,/Free 1 slot/)
   assert.deepEqual(wire(bed),before)
-  assert.deepEqual(g.bag,{radio:11,greens:1})
+  assert.deepEqual(g.bag,{radio:119,greens:1})
   assert.ok(g.give('radio',-1))
   assert.equal(harvestPlan(g,bed).blocked,'')
   const take=key(q,'pick')
   assert.ok(campWork(g,take))
   assert.equal(campWork(g,take),false)
-  assert.deepEqual(g.bag,{radio:10,greens:4,seed:2})
+  assert.deepEqual(g.bag,{radio:118,greens:4,seed:2})
   assert.deepEqual(g.perishable.greens,[[g.clock+70,1],[g.clock+items.greens.perish,3]])
   assert.equal(bed.ripe,false)
   assert.equal(orders(q).length,0)
 })
 
 test('plot advice reports both mass and pockets, accounts for survey size and never assumes a seed from winter pears',()=>{
-  const q=garden({...heavyCargo,thread:1,cloth:1,matches:1,seed:1},'pumpkin'),{g,bed}=q
+  // 167.6 kg in 120 slots. The crop exceeds both limits.
+  const q=garden({found_eodSuit:6,found_spaceSuit:2,found_medal:112},'pumpkin'),{g,bed}=q
   bed.greens=4;bed.growHours=18
   assert.ok(g.load<g.capacity)
   const plan=harvestPlan(g,bed)
@@ -126,9 +127,9 @@ test('plot advice reports both mass and pockets, accounts for survey size and ne
   assert.doesNotMatch(harvestPlan(h,pear).contents,/seed/)
 })
 
-test('a full twelve-pocket survivor can store every packet variety, common crops and pears without touching the pack',()=>{
+test('a survivor with full pockets can store every packet variety, common crops and pears without touching the pack',()=>{
   for(const id of ['greens','tomato','pear',...Object.keys(cultivars)]){
-    const q=garden({radio:12},id==='greens'?undefined:id),{g,bed,store}=q
+    const q=garden({radio:120},id==='greens'?undefined:id),{g,bed,store}=q
     const start=g.clock,bag=wire(g.bag),at=g.skills.forage||0
     const request=key(q)
     assert.ok(request&&request.length<257)
@@ -173,7 +174,7 @@ test('earlier portions keep their dates through harvest, storage, an elapsed cro
 })
 
 test('two crates, closed sight lines, floor changes, stale requests, loss of reach and a full destination stay distinct',()=>{
-  const q=garden({radio:12}),{g,bed,store}=q
+  const q=garden({radio:120}),{g,bed,store}=q
   g.camYaw=-Math.PI/2
   assert.ok(g.build('stash'))
   const other=g.structures[2]
@@ -198,7 +199,7 @@ test('two crates, closed sight lines, floor changes, stale requests, loss of rea
 })
 
 test('one authority allocates the complete garden order and sends both the bed and fresh stock on the next frame',()=>{
-  const q=garden({radio:12}),{g,store}=q
+  const q=garden({radio:120}),{g,store}=q
   const client=world({mode:'survival',testKit:false})
   client.readyAtSpawn(false);client.serverReplica=true
   const tx={},rx={},sync=()=>applyFrame(client,wire(makeFrame(g,tx)),rx)
