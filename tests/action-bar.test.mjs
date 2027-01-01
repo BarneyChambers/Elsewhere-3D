@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {pockets,stackSize} from '../src/packing.js'
 import {World} from '../Elsewhere/src/world.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {actionKeys,keyCaps,binding,bindAction,validBar,useAction,quickAid} from '../src/action-bar.js'
@@ -89,7 +90,7 @@ test('accepted pickups, direct equipment and Take all fill only empty slots in a
 
 test('a rejected pickup cannot reserve a binding, and a full action bar never displaces another item',()=>{
   const g=world({testKit:false})
-  g.bag={coins:99*12}
+  g.bag={coins:pockets*stackSize('coins')}
   const crate=g.addDrop([0,1],'dropped',null,{falcon:1})
   const before=g.actionBar.slice()
   assert.equal(takeNearby(g,crate.id,'falcon'),0)

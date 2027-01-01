@@ -6,7 +6,7 @@ import {Game} from '../src/game.js'
 import {standardRules} from '../src/world-rules.js'
 import {guns} from '../src/field-kit.js'
 import {add} from '../src/geo.js'
-import {world,flat} from './fixture.mjs'
+import {world,flat,fillPockets} from './fixture.mjs'
 import {observeVicinity} from '../src/weapon-quest.js'
 import {takeNearby} from '../src/vicinity.js'
 import {validateSurvivor} from '../src/survivor-save.js'
@@ -158,11 +158,11 @@ test('Halcyon leads from 35 Fairington Way to the actual police locker and back 
 
 test('a rejected transfer does not advance the quest or lose the drop',()=>{
   const g=start(),f=g.addDrop([0,-1],'infected','zombie',{fw108:1})
-  g.bag.water=100
+  fillPockets(g)
   assert.equal(takeNearby(g,f.id,'fw108'),0)
   assert.equal(g.objective({quests:true}).source,f.id)
   assert.equal(g.cache[f.id].fw108,1)
-  g.bag.water=1
+  assert.ok(g.give('radio',-1))
   assert.equal(takeNearby(g,f.id,'fw108'),1)
   assert.equal(g.objective({quests:true}).title,'Find a gun')
 })

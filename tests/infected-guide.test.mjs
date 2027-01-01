@@ -1,5 +1,6 @@
 import test,{before} from 'node:test'
 import assert from 'node:assert/strict'
+import {pockets,stackSize} from '../src/packing.js'
 import {readFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {PerspectiveCamera,Scene,ShaderMaterial,Vector4} from 'three'
@@ -355,7 +356,7 @@ test('no recovery from a bag, a rejected request, a pocket item, another source 
   g.readyAtSpawn()
   const f=belongings(g,'GAR-10'),id='redline'
   assert.equal(takeNearby(g,f.id,outfits[f.outfit].loot.find(k=>g.cache[f.id][k])),1)
-  g.bag={coins:12*99}
+  g.bag={coins:pockets*stackSize('coins')}
   assert.equal(takeNearby(g,f.id,id),0)
   assert(g.give('coins',-99))
   g.coopWorld={requestLoot:()=>true}
