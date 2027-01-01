@@ -13,7 +13,7 @@ import {items} from '../src/items.js'
 import {packing} from '../src/packing.js'
 import {action,packAction} from '../src/server-actions.js'
 import {moveAmount,takeContainer} from '../src/transfer-plan.js'
-import {vicinity,takeNearby,wearSet,collectNearby} from '../src/vicinity.js'
+import {vicinity,takeNearby,takeInHands,wearSet,collectNearby} from '../src/vicinity.js'
 import {transcribe} from '../src/finds.js'
 import {outfitPlan} from '../src/wardrobe/dressing.js'
 import {clothingManifest} from '../src/wardrobe/ratings.js'
@@ -144,6 +144,31 @@ test('guest only receives committed stock, even across a simultaneous search and
   assert.equal(b.bag.wood,1)
   assert.equal(b.bag.coat,1)
   assert.equal(a.bag.wood,1)
+})
+
+test('a guest takes one item into Hands only on a successful, current receipt',()=>{
+  const {a,b,step,snapshots,guest}=pair(),f=a.space.nearby(a.p,'containers',4)[0]
+  const start=b.bag.water
+  a.cache[f.id]={water:2,bandage:1,beans:1}
+  step()
+  assert(!takeInHands(b,f.id,'water'))
+  assert(!b.heldItem)
+  assert.equal(b.bag.water,start)
+  step()
+  assert.equal(a.cache[f.id].water,1)
+  assert.equal(b.bag.water,start+1)
+  assert.equal(b.heldItem,'water')
+  guest.receive(snapshots.at(-1))
+  assert.equal(b.heldItem,'water')
+  assert.equal(b.bag.water,start+1)
+  assert(!takeInHands(b,f.id,'beans'))
+  assert.equal(a.transfer(f,'beans',1),1)
+  step()
+  assert.equal(b.heldItem,'water')
+  assert(!takeInHands(b,f.id,'bandage'))
+  b.holdItem('beans')
+  step()
+  assert.equal(b.heldItem,'beans','a delayed reply should not replace a later selection')
 })
 
 test('two pending clothing pickups fill the slot once, while explicit Wear still swaps',()=>{

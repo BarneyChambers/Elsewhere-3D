@@ -36,6 +36,24 @@ test('a shortcut equips water, the same key stows it and only a held drink can b
   assert.equal(g.heldItem,'water')
 })
 
+test('the host checks the source again before an atomic pickup into hands',()=>{
+  const g=play(),start=g.bag.water
+  const drop=g.addDrop([0,1.1],'dropped',null,{water:2})
+  const message=packAction('carry','water',drop,true)
+  assert(!action(g,{...message,count:2}))
+  assert(!g.heldItem)
+  assert(action(g,message))
+  assert.equal(g.heldItem,'water')
+  assert.equal(g.bag.water,start+1)
+  assert.equal(g.cache[drop.id].water,1)
+  assert.equal(g.water,10)
+  assert(g.holdItem('beans'))
+  g.p=[45,0]
+  assert(!action(g,message))
+  assert.equal(g.heldItem,'beans')
+  assert.equal(g.bag.water,start+1)
+})
+
 test('a short press cancels, one continuous hold takes one drink and cannot turn into a punch',()=>{
   const g=play()
   assert(useAction(g,0))

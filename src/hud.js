@@ -380,7 +380,8 @@ export function drawReticle(g){
 export function useHint(g,offer,settings){
   const dock=readDockPrompt(g,offer,settings)
   if(dock)return dock.ok?'<kbd>'+esc(dock.shortcut)+'</kbd> '+esc(dockCue(dock.receipt.icon)+dock.label):''
-  return cap('use')+' '+esc(offer.label)
+  const nearby=offer.action==='search'&&settings?.hints!==false?' · '+cap('pack')+' Vicinity':''
+  return cap('use')+' '+esc(offer.label)+nearby
 }
 
 export function drawHud(g,view,settings,metrics,activeControls=''){

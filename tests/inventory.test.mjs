@@ -10,7 +10,7 @@ import {withinReach,vicinity,takeNearby,collectNearby} from '../src/vicinity.js'
 import {inventory,requestCampTake} from '../src/inventory.js'
 import {menuAction} from '../src/server-actions.js'
 import {panel} from '../src/panels.js'
-import {actionSlots} from '../src/hud.js'
+import {actionSlots,useHint} from '../src/hud.js'
 import {stamp,packStamp} from '../src/inventory-art.js'
 import {clothingManifest,inventoryGear} from '../src/wardrobe/ratings.js'
 import {visibleWardrobe} from '../src/wardrobe/gameplay.js'
@@ -92,6 +92,49 @@ test('rapid Shift-clicks can still take one at a time from the same source',t=>{
   assert.match(html(),/aria-valuetext="1 of 170 kg"/)
   assert.deepEqual(vicinity(g).map(s=>s.bag),[{water:1}])
 })
+test('a closed cupboard appears in Vicinity without search credit and a pickup rechecks visibility',t=>{
+  const f={id:'cupboard',name:'Cupboard',p:[0,1.35],y:1.1,kind:'food'}
+  const {g,html,click}=openPack(t,{},g=>{
+    const d=flat(0,0,[{a:[-.85,.6],b:[.85,.6],r:.05,h:2.6,y:0,door:'pantry'}])
+    d.containers.push(f)
+    const scene=world({},d)
+    g.space=scene.space
+    g.space.open.add('pantry')
+    g.camYaw=Math.PI/2
+  })
+  const id=Object.keys(g.peekLoot(f))[0]
+  assert(id)
+  assert.match(html(),/Cupboard/i)
+  assert.match(useHint(g,{action:'search',label:'Search cupboard',item:f},{hints:true}),/Vicinity/)
+  assert.equal(g.stats.searched,0)
+  assert(!Object.hasOwn(g.cache,f.id))
+  g.space.open.delete('pantry')
+  click('carry:0:'+id)
+  assert.equal(g.stats.searched,0)
+  assert(!g.bag[id]&&!g.heldItem)
+  assert(!Object.hasOwn(g.cache,f.id))
+})
+
+test('all reachable parked vehicles appear regardless of aim, with a fresh check as they move',()=>{
+  const g=world({mode:'explore'})
+  const vehicle=(id,x)=>({id,model:0,p:[x,-2.4],y:0,yaw:0,u:[0,-1],v:0,hp:100,fuel:100})
+  g.vehicles={east:vehicle('east',2.15),west:vehicle('west',-2.15)}
+  g.reindex()
+  g.cache['boot/east']={water:2};g.cache['boot/west']={beans:1}
+  for(const yaw of [0,Math.PI/2,Math.PI]){
+    g.camYaw=yaw
+    g.updateContext()
+    assert.deepEqual(vicinity(g).map(s=>s.f.id).sort(),['boot/east','boot/west'])
+  }
+  g.vehicles.west.v=14
+  assert(!takeNearby(g,'boot/west','beans'))
+  assert.equal(g.cache['boot/west'].beans,1)
+  assert.equal(takeNearby(g,'boot/east','water'),1)
+  g.vehicles.west.v=0
+  g.driving='east'
+  assert.deepEqual(vicinity(g).map(s=>s.f.id),['boot/east'])
+})
+
 test('the same item at the same index in another container is a different pickup',t=>{
   const {g,click}=openPack(t,{},g=>{
     place(g,'a',[0,0],{water:1})
@@ -357,6 +400,7 @@ test('filtered luggage still counts hidden gear, and a stale deposit cannot foll
   const boot={id:'case',name:'Luggage',kind:'crate',storage:true,p:[0,-1],capacity:1.5}
   const {app,g,click,html,notice}=openPack(t,{water:3},g=>{
     g.bootSource=()=>boot
+    g.nearbyBoots=()=>[g.bootSource()]
     g.cache.case={coat:1,wire:1}
   })
   app.packScope='supplies'

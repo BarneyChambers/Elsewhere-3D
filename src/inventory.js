@@ -30,7 +30,7 @@ import {actionSlots,packWeight} from './hud.js'
 import {canUse,bindable,binding,bindAction,slotLabel,actionName,needsHands,inHands} from './action-bar.js'
 import {cap,keyText} from './control-labels.js'
 import {incomingSpace,packing,placeStack,roomFor,slotBonus,shoulder,stackSize,storedCount,onRack} from './packing.js'
-import {canWear,collectNearby,takeNearby,vicinity,wearSet} from './vicinity.js'
+import {canWear,collectNearby,takeNearby,takeInHands,vicinity,wearSet} from './vicinity.js'
 import {showPackStage} from './pack-stage.js'
 import {packCare} from './recovery-panel.js'
 import {benefitLine,ingredientIn} from './recipe-panel.js'
@@ -127,7 +127,7 @@ function nearby(g,sources,valueOf,sort,selected,scope){
           ${note?'<small class="stackNote">'+esc(note)+'</small>':''}
         </button>
         <div class="vicControls">
-          ${!weapon(i)||!fit?clickable(handIcon,'carry:'+index+':'+id,'Move '+i.name+' to hands from '+groundName(g,f),'handTake'):''}
+          ${(!weapon(i)||!fit)&&!(id==='wall'&&f.id==='drop/camp-kit')?clickable(handIcon,'carry:'+index+':'+id,'Move '+i.name+' to hands from '+groundName(g,f),'handTake'):''}
           ${count>1?clickable('Qty','amount:'+index+':'+id,'Choose how many '+i.name+' to take from '+groundName(g,f),'moveCount'):''}
           ${fit?clickable('Equip','wear:'+index+':'+id,'Equip '+i.name+' from '+groundName(g,f)+(note?' · '+note:''),'smallGold'):''}
         </div>
@@ -446,10 +446,10 @@ export function inventory(app,previousClick){
   }
   const perform=(key,one=false,cell,count,dye)=>{
     const [verb,k,id]=key.split(':'),before=g.messages.at(-1)
-    // A take into Hands uses the ordinary single-item transfer first. Only
-    // draw the item after a successful pickup at the current position.
-    const carry=verb==='carry',cmd=carry?'pocket':verb
-    if(carry)one=true
+    // Keep the room-owned camp kit on its dedicated receipt path.
+    const kit=id==='wall'&&sources[k]?.f.id==='drop/camp-kit'
+    const cmd=verb==='carry'&&kit?'pocket':verb
+    if(verb==='carry')one=true
     if(cmd==='rows'){
       app.showEmptySlots=!app.showEmptySlots
       app.revealSlots=app.showEmptySlots
@@ -458,7 +458,7 @@ export function inventory(app,previousClick){
       return
     }
     const f=sources[Number(k)]?.f
-    const pickup=cmd==='take'||cmd==='pocket'||cmd==='wear'
+    const pickup=cmd==='take'||cmd==='pocket'||cmd==='wear'||cmd==='carry'
     if(pickup||cmd==='all'){
       const message=packAction(cmd,cmd==='all'?scope:id,f,one,count)
       if(dye)message.dye=dye
@@ -537,9 +537,8 @@ export function inventory(app,previousClick){
     }
     if(pickup&&f){
       const n=one?1:sources[k].bag[id]
-      if(takeNearby(g,f.id,id,n,cmd==='wear',cmd==='take')){
+      if(cmd==='carry'?takeInHands(g,f.id,id):takeNearby(g,f.id,id,n,cmd==='wear',cmd==='take')){
         app.selected=id
-        if(carry&&inHands(g)!==id)hold(id)
         if(cmd==='pocket'&&cell!==undefined)placeStack(g,id,cell)
       }else{
         if(before===g.messages.at(-1))g.message(g.coopWorld?.pending?.size?'Waiting for supplies':'Source out of reach or empty')

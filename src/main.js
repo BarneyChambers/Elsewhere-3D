@@ -62,7 +62,7 @@ import {mountKey,mountButton,freeMount,readMount} from './mount-controls.js'
 import {GamePointer,reconcileMouse,bindHudTaps,bindCaptureHint,pressSceneMouse,moveSceneMouse} from './game-pointer.js'
 import {checkRoomVisits} from './world-depth/id/client/room-map.js'
 import {CoopSession,inviteRoom,guestJoin} from './coop-session.js'
-import {menuAction,keyAction} from './server-actions.js'
+import {menuAction,keyAction,packAction as inventoryCommand} from './server-actions.js'
 import {roadAction,roadSupply} from './road-recovery-panel.js'
 import {FrameTimes} from './frame-times.js'
 import {drawFlightStick} from './aircraft-hud.js'
@@ -854,6 +854,7 @@ class App{
     $('home').inert=true
     this.audio.panel(id)
     if(this.game){
+      if(this.game.handUse){this.game.handUse=null;this.game.handRelease=true}
       this.game.glasses=0
       if(!['photo','pause','settings','defaults','guide','recovery','leaveWorld'].includes(id))this.game.reload=null
     }
@@ -1721,7 +1722,7 @@ class App{
       refreshRecipe(this,k.split('~',1)[0],$('panel'),panel)
     }
     else if(cmd==='hold'&&this.panelId==='departures'){
-      if(g.holdItem(k))this.online?.command({cmd:'pack',kind:'hold',k,one:false})
+      if(g.holdItem(k))this.online?.command(inventoryCommand('hold',k))
       panel(this)
     }
     else if(cmd==='use'||cmd==='drop'){

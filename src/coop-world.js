@@ -1,3 +1,4 @@
+import {inHands} from './action-bar.js'
 import {validExpiry,splitExpiry,spoil} from './food/freshness.js'
 import {phrase} from './message-format.js'
 import {dist2,turn,clamp,hash} from './geo.js'
@@ -578,7 +579,7 @@ export class CoopWorld{
     }else{
       const fabric=this.g.storedFabrics[f.id]?.[id],total=this.g.cache[f.id]?.[id]
       const requested=fabric?Math.min(total,n):n
-      this.pending.set(ticket,{f,id,n:requested,mode,fabric,total})
+      this.pending.set(ticket,{f,id,n:requested,mode,fabric,total,previous:mode==='carry'?inHands(this.g):undefined})
       const item=fabric?[id,fabricKey(fabric,total,requested)]:id
       this.outbox.push(['take',remote||f.id,item,requested,ticket])
     }
@@ -633,7 +634,7 @@ export class CoopWorld{
   }
   // Settle only what was sent. The visible shelf can have a different
   // number of units, especially after two requests in the same tick.
-  receiveFood(f,id,amount,expiry){
+  receiveFood(f,id,amount,expiry,carry){
     const g=this.g,food={[id]:amount},dates={[id]:expiry}
     spoil(food,dates,id,g.clock)
     const bag=g.cache[f.id]??={}
@@ -642,6 +643,7 @@ export class CoopWorld{
       bag[item]=n
       if(dates[item]!=null)g.storeUntil(f.id,item,dates[item])
       const accepted=g.transfer(f,item,n)
+      if(carry&&accepted&&item===id)g.holdItem(id,false)
       if(accepted>=n)continue
       const overflow=g.addDrop(g.p,'dropped',null,{[item]:n-accepted})
       const left=g.storedExpiry[f.id]?.[item]
@@ -666,6 +668,7 @@ export class CoopWorld{
       return true
     }
     const mirror=f.id.startsWith('drop/party/')
+    const carry=mode==='carry'&&inHands(g)===request.previous
     if(!mirror)g.coopLive.stock.add(f.id)
     this.settling=true
     try{
@@ -674,7 +677,7 @@ export class CoopWorld{
         return true
       }
       if(expiry!==null){
-        this.receiveFood(f,id,amount,expiry)
+        this.receiveFood(f,id,amount,expiry,carry)
         return true
       }
       const bag=g.cache[f.id]??={}
@@ -685,6 +688,7 @@ export class CoopWorld{
       // Wear action can replace gear that is now in use.
       const equip=mode==='wear'||mode==='auto'&&autoWear(g,id,f)
       const accepted=equip?g.wearFrom(f,id):g.transfer(f,id,amount)
+      if(carry&&accepted)g.holdItem(id,false)
       if(accepted<amount){
         // The player may have filled the remaining slots while waiting.
         change(bag,id,accepted-amount)

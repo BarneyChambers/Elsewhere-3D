@@ -976,6 +976,17 @@ export class Game extends Survival{
       !this.space.get(car.p)||Math.abs(this.y-this.space.ground(this.p,car.y))>.69)return false
     return this.space.cast(this.p,this.y+1.18,target,car.y+1.19,.055,car.id)>.976
   }
+  nearbyBoots(){
+    // An aimed vehicle still owns explicit boot/driver actions. A parked
+    // neighbour must not disappear from the inventory when the camera turns.
+    if(this.driving)return [this.bootSource()].filter(Boolean)
+    const all=[]
+    for(const car of Object.values(this.vehicles)){
+      const boot=this.bootSource(car)
+      if(boot)all.push(boot)
+    }
+    return all
+  }
   bootSource(car=this.targetCar()){
     if(!car||!this.canReachCar(car)||!withinBootSpeed(car))return
     if(isBike(car)){

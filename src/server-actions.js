@@ -53,7 +53,7 @@ import {changeLevel} from './transit.js'
 import {validSetup} from './tuning.js'
 import {finishHome} from './unfinished.js'
 import {indicate} from './vehicle-electrics.js'
-import {canSearch,collectNearby,takeNearby,vicinity,wearSet,withinReach} from './vicinity.js'
+import {canSearch,collectNearby,takeNearby,takeInHands,vicinity,wearSet,withinReach} from './vicinity.js'
 import {personalAction} from './wellbeing.js'
 
 const flags='w a s d run slow rise sink jump hit tap primary shove looking focus firstPerson'.split(' ')
@@ -119,7 +119,7 @@ const keys=new Set([...actionKeys,'KeyC','KeyE','KeyF','KeyO','KeyP','KeyQ','Key
 const menu=new Set(['drop','use','make','batch','assemble','reclaim','shopping','take','stow','all','dress','contactAction','buy','sell','buyList',
   'trade','garment','printCloth','unpick','shelter','herd','postWork','campWork','letterbox',
   'camp','carSleep','finishHome','powerFridge','salvageWheel','service','roadWork','bay','counterParts','deck','personal','listen'])
-const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all','outfit','bind','selectGun','shade','copies','hold'])
+const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all','outfit','bind','selectGun','shade','copies','hold','carry'])
 export function keyAction(key,shift=false,choice){
   return keys.has(key)?{cmd:'key',k:key,shift:!!shift,...(key==='KeyE'&&choice!==undefined?{choice}:{})}:null
 }
@@ -275,6 +275,8 @@ function inventory(g,{kind,k,source,one,count,index,dye},allowStack){
   }
   if(!Object.hasOwn(items,k))return false
   if(kind==='hold')return !source&&count===undefined&&index===undefined&&g.holdItem(k)
+  if(kind==='carry')return one===true&&count===undefined&&index===undefined&&
+    !(source==='drop/camp-kit'&&k==='wall')&&!!takeInHands(g,source,k)
   if(kind==='use')return !!g.useFromPack(k)
   if(kind==='copies')return count>1&&count===g.bag[k]&&!one&&!source&&g.loan!==k&&stackSize(k)===1&&!!g.drop(k,count)
   if(kind==='drop'||kind==='stack'){

@@ -538,7 +538,7 @@ export class Survival {
       }
     }
   }
-  transfer(f,id,n=1,deposit=false,exact=false){
+  transfer(f,id,n=1,deposit=false,exact=false,intent='take'){
     if(f.type==='stash'&&(!this.structures.includes(f)||!campContact(this,f)))return 0
     this.prepareTransfer(f.id)
     const container=this.cache[f.id],bag=deposit?this.bag:container
@@ -556,7 +556,7 @@ export class Survival {
       return 0
     }
     if(exact&&n!==requested){this.message('Quantity changed · check the available amount');return 0}
-    if(!deposit&&this.coopWorld?.requestLoot(f,id,n,exact?'exact':'take'))return 0
+    if(!deposit&&this.coopWorld?.requestLoot(f,id,n,exact?'exact':intent))return 0
     // Drag, Take all and direct pickups converge on this transfer. A
     // network room retains its existing server-owned inventory path.
     let camp

@@ -47,12 +47,17 @@ export function vicinity(g){
   }
   const camper=campSource(g)
   if(camper)add(camper)
-  const boot=g.bootSource()
-  if(boot)add(boot)
+  for(const boot of g.nearbyBoots())add(boot)
   return [...sources.values()].sort((a,b)=>a.distance-b.distance||a.f.id.localeCompare(b.f.id))
 }
 
 export function takeNearby(g,sourceId,id,amount=1,equip=false,autoEquip=true){
+  return acquire(g,sourceId,id,amount,equip?'wear':autoEquip?'auto':'pocket')
+}
+export function takeInHands(g,sourceId,id){
+  return acquire(g,sourceId,id,1,'carry')
+}
+function acquire(g,sourceId,id,amount,mode){
   // Re-query the real source. A menu refresh, empty drop or a different
   // floor must never duplicate loot or pick up a different row.
   if(!validAmount(amount))return 0
@@ -60,10 +65,14 @@ export function takeNearby(g,sourceId,id,amount=1,equip=false,autoEquip=true){
   if(!source||!Object.hasOwn(items,id)||!source.bag[id])return 0
   const {f}=source
   g.reveal(f)
-  if(equip)return g.wearFrom(f,id)
-  if(autoEquip&&source.bag[id]===1&&autoWear(g,id,f))return g.wearFrom(f,id,'auto')
-  const n=g.transfer(f,id,amount)
-  if(n)g.cleanDrop(f)
+  if(mode==='wear')return g.wearFrom(f,id)
+  if(mode==='auto'&&source.bag[id]===1&&autoWear(g,id,f))return g.wearFrom(f,id,'auto')
+  const carry=mode==='carry'
+  const n=g.transfer(f,id,amount,false,false,carry?'carry':'take')
+  if(n){
+    g.cleanDrop(f)
+    if(carry)g.holdItem(id,false)
+  }
   return n
 }
 
