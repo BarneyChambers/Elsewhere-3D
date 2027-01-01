@@ -42,6 +42,7 @@ import {shareRoofVertices} from './horizon-indices.js'
 import {distantGables} from './chinese-gables.js'
 import {districtOutline,housingStyle} from './neighbourhood-view.js'
 import {wallGrid,windowCode,applyWindows} from './horizon-windows.js'
+import {soilChart} from './sediment.js'
 import {halfSpan,canopy,addCrowns,addBrush,survey,waterscapeColour} from './aerial.js'
 import {centerBox,hash,dist2,centroid,clamp,mix,scale,hits} from './geo.js'
 
@@ -422,7 +423,8 @@ export function panorama(land,origin,res=0,moved){
     const k=4*treeStart+16*i
     slope[k+3]=slope[k+7]=slope[k+11]=slope[k+15]=trees[i][4]
   }
-  return {origin,res,sheet,slope,span:halfSpan*2,treeCount:trees.length,position:Float32Array.from(pos),colour:Uint8Array.from(colour),
+  const soil=res&&!islandArea?soilChart(land,origin,halfSpan):null
+  return {origin,res,sheet,soil,slope,span:halfSpan*2,treeCount:trees.length,position:Float32Array.from(pos),colour:Uint8Array.from(colour),
     indices:pos.length/3>65534?Uint32Array.from(indices):Uint16Array.from(indices),buildings}
 }
 

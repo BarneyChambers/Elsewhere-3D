@@ -66,6 +66,7 @@ import {villageFixture} from './shire-village.js'
 import {shireGarden} from './shire-gardens.js'
 import {shopAprons} from './shop-aprons.js'
 import {homeCourts} from './home-courts.js'
+import {soilGrid} from './sediment.js'
 import {groundCover,earthworkCover} from './ground-cover.js'
 import {ways} from './streets.js'
 import {buildLandings} from './chinese-landings.js'
@@ -552,6 +553,7 @@ class Sector {
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     if(this.planes)out.planes=this.planes
     if(this.cover)out.cover=this.cover
+    if(!this.isles&&!this.env.ocean)out.soil=soilGrid(this)
     if(this.socks)out.socks=this.socks
     // Farm fronts already know their language. Resolve other isolated
     // workplaces once, keeping presentation data off the room and save.
@@ -689,6 +691,7 @@ export function transferList(d){
   if(d.inletEstimates)result.push(d.inletEstimates.buffer)
   if(d.waterCurrent)result.push(d.waterCurrent.buffer)
   if(d.cover)result.push(d.cover.buffer)
+  if(d.soil)result.push(d.soil.buffer)
   if(d.kerbRuns)result.push(d.kerbRuns.buffer)
   if(d.mask)result.push(d.mask.buffer)
   return result
