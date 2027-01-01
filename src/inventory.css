@@ -55,11 +55,12 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 @container sheet (max-width:180px){.lootCapacity .packWeight{gap:4px;font-size:18px}}
 .invBar button:hover,.deposit:hover,.vicTake:hover,.wearSlot:hover{color:var(--warm)}
 .locker kbd{font-size:11px;padding:2px 5px;line-height:1.14;flex:none}
-/* Keep the actual world behind the inventory. Only the panels carry a dark
-   backing, so the survivor stays in the scene and the horizon is visible. */
+/* Diffuse the paused player behind the preview while retaining the horizon
+   at the edges. Use a single blur pass across the world. */
 #panel:has(.fieldInventory .invColumns){
- background:linear-gradient(180deg,#080e13aa,#07101424 17%,#080e121a 48%,#06090ddd);
- backdrop-filter:blur(7px) saturate(.74);place-items:safe center
+ background:radial-gradient(ellipse 45vmin 56vmin at 48% 60%,#1c242af7,#171f27cf 42%,transparent),
+   linear-gradient(180deg,#080e13aa,#07101424 17%,#080e121a 48%,#06090ddd);
+ backdrop-filter:blur(clamp(10px,2.55vmin,34px)) saturate(.74);place-items:safe center
 }
 .fieldInventory:has(.invColumns){
  --pad:clamp(9px,.86vw,17px);--gap:clamp(15px,2.85vw,68px);
@@ -111,7 +112,7 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
  grid-template-areas:"near survivor carried" "inspect survivor carried";
  gap:clamp(8px,1.4vh,24px) var(--gap);min-height:0
 }
-.vicinity{grid-area:near;align-self:start;max-height:100%}
+.vicinity{grid-area:near;align-self:start;max-height:100%;overflow:auto;scrollbar-width:thin}
 .mannequin{grid-area:survivor;display:flex;flex-direction:column;min-height:0;position:relative}
 .carried{grid-area:carried;min-height:0;display:flex;flex-direction:column}
 .invInspect{grid-area:inspect}
@@ -173,7 +174,7 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .vicTake{flex:1;line-height:1.1;cursor:inherit;text-align:left;padding:2px}
 .vicTake>span{flex:1;overflow-wrap:anywhere}
 .vicTake .painted{width:clamp(34px,3.05vw,56px)}
-.vicTake small{display:block;color:#c5ccc8;margin-top:3px;font:500 clamp(13px,.91vw,17px)/1.12 Barlow,sans-serif;letter-spacing:.01em}
+.vicTake small{display:block;color:#c5ccc8;margin-top:3px;text-transform:none;font:500 clamp(13px,.91vw,17px)/1.12 Barlow,sans-serif;letter-spacing:.01em}
 .vicTake b{color:var(--warm);font-weight:600}
 .vicTake svg{flex:none}
 .vicControls{display:flex;align-items:center;gap:4px}
@@ -273,11 +274,14 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .handsEmpty{justify-content:center;color:#d2d6cf}
 .handsEmpty svg{width:clamp(30px,2.4vw,48px);opacity:.72}
 .handsItem{flex-wrap:wrap}
-.handsItem .inGrip{display:flex;gap:12px;flex:1 1 148px;align-items:center;text-align:left}
+.handsItem .inGrip{display:flex;gap:12px;flex:1.6 1 148px;align-items:center;text-align:left}
 .inGrip .painted{width:clamp(43px,4.4vw,90px);max-width:38%}
 .inGrip strong,.inGrip small{display:block;overflow-wrap:anywhere;line-height:1.14}
 .inGrip strong{font-weight:600;font-size:clamp(17px,1.24vw,24px)}
-.inGrip small{font-size:clamp(13px,.96vw,18px);color:#e4dbba;margin-top:4px}
+.inGrip small{
+ font:500 clamp(14px,.96vw,18px)/1.14 Barlow,sans-serif;color:#e4dbba;margin-top:3px;
+ letter-spacing:.01em;text-transform:none;text-wrap:balance
+}
 .handsItem .riskNote{flex-basis:100%;font-size:.92em}
 .handsPanel .invActions{flex:1 1 max-content}
 
@@ -291,7 +295,7 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .invIdentity{gap:12px}
 .invIdentity .painted{width:clamp(42px,5.8vh,83px)}
 .invIdentity h3{font:600 clamp(18px,1.3vw,26px)/1.1 Barlow,sans-serif;overflow-wrap:anywhere}
-.invIdentity small{color:#e9c18c}
+.invIdentity small{display:block;line-height:1.2;margin-top:3px;color:#e9c18c}
 .invInspect p{margin:5px 0 8px;color:#dadfd9;font-size:clamp(14px,1vw,18px)}
 .invInspect .saleNote{margin-top:6px;font-size:clamp(14px,.97vw,19px)}
 .invInspect .benefits{margin:6px 0 2px}
@@ -317,6 +321,10 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
  .survivalStats{gap:9px}
  .packVital strong{font-size:12px}
  .fieldInventory>.invTop nav{gap:10px}
+ .handsItem,.handsItem .inGrip{gap:7px}
+ .handsItem .inGrip{flex-basis:126px}
+ .invColumns .invActions .invButton{padding:6px;font-size:15px}
+ .invColumns .invActions{gap:4px}
 }
 @media(max-height:740px){
  .fieldInventory:has(.invColumns){--pad:8px;row-gap:6px}
@@ -332,26 +340,53 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
  .barEditor{grid-template-columns:1fr min(55%,810px) 1fr}
 }
 @media(max-width:1000px){
- .fieldInventory:has(.invColumns){--gap:10px;min-height:610px}
- .invColumns{
-   grid-template-columns:minmax(0,1fr) minmax(0,1.09fr);
-   grid-template-areas:"near carried" "survivor carried" "inspect carried";
-   grid-template-rows:minmax(195px,1fr) auto auto
- }
+ .fieldInventory:has(.invColumns){--gap:10px}
  .fieldInventory>.invTop>div{display:none}
  .fieldInventory>.invTop nav{margin-inline-start:auto}
  .fieldInventory>.invTop button{letter-spacing:.035em}
+ .handsEmpty,.handsItem{padding:6px 8px;min-height:55px}
+ .invBottom>span:last-child{display:none}
+ .packVital{gap:5px}
+ .packVital svg{width:17px}
+}
+@media(max-width:899px){
+ .fieldInventory:has(.invColumns){min-height:610px}
+ .invColumns{
+   grid-template-columns:minmax(0,1fr) minmax(0,1.09fr);
+   grid-template-areas:"near carried" "survivor carried" "inspect carried";
+   grid-template-rows:minmax(125px,1fr) auto auto
+ }
  .turntable{display:none}
- .handsEmpty,.handsItem{padding:6px 8px;min-height:48px}
- .handsItem .inGrip{flex-basis:125px}
- .handsPanel .invActions{gap:4px}.handsPanel .invButton{padding:5px 7px}
+ .vicControls:not(:has(.smallGold)){display:flex}
+}
+@media(max-width:899px) and (min-height:641px),(max-width:685px){
  .barEditor{grid-template-columns:1fr auto;gap:7px 12px}
  .barKeys{grid-column:1/-1;grid-row:2;width:min(100%,650px);justify-self:center}
  .bodyStats{grid-template-columns:repeat(2,1fr);max-width:none;gap:14px}
  .survivalStats .packVital{flex-direction:row}
- .packVital{gap:5px}
- .packVital svg{width:17px}
- .invBottom>span:last-child{display:none}
+}
+@media(max-width:760px){
+ .fieldInventory>.invTop nav kbd{display:none}
+}
+/* Leave room for the complete shortcut bar and all item actions on short
+   screens. The pack, vicinity and long notes still scroll independently. */
+@media(max-height:640px) and (min-width:686px){
+ .fieldInventory:has(.invColumns){height:98dvh;min-height:516px;row-gap:5px;--pad:6px}
+ .invColumns{row-gap:5px}
+ .invColumns .invHead{min-height:28px;padding-block:3px}
+ .invColumns .invSub{padding-block:5px}
+ .vicinity>.priceSort,.vicinity>.takeScope{padding-block:3px}
+ .vicinity .floorTarget{display:none}
+ .fieldInventory:has(.invGhost) .floorTarget{display:flex;min-height:28px}
+ .invInspect{gap:5px;max-height:156px}
+ .invInspect .invIdentity .painted{width:30px}
+ .invInspect :is(.saleNote,p,.benefits){margin-block:3px 0}
+ .invColumns .invActions .invButton{padding-block:5px}
+ .barEditor{grid-template-columns:1fr min(56%,640px) minmax(136px,1fr);gap:8px}
+ .survivalStats{gap:6px}
+}
+@media(max-width:899px) and (min-width:686px){
+ .mannequin{overflow:auto;max-height:clamp(104px,18dvh,200px);scrollbar-width:thin}
 }
 @media(max-width:685px){
  .locker{height:auto;min-height:97dvh;display:flex;flex-direction:column;margin:8px auto;align-self:safe center}
@@ -363,7 +398,7 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
  .invColumns{display:flex;flex-direction:column}
  .invScroll{max-height:45vh;overscroll-behavior-y:auto}
  #pocketList{max-height:48vh}
- .vicinity{align-self:stretch;max-height:none}
+ .vicinity{align-self:stretch;max-height:none;overflow:visible}
  .noVic{padding:13px 0;font-size:15px}
  .floorTarget{display:none}.fieldInventory:has(.invGhost) .floorTarget{display:flex}
  .invInspect{order:1;max-height:none}
@@ -665,7 +700,7 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .depositRow{margin-bottom:5px}
 .depositRow .deposit{margin-top:0;padding:5px 6px}
 .lootMass{white-space:nowrap}
-.carried[data-more]>.invGauge>span:first-child::after{content:' ↓';color:var(--warm);font:600 16px/1.1 Barlow,sans-serif}
+.carried[data-more]>.invGauge>span:first-child::after{content:'↓';margin-left:.37em;color:var(--warm);font:600 16px/1 Barlow,sans-serif}
 #panel[data-panel-kind=loot]>.sheet{container:sheet / inline-size}
 :root[data-contrast=high] #panel :is(.amountRow button,.packSlot,.vicTake,.invFacts):focus-visible{
  outline-offset:-3px!important;box-shadow:inset 0 0 0 5px #05131a!important
