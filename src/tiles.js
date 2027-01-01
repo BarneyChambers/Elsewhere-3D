@@ -18,6 +18,7 @@ import {buildAbbey} from './abbey.js'
 import {buildGhostTown} from './ghost.js'
 import {buildHoldingPart} from './outskirts/build.js'
 import {holdingPopulation} from './outskirts/encounters.js'
+import {holdingSigns} from './outskirts/arrival.js'
 import {buildLowlands} from './lowlands.js'
 import {buildHydro} from './hydropower.js'
 import {canyonIn} from '../Elsewhere/src/canyons.js'
@@ -136,7 +137,8 @@ export function mapRecords(fs,box,canyons=[]){
     if(f.localDrive||!hits(clip,f.box)||f.underworld?.kind==='station')continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
-    if(f.fringe?.part==='yard')entry.fringe=f.fringe
+    if(f.fringe?.part==='yard')Object.assign(entry,{fringe:f.fringe,focus:f.focus})
+    if(f.fringe?.part==='trail')entry.fringe=f.fringe
     // Preserve the 18 survey points for the field chart. The cropped
     // land-use polygon alone would put false gates on sector seams.
     if(t.landuse==='military'&&f.kind==='area')entry.militaryRing=f.p
@@ -449,6 +451,7 @@ class Sector {
     assignFleet(this)
     parkHomeCars(this)
     gardens(this)
+    holdingSigns(this)
     this.cover=earthworkCover(this,groundCover(this))
     const banks=this.landingSites||this.quayBridges
     const clumps=this.district&&this.rooms.length?[]:null

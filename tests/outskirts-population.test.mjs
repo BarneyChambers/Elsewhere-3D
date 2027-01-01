@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
+import {FieldMap} from '../src/map.js'
+import {inspect} from '../src/inspection.js'
 import {Space} from '../src/space.js'
 import {centerBox,dist,inside,lerp,tile,tileKey} from '../src/geo.js'
 import {dayCapacity} from '../src/night-population.js'
@@ -74,6 +76,17 @@ test('the drive and path from the water tower stay clear through streamed road a
     const y=space.ground(p)
     assert.ok(!space.water(p,y)&&!space.solid(p,y,r,1.78),id+' at '+p)
   }
+  const labels=[...space.sectors.values()].flatMap(d=>d.labels)
+  assert.ok(labels.some(({text})=>/^Water tower · \d+ m$/.test(text)))
+  const centre=[5191523,-9859474],records=space.get(centre).features
+  const chart=FieldMap.prototype.layers.call({},records)
+  const tower=[...chart.holdings.values()].find(f=>f.fringe.kind==='water')
+  assert.ok(tower&&labels.some(l=>l.text===tower.tags.name))
+  const driveIn=ways.find(f=>f.fringe.id===tower.id&&f.fringe.road)
+  const entry=inspect(world,centre,terrain).features.find(f=>f.id===tower.id)
+  assert.equal(entry.name,'Water tower · '+tower.tags.name)
+  assert.deepEqual(entry.arrival.p,driveIn.p[0])
+  assert.deepEqual(tower.focus,entry.arrival.p)
 })
 
 test('a farm crossing a sector seam has one herd and a winter well attracts no bats',()=>{

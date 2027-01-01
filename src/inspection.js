@@ -1,4 +1,5 @@
 import {beforeStation,stationBinding,stationFeature} from './world-depth/id/client/station.js'
+import {holdingName} from './outskirts/arrival.js'
 import {islandAt} from '../Elsewhere/src/isles.js'
 import {fieldSurvey} from '../Elsewhere/app/field-survey.js'
 import {karstSurvey} from './karst.js'
@@ -196,7 +197,8 @@ export function inspect(world,p,land,selection){
     // A named installation sits above the underlying scrub or grass.
     // Report its actual facilities only on a confirmed hardstand.
     const post=t.landuse==='military'&&!d&&postDirectory(land,p,f.id)
-    const weight=post ? .5 : t.landuse==='military'?3:f.waterscape?.inundation!=null ? .2 : f.waterscape?.facts ? .4 :
+    const holding=f.fringe?.part==='yard'
+    const weight=holding?.45:post ? .5 : t.landuse==='military'?3:f.waterscape?.inundation!=null ? .2 : f.waterscape?.facts ? .4 :
       f.hydro?.kind==='dam'?0:f.port?.kind==='deck'?1.5:f.port&&t.name?.05:
       f.campus?.kind==='campus'?7:t.building?.1:t.shop||t.amenity?.3:t.highway||t.railway||t.aeroway?1:t.place?2:t.landuse?9:5
     const platform=f.railStop?.platforms?.[0]
@@ -205,11 +207,11 @@ export function inspect(world,p,land,selection){
     const air=f.aviation
     const pier=air?.type==='seaplane'&&air.access==='public'&&
       (air.status==='active'||air.status==='seasonal')&&air.arrival?.walk
-    const arrival=waypoint(f.arrival,'Public frontage',p)||
+    const arrival=(holding&&waypoint(f.focus,'Site entrance',p))||waypoint(f.arrival,'Public frontage',p)||
       (platform?.p&&waypoint(platform.p,'Platform '+platform.number,p))||
       waypoint(pier,'Public pier',p)||
       waypoint(entries.get(f.underworld?.id||f.id),'Street entrance',p)
-    features.push({id:f.id,name:f.mainline?'Railway switch · '+f.mainline.length+' routes':label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t,
+    features.push({id:f.id,name:holding?holdingName(f.fringe):f.mainline?'Railway switch · '+f.mainline.length+' routes':label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t,
       ...(arrival&&{arrival}),...(post&&{post})})
   }
   features.sort((a,b)=>a.rank-b.rank||a.d-b.d)
