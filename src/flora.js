@@ -9,6 +9,7 @@ import {depositAt} from '../Elsewhere/src/sediment.js'
 import {canyonSample} from '../Elsewhere/src/canyons.js'
 import {formationCover} from './geomorphology.js'
 import {sampleWaterscape} from '../Elsewhere/src/waterscapes.js'
+import {ledges,buildLedges} from './ledges.js'
 import {rock,slab} from './talus.js'
 import {terrainField,wildCover,columnar} from './habitat.js'
 import {roadSpace} from './roadside.js'
@@ -490,6 +491,12 @@ export function vegetation(tile,treesOnly=null,clumps){
   }
   const needles=['taiga','tundra','upland','alpine'].includes(env.biome)
   const arid=['desert','dunes','steppe','savanna','scrub'].includes(env.biome)
+  const groups=tile.ledges=ledges(tile)
+  if(!treesOnly&&groups.length)buildLedges(tile,groups)
+  function onRock(p){
+    for(const group of groups)if(dist2(group.p,p)<group.r*group.r)return true
+    return false
+  }
   const q={}
   let field=tile.habitat
   const pick=plantCover(tile)
@@ -515,6 +522,7 @@ export function vegetation(tile,treesOnly=null,clumps){
       const v=treesOnly?roll(h,3):undefined
       if(treesOnly&&v>=maxDensity)continue
       const p=[x+r(.22,3.78),z+r(.22,3.78)]
+      if(groups.length&&onRock(p))continue
       if(!freeSite(tile,p,obstacles,roads)||surveyedPlanting(tile,p)||onApron(tile,p))continue
       const bank=roadsideSection(tile,p)
       if(bank){

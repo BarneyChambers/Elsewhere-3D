@@ -41,6 +41,7 @@ import {shareRoofVertices} from './horizon-indices.js'
 import {distantGables} from './chinese-gables.js'
 import {districtOutline,housingStyle} from './neighbourhood-view.js'
 import {wallGrid,windowCode,applyWindows} from './horizon-windows.js'
+import {skyLedges} from './ledges.js'
 import {soilChart} from './sediment.js'
 import {halfSpan,canopy,addCrowns,addBrush,survey,waterscapeColour} from './aerial.js'
 import {centerBox,hash,dist2,centroid,clamp,mix,scale,hits} from './geo.js'
@@ -333,11 +334,12 @@ export function panorama(land,origin,res=0,moved){
     return a+b<=1?pos[k]+a*(pos[k+3]-pos[k])+b*(pos[u]-pos[k]):
       pos[u+3]+(1-a)*(pos[u]-pos[u+3])+(1-b)*(pos[k+3]-pos[u+3])
   }
-  const stems=[]
-  const trees=res&&!islandArea?canopy(land,fs,origin,res>=1024?1408:544,stems):[]
+  const stems=[],rocks=[]
+  const trees=res&&!islandArea?canopy(land,fs,origin,res>=1024?1408:544,stems,rocks):[]
   const airports=fields.map(f=>fieldPlan(land.w,f.site)).filter(Boolean)
   const chart=waterscapes.filter(site=>hits(site.box,centerBox(origin,halfSpan)))
   const sheet=res?survey(land,fs,origin,res,trees,airports,chart):null
+  if(rocks.length)skyLedges(rocks,origin,elevation,vertex,indices)
   if(stems.length)addBrush(stems,origin,vertex,indices,elevation)
   if(res)fieldSkyline(fs,origin,elevation,vertex,indices)
   harbourSkyline(fs,land.w.s,origin,centerBox(origin,1640),p=>elevation(p)+(res?0:.65),vertex,indices)
