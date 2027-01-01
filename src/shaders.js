@@ -442,10 +442,34 @@ void main(){
   }
 }
 `
-export const horizonFragment=globals+`
+// One palette for the low-resolution survey and the playable mesh.
+// The survey samples 16 m nodes while the terrain interpolates them on
+// the two-metre grid. Break the contours up with world-locked grain.
+const weatheredSurface=`
+vec3 sedimentColour(vec4 q,float fleck){
+ float s=q.g*2.-1.;
+ float crest=smoothstep(.04,.79,-s+fleck*.19);
+ float ridge=smoothstep(.08,.91,s+fleck*.33);
+ float wash=smoothstep(.11,.74,q.r+fleck*.29);
+ float runnel=smoothstep(.63,.99,q.r+fleck*.31);
+ float patch=smoothstep(.13,.91,q.b+fleck*.29);
+ vec3 ochre=mix(vec3(.519,.363,.225),vec3(.604,.469,.298),patch);
+ vec3 stone=mix(vec3(.385,.262,.186),vec3(.314,.252,.211),patch);
+ vec3 bank=mix(vec3(.401,.322,.221),vec3(.322,.282,.173),patch);
+ vec3 pigment=mix(ochre,vec3(.701,.561,.379),crest);
+ pigment=mix(pigment,stone,ridge);
+ pigment=mix(pigment,bank,wash);
+ return mix(pigment,vec3(.582,.476,.342),runnel);
+}
+vec3 soilMoisture(vec4 q){
+ float deposit=q.r*(.46+.54*q.b);
+ return vec3(1.)+vec3(.108,.087,.058)*(q.b-.5)-vec3(.142,.087,.07)*deposit;
+}
+`
+export const horizonFragment=globals+weatheredSurface+`
 uniform float backdrop,sheetSpan;
 uniform vec2 surveyPhase;
-uniform sampler2D chart;
+uniform sampler2D chart,soilMap;
 varying vec2 chartUV;
 varying vec4 treeUV;
 varying vec4 driftSurvey;
@@ -582,9 +606,25 @@ void main(){
      base=mix(base,ink.rgb*.87,amount);
      water=mix(water,step(ink.r+.096,ink.b),amount);
      float grain=(noise2(fieldUV*79.)-.5)*(1.-smoothstep(1.1,6.,footprint));
-     float patchwork=noise2(fieldUV*31.)*.32+noise2(fieldUV*13.)*.29+grain*.18;
-     base*=.594+patchwork;
+     float patchwork=(noise2(fieldUV*31.)-.5)*.16+(noise2(fieldUV*13.)-.5)*.17+grain*.14;
+     base*=.936+patchwork;
      base*=1.+stand*(.33*grain-.085);
+     // Paint the same mineral bands all the way through the mesh fade.
+     // Ink is the existing survey palette. Keep roads, water and fixed
+     // sites distinct, including the linework over natural parcels.
+     float edge=max(abs(chartUV.x-.5),abs(chartUV.y-.5));
+     if(edge<.5&&water<.99){
+       float nodes=sheetSpan/16.;
+       vec4 q=texture(soilMap,(chartUV*nodes+.5)/(nodes+1.));
+       float fade=(1.-smoothstep(.435,.5,edge))*(1.-water);
+       float sand=1.-smoothstep(.057,.157,length(ink.rgb-vec3(.82,.729,.576)));
+       float rock=1.-smoothstep(.028,.077,length(ink.rgb-vec3(.533,.529,.502)));
+       float raw=sat(sand*(.41+.59*q.a)+rock*q.a);
+       float weight=mix(q.a,raw,ink.a)*fade;
+       vec3 bed=sedimentColour(q,patchwork*3.);
+       bed*=.963+patchwork-.18*rock*q.a*(.23+.77*smoothstep(.28,.88,q.g));
+       base=mix(base*mix(vec3(1.),soilMoisture(q),fade*stand),bed,weight);
+     }
      if(powder>.023){
        float clear=(1.-smoothstep(.028,.091,max(abs(ink.r-ink.b),abs(ink.g-ink.b))))*ink.a;
        base=mix(base,vec3(.77,.809,.852),settled(powder,snowDrift(p),clear*.39)*(1.-water));
@@ -593,7 +633,7 @@ void main(){
    float shelter=hillside.w*(1.-water)*slopeWeight;
    float valley=max(shelter,0.);
    base*=vec3(1.)-valley*vec3(.23,.16,.09)-min(shelter,0.)*vec3(.095,.081,.057);
-   base*=.683+field*.634;
+   base*=.841+field*.318;
    float cliff=smoothstep(.094,.411,1.-abs(n.y))*(1.-water);
    if(treeUV.z>.01){
      float gorge=smoothstep(1.,2.,treeUV.z);
@@ -753,6 +793,8 @@ varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
 #ifdef TERRAIN
+ attribute vec4 alluvium;
+ varying vec4 sediment;
  varying vec3 riverBank;
  ${waveVertex}
 #endif
@@ -1156,6 +1198,7 @@ void main(){
   matID=int(surfaceData.x+.001);
  #endif
  #ifdef TERRAIN
+  sediment=alluvium;
   // Interpolate the height above the river and the footprint of the
   // overhead road. Natural rock, snow and grass retain all three weights.
   riverBank=matID==4||matID==5?vec3(fract(surfaceData.x)*14.-7.,float(matID-4),0.):vec3(8.,0.,0.);
@@ -1417,6 +1460,8 @@ uniform sampler2D signs;
 #endif
 #ifdef TERRAIN
  varying vec3 riverBank;
+ varying vec4 sediment;
+ ${weatheredSurface}
  ${porchGround}
  uniform sampler2D splat,actorDepth,actorColor;
  uniform highp sampler2D vehicleGrid;
@@ -1993,6 +2038,32 @@ void main(){
      }else albedo*=.97+.21*row*ridge;
    }
    if(m==9)albedo*=.79;
+ }
+ // Colour the loose substrate before blending it onto the hard edge.
+ // Explicit beds, salt flats, river shorelines and cut faces retain their
+ // own material plans. A missing survey has no wash or mineral channels.
+ if(band==255.&&!bank&&dot(sediment.rgb,vec3(1.))>0.){
+   if(m==19||m==6||m==7){
+     float sand=m==7?1.:m==19?(1.-smoothstep(.0,.24,vc.r))*max(.0,1.-vc.g-vc.b):0.;
+     float rock=m==6?1.:m==19?vc.g:0.;
+     float dryRock=rock*sediment.a;
+     float coat=sand*(.41+.59*sediment.a)+dryRock;
+     if(m==7&&abs(inkCell.b*255.-243.)<.5)coat=0.;
+     if(coat>.005){
+       float chip=(broad-.23)*2.85+(grit-.07)*2.7;
+       vec3 bed=sedimentColour(sediment,chip);
+       // Gravel lenses on a rock pavement, rippled fines on the lee face.
+       float grain=tex(4,macroUV*.75+vec2(.21)*broad).g-.375;
+       float scarp=smoothstep(.28,.88,sediment.g+chip*.21);
+       float fines=smoothstep(.0,.42,.553-sediment.g);
+       float wind=sin(dot(macroUV,vec2(.625,.90625))*6.2831853+14.*broad);
+       bed*=1.+chip*.233+.49*grain+.076*wind*fines*(1.-smoothstep(7.,26.,d));
+       bed*=1.-.19*dryRock*(.23+.77*scarp);
+       vec3 mineral=mix(bed,albedo*vec3(.8,.72,.61),.103+.14*scarp);
+       albedo=mix(albedo,mineral,coat);
+     }
+     if(m==19)albedo*=mix(soilMoisture(sediment),vec3(1.),min(1.,coat+vc.b));
+   }else if((m==1||m==2||m==18)&&!villageTurf)albedo*=soilMoisture(sediment);
  }
  vec3 looseBase=albedo;
  if(earth>=0){albedo=hardBase;m=finish;}

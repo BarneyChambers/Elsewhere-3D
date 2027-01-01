@@ -41,7 +41,7 @@ const use={residential:grass,meadow:grass,grass,forest:leaves,orchard:grass,recr
 const natural={wood:leaves,scrub:soil,heath:grass,grassland:grass,beach:sand,sand,bare_rock:rock,scree:rock,glacier:ice,wetland:marsh}
 const baseCover=b=>climate[b]??grass
 export function softGround(t){
-  if(t.building||t.aeroway||t.amenity||t.highway||t['area:highway']||t.railway||t.water||t.natural==='water'||t.man_made)return
+  if(t['elsewhere:site']||t.building||t.aeroway||t.amenity||t.highway||t['area:highway']||t.railway||t.water||t.natural==='water'||t.man_made)return
   if(t.leisure)return t.leisure==='park'||t.leisure==='nature_reserve'?grass:undefined
   return use[t.landuse]??natural[t.natural]
 }

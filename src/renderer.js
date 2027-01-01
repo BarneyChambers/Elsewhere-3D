@@ -43,6 +43,7 @@ import {syncViewerModel} from './door-view/hardware.js'
 import {viewerCamera,restoreCamera} from './door-view/camera.js'
 import {geometry} from './actors.js'
 import {onObservationDeck} from './levels.js'
+import {soilVertices} from './sediment.js'
 import {sectorGeometry,installSectorCulling} from './sector-culling.js'
 import {nearRange} from './sector-stream.js'
 import {islandCar} from './isle-carriages.js'
@@ -408,7 +409,10 @@ export function ground(d){
   // Include the largest possible crest when the sector grazes a frustum.
   const reach=seafloor||columns?1.76:depth?.36:0
   const sphere=[0,cy,0,Math.sqrt(radius2)+reach,HALF,(hi-lo)*.5+reach,HALF]
-  return sectorGeometry(openStreet({data,indices:river?.indices||indices,sphere},origin,cutouts))
+  const batch=openStreet({data,indices:river?.indices||indices,sphere},origin,cutouts)
+  const geo=sectorGeometry(batch)
+  if(d.soil)geo.setAttribute('alluvium',new THREE.BufferAttribute(soilVertices(d.soil,batch.data),4,true))
+  return geo
 }
 function disposeRoom({mesh}){
   mesh.removeFromParent()
@@ -609,7 +613,7 @@ export class View {
     this.backdrop=U(0)
     this.uniforms.detailFade=U(0)
     this.skylineMaterial=new THREE.ShaderMaterial({
-      uniforms:{...this.uniforms,backdrop:this.backdrop,chart:U(null),sheetSpan:U(1),surveyPhase:U(new V2())},vertexShader:GLSL.horizonVertex,
+      uniforms:{...this.uniforms,backdrop:this.backdrop,chart:U(null),soilMap:U(null),sheetSpan:U(1),surveyPhase:U(new V2())},vertexShader:GLSL.horizonVertex,
       fragmentShader:GLSL.horizonFragment,side:THREE.DoubleSide
     })
     this.sky.renderOrder=100;this.sky.layers.enable(2);this.sky.frustumCulled=false;this.scene.add(this.sky)
@@ -1042,6 +1046,7 @@ export class View {
     u.chart.value?.image?.close()
     u.chart.value?.dispose()
     u.chart.value=null
+    u.soilMap.value?.dispose();u.soilMap.value=null
     this.skyline.removeFromParent()
     this.skyline.geometry.dispose()
     this.skyline=null
@@ -1050,9 +1055,15 @@ export class View {
   setPanorama(d){
     this.clearPanorama()
     this.skylineMaterial.uniforms.surveyPhase.value.set(d.origin[0]%65536,d.origin[1]%65536)
+    if(d.soil){
+      const side=Math.sqrt(d.soil.length/4)
+      const t=new THREE.DataTexture(d.soil,side,side)
+      t.needsUpdate=true;t.magFilter=t.minFilter=THREE.LinearFilter
+      this.skylineMaterial.uniforms.soilMap.value=t
+    }
     if(d.sheet){
       const t=new THREE.Texture(d.sheet)
-      t.flipY=false;t.needsUpdate=true
+      t.flipY=false;t.needsUpdate=true;t.anisotropy=4
       const u=this.skylineMaterial.uniforms
       u.chart.value=t;u.sheetSpan.value=d.span
     }

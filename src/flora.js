@@ -491,7 +491,7 @@ export function vegetation(tile,treesOnly=null,clumps){
   const needles=['taiga','tundra','upland','alpine'].includes(env.biome)
   const arid=['desert','dunes','steppe','savanna','scrub'].includes(env.biome)
   const q={}
-  let field
+  let field=tile.habitat
   const pick=plantCover(tile)
   const maxDensity=.22*(arid?.35:1)
   const spacing=4
@@ -559,7 +559,7 @@ export function vegetation(tile,treesOnly=null,clumps){
         }
       }
       if(!tile.formations?.length&&(kind==='sand'||kind==='desert'||kind==='dunes'||kind==='bare_rock'||kind==='alpine'||kind==='scree')){
-        field??=terrainField(seed,origin)
+        field??=tile.habitat=terrainField(seed,origin)
         const plan=wildCover(env,kind,field(p[0],p[1],q),h)
         if(!plan)continue
         const {type,height:s,colour}=plan

@@ -515,7 +515,7 @@ test('animated packets and rotor tips stay in the draw even when their launch po
 function survey(wide=false){
   const scene=new Scene(),cuts=installSectorCulling(scene,new Map())
   const view={scene,sectorCuts:cuts,clearPanorama:View.prototype.clearPanorama,
-    skylineMaterial:{uniforms:{surveyPhase:{value:{set(){}}},chart:{value:null}}}}
+    skylineMaterial:{uniforms:{surveyPhase:{value:{set(){}}},chart:{value:null},soilMap:{value:null}}}}
   const points=[],tones=[],faces=[],boxes=[]
   function add(a,b,c,kind=0,repeat=panoramaIndices/3){
     const id=points.length/3
@@ -536,7 +536,7 @@ function survey(wide=false){
   // The horizon vertex shader can change clip Z. Retain this distant face
   // even beyond the test camera's far plane. The final block is partial.
   add([-600,0,-2300],[600,0,-2300],[0,75,-2300],0,1)
-  const data={origin:[0,0],position:Float32Array.from(points),colour:Uint8Array.from(tones),
+  const data={origin:[0,0],soil:new Uint8Array(9*9*4),position:Float32Array.from(points),colour:Uint8Array.from(tones),
     slope:new Int8Array(tones.length),indices:wide?Uint32Array.from(faces):Uint16Array.from(faces)}
   data.blocks=panoramaBlocks(data)
   View.prototype.setPanorama.call(view,data)
@@ -588,7 +588,12 @@ test('panorama cuts preserve order, share vertices and keep the mirror independe
     let released=0
     const check=trackUploads(wide?[main,reflection,source]:[main,reflection])
     for(const part of [main,reflection])part.addEventListener('dispose',()=>{released++})
+    let releasedSoil=0
+    const material=view.skylineMaterial
+    material.uniforms.soilMap.value.addEventListener('dispose',()=>{releasedSoil++})
     View.prototype.setPanorama.call(view,{...data,blocks:undefined})
+    assert.equal(releasedSoil,1)
+    assert.deepEqual(material.uniforms.soilMap.value.image.data,data.soil)
     check()
     assert.equal(released,2)
     assert.equal(cuts.bytes,0)

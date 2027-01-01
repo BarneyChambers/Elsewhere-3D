@@ -18,7 +18,7 @@ const flats=()=>'dunes'
 const sample=(d,x,z)=>surface(d.cover,d.origin,x,z)
 
 test('uniform climates use no extra field and hard features never become a natural blend',()=>{
-  const tags=[{aeroway:'apron'},{aeroway:'runway'},{amenity:'parking'},{natural:'water'},
+  const tags=[{landuse:'residential','elsewhere:site':'cottage'},{aeroway:'apron'},{aeroway:'runway'},{amenity:'parking'},{natural:'water'},
     {building:'house'},{highway:'footway'},{leisure:'pitch'},{landuse:'farmland'},{landuse:'industrial'}]
   const fs=tags.map((t,i)=>area('hard-'+i,[0,0],56,56,t))
   for(const t of tags)assert.equal(softGround(t),undefined)

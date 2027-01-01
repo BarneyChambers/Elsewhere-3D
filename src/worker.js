@@ -63,6 +63,7 @@ self.onmessage=async ({data:q})=>{
       const blocks=panoramaBlocks(data)
       if(blocks){data.blocks=blocks;files.push(blocks.buffer)}
       if(data.sheet)files.push(data.sheet)
+      if(data.soil)files.push(data.soil.buffer)
     }else if(op==='departures'){
       data=departures(world,q.fixture,'worker')
     }else if(op==='board'){

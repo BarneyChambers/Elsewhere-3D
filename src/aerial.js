@@ -1,3 +1,4 @@
+import {soilSurvey} from './sediment.js'
 import {distantTurf} from './shire-landscape.js'
 import {planting,leaves,shireTreeMode} from './planting.js'
 import {plantedTree} from './chinese-trees.js'
@@ -201,6 +202,7 @@ export function canopy(land,fs,origin,radius=704,stems){
         if(sites.length)tileData.waterscapes=sites.filter(s=>hits(s.box,halo))
         tileData.formations=w.formationsIn?.(box)
         tileData.cover=groundCover(tileData)
+        tileData.habitat=soilSurvey(land,center).habitat
         const emit=(p,h,style,id,ink)=>{
           if(style==='shrub'||style==='cactus'){
             trees.push([p,h,style==='shrub'?8:9,ink,46+Math.floor(19*(id>>>16)/65536)])
