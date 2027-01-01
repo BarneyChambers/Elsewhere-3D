@@ -465,7 +465,9 @@ vec3 sedimentColour(vec4 q,float fleck){
 }
 vec3 soilMoisture(vec4 q){
  float deposit=q.r*(.46+.54*q.b);
- return vec3(1.)+vec3(.108,.087,.058)*(q.b-.5)-vec3(.142,.087,.07)*deposit;
+ float withered=q.a*(1.-deposit)*(.83-.35*q.b);
+ return vec3(1.)+vec3(.108,.087,.058)*(q.b-.5)-vec3(.142,.087,.07)*deposit
+        +withered*vec3(.196,.043,-.136);
 }
 `
 export const horizonFragment=globals+weatheredSurface+`
@@ -1309,6 +1311,18 @@ bool trimGap(int id,vec2 uv){
   float dotwork=length(vec2((x-.268)*2.,uv.y-.446));
   return uv.y<.237-lift*.8||dotwork<.139;
 }
+// Two woven strands in metre UVs. Filter subpixel diamonds in the
+// colour and sun passes. Only the supporting rails survive edge-on.
+bool chainGap(vec2 metres){
+ vec2 strand=mat2(7.5,7.5,5.5,-5.5)*metres;
+ vec2 f=max(vec2(.002),fwidth(strand));
+ vec2 edge=abs(fract(strand)-.5);
+ vec2 cover=clamp((vec2(.038)-edge)/f+.5,0.,1.);
+ cover=min(cover,.076/f);
+ float ink=(cover.x+cover.y-cover.x*cover.y)*(1.-smoothstep(.49,1.37,max(f.x,f.y)));
+ float threshold=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.005837))));
+ return ink<=threshold;
+}
 bool ironGap(vec2 uv){
  float x=abs(fract(uv.x)-.5);
  float rail=min(abs(uv.y-.114),abs(uv.y-.789));
@@ -1328,6 +1342,7 @@ void main(){
  if(matID==91&&frondGap(st))discard;
  if((matID==84||matID==87||matID==89)&&reliefGap(matID,st))discard;
  if(matID==63&&ironGap(st))discard;
+ if(matID==${T.chainLink}&&chainGap(st))discard;
  if(matID>=76&&matID<=78&&trimGap(matID,st))discard;
  if(matID==51&&abs(fract(st.x)-.5)>.36)discard;
  if(matID==58||matID==59||matID==60||matID==104||matID==105)discard;
@@ -2059,12 +2074,23 @@ void main(){
        float chip=(broad-.23)*2.85+(grit-.07)*2.7;
        vec3 bed=sedimentColour(sediment,chip);
        // Gravel lenses on a rock pavement, rippled fines on the lee face.
-       float grain=tex(4,macroUV*.75+vec2(.21)*broad).g-.375;
        float scarp=smoothstep(.28,.88,sediment.g+chip*.21);
        float fines=smoothstep(.0,.42,.553-sediment.g);
-       float wind=sin(dot(macroUV,vec2(.625,.90625))*6.2831853+14.*broad);
-       bed*=1.+chip*.233+.49*grain+.076*wind*fines*(1.-smoothstep(7.,26.,d));
-       bed*=1.-.19*dryRock*(.23+.77*scarp);
+       bed*=1.+chip*.233-.19*dryRock*(.23+.77*scarp);
+       // Drift lines, exposed fissures and pale gravel. Both repeat
+       // vectors close on the same world period as the coarse material.
+       if(d<80.){
+         float wind=sin(dot(macroUV,vec2(1.875,2.71875))*6.2831853+22.*broad+3.*grit);
+         float flecks=tex(1,macroUV*.375+vec2(.14)*broad).r-.258;
+         float detail=flecks*(.62+.89*scarp)+.114*wind*fines*(1.-smoothstep(5.,20.,d));
+         if(quality>0){
+           vec2 bedUV=mat2(.1875,.125,-.125,.1875)*macroUV+vec2(broad*.51,grit*.36);
+           float crust=tex(12,bedUV).g;
+           float pockets=smoothstep(.13,.67,scarp+.27*chip+.29*sediment.r);
+           detail+=pockets*(1.17*(crust-.717)-.21*(1.-smoothstep(.39,.62,crust)));
+         }
+         bed*=1.+clamp(detail,-.47,.68)*(1.-smoothstep(12.,80.,d));
+       }
        vec3 mineral=mix(bed,albedo*vec3(.8,.72,.61),.103+.14*scarp);
        albedo=mix(albedo,mineral,coat);
      }
@@ -2557,6 +2583,12 @@ void main(){
    }
  }
  ${cityFinish}
+ if(m==${T.chainLink}){
+   if(chainGap(st))discard;
+   albedo=mix(albedo,vec3(.412,.265,.164),smoothstep(.48,.84,noise2(st*.86)));
+   ao*=.69+.31*smoothstep(.0,1.3,st.y);
+   spec=.32;
+ }
  if(m==63){
    if(ironGap(st))discard;
    float rust=smoothstep(.55,.79,noise2(st*vec2(.29,3.3)));

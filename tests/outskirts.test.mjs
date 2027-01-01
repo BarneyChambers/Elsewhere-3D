@@ -8,6 +8,8 @@ import {tapReach} from '../src/household.js'
 import {motorSite} from '../src/motor-sites.js'
 import {fringeSkyline} from '../src/outskirts/horizon.js'
 import {contents} from '../src/stock/supplies.js'
+import {T} from '../src/surfaces.js'
+import {fence} from '../src/outskirts/site.js'
 
 const w=new World('Sorrel-1UOCYIS'),land=new Land(w)
 function parcel(kind,p,world=w,terrain=land){
@@ -26,6 +28,28 @@ function parcel(kind,p,world=w,terrain=land){
   const clear=(p,r=.36)=>!space.solid(p,space.ground(p),r,1.77)
   return {g,q:basis(g.centre,g.u),fs,space,sectors,records,clear}
 }
+
+test('chain link follows sloping contact points and leaves the missing bay physically open',()=>{
+  const panels=[],contacts=[],poles=[]
+  const batch={pole(p){poles.push(p)},beam(){},quad(...args){panels.push(args)}}
+  const tile={owns:()=>true,h:p=>14+p[0]*.12,solid:(...args)=>contacts.push(args)}
+  const fenceRun={tile,m:batch,n:batch,kind:'depot',s:4819}
+  fence(fenceRun,[0,0],[12,0],true,1)
+  assert.equal(poles.length,5)
+  assert.deepEqual(contacts.map(([a,b])=>[a[0],b[0]]),[[0,3],[6,9],[9,12]])
+  assert.equal(panels.length,contacts.length)
+  for(const [i,[a,b,c,d,,material,w,h]] of panels.entries()){
+    const [left,right,floor,height]=contacts[i]
+    assert.equal(material,T.chainLink)
+    assert.equal(w,dist(left,right))
+    assert.equal(h,1.91)
+    assert.deepEqual([a[0],a[2]],left)
+    assert.deepEqual([b[0],b[2]],right)
+    assert.ok(a[1]>=floor&&c[1]<=floor+height&&a[1]===tile.h(left)&&b[1]===tile.h(right))
+    assert.equal(d[1],a[1]+h)
+    assert.equal(c[1],b[1]+h)
+  }
+})
 
 test('the Sorrel pump and tower are solid, have usable water and a single stash across sector seams',()=>{
   for(const [kind,p] of [['water',[5191523,-9859474]],['well',[5191566,-9859988]]]){
