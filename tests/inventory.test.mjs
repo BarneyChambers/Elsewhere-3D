@@ -10,7 +10,7 @@ import {withinReach,vicinity,takeNearby,collectNearby} from '../src/vicinity.js'
 import {inventory,requestCampTake} from '../src/inventory.js'
 import {menuAction} from '../src/server-actions.js'
 import {panel} from '../src/panels.js'
-import {actionSlots} from '../src/hud.js'
+import {actionSlots,useHint} from '../src/hud.js'
 import {stamp,packStamp} from '../src/inventory-art.js'
 import {clothingManifest,inventoryGear} from '../src/wardrobe/ratings.js'
 import {visibleWardrobe} from '../src/wardrobe/gameplay.js'
@@ -35,7 +35,7 @@ function openPack(t,bag,setup){
   inventory(app)
   function click(inv,detail=1,timeStamp=100,clientX=100,shiftKey=false){
     assert.ok(root.html.includes('data-inv="'+inv+'"'),inv)
-    const source=/^(take|outfit):/.test(inv)?vicinity(g)[Number(inv.split(':')[1])]:null
+    const source=/^(take|carry|outfit):/.test(inv)?vicinity(g)[Number(inv.split(':')[1])]:null
     const target={dataset:{inv},closest(q){
       if(q==='[data-inv]'||q==='.invActions'&&!source)return target
       if(q==='[data-source-id]'&&source)return {dataset:{sourceId:source.f.id}}
@@ -92,6 +92,49 @@ test('rapid Shift-clicks can still take one at a time from the same source',t=>{
   assert.match(html(),/aria-valuetext="1 of 170 kg"/)
   assert.deepEqual(vicinity(g).map(s=>s.bag),[{water:1}])
 })
+test('a closed cupboard appears in Vicinity without search credit and a pickup rechecks visibility',t=>{
+  const f={id:'cupboard',name:'Cupboard',p:[0,1.35],y:1.1,kind:'food'}
+  const {g,html,click}=openPack(t,{},g=>{
+    const d=flat(0,0,[{a:[-.85,.6],b:[.85,.6],r:.05,h:2.6,y:0,door:'pantry'}])
+    d.containers.push(f)
+    const scene=world({},d)
+    g.space=scene.space
+    g.space.open.add('pantry')
+    g.camYaw=Math.PI/2
+  })
+  const id=Object.keys(g.peekLoot(f))[0]
+  assert(id)
+  assert.match(html(),/Cupboard/i)
+  assert.match(useHint(g,{action:'search',label:'Search cupboard',item:f},{hints:true}),/Vicinity/)
+  assert.equal(g.stats.searched,0)
+  assert(!Object.hasOwn(g.cache,f.id))
+  g.space.open.delete('pantry')
+  click('carry:0:'+id)
+  assert.equal(g.stats.searched,0)
+  assert(!g.bag[id]&&!g.heldItem)
+  assert(!Object.hasOwn(g.cache,f.id))
+})
+
+test('all reachable parked vehicles appear regardless of aim, with a fresh check as they move',()=>{
+  const g=world({mode:'explore'})
+  const vehicle=(id,x)=>({id,model:0,p:[x,-2.4],y:0,yaw:0,u:[0,-1],v:0,hp:100,fuel:100})
+  g.vehicles={east:vehicle('east',2.15),west:vehicle('west',-2.15)}
+  g.reindex()
+  g.cache['boot/east']={water:2};g.cache['boot/west']={beans:1}
+  for(const yaw of [0,Math.PI/2,Math.PI]){
+    g.camYaw=yaw
+    g.updateContext()
+    assert.deepEqual(vicinity(g).map(s=>s.f.id).sort(),['boot/east','boot/west'])
+  }
+  g.vehicles.west.v=14
+  assert(!takeNearby(g,'boot/west','beans'))
+  assert.equal(g.cache['boot/west'].beans,1)
+  assert.equal(takeNearby(g,'boot/east','water'),1)
+  g.vehicles.west.v=0
+  g.driving='east'
+  assert.deepEqual(vicinity(g).map(s=>s.f.id),['boot/east'])
+})
+
 test('the same item at the same index in another container is a different pickup',t=>{
   const {g,click}=openPack(t,{},g=>{
     place(g,'a',[0,0],{water:1})
@@ -119,19 +162,46 @@ test('a double-click on Drop stack cannot drop the automatically selected item',
 test('Drink can repeat on the same item, but a quick tap on its replacement cannot use a bandage',t=>{
   const {app,g,click}=openPack(t,{water:2,bandage:2})
   g.water=10
+  click('hold:water',0)
+  assert.equal(g.heldItem,'water')
+  assert.equal(g.water,10)
   click('use:water')
   click('use:water',2,150)
   assert.equal(app.selected,'bandage')
-  click('use:bandage',1,210,101)
+  click('hold:bandage',1,210,101)
+  assert.ok(!g.heldItem)
   assert.equal(g.bag.bandage,2)
-  click('use:bandage',0,220)
+  click('hold:bandage',0,220)
+  click('use:bandage',0,230)
   assert.equal(g.bag.bandage,1)
 })
 test('an adjacent action stays available immediately after a stack disappears',t=>{
   const {g,click}=openPack(t,{water:2,beans:1})
   click('stack:water')
-  click('use:beans',1,150,40)
+  click('hold:beans',1,150,40)
+  click('use:beans',0,170,40)
   assert.ok(!g.bag.beans)
+})
+
+test('moving a nearby bottle to Hands takes exactly one without drinking, then allows drinking or stowing',t=>{
+  const {g,click,html}=openPack(t,{},g=>place(g,'bottle',[0,1],{water:2}))
+  g.water=15
+  click('carry:0:water')
+  assert.equal(g.heldItem,'water')
+  assert.equal(g.bag.water,1)
+  assert.equal(g.water,15)
+  assert.equal(vicinity(g)[0].bag.water,1)
+  assert.match(html(),/data-inv="use:water"/)
+  click('hold:water',0,400)
+  assert.ok(!g.heldItem)
+  assert.doesNotMatch(html(),/data-inv="use:water"/)
+  click('hold:water',1,600)
+  click('hold:water',2,640)
+  assert.equal(g.heldItem,'water')
+  click('use:water',0,900)
+  assert.ok(g.water>15)
+  assert.ok(!g.heldItem)
+  assert.ok(!g.bag.water)
 })
 
 function place(g,id,p,loot){
@@ -139,6 +209,33 @@ function place(g,id,p,loot){
   g.addDrop(p,'bag',id,loot)
   return {...f,id:'drop/'+id}
 }
+test('field inventory keeps carried stacks, Hands and worn storage distinct',t=>{
+  const {html}=openPack(t,{water:2,pack:1},g=>{
+    g.testKit=false
+    g.equip={back:'pack'}
+    place(g,'bottle',[0,0],{water:3})
+  })
+  const view=html()
+  assert.match(view,/data-source-id="drop\/bottle"[\s\S]*?data-inv="carry:0:water"/)
+  assert.match(view,/id="packActor"[\s\S]*?data-zone="hands"[^>]*>[\s\S]*?Drag an item here/)
+  assert.match(view,/data-inv="hold:water"/)
+  assert.doesNotMatch(view,/data-inv="use:water"/)
+  assert.match(view,/data-section="gear"[\s\S]*?data-slot="back" data-held="pack"/)
+  assert.match(view,/data-section="cargo-pack"[\s\S]*?0 \/ 180/)
+  assert.match(view,/data-section="cargo-pockets"[\s\S]*?1 \/ 120/)
+  assert.equal((view.match(/data-zone="bar"/g)||[]).length,13)
+  for(const label of ['Health','Stamina','Food','Water','Energy','Warmth'])
+    assert.ok(view.includes('role="meter" aria-label="'+label+'"'))
+})
+test('the held item keeps its use and stow controls when another item is selected',t=>{
+  const {html}=openPack(t,{water:2,beans:1},g=>{g.equip={};g.heldItem='beans'})
+  const view=html()
+  assert.match(view,/data-zone="hands"[\s\S]*?data-held="beans"/)
+  assert.match(view,/data-inv="use:beans"[^>]*>Eat</)
+  assert.match(view,/data-inv="hold:beans"[^>]*>Stow</)
+  assert.match(view,/data-inv="hold:water"[^>]*>Take in hands</)
+  assert.doesNotMatch(view,/data-inv="use:water"/)
+})
 test('new Survival starts with pockets and a separate shoulder position per long prop',()=>{
   const g=world(),layout=packing(g)
   assert.equal(layout.limit,120)
@@ -303,6 +400,7 @@ test('filtered luggage still counts hidden gear, and a stale deposit cannot foll
   const boot={id:'case',name:'Luggage',kind:'crate',storage:true,p:[0,-1],capacity:1.5}
   const {app,g,click,html,notice}=openPack(t,{water:3},g=>{
     g.bootSource=()=>boot
+    g.nearbyBoots=()=>[g.bootSource()]
     g.cache.case={coat:1,wire:1}
   })
   app.packScope='supplies'

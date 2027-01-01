@@ -234,7 +234,10 @@ label.setting+.note{margin-top:9px}
  .invBar>div{flex:1 1 105px}
  .invBar>div>span:last-child{overflow-wrap:anywhere;white-space:normal}
  .invPane{padding:var(--pad)}
- .invColumns{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr)}
+ .invColumns{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) minmax(0,1fr)}
+ .invColumns #pocketList{max-height:calc(55vh / var(--menu-scale))}
+ .invColumns .wearGrid{grid-template-columns:repeat(auto-fit,minmax(min(70px,100%),1fr));max-height:185px}
+ .invColumns .carried{align-self:start;width:100%}
  .invScroll{flex:1 1 auto;min-height:100px;max-height:calc(51vh / var(--menu-scale))}
  .invInspect,.invBottom{position:static;max-height:none;overflow:visible}
  .invActions .invButton,.invSub small,.invHead small{white-space:normal}
@@ -242,9 +245,7 @@ label.setting+.note{margin-top:9px}
  .packSlot,.barKeys .slot{min-height:40px}
  .invIdentity h3,.invHead h2{overflow-wrap:anywhere}
  .turntable{min-height:140px}
- .mannequin .wornGrid{margin:0}
- .wearGrid,.shoulders{grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr))}
- .wearSlot .seam,.wearSlot .painted{width:28px}
+ .shoulders{grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr))}
  .wearSlot :is(span,small),.shoulderSlot span,.invActions .invButton{overflow-wrap:anywhere;white-space:normal}
  .wearSlot small{letter-spacing:.01em}
  .locker .invBar nav button{min-height:31px}
@@ -318,23 +319,28 @@ label.setting+.note{margin-top:9px}
  }
 }
 @container pack (max-width:965px){
- .locker .invColumns{grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);grid-template-rows:minmax(170px,1fr) auto}
- .locker .vicinity{grid-area:1/1}
- .locker .mannequin{grid-area:2/1}
- .locker .carried{grid-area:1/2/3/3}
+ .locker .invColumns{
+   grid-template-columns:minmax(0,1fr) minmax(0,1.13fr);
+   grid-template-rows:auto auto auto;grid-template-areas:"near carried" "survivor carried" "inspect carried"
+ }
  .locker .turntable,.locker .invBottom>span:last-child{display:none}
- .locker .invHead h2{font-size:26px}
- .locker .barEditor{grid-template-columns:1fr;padding:7px;gap:6px}
- .locker .barEditor>div:first-child{display:flex;gap:10px;flex-wrap:wrap}
- .locker .barEditor small{order:1}
+ .locker .invHead h2{font-size:18px}
+ .locker .barEditor{grid-template-columns:1fr auto;gap:7px 12px}
+ .locker .barKeys{grid-column:1/-1;grid-row:2}
+ .locker .bodyStats{grid-template-columns:repeat(2,1fr);max-width:none;gap:12px}
+ .locker .survivalStats .packVital{flex-direction:row;gap:4px}
+ .locker .vicControls{display:grid}
 }
 @container pack (max-width:620px){
  .locker .invColumns{display:flex;flex-direction:column}
- .locker .mannequin{order:1}
+ .locker .invInspect{order:1}
+ .locker .vicinity{align-self:stretch}
  .locker .invBar button svg,.locker .invBar .invInlay svg,.locker .floorTarget{display:none}
  .locker .invBar nav{flex-wrap:wrap}
  .locker .invBar>div{flex:1 1 100%}
+ .locker .barEditor{grid-template-columns:1fr}
  .locker .barKeys{grid-template-columns:repeat(7,minmax(0,1fr))}
+ .locker .survivalStats{justify-content:space-around;flex-wrap:wrap}
 }
 @container photo (max-width:665px){
  #photo .photoFocus{top:auto;bottom:35%;width:fit-content;right:2%;max-width:96%}

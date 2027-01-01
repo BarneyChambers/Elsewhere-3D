@@ -17,7 +17,7 @@ import {validPassbook} from './crew/passbook.js'
 import {validTickets} from './passenger/stubs.js'
 import {validFirstLight} from './first-light-story.js'
 import {validPostRun} from './relief/book.js'
-import {validBar} from './action-bar.js'
+import {validBar,validHeld} from './action-bar.js'
 import {airframes,liveries} from './airframes.js'
 import {cars} from './car-models.js'
 import {validMount} from './mount-core.js'
@@ -33,7 +33,7 @@ import {validFabrics} from './wardrobe/recovery.js'
 // release and exhaustion. Replace prediction with these absolute values.
 export const actorFields=('health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow crouch swimming immersion air vertical stagger damage serial '+
   'holdingBreath breathLeft breathRecover breathPhase breathAmount breathLock').split(' ')
-export const optionalPack=['loan','loanCount','lastGun','fabrics','prepared']
+export const optionalPack=['loan','loanCount','lastGun','fabrics','prepared','heldItem']
 export const packFields='bag equip loaded actionBar perishable order testKit'.split(' ').concat(optionalPack)
 
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
@@ -247,6 +247,7 @@ export function validateFrame(f,g){
       (p.fabrics===undefined||validFabrics(p.fabrics,p.bag))&&
       optional(p,['testKit'],flag)&&optional(p,['loanCount'],count)&&optional(p,['actionBar'],validBar)&&
       optional(p,['order'],v=>Array.isArray(v)&&v.every(k=>k===null||id(k)))&&
+      optional(p,['heldItem'],v=>validHeld(v,p.bag,p.equip))&&
       optional(p,['perishable'],v=>expiries(v,p.bag))&&optional(p,['prepared'],v=>inventory(v)))
   }
 }

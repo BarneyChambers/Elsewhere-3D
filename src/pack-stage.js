@@ -55,6 +55,7 @@ export class PackStage{
       horde:{nearest:100},space:{get:()=>null,height:()=>0,stepAt:()=>null,ground:()=>0},footfall:()=>{}
     })
     if(fitting){
+      pose.heldItem=null
       pose.equip={...g.equip}
       delete pose.equip.gun
       delete pose.equip.blade

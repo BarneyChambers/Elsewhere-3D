@@ -62,7 +62,7 @@ import {mountKey,mountButton,freeMount,readMount} from './mount-controls.js'
 import {GamePointer,reconcileMouse,bindHudTaps,bindCaptureHint,pressSceneMouse,moveSceneMouse} from './game-pointer.js'
 import {checkRoomVisits} from './world-depth/id/client/room-map.js'
 import {CoopSession,inviteRoom,guestJoin} from './coop-session.js'
-import {menuAction,keyAction} from './server-actions.js'
+import {menuAction,keyAction,packAction as inventoryCommand} from './server-actions.js'
 import {roadAction,roadSupply} from './road-recovery-panel.js'
 import {FrameTimes} from './frame-times.js'
 import {drawFlightStick} from './aircraft-hud.js'
@@ -79,7 +79,7 @@ import {remoteSignal,retune} from './relay.js'
 import {showGarageStage} from './garage-stage.js'
 import {showPackStage,turnPackModel} from './pack-stage.js'
 import {switchGun} from './field-kit.js'
-import {actionKeys,useAction,quickAid,riskyShortcut} from './action-bar.js'
+import {actionKeys,useAction,readyAid,riskyShortcut,needsHands} from './action-bar.js'
 import {panelCommand,announceCommand,installPanelClicks} from './panel-command.js'
 import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel,watchOverflow} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
@@ -854,6 +854,7 @@ class App{
     $('home').inert=true
     this.audio.panel(id)
     if(this.game){
+      if(this.game.handUse){this.game.handUse=null;this.game.handRelease=true}
       this.game.glasses=0
       if(!['photo','pause','settings','defaults','guide','recovery','leaveWorld'].includes(id))this.game.reload=null
     }
@@ -1638,10 +1639,11 @@ class App{
     else if((cmd==='personal'||cmd==='select'&&this.group==='Skills')&&this.panelId==='journal'){
       const scroll=$('panel').querySelector('.journalPage').scrollTop
       const dressing=cmd==='personal'&&dressingChoice(g,k)
+      const applying=dressing&&g.heldItem===dressing.id
       if(cmd==='select')this.selected=k
       else{
         if(personalAction(g,k)){
-          if(dressing)(this.treated??=new Map()).set(dressing.key,dressing.id)
+          if(applying)(this.treated??=new Map()).set(dressing.key,dressing.id)
           if(k==='exercise')this.circuitResult=g.messages.at(-1)?.text
           this.save()
         }
@@ -1720,9 +1722,13 @@ class App{
       else if(g.messages.at(-1)===prior)g.message('Supplies changed · check the recipe again')
       refreshRecipe(this,k.split('~',1)[0],$('panel'),panel)
     }
+    else if(cmd==='hold'&&this.panelId==='departures'){
+      if(g.holdItem(k))this.online?.command(inventoryCommand('hold',k))
+      panel(this)
+    }
     else if(cmd==='use'||cmd==='drop'){
       if(this.panelId==='departures')delete this.data.risk
-      const result=cmd==='use'?g.use(k):g.drop(k)
+      const result=cmd==='use'?g.useFromPack(k):g.drop(k)
       if(g.dead)return
       if(result&&g.structures.at(-1)?.type===k)this.resume()
       else panel(this)
@@ -2370,7 +2376,7 @@ class App{
       if(key==='KeyX')switchGun(g,key)
       if(key==='KeyR'){
         if(g.equip.gun&&!e.shiftKey&&!g.driving)reloadField(g)
-        else quickAid(g)
+        else readyAid(g)
       }
       if(key==='KeyL')this.cmd('inspect').catch(e=>this.error(e))
       if(key==='KeyH'){wakeControls(g);$('hud').hidden=!$('hud').hidden}
@@ -2457,7 +2463,7 @@ class App{
       }
       if(e.button===0){
         if(this.game.shots)this.input.shotAt=e.timeStamp
-        if(locked)this.input.primary=this.input.tap=true
+        if(locked||needsHands(this.game.heldItem))this.input.primary=this.input.tap=true
         else if(this.benchmark&&!this.benchmark.clicked)this.benchmark.clicked=true
         else this.input.maybeTap=true
       }

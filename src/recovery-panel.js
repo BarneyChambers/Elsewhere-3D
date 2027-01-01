@@ -36,7 +36,7 @@ export function dressingOptions(g,area,selected){
     if(n<1||id===selected||it?.group!=='Care'||!it.injury||it.site&&it.site!==area)continue
     const forecast=carePreview(g,it,area)
     if(!forecast)continue
-    const description=esc(it.name+' × '+n)
+    const description=esc((g.heldItem===id?'Apply · ':'Take in hands · ')+it.name+' × '+n)
     rows.push('<button type="button" class="chooseSupply" data-do="personal:dress/'+area+'/'+id+'">'+
       stamp(id,it.icon)+'<span><strong>'+description+'</strong> <span class="srOnly">for '+areas[area][0]+'</span>'+
       '<small>'+esc(forecast)+'</small></span></button>')

@@ -30,6 +30,9 @@ test('preview respects first aid skill, precise targets, raw severity, current d
   g.wellbeing.chest=.125
   assert.equal(carePreview(g,items.kit,'chest'),'Chest 1 → 0 · Health up by <1 · Pain 1 → 0 · Bleeding <1 → 0')
   assert.ok(personalAction(g,'dress/chest/kit'))
+  assert.equal(g.heldItem,'kit')
+  assert.equal(g.wellbeing.chest,.125)
+  assert.ok(personalAction(g,'dress/chest/kit'))
   assert.deepEqual([g.wellbeing.chest,g.health,g.pain,g.bleed],[0,100,0,0])
   assert.equal(g.wellbeing.hands,57)
 })
@@ -63,6 +66,10 @@ test('server and journal spend the requested dressing together and reject malfor
   }
   assert.deepEqual(h.snapshot(),before)
   assert.deepEqual(dressingChoice(g,choice),{key:'legs',id:'kit'})
+  assert.ok(personalAction(g,choice))
+  assert.ok(cmd(choice))
+  assert.equal(h.heldItem,'kit')
+  assert.equal(h.wellbeing.legs,26)
   assert.ok(personalAction(g,choice))
   assert.ok(cmd(choice))
   assert.deepEqual(g.bag,h.bag)

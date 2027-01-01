@@ -148,9 +148,9 @@ If a container is visible but missing from **Vicinity**, check which floor you a
 
 ## Pockets and trade
 
-Press **Tab** or **I**. In **Vicinity**, click a stack to take it, Shift-click to take one or press **F** to collect what fits. If your pockets are full, try **Equip** on a nearby bag. Pocket space and carrying weight are separate limits.
+Press **Tab** or **I**. **Vicinity** includes reachable supplies from unopened containers and parked vehicles, even when you face away. Click a stack to take it, Shift-click to take one or press **F** to collect what fits. If your pockets are full, try **Equip** on a nearby bag. Pocket space and carrying weight are separate limits.
 
-Use **E** to search the named container. The stack count includes supplies below the visible rows. Check how many slots remain beside your carried weight. Select **Qty** for an exact amount. If one unit remains and still fits, press **Enter** again to take it.
+For a closer look at one container, use **E** to search it. The stack count includes supplies below the visible rows. Check how many slots remain beside your carried weight. Select **Qty** for an exact amount. If one unit remains and still fits, press **Enter** again to take it.
 
 Use **Per kg** to compare returns when weight is tight. **Value** sorts by the price of one item. A dash means there is no buyer. At a counter, check the current offer and the money left in the till.
 
@@ -167,6 +167,14 @@ To find a particular pocket item, search **Items** and look for the job names. O
 For a meal, select a recipe ingredient to check its sources. Use **Track recipe** in the game and **Plan from scratch** on the list to include items you can make yourself. In **B → Cooking** check **Use first** before you leave a pile of fresh food behind.
 
 [Supply guide](../src/stock/guide.js) · [Outfits](../src/wardrobe/catalogue.js) · [Stock sources](../src/stock/sources.js) · [Shopping list](../src/shopping.js)
+
+## Hands and equipment
+
+Drag a nearby item into **Hands** to pick up one. For a carried supply, use its shortcut or choose **Take in hands**. For example, with spring water in hand, choose **Drink** or hold **left mouse** or **T** in play. Release early to cancel. Release after a serving before starting another. Food and medical supplies work the same way. Inspect warnings before using risky supplies. Press **X** to stow an item.
+
+The top weight display includes the item in Hands. **Equipment** shows worn gear and collapsible storage. **Show all slots** reveals the unused rows, including slots provided by extra bags.
+
+[Using a supply](../src/action-bar.js) · [Equipment](../src/inventory.js) · [Hands tests](../tests/hands.test.mjs)
 
 ## Action bar
 

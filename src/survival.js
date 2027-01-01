@@ -32,7 +32,7 @@ import {transferFabric,takeFabric,stowFabric,removeDyes,addDefaultDye} from './w
 import {isWearable} from './infected-gear.js'
 import {infectedStock,outfits,profession} from './professions.js'
 import {foundWeapon} from './weapon-quest.js'
-import {offerAction} from './action-bar.js'
+import {offerAction,inHands,needsHands} from './action-bar.js'
 import {roomFor,kgLimit,fits,packMass} from './packing.js'
 import {cancelField,reconcileLoads,returnLoan} from './field-state.js'
 import {planCamp,matchesCamp} from './camp-plan.js'
@@ -148,6 +148,7 @@ export class Survival {
       if(tape)this.deck.found|=1<<tape.index
     }
     if(!this.bag[id]){
+      if(this.heldItem===id)this.clearHands()
       delete this.perishable[id]
       if(this.loan===id){delete this.loan;delete this.loanCount}
       if(items[id].costume)releaseCostume(this)
@@ -177,6 +178,39 @@ export class Survival {
     return this.space.nearby(this.p,'fixtures',2.48).find(f=>f.type==='boiler'&&this.canUseService(f))||campSource(this)
   }
   get atFire(){return !!campHeat(this,this.clock)||!!this.hob}
+  clearHands(){
+    if(this.handUse)this.handRelease=true
+    this.handUse=null
+    delete this.heldItem
+  }
+  holdItem(id,stow=true){
+    if(this.dead||this.health<=0||this.board||this.flight||this.pilot||this.helm||this.passenger||
+      this.driving||this.trainTrip||!Object.hasOwn(items,id)||!this.bag[id])return false
+    settlePack(this)
+    if(!this.bag[id])return false
+    const item=items[id]
+    if(!stow&&inHands(this)===id)return true
+    if(item.slot==='gun'||item.slot==='blade')return this.use(id)
+    if(item.slot&&this.equip[item.slot]===id){this.message('Remove '+item.name+' first');return false}
+    const puttingAway=this.heldItem===id
+    this.clearHands()
+    if(!puttingAway){
+      cancelField(this);this.melee?.reset(this)
+      delete this.equip.gun;delete this.equip.blade
+      this.heldItem=id
+    }
+    this.sound('moveItem')
+    this.message((puttingAway?'Stowed ':'In hands · ')+item.name,1.5)
+    return true
+  }
+  useFromPack(id,source){
+    if(!Object.hasOwn(items,id))return false
+    if(needsHands(id)&&inHands(this)!==id){
+      this.message('Take '+items[id].name+' in your hands first')
+      return false
+    }
+    return this.use(id,source)
+  }
   use(id,source){
     if(this.dead||this.health<=0)return false
     settlePack(this)
@@ -201,6 +235,7 @@ export class Survival {
       if(!['food','water','warmth','energy','mood'].some(k=>it[k]>0&&this[k]<100)){
         this.message('Already full');return false
       }
+      const drawn=this.heldItem===id
       // Spoilage can temporarily put a pack over its slot limit. The
       // last drink still frees a pocket for the bottle in one exchange.
       if(it.returns){
@@ -216,7 +251,7 @@ export class Survival {
       this.illness=clamp(this.illness+(it.risk||0),0,100)
       nourish(this,id)
       const drink=sip(id)
-      this.sound(drink?'drink':'eat');this.gesture={name:'Consume',length:1.53,item:id,drink}
+      this.sound(drink?'drink':'eat');this.gesture={name:'Consume',length:1.53,item:id,drink,drawn}
     }else if(it.group==='Care'){
       if(!applyCare(this,it,source?.area))return false
       this.sound('bandage')
@@ -226,6 +261,7 @@ export class Survival {
       else next[it.slot]=id
       const problem=roomFor(this,{},next)
       if(problem){this.message(problem);return false}
+      if(this.heldItem===id)this.clearHands()
       if(it.slot==='gun'||it.slot==='blade')this.changeHand(id,it.slot)
       if(this.equip[it.slot]===id){delete this.equip[it.slot];this.message('Removed '+it.name)}
       else{this.equip[it.slot]=id;this.message('Equipped '+it.name)}
@@ -457,6 +493,7 @@ export class Survival {
     this.onPanel('loot',f)
   }
   changeHand(id,slot){
+    this.clearHands()
     if(slot==='gun')this.loaded[id]??=0
     this.lastGun=id
     cancelField(this)
@@ -501,7 +538,7 @@ export class Survival {
       }
     }
   }
-  transfer(f,id,n=1,deposit=false,exact=false){
+  transfer(f,id,n=1,deposit=false,exact=false,intent='take'){
     if(f.type==='stash'&&(!this.structures.includes(f)||!campContact(this,f)))return 0
     this.prepareTransfer(f.id)
     const container=this.cache[f.id],bag=deposit?this.bag:container
@@ -519,7 +556,7 @@ export class Survival {
       return 0
     }
     if(exact&&n!==requested){this.message('Quantity changed · check the available amount');return 0}
-    if(!deposit&&this.coopWorld?.requestLoot(f,id,n,exact?'exact':'take'))return 0
+    if(!deposit&&this.coopWorld?.requestLoot(f,id,n,exact?'exact':intent))return 0
     // Drag, Take all and direct pickups converge on this transfer. A
     // network room retains its existing server-owned inventory path.
     let camp
@@ -554,7 +591,7 @@ export class Survival {
     this.message((deposit?'Stowed ':'+ ')+n+' '+items[id].name,3.35,component?'relay':undefined)
     if(!deposit)pickedClean(this,f)
     if(!deposit)transcribe(this,f,id)
-    if(items[id].slot==='gun'&&!deposit&&!this.equip.gun&&!this.equip.blade)this.use(id)
+    if(items[id].slot==='gun'&&!deposit&&!inHands(this))this.use(id)
     this.checkMission();return n
   }
   build(id,request){

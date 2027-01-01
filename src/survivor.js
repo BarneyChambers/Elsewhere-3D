@@ -490,7 +490,9 @@ export class Survivor{
     if(dialogue)dialogue.pose(this,g,dt)
     if(this.motion?.name==='Consume'&&!active&&!carrying){
       this.grip.update(this,this.motion,(this.time-this.motion.start)/this.motion.length,
-        this.motion.welcome?this.face.conversation?.water:undefined)
+        this.motion.welcome?this.face.conversation?.water:undefined,g.heldItem===this.motion.item)
+    }else if(g.heldItem&&g.bag?.[g.heldItem]&&ready&&!g.interaction&&!service&&!dialogue&&!g.down&&!g.helm&&!g.flight){
+      this.grip.carry(this,g.heldItem)
     }
   }
   dispose(){

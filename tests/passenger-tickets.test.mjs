@@ -61,11 +61,14 @@ test('mixed dates, partial stacks and unsafe provisions are handled without char
   g.rules.needs=2
   g.water=.2;g.food=70
   const panel=passengerPanel(g,[ferry],ferry,'Quay <1>','1 h 45 min',canTravel(g,ferry))
-  for(const text of ['Quay &lt;1&gt;','Day 2','Garden greens × 3','+7 water','+15 food','use:greens','Short by'])
+  for(const text of ['Quay &lt;1&gt;','Day 2','Garden greens × 3','+7 water','+15 food','hold:greens','Short by'])
     assert.ok(panel.includes(text),text)
-  assert.ok(!panel.includes('use:dirty')&&!panel.includes('use:fish'))
+  assert.doesNotMatch(panel,/(hold|use):(dirty|fish)|use:greens/)
   assert.equal(g.tickets,undefined)
-  assert.ok(g.use('greens'))
+  assert.ok(g.holdItem('greens'))
+  assert.equal(g.water,.2)
+  assert.match(passengerPanel(g,[ferry],ferry,'Quay <1>','1 h 45 min',canTravel(g,ferry)),/use:greens/)
+  assert.ok(g.useFromPack('greens'))
   assert.equal(canTravel(g,ferry),'')
   assert.deepEqual(journeyCheck(g,ferry).loss,[{id:'greens',amount:2}])
   assert.equal(g.water,7.2)

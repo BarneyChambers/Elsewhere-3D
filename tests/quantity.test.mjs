@@ -174,6 +174,7 @@ test('a live source rechecks actual travel and boot identity without exposing an
   }
   const original={...f,vehicle:'one'}
   g.bootSource=()=>({...original,capacity:32})
+  g.nearbyBoots=()=>[g.bootSource()]
   assert.equal(liveSource(g,original).capacity,32)
   g.bootSource=()=>({...original,id:'another'})
   assert.equal(liveSource(g,original),undefined)

@@ -6,6 +6,8 @@ import {walkingGrid,needsApproach,insideFloor} from '../src/floor-space.js'
 import {overlap} from '../src/interior-space.js'
 import {STRIDE} from '../src/mesh.js'
 import {studyRoom} from '../tools/occupied-study.js'
+import {world} from './fixture.mjs'
+import {vicinity,takeNearby} from '../src/vicinity.js'
 import {inspectVisit} from '../tools/venue-survey.mjs'
 
 function store(seed,width,depth,business='supermarket'){
@@ -36,6 +38,11 @@ test('the street supermarket keeps its doorway, stairs, working fridge and searc
   const visit=inspectVisit('supermarket')
   const {room:r,sector,space}=visit
   const grid=checkFloor(visit)
+  const g=world({mode:'explore'})
+  g.space=space
+  g.y=r.y
+  g.room=r
+  const loot=[]
   const lanes=r.fittings.filter(f=>f.machine==='supermarket')
   assert.ok(lanes.length>=2)
   assert.ok(lanes.every(f=>dot(sub(f.p,r.door),normal(r.u))<4))
@@ -51,8 +58,20 @@ test('the street supermarket keeps its doorway, stairs, working fridge and searc
       assert.equal(c?.kind,'food')
       assert.deepEqual(c.p,f.p)
       assert.ok(!space.solid(grid.approach(f),r.y,.32,1.72))
+      g.p=grid.approach(f)
+      const id=Object.keys(g.peekLoot(c))[0]
+      if(id){
+        assert(vicinity(g).some(s=>s.f.id===c.id),department+' missing '+c.id)
+        loot.push({p:g.p,source:c.id,id})
+      }
     }
   }
+  assert.equal(g.stats.searched,0)
+  assert(loot.length>=3)
+  const sample=loot[0]
+  g.p=sample.p
+  assert.equal(takeNearby(g,sample.source,sample.id,1),1)
+  assert.equal(g.stats.searched,1)
 })
 
 test('ordinary supermarkets fill both sides and the full depth without sealing off cross aisles',()=>{

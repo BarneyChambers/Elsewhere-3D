@@ -6,7 +6,7 @@ import {items,preparations} from '../src/items.js'
 import {carePlan,nextDressing,dressingOrder} from '../src/care.js'
 import {sourceIndex} from '../src/stock/sources.js'
 import {specialties} from '../src/stock/specialties.js'
-import {quickAid,bindAction,useAction} from '../src/action-bar.js'
+import {quickAid,bindAction,useAction,useHeld} from '../src/action-bar.js'
 import {personalAction} from '../src/wellbeing.js'
 import {conditionPanel} from '../src/wellbeing-panel.js'
 import {action} from '../src/server-actions.js'
@@ -84,6 +84,11 @@ test('the journal, backpack and room authority select the same supply and save t
     assert.ok(html.includes(items[id].name+' for '+target[0].toUpperCase()+target.slice(1)))
     assert.ok(personalAction(g,'dress/'+target))
     assert.ok(action(h,{cmd:'personal',k:'dress/'+target}))
+    assert.equal(g.heldItem,id)
+    assert.equal(h.heldItem,id)
+    assert.equal(g.bag[id],1)
+    assert.ok(personalAction(g,'dress/'+target))
+    assert.ok(action(h,{cmd:'personal',k:'dress/'+target}))
     assert.deepEqual(h.bag,g.bag)
     assert.deepEqual(h.wellbeing,g.wellbeing)
     assert.ok(!g.bag[id])
@@ -105,6 +110,7 @@ test('quick aid prioritises bleeding, skips useless rolls and preserves supports
   assert.equal(g.wellbeing.hands,43)
   assert.equal(g.bleed,0)
   assert.equal(nextDressing(g,'hands'),'wristSplint')
+  assert.ok(g.holdItem('wristSplint'))
   assert.ok(personalAction(g,'dress/hands'))
   g.pain=16;g.bag.wrap=1
   assert.ok(quickAid(g))
@@ -125,14 +131,18 @@ test('bound field supplies and deliberate uses are capped and cannot be farmed f
   g.wellbeing.strain=9
   assert.ok(bindAction(g,0,'fieldTonic'))
   assert.ok(useAction(g,0))
+  assert.equal(g.warmth,98)
+  assert.ok(useHeld(g))
   assert.equal(g.warmth,100)
   assert.equal(g.energy,100)
   assert.equal(g.wellbeing.strain,0)
   assert.equal(g.bag.fieldTonic,1)
-  assert.ok(!useAction(g,0))
+  assert.ok(!useHeld(g))
   assert.ok(!g.use('fieldTonic')&&!g.use('coldPack')&&!action(g,{cmd:'use',k:'feverStrip'}))
   assert.equal(g.skills.care,2)
   g.infection=38
+  assert.ok(!action(g,{cmd:'use',k:'feverStrip'}))
+  assert.ok(g.holdItem('feverStrip'))
   assert.ok(action(g,{cmd:'use',k:'feverStrip'}))
   assert.equal(g.infection,10)
 })

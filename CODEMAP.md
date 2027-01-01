@@ -292,7 +292,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Set a destination without a pointer | [touch targets](src/game-pointer.js) → [map and routing](src/map.js) → [controls and reader updates](src/map-controls.js) · [shop directory](src/directory-panel.js) → [field survey](src/panels.js) · [layout](src/accessibility.css) | [pan, pin, labels and directions](tests/field-map.test.mjs) · [touch and mouse](tests/game-pointer.test.mjs) · [shop entrances](tests/shops.test.mjs) · [signals and survey](tests/browser-actions.test.mjs) |
 | Chart a marina entrance | [Sector records](src/tiles.js) → [harbour marks](src/harbour-chart.js) → [field map](src/map.js) · [minimap](src/minimap.js) | [Claymoor basin](tests/field-map.test.mjs) · [breakwaters](tests/minimap.test.mjs) |
 | Read the local minimap | [tiles](src/tiles.js) → [minimap](src/minimap.js) → [hud](src/hud.js) → [panels](src/panels.js) | [minimap](tests/minimap.test.mjs) |
-| Assign and save action bar slots | [inventory](src/inventory.js) → [action-bar](src/action-bar.js) → [survival](src/survival.js) → [main](src/main.js) → [hud](src/hud.js) → [survivor-save](src/survivor-save.js) | [action-bar](tests/action-bar.test.mjs) · [inventory](tests/inventory.test.mjs) |
+| Take items in hands, use supplies and assign action bar slots | [inventory](src/inventory.js) → [action-bar](src/action-bar.js) → [survival](src/survival.js) → [main](src/main.js) → [hud](src/hud.js) → [survivor-save](src/survivor-save.js) | [action-bar](tests/action-bar.test.mjs) · [hands](tests/hands.test.mjs) · [inventory](tests/inventory.test.mjs) |
 | Review the gameplay catalogue | [authoring](docs/Authoring.md) → [variants](src/recipe-variants.js) · [missions and speech](src/mission-rules.js) · [loot](src/local-stock.js) → [catalogue](tools/content-catalogue.mjs) → [validation](tools/content-validation.mjs) | [contracts and crafting](tests/content-catalogue.test.mjs) |
 | Prepare for the next night | [local horizon and broken windows](src/night-watch.js) → [shelter and ration shortages](src/stock/night-kit.js) → [night kit panel](src/stock/night-panel.js) → [personal list](src/shopping.js) | [night supplies and host checks](tests/night-kit.test.mjs) |
 | Suggest stops for the shopping list | [public locations](src/stock/locations.js) → [stock chances](src/stock/stop-odds.js) → [door and vehicle ranking](src/stock/errands.js) · [shop route and checkout](src/stock/checkout.js) → [supply run](src/shopping-panel.js) | [shopping stops](tests/errands.test.mjs) · [checkout](tests/checkout.test.mjs) |
@@ -3101,7 +3101,7 @@ Define goods and quantities, compute carried mass and stack limits, manage nearb
 - **Source** [recipe variants](src/recipe-variants.js) · [missions, encounters and speech](src/mission-rules.js)
 - **Source** [trade recipes](src/trade-goods.js) · [gathering and lessons](src/trade-school.js) · [trail library](src/trail-library.js)
 - **Tests** [trade school](tests/trade-school.test.mjs) · [custom packs](tests/trail-library.test.mjs)
-- **Tests** [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) · [action-bar](tests/action-bar.test.mjs) · [panel focus](tests/panel-focus.test.mjs) · [quantity](tests/quantity.test.mjs)
+- **Tests** [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) · [action-bar](tests/action-bar.test.mjs) · [hands](tests/hands.test.mjs) · [panel focus](tests/panel-focus.test.mjs) · [quantity](tests/quantity.test.mjs)
 
 ### Shops and deliveries
 

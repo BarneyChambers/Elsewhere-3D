@@ -90,8 +90,7 @@ function stock(g,source,drops=[]){
   // panel closed. Other players' crew can share this cache dictionary.
   const crew=g.partner?.id
   if(g.partner?.joined&&crew?.startsWith('crew/')&&(!g.seatId||crew.endsWith('/'+g.seatId)))ids.add(crew)
-  const boot=g.bootSource()
-  if(boot)ids.add(boot.id)
+  for(const boot of g.nearbyBoots())if(ids.size<32)ids.add(boot.id)
   const room=g.space.room(g.p,g.y)
   for(const list of [g.drops,g.structures,g.space.nearby(g.p,'containers',7,room)]){
     for(const f of list)if(dist2(g.p,f.p)<49&&ids.size<32)ids.add(f.id)

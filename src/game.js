@@ -122,7 +122,7 @@ import {breakoutLane,signalBreakout,interruptEscape,breakoutRide} from './horde-
 import {restoreMetro} from './population.js'
 import {profession} from './professions.js'
 import {restoredAttire} from './wardrobe/encounters.js'
-import {restoreBar} from './action-bar.js'
+import {restoreBar,handInput,validHeld} from './action-bar.js'
 import {findShelter} from './siege.js'
 import {driveStep,roadSpeed,withinBootSpeed,withinExitSpeed} from './chassis.js'
 import {updateLeaks,landProps} from './loose-props.js'
@@ -976,6 +976,17 @@ export class Game extends Survival{
       !this.space.get(car.p)||Math.abs(this.y-this.space.ground(this.p,car.y))>.69)return false
     return this.space.cast(this.p,this.y+1.18,target,car.y+1.19,.055,car.id)>.976
   }
+  nearbyBoots(){
+    // An aimed vehicle still owns explicit boot/driver actions. A parked
+    // neighbour must not disappear from the inventory when the camera turns.
+    if(this.driving)return [this.bootSource()].filter(Boolean)
+    const all=[]
+    for(const car of Object.values(this.vehicles)){
+      const boot=this.bootSource(car)
+      if(boot)all.push(boot)
+    }
+    return all
+  }
   bootSource(car=this.targetCar()){
     if(!car||!this.canReachCar(car)||!withinBootSpeed(car))return
     if(isBike(car)){
@@ -1443,6 +1454,8 @@ export class Game extends Survival{
     // The seat follows its driver's chassis. Only needs and world time run
     // for this survivor until the car stops and a safe exit is available.
     if(this.passenger)return
+    if(this.heldItem&&!validHeld(this.heldItem,this.bag,this.equip))this.clearHands()
+    if(!this.driving&&!this.helm&&!this.pilot)input=handInput(this,input,dt)
     this.damage=Math.max(0,this.damage-dt*1.9);this.stagger=Math.max(0,this.stagger-dt*2.3)
     this.cooldown=Math.max(0,this.cooldown-dt)
     this.effects.update(this,dt)

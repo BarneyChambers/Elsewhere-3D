@@ -35,7 +35,7 @@ import {flashesAllowed,qualityNames} from './display-options.js'
 import {hitchGuide} from './tow.js'
 import {linked,camper} from './caravan.js'
 import {items,weight} from './items.js'
-import {actionKeys,actionName,slotLabel} from './action-bar.js'
+import {actionKeys,actionName,slotLabel,needsHands,handVerb} from './action-bar.js'
 import {bindings} from './key-bindings.js'
 import {surveyKit} from './camp/survey.js'
 import {phrase} from './message-format.js'
@@ -220,7 +220,7 @@ export function actionSlots(g,editing=false){
   let changed=false
   for(let i=0;i<actionKeys.length;i++){
     const id=g.actionBar[i],slot=items[id]?.slot
-    const active=id==='torch'?g.torch:g.effects.toss&&id===(g.effects.toss.id||'grenade')||slot&&g.equip[slot]===id
+    const active=id==='torch'?g.torch:id===g.heldItem||g.effects.toss&&id===(g.effects.toss.id||'grenade')||slot&&g.equip[slot]===id
     const state=!id?' empty':id!=='torch'&&!g.bag[id]?' missing':active?' active':''
     const count=!id?'':id==='torch'?pct(g.charge):!g.bag[id]?0:slot==='gun'?g.loaded[id]||0:slot?'':g.bag[id]
     if(cache.ids[i]===id&&cache.states[i]===state&&cache.counts[i]===count)continue
@@ -380,7 +380,8 @@ export function drawReticle(g){
 export function useHint(g,offer,settings){
   const dock=readDockPrompt(g,offer,settings)
   if(dock)return dock.ok?'<kbd>'+esc(dock.shortcut)+'</kbd> '+esc(dockCue(dock.receipt.icon)+dock.label):''
-  return cap('use')+' '+esc(offer.label)
+  const nearby=offer.action==='search'&&settings?.hints!==false?' · '+cap('quickPack')+' Vicinity':''
+  return cap('use')+' '+esc(offer.label)+nearby
 }
 
 export function drawHud(g,view,settings,metrics,activeControls=''){
@@ -512,6 +513,12 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
         offer.tier===4||offer.action==='search'||offer.action==='door'?choiceCaption(g):'':''
     const options=rolled?(rolled.rest&&g.speed<=.12?[cap('recover')+' Right vehicle',cap('exit')+' Climb out']:
       [rolled.recover!=null?'Righting vehicle':'Wait for the vehicle to stop']):[action,select,towHint]
+    if(g.heldItem&&g.bag[g.heldItem]&&!g.driving&&!g.board&&!g.passenger&&!g.helm&&!g.pilot){
+      const name=esc(actionName(g.heldItem))
+      const verb=needsHands(g.heldItem)?'Hold <kbd>LMB</kbd> / '+cap('attack')+' '+handVerb(g.heldItem):'In hands'
+      const progress=g.handUse?' · '+Math.floor(g.handUse.progress*100)+'%':''
+      options.push(verb+' '+name+progress)
+    }
     const interact=options.some(Boolean)
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
     const bike=g.prompt?.action==='car'&&isBike(g.prompt.item)

@@ -121,10 +121,10 @@ In **J → Skills**, open the XP line to see what the next level changes. **J �
 | End, Page Down with a gun | Toggle first person or shoulder aim directly |
 | Hold Shift while aiming | Hold your breath to stop sway. Release to recover. |
 | E, F in a container | Interact, take all |
-| Left mouse or T | Attack |
+| Left mouse or T | Attack with a weapon or empty hands. With a supply in hands, hold to drink, eat or apply it once. |
 | 1–0, −, =, G | Use an assigned action. In Tab, select an item and press its slot key or drag it onto the bar. Right-click or Shift+key clears a slot. New weapon pickups fill empty slots in order. |
 | X | Empty hands or last selection |
-| R, Shift+R | Reload the equipped item, dress a wound |
+| R, Shift+R | Reload an equipped gun. For first aid, press Shift+R to draw a useful dressing and press again to apply it. With no gun drawn, R works too. |
 | F, Q, Shift+G | Torch, call out, use lure |
 | Tab or I, B, J | Vicinity and inventory, crafting and construction, journal |
 | Shift+B with field glasses, E, K | Look through the glasses, record a sighting, photograph it |
@@ -440,6 +440,14 @@ Choose **New game → Horde → Start inside at a window** or try [the shop on K
 
 The survivor still uses doors. You can fire through a clear opening. Walls, sills and your boards give cover.
 
+## Looting and using supplies
+
+Open **Tab** or **I** when you are near a shelf, bag, body or parked vehicle. **Vicinity** lists what you can reach on this floor, even behind you. You can leave containers closed. Walls and closed doors block access. Click to take a stack, **Shift-click** for one or drag an item straight to **Hands** to pick up one and hold it. **F** takes what fits.
+
+To drink, press the shortcut assigned to your water or select it and choose **Take in hands**. Your bottle is now ready. Hold **left mouse** or **T** in play, or choose **Drink** in Hands. Releasing early cancels. Release and hold again for another serving. A warning about unsafe food or drink requires a choice in the inventory. **X** stows what you are holding.
+
+**Equipment** shows worn items and storage. Expand **Show all slots** to arrange items anywhere in your pockets. The compact view hides unused rows. Drag a stack into Vicinity to put it down, or drag it onto the numbered bar to set a shortcut.
+
 ## Where to look
 
 Look for loose items on worktables. Press **E** when the prompt says **Take**. Use **[** and **]** to cycle nearby targets if a cabinet or bench is closer. The object goes straight into the pack if there is room. Check a boxing club for finger tape or a snap ice pack, an optician for a lens or a billiard hall for the lucky eight ball. **Find items** lists these sources under **On tables**.
@@ -456,7 +464,7 @@ An inward arrow marks the direction of a recent blow. A shield marks a block or 
 
 Under **Settings → Incoming hits**, choose **Text only** to remove the arrows or **Off** to hide the cue. **Sound direction → Hidden** also hides directions on the card.
 
-Open **J → Condition** to see which injuries affect your stride, crafting or stamina. Each injured area offers a supply from your pack. If you’re bleeding, the journal favours a dressing. Once bleeding stops, it offers a matching support first. Applying a wrist splint only affects the hands, even if your legs are worse. Using a general dressing straight from the pack treats your most serious injury.
+Open **J → Condition** to see which injuries affect your stride, crafting or stamina. Each injured area offers a supply from your pack. Choose **Take in hands**, then **Apply** on the injury you want to treat. If you’re bleeding, the journal favours a dressing. Once bleeding stops, it offers a matching support first. Applying a wrist splint only affects the hands, even if your legs are worse. Using a general dressing straight from the pack treats your most serious injury.
 
 Select an item in your pack for **If used now**. The preview shows the limits of your current injuries and your first aid skill. Open **Compare** beneath an injury to spend a specific supply there. Search **Tab → Find items** for a problem such as *bleeding*, *leg injury* or *stress* to see supplies that can help.
 

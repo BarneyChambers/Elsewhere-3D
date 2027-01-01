@@ -75,6 +75,29 @@ for(const name of Object.keys(outfits))test(name+' inventory attaches the equipp
     assert.equal(root.parent,null)
     assert(player.root.visible)
   }
+  // Paused worlds do not normally update scene matrices. Check that a
+  // supply is in the same palm as the live pose even before the next frame.
+  for(const id of ['water','bandage','beans','water',null]){
+    if(id){
+      game.bag[id]=1
+      assert(game.holdItem(id))
+    }else game.clearHands()
+    for(const prop of gear.rations.values())prop.matrixWorld.makeTranslation(99,4,-91)
+    gl.render=(_,camera)=>{
+      const visible=[...gear.rations.values()].filter(prop=>prop.visible&&camera.layers.test(prop.layers))
+      assert.equal(visible.length,id?1:0)
+      if(!id)return
+      const prop=visible[0]
+      assert.equal(actor.grip.item,id)
+      assert(prop.geometry.attributes.position.count>0)
+      const point=new Vector3().setFromMatrixPosition(prop.matrixWorld)
+      assert(point.distanceTo(actor.grip.position)<.001,'misplaced '+id)
+      camera.updateMatrixWorld()
+      point.project(camera)
+      assert(Math.max(Math.abs(point.x),Math.abs(point.y))<1,'clipped '+id)
+    }
+    await stage.draw({view,game},canvas)
+  }
   const id='found_chefJacket',red={color:0x912c2a,pattern:'floral'}
   const {look}=tryOn(game,id,red)
   const fitting={look,camera:mirrorPose(id),active:()=>true}

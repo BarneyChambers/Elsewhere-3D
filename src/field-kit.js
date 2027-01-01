@@ -73,6 +73,7 @@ export function upgradeKit(g){
 }
 export function switchGun(g,key){
   if(g.driving||g.board||g.flight||g.dead||!handKey(key))return
+  if(key==='KeyX'&&g.heldItem)return g.holdItem(g.heldItem)
   const id=key==='KeyX'?equipped(g)||[g.lastGun,...hands].find(id=>(Object.hasOwn(guns,id)||blade(id))&&g.bag[id]):slots[key]
   if(!id||!g.bag[id]){g.message('Find '+(id?'the '+(guns[id]?.name||'sword'):'equipment')+' in supplies');return}
   g.use(id)

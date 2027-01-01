@@ -6,7 +6,7 @@ import {selectDye,withDye} from './wardrobe/fabric-stack.js'
 import {recoverSurvivor} from './recovery.js'
 import {isCampItem,moveCamp} from './camp-plan.js'
 import {campWork} from './camp/work.js'
-import {actionKeys,bindable,bindAction,useAction,quickAid} from './action-bar.js'
+import {actionKeys,bindable,bindAction,useAction,readyAid} from './action-bar.js'
 import {aircraftKey} from './aircraft.js'
 import {helmKey} from './boats/controls.js'
 import {FlightYoke} from './air-input.js'
@@ -53,7 +53,7 @@ import {changeLevel} from './transit.js'
 import {validSetup} from './tuning.js'
 import {finishHome} from './unfinished.js'
 import {indicate} from './vehicle-electrics.js'
-import {canSearch,collectNearby,takeNearby,vicinity,wearSet,withinReach} from './vicinity.js'
+import {canSearch,collectNearby,takeNearby,takeInHands,vicinity,wearSet,withinReach} from './vicinity.js'
 import {personalAction} from './wellbeing.js'
 
 const flags='w a s d run slow rise sink jump hit tap primary shove looking focus firstPerson'.split(' ')
@@ -119,7 +119,7 @@ const keys=new Set([...actionKeys,'KeyC','KeyE','KeyF','KeyO','KeyP','KeyQ','Key
 const menu=new Set(['drop','use','make','batch','assemble','reclaim','shopping','take','stow','all','dress','contactAction','buy','sell','buyList',
   'trade','garment','printCloth','unpick','shelter','herd','postWork','campWork','letterbox',
   'camp','carSleep','finishHome','powerFridge','salvageWheel','service','roadWork','bay','counterParts','deck','personal','listen'])
-const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all','outfit','bind','selectGun','shade','copies'])
+const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all','outfit','bind','selectGun','shade','copies','hold','carry'])
 export function keyAction(key,shift=false,choice){
   return keys.has(key)?{cmd:'key',k:key,shift:!!shift,...(key==='KeyE'&&choice!==undefined?{choice}:{})}:null
 }
@@ -246,7 +246,7 @@ function keyboard(g,key,shift,choice){
   else if(key==='KeyX')switchGun(g,key)
   else if(key==='KeyR'){
     if(g.equip.gun&&!shift&&!v)reloadField(g)
-    else quickAid(g)
+    else readyAid(g)
   }else if(key==='KeyP'&&v&&shift)toggleTelemetry(g)
   else if(key==='KeyV'&&!shift){
     if(v)g.cockpit=!g.cockpit
@@ -274,7 +274,10 @@ function inventory(g,{kind,k,source,one,count,index,dye},allowStack){
     return bindAction(g,index,k)
   }
   if(!Object.hasOwn(items,k))return false
-  if(kind==='use')return !!g.use(k)
+  if(kind==='hold')return !source&&count===undefined&&index===undefined&&g.holdItem(k)
+  if(kind==='carry')return one===true&&count===undefined&&index===undefined&&
+    !(source==='drop/camp-kit'&&k==='wall')&&!!takeInHands(g,source,k)
+  if(kind==='use')return !!g.useFromPack(k)
   if(kind==='copies')return count>1&&count===g.bag[k]&&!one&&!source&&g.loan!==k&&stackSize(k)===1&&!!g.drop(k,count)
   if(kind==='drop'||kind==='stack'){
     const amount=kind==='drop'?1:Math.min(count??stackSize(k),stackSize(k),g.bag[k]||0)
@@ -422,7 +425,7 @@ export function action(g,m,allowStack){
   }
   if(cmd==='buyList')return checkout(g,k)
   if(!Object.hasOwn(items,k))return false
-  if(cmd==='use')return !!g.use(k)
+  if(cmd==='use')return !!g.useFromPack(k)
   if(cmd==='drop')return !!g.drop(k)
   if(cmd==='buy'||cmd==='sell')return !!exchange(g,k,cmd==='sell',m.dye)
   return false
