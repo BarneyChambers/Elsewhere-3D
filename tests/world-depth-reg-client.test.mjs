@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import examples from '../Elsewhere/src/world-depth/reg/examples.json' with {type:'json'}
+import {currentWorld} from '../Elsewhere/tests/current-world.js'
+import archived from '../Elsewhere/src/world-depth/reg/examples.json' with {type:'json'}
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {syncCompileRegions} from '../src/world-depth/reg/client/sync.js'
 import sync from '../evidence/A/A-REG.B06/vector.json' with {type:'json'}
 
 // Capture the owner's read separately from the reply under test. Each
 // consumer starts with a fresh deserialised exchange and no cached view.
+const examples=currentWorld(archived)
 const wire=value=>JSON.parse(JSON.stringify(value))
 function exchange(row){
   const {seedUnits,request:{state,input:request},identity,success:result}=wire(row)

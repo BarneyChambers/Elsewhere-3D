@@ -3,7 +3,7 @@ import test from 'node:test'
 import {isDeepStrictEqual} from 'node:util'
 import {World} from '../Elsewhere/src/world.js'
 import {chineseColumn} from '../src/chinese-lamp-columns.js'
-import {add,dir,dot} from '../src/geo.js'
+import {add,dir,dot,segDist2,width} from '../src/geo.js'
 import {socket} from '../src/lamp-impact.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {roadDistrict,streetFixtures} from '../src/street-fixtures.js'
@@ -64,15 +64,35 @@ test('the folded sleeve, access panel and upper collar fit the moving part of th
   assert.equal(palettes.size,3)
 })
 
-test('two bare Gaowan approach sectors carry their road hardware with unchanged lighting and census',()=>{
+test('Gaowan approach lights and masts serve both bare verges and occupied driveways without assigning a town',()=>{
   const land=new Land(new World(seed,{cacheScale:.07}))
-  for(const [x,z,live,masts] of [[29122,-38882,2,0],[29120,-38880,0,4]]){
+  for(const [x,z,live,masts,count,kind,labels] of [
+    [29119,-38880,2,4,7],
+    [29121,-38881,2,4,4],
+    [29122,-38882,2,0,3,'depot',4],
+    [29120,-38880,0,4,3,'homes',5]
+  ]){
     const d=land.generate(x,z,0,'explore'),posts=d.solids.filter(s=>s.lamp)
-    assert.equal(d.census,undefined)
-    assert.equal(d.labels.length,0)
+    const poles=d.solids.filter(s=>s.r===.135&&s.h===8)
+    const yard=d.features.find(f=>f.fringe?.part==='yard')
+    if(kind){
+      // Local occupants supply a language without claiming a town address.
+      assert.equal(yard.fringe.kind,kind)
+      assert.ok(d.spawns.some(s=>s.id.startsWith(yard.id+'/')))
+      assert.deepEqual(d.census,{language:'zh'})
+      assert.equal(d.labels.length,labels)
+      for(const label of d.labels)assert.match(label.text,/\p{Script=Han}/u)
+      const lane=d.features.find(f=>f.id===yard.id+'/lane')
+      for(const s of [...posts,...poles])
+        assert.ok(segDist2(s.a,...lane.p)>(width(lane.tags)/2+s.r)**2)
+    }else{
+      assert.equal(yard,undefined)
+      assert.equal(d.census,undefined)
+      assert.equal(d.labels.length,0)
+    }
     assert.equal(d.lights.length,live)
-    assert.equal(posts.length,3)
-    assert.equal(d.solids.filter(s=>s.r===.135&&s.h===8).length,masts)
+    assert.equal(posts.length,count)
+    assert.equal(poles.length,masts)
     const a=d.base.data
     if(masts)assert.ok(a.some((v,i)=>i%STRIDE===8&&v===T.ceramic))
     for(const s of posts){

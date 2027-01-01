@@ -7,9 +7,10 @@ import {saveWorld,restoreWorld} from '../Elsewhere/src/saves.js'
 import {arrival,departures} from '../src/transit.js'
 import {validWorldRequest,validWorldReply,validWorldResult} from '../src/worker-contract.js'
 import {digest,receiptOf} from './station-observer.mjs'
+import {recorded,recordedSave} from './survey-replay.mjs'
 import history from '../Elsewhere/tests/role-identity/observations.json' with {type:'json'}
 
-function recorded(seed,route){
+function historicalEndpoint(seed,route){
   const consumer=route==='embedded'?'atlas':route
   const rows=history.observations.filter(item=>item.consumer===consumer&&item.seed===seed)
   assert.equal(rows.length,1)
@@ -185,10 +186,14 @@ async function observe(t,seed,route,fixture,board,saved){
       saved:digest(saved),reopened:digest(reopened),resumed:digest(resumed),repeat:digest(repeated),
       published:published.slice(beforeRetry)}
     // Compare each interrupted endpoint to its own measured envelope.
-    const previousResult=recorded(seed,route)
-    assert.deepEqual(audit.receipt,history.receipts[seed])
+    const previousResult=historicalEndpoint(seed,route)
+    assert.deepEqual(recorded(audit.receipt),history.receipts[seed])
+    const original={
+      request:digest(recorded(interrupted)),saved:digest(recordedSave(saved)),reopened:digest(recordedSave(reopened)),
+      resumed:digest(recorded(resumed)),repeat:digest(recorded(repeated)),receipt:digest(recorded(board.stationRole))
+    }
     for(const field of ['request','saved','reopened','resumed','repeat','receipt']){
-      assert.equal(audit.barrier[field],previousResult[field],route+' '+seed+' '+field)
+      assert.equal(original[field],previousResult[field],route+' '+seed+' '+field)
     }
     t.diagnostic(JSON.stringify(audit))
     return resumed
@@ -245,13 +250,13 @@ function compareOwner(t,world,route,claim,observed){
     assert.equal(roleViews(views,denied,{resolveRole,lookup}),views)
     assert.deepEqual(copy(views),prior)
     assert.equal(source.prepare(featureId).request,source.read(featureId))
-    failures.push([reason,denied.receipt.field,digest(views.host)])
+    failures.push([reason,denied.receipt.field,digest(recorded(views.host))])
   }
   assert.deepEqual({state,input,plan},before)
-  const saved=recorded(world.seed,route)
-  assert.deepEqual(receipt,history.receipts[world.seed])
-  assert.equal(digest(observed),saved.receipt)
-  assert.equal(digest(synced.receipt),saved.replay)
+  const saved=historicalEndpoint(world.seed,route)
+  assert.deepEqual(recorded(receipt),history.receipts[world.seed])
+  assert.equal(digest(recorded(observed)),saved.receipt)
+  assert.equal(digest(recorded(synced.receipt)),saved.replay)
   assert.deepEqual(failures,saved.failures)
   t.diagnostic(JSON.stringify({consumer,seed:world.seed,owner:digest(receipt),observed:digest(observed),
     replay:digest(synced.receipt),placement:receipt.at,progress:receipt.progressKey,failures}))

@@ -808,6 +808,29 @@ export class View {
       sample.add(mesh)
       return mesh
     })
+    // A rural start can be minutes away from the first vehicle. A plain
+    // mesh cannot warm the multi-draw path. Link and exercise the actual
+    // motor materials without populating or revealing the live pools.
+    const band=this.fleet?.bands?.[0]
+    const shadows=band&&new THREE.Group()
+    if(band){
+      const batch=(root,material)=>{
+        const proxy=new THREE.BatchedMesh(1,1,0,material)
+        proxy.frustumCulled=false
+        root.add(proxy)
+        instances.push(proxy)
+      }
+      batch(sample,band.solid.mesh.material)
+      batch(sample,band.glass.mesh.material)
+      // The light camera renders with no sky or sun lights. Its program
+      // keys differ from the lit frame even with the same shader source.
+      batch(shadows,this.depthMat)
+      const shadow=new THREE.InstancedMesh(empty,this.depthMat,1)
+      shadow.setColorAt(0,new THREE.Color())
+      shadow.frustumCulled=false
+      shadows.add(shadow)
+      instances.push(shadow)
+    }
     // Outfit workers finish after the first draw. Compile one rig per
     // distance with its actual material now. An instance colour would
     // select the wrong program for these individually fitted outfits.
@@ -838,6 +861,7 @@ export class View {
           gl.setRenderTarget(this.frame)
           gl.compile(scene,cam)
           gl.compile(sample,cam)
+          if(shadows)gl.compile(shadows,cam)
           if(restore){
             if(this.humanSample)gl.compile(this.humanSample,cam)
             gl.setRenderTarget(null)
@@ -859,6 +883,7 @@ export class View {
       const previous=gl.getRenderTarget()
       try{
         gl.setRenderTarget(this.frame)
+        if(shadows)gl.render(shadows,cam)
         gl.render(sample,cam)
         if(this.humanSample)gl.render(this.humanSample,cam)
       }finally{

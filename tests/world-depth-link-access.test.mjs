@@ -4,12 +4,14 @@ import {World} from '../Elsewhere/src/world.js'
 import {structureAt} from '../Elsewhere/src/grade.js'
 import {along,bounds,dist,length,pad} from '../Elsewhere/src/math.js'
 import {pathfind,roadGraph,route} from '../Elsewhere/src/path.js'
-import saved from '../Elsewhere/src/world-depth/link/examples.json' with {type:'json'}
+import {currentWorld} from '../Elsewhere/tests/current-world.js'
+import archived from '../Elsewhere/src/world-depth/link/examples.json' with {type:'json'}
 import {routeAccess} from '../Elsewhere/src/world-depth/link/contract.js'
 import {Space} from '../src/space.js'
 import {Land} from '../src/tiles.js'
 import {tile} from '../src/geo.js'
 
+const saved=currentWorld(archived)
 const copy=value=>JSON.parse(JSON.stringify(value))
 const level=n=>n.level??0
 const nodeKey=n=>'junction/'+n.id

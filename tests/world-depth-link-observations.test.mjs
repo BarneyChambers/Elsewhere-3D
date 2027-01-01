@@ -16,6 +16,8 @@ import {tile} from '../src/geo.js'
 import {chooseSpawn} from '../src/spawn.js'
 import {writeNote,recallNote} from '../src/field-log.js'
 
+import {recordedLink,recordedSave,surveyChunk,replaySurvey} from './survey-replay.mjs'
+
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 const hash=value=>sha(JSON.stringify(value))
 const options={cacheScale:.05}
@@ -58,8 +60,8 @@ async function lake(document,bySeed){
     assert.equal(refused,'Open this lake stage in Elsewhere. The 3D game requires the current water level.')
     errors.push(refused)
   }
-  const row=[origin.id,lakeStage,tileId,legacy(seed,lakeStage)[0]]
-  return {row,sha:hash(row),file:sha(raw),units:units(seed),camera,errors}
+  const row=[origin.id,lakeStage,surveyChunk(tileId),legacy(seed,lakeStage)[0]]
+  return {row,sha:hash(row),file:sha(recordedSave(raw)),units:units(seed),camera,errors}
 }
 
 // Select from the generated geometry, before looking at the saved point.
@@ -130,8 +132,8 @@ async function recover(entry){
   assert.equal(link(again.seed,again.marker,16),initial)
   const returned=link(again.seed,again.marker,camera.z)
   const [old,oldLink]=legacy(seed,'current')
-  const row=[entry.id,seed,escaped(seed),units(seed),feature,index,point,old,chunk.id,sector.key,oldLink,initial,returned]
-  return {row,sha:hash(row),first,landing:again.p,marker:again.marker,pin:sha(pin),backup:sha(backup),selected:sha(selected)}
+  const row=[entry.id,seed,escaped(seed),units(seed),feature,index,point,old,surveyChunk(chunk.id),sector.key,oldLink,recordedLink(initial),recordedLink(returned)]
+  return {row,sha:hash(row),first,landing:again.p,marker:again.marker,pin:sha(recordedSave(pin)),backup:sha(recordedSave(backup)),selected:sha(recordedSave(selected))}
 }
 
 async function observe(){
@@ -142,7 +144,7 @@ async function observe(){
   const prior=readFileSync(new URL('./fixtures/world-depth-native-observed.json',import.meta.url))
   assert.equal(sha(prior),'4de82823e8f0b8451b3e9b58eabcf2df5879b02dbfa6151ef945ac3334e6b6cc')
   const expected=JSON.parse(prior)
-  const {worlds,stages}=JSON.parse(bytes)
+  const {worlds,stages}=replaySurvey(JSON.parse(bytes))
   const records=[],bySeed=new Map()
   for(const entry of worlds.slice().reverse()){
     const evidence=await recover(entry)
