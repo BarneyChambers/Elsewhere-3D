@@ -235,6 +235,7 @@ export class Survival {
       if(!['food','water','warmth','energy','mood'].some(k=>it[k]>0&&this[k]<100)){
         this.message('Already full');return false
       }
+      const drawn=this.heldItem===id
       // Spoilage can temporarily put a pack over its slot limit. The
       // last drink still frees a pocket for the bottle in one exchange.
       if(it.returns){
@@ -250,7 +251,7 @@ export class Survival {
       this.illness=clamp(this.illness+(it.risk||0),0,100)
       nourish(this,id)
       const drink=sip(id)
-      this.sound(drink?'drink':'eat');this.gesture={name:'Consume',length:1.53,item:id,drink}
+      this.sound(drink?'drink':'eat');this.gesture={name:'Consume',length:1.53,item:id,drink,drawn}
     }else if(it.group==='Care'){
       if(!applyCare(this,it,source?.area))return false
       this.sound('bandage')

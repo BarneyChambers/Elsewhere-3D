@@ -675,6 +675,41 @@ for(const name of Object.keys(outfits)){
     assert(!g.seat&&!g.space.solid(g.p,g.y,.33))
     assert(actor.hips.position.y>.86)
   })
+  test(name+' keeps a drawn bottle in the palm while walking, drinking and returning to rest',async()=>{
+    const actor=await rig(name),g=world({mode:'explore'})
+    g.water=15
+    g.bag.water=2
+    assert(g.holdItem('water'))
+    let near=0
+    for(let i=0;i<132;i++){
+      if(i===24)assert(g.useFromPack('water'))
+      pose(actor,g,i<16?{forward:1}:{},i)
+      const grip=actor.grip
+      assert(grip.enabled,'grip missing on frame '+i)
+      assert.equal(grip.item,'water')
+      assert.equal(grip.scale,1)
+      assert.equal(actor.gripWeight.value,1)
+      const wrist=actor.hand.getWorldPosition(new Vector3())
+      assert(Math.abs(wrist.distanceTo(grip.position)-grip.palm.length())<1e-4)
+      if(grip.contact>.999){
+        const rim=new Vector3(0,.129,0).applyQuaternion(grip.rotation).add(grip.position)
+        assert(rim.distanceTo(grip.lipPosition)<.015)
+        near++
+      }
+      if(i<24||i>121){
+        assert.equal(grip.contact,0)
+        const bottle=actor.root.worldToLocal(grip.position.clone())
+        assert(bottle.z>.14&&bottle.z<.52,'distance from body '+bottle.z)
+        assert(bottle.y>.7&&bottle.y<1.4,'height '+bottle.y)
+      }
+    }
+    assert(near>19)
+    assert.equal(g.bag.water,1)
+    assert(g.holdItem('water'))
+    pose(actor,g,{},132)
+    assert(!actor.grip.enabled)
+    assert.equal(actor.gripWeight.value,0)
+  })
   test(name+' brings a bottle rim to the moving face using a fixed arm length',async()=>{
     const actor=await rig(name),g=world({mode:'explore'})
     g.water=10

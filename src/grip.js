@@ -153,7 +153,10 @@ export class Grip{
     this.touchPosition=this.palm.clone().applyQuaternion(rotation(hand)).add(world(hand))
     this.touchDistance=this.touchPosition.distanceTo(goal)
   }
-  update(actor,gesture,f,socket){
+  carry(actor,item){
+    this.update(actor,{item},0,null,true)
+  }
+  update(actor,gesture,f,socket,carried=false){
     const {root,head,hand,elbow}=actor
     root.updateMatrixWorld(true)
     this.enabled=true;this.item=gesture.item
@@ -171,15 +174,24 @@ export class Grip{
     const desired=this.rotation.clone()
     if(socket)desired.multiply(socket.facing)
     else desired.multiply(this.facing).multiply(this.handRest)
-    this.weight.value=smooth(f/.209)*smooth((1-f)/.209)
+    // Blend from a real grip near the hip into the mouth target. A
+    // drawn bottle stays full size between sips, including on a turn.
+    const waiting=carried||gesture.drawn
+    if(waiting){
+      const rest=new V(-.032,-.373,.306).applyQuaternion(torso).add(world(this.bone))
+      center.lerp(rest,1-contact)
+    }
+    const hold=carried?1:waiting?smooth((1-f)/.209):smooth(f/.209)*smooth((1-f)/.209)
+    this.weight.value=hold
     const palm=socket?.palm||this.palm
-    const target=world(hand).lerp(center.sub(palm.clone().applyQuaternion(desired)),contact)
-    reach(this.bone,elbow,hand,target,new V(.19,-.31,.079).applyQuaternion(torso),contact)
+    const grip=waiting?hold:contact
+    const target=world(hand).lerp(center.sub(palm.clone().applyQuaternion(desired)),grip)
+    reach(this.bone,elbow,hand,target,new V(.19,-.31,.079).applyQuaternion(torso),grip)
     original.slerp(desired,this.weight.value)
     hand.quaternion.copy(rotation(elbow).invert().multiply(original)).normalize()
     hand.updateMatrixWorld(true)
     this.position.copy(palm).applyQuaternion(rotation(hand)).add(world(hand))
-    this.scale=smooth(f/.129)*smooth((1-f)/.146)
+    this.scale=carried?1:waiting?smooth((1-f)/.146):smooth(f/.129)*smooth((1-f)/.146)
     this.contact=contact
     this.lipPosition=lip
   }

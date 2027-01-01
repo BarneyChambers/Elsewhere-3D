@@ -1,4 +1,6 @@
 import {rationBatch} from './food-props.js'
+import {looseGeometry,looseMaterial} from './drop-models.js'
+import {items} from './items.js'
 import {packed} from './food/packed.js'
 import {Batch} from './mesh.js'
 import {firstAid} from './item-models/care.js'
@@ -54,8 +56,8 @@ async function loadProp(view,key){
   return m
 }
 
-function heldItem(name,view,companion=false){
-  let shape
+function heldItem(name,view,companion=false,fabric){
+  let shape,material=view.mat
   if(companion){
     // The open bottle is slimmer than a sealed inventory bottle.
     const batch=new Batch()
@@ -66,8 +68,16 @@ function heldItem(name,view,companion=false){
     if(aid)shape.translate(0,-.047,0)
     const radius=aid?.78:.73
     shape.scale(radius,aid?1.11:1,radius)
-  }else shape=geometry(rationBatch(name))
-  const obj=new T.Mesh(shape,view.mat)
+  }else if(items[name]?.group==='Provisions')shape=geometry(rationBatch(name))
+  else{
+    shape=looseGeometry(name,view.player.mesh.skeleton,fabric)
+    if(!shape)return
+    const size=shape.boundingBox.getSize(new T.Vector3())
+    const scale=Math.min(1,.36/Math.max(size.x,size.y,size.z))
+    shape.center().scale(scale,scale,scale)
+    material=looseMaterial(name,view)
+  }
+  const obj=new T.Mesh(shape,material)
   obj.layers.enable(1)
   if(!companion)obj.layers.enable(3)
   view.scene.add(obj)
@@ -123,11 +133,27 @@ export class Gear{
       this.service.sync(view,visible&&actor.service)
     }
     const grip=actor.grip
-    for(const m of this.rations.values())m.visible=false
+    for(const m of this.rations.values())if(m)m.visible=false
     if(visible&&grip.enabled&&grip.scale>.001){
-      const key=grip.item
-      if(!this.rations.has(key))this.rations.set(key,heldItem(key,view))
-      fitItem(this.rations.get(key),grip)
+      const id=grip.item,fabric=g.fabrics?.[id]
+      const key=fabric?[id,fabric.color,fabric.pattern].join('/'):id
+      if(!this.rations.has(key)){
+        // Rotating through a whole backpack should not permanently
+        // attach every item model to the scene.
+        if(this.rations.size>=4){
+          const [old,mesh]=this.rations.entries().next().value
+          mesh?.removeFromParent()
+          mesh?.geometry.dispose()
+          this.rations.delete(old)
+        }
+        this.rations.set(key,heldItem(id,view,false,fabric))
+      }
+      const prop=this.rations.get(key)
+      if(prop){
+        fitItem(prop,grip)
+        if(actor.humanPropOffset)prop.position.add(actor.humanPropOffset)
+        if(actor.inventoryPreview)prop.updateMatrixWorld()
+      }
     }
     const friend=view.friend,drink=friend?.grip,pose=friend?.face?.conversation
     if(this.water)this.water.visible=false
