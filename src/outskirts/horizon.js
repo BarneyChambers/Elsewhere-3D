@@ -1,9 +1,9 @@
-import {basis,rect} from '../geo.js'
+import {basis,dist2,hash,rect,roll} from '../geo.js'
 import {skylineShapes} from '../skyline-shapes.js'
 
 // Append only the characteristic silhouettes. The regular building pass
 // already includes the houses, pump rooms, offices and shops.
-export function fringeSkyline(fs,origin,elevation,vertex,indices,res){
+export function fringeSkyline(fs,origin,elevation,vertex,indices,res,seed){
   const {put,block,quad}=skylineShapes(origin,vertex,indices)
   for(const f of fs){
     if(!f.fringe)continue
@@ -25,11 +25,47 @@ export function fringeSkyline(fs,origin,elevation,vertex,indices,res){
       const p=basis(centre,u)(0,-7),y=elevation(p)
       block(rect(p,u,7,.7),y-1,y+3.8,0xc7b398)
       block(rect(p,u,11.81,7.64),y+3.8,y+4.64,0xad653b)
-    }else if(part==='yard'&&kind==='substation'&&res){
+    }else if(part==='yard'){
       const q=basis(centre,u)
-      for(const x of [3,10])for(const z of [-3,6]){
+      const s=hash(f.id,seed),side=roll(s,3)<.5?-1:1
+      function shape(x,z,w,d,h,c,t=c,base=-1.18){
         const p=q(x,z),y=elevation(p)
-        block(rect(p,u,3.8,3),y-.85,y+2.93,0x54615b,0x7f856e)
+        block(rect(p,u,w,d),y+base,y+h,c,t)
+      }
+      if(kind==='works'){
+        shape(7.15,-4,1.63,1.63,17.43,0xc38133)
+        shape(1.15,-4,25.24,1.38,18.8,0xce8834,0xd0984b,17.36)
+        shape(12.81,-4,2.19,2.35,18,0x908778,0x918f7e,15.71)
+        shape(8.3,5.68,11.84,10.35,4.29,0x988e75,0xaca595,3.53)
+      }else if(kind==='farm'){
+        shape(19.87,-3.85,4.39,4.39,8.17,0x82918b,0x6b614d)
+      }else if(kind==='quarry'){
+        shape(17.24,.7,8.69,25.95,5.74,0x887058,0xa8977e)
+        shape(11.94,.7,3.11,26.2,2.15,0x927756,0xb18a62)
+      }else if(kind==='salvage'||kind==='depot'){
+        if(kind==='depot'){
+          shape(-13,-13,6.06,2.44,side<0?5.18:2.59,0x516a6f)
+          shape(14,-8,6.06,2.44,5.18,0x647979)
+        }else{
+          shape(13,-10,6.06,2.44,side<0?5.18:2.59,0x8a4531)
+          shape(12,14,6.06,2.44,side>0?5.18:2.59,0x526c67)
+          shape(19,6.65,5.3,6.37,2.35,0x855733)
+        }
+      }else if(!res&&dist2(centre,origin)>856**2)continue
+      else if(kind==='substation'){
+        for(const x of [3,10])for(const z of [-3,6])shape(x,z,3.8,3,2.93,0x54615b,0x7f856e)
+      }else if(kind==='ruin'){
+        shape(-4.69*side,1,.53,8.7,2.63,0x9d8269)
+        shape(-2.2*side,5.1,4.5,.53,3.06,0x9d8269)
+        shape(-3.74*side,2.36,1.45,1.63,4.96,0x724739)
+      }else if(kind==='camp'){
+        shape(-4*side,3,5.22,5.14,3.12,0x725642,roll(s,7)<.5?0x58715f:0xa66b34,2.12)
+        if(roll(s,8)<.4)shape(5*side,4,5.22,5.14,3.12,0x636e7c,0x636e7c,2.12)
+      }else if(kind==='checkpoint'){
+        shape(-9,4,5.22,5.14,3.12,0x7b7b5a,0x7b7b5a,2.12)
+      }else if(kind==='layby'){
+        shape(-5.64*side,6.23,6.26,.22,2.54,0x6f7a79)
+        shape(-5.64*side,4.89,6.67,3.46,2.8,0x6b4936,0x6b4936,2.54)
       }
     }
   }

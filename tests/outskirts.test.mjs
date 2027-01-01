@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
-import {add,basis,centerBox,dist,lerp,normal,tile} from '../src/geo.js'
+import {add,basis,centerBox,dist,dist2,lerp,normal,tile} from '../src/geo.js'
 import {tapReach} from '../src/household.js'
 import {motorSite} from '../src/motor-sites.js'
 import {fringeSkyline} from '../src/outskirts/horizon.js'
+import {contents} from '../src/stock/supplies.js'
 
 const w=new World('Sorrel-1UOCYIS'),land=new Land(w)
 function parcel(kind,p,world=w,terrain=land){
@@ -77,5 +78,41 @@ test('the relay keeps its silhouette and identical detail on late and full passe
     fringeSkyline(fs,p,()=>10,(x,y,z)=>points.push([x,y,z])-1,indices,res)
     assert.equal(Math.max(...points.map(a=>a[1])),10+Number(pin.tags.height))
     assert.ok(points.length<48&&indices.length&&indices.every(i=>points[i]))
+  }
+})
+
+// Check the connected component of the gate, not just an empty point
+// beside a chest. Sample below a player's diameter through the compound.
+function reachable({g,q,clear,space},target){
+  const first=4-g.d/2,step=.61,seen=new Set(),queue=[[0,0]]
+  for(const [x,z] of queue){
+    const dx=x*step,dz=first+z*step
+    if(Math.abs(dx)>g.w/2||Math.abs(dz)>g.d/2)continue
+    const p=q(dx,dz)
+    if(!clear(p,.32))continue
+    if(dist2(p,target.p)<1.58**2&&space.cast(p,space.ground(p)+1.17,target.p,target.y+.29,.018)>.98)return true
+    for(const [nx,nz] of [[x+1,z],[x-1,z],[x,z+1],[x,z-1]]){
+      const key=nx*256+nz
+      if(seen.has(key))continue
+      seen.add(key)
+      queue.push([nx,nz])
+    }
+  }
+  return false
+}
+
+test('outlying compounds have reachable, useful stock in the actual collision world',()=>{
+  for(const [kind,x,z,key] of [
+    ['camp',5191511,-9859176,'food'],['ruin',5191255,-9859793,'keepsakes'],
+    ['quarry',5191433,-9859149,'survey'],['salvage',5191826,-9859667,'sort'],
+    ['works',5192012,-9860077,'crew'],['depot',5191967,-9859827,'dispatch'],
+    ['layby',5191016,-9848907,'supplies'],['shop',5193449,-9857838,'drop']
+  ]){
+    const site=parcel(kind,[x,z])
+    const stock=site.records('containers').filter(c=>c.id===site.g.id+'/'+key)
+    assert.equal(stock.length,1,kind)
+    assert.ok(Object.keys(contents(stock[0].id,stock[0].kind,w.s)).length,kind)
+    assert.ok(reachable(site,stock[0]),kind)
+    assert.ok(!site.records('containers').some(c=>c.id.includes('/yard/')),kind)
   }
 })
