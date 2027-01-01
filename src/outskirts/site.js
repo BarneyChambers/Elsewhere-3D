@@ -1,4 +1,4 @@
-import {add,at,basis,dist,hash,lerp,normal,random,rect,roll} from '../geo.js'
+import {add,at,basis,dist,hash,lerp,normal,random,rect,roll,scale} from '../geo.js'
 import {T} from '../surfaces.js'
 import {placeCar} from '../streets.js'
 
@@ -52,8 +52,21 @@ export function fence(g,a,b,wire=false,missing=-1){
     if(i!==missing&&tile.owns(lerp(p,r,.5))){
       const z=tile.h(r)
       if(wire){
-        m.quad(at(p,y),at(r,z),at(r,z+h),at(p,y+h),0x939687,T.fence,dist(p,r)/2,h/2)
-        n.beam(at(p,y+h),at(r,z+h),.032,c,t,4)
+        // A metre of UV for a metre of diamond mesh. Construction
+        // hoardings and salvaged sheet cover some of the lower bays.
+        const span=dist(p,r),salt=hash(p.join(),g.s)
+        const cover=g.kind==='works'&&roll(salt,5)<.74?1.62:
+          g.kind==='salvage'&&roll(salt,6)<.56?.75+.44*roll(salt,7):0
+        if(cover){
+          const works=g.kind==='works',shade=works?0x397078:0x94614b
+          m.quad(at(p,y),at(r,z),at(r,z+cover),at(p,y+cover),
+            scale(shade,.72+.42*roll(salt,8)),works?T.seam:T.rust,span/2,cover)
+          n.beam(at(p,y+cover),at(r,z+cover),.03,c,t,4)
+        }
+        m.quad(at(p,y+cover),at(r,z+cover),at(r,z+h),at(p,y+h),0x7f8583,T.chainLink,span,h-cover)
+        m.beam(at(p,y+h),at(r,z+h),.037,c,t,4)
+        m.beam(at(p,y+.11),at(r,z+.11),.029,c,t,4)
+        if(i===0||i===count-1||i===missing+1)n.beam(at(p,y+.15),at(r,z+h-.1),.026,c,t,4)
       }else for(const k of [.44,.91])m.beam(at(p,y+k),at(r,z+k),.063,c,t,4)
       tile.solid(p,r,Math.min(y,z)-.06,h+Math.abs(z-y)+.1,null,.07)
     }

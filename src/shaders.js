@@ -1311,6 +1311,18 @@ bool trimGap(int id,vec2 uv){
   float dotwork=length(vec2((x-.268)*2.,uv.y-.446));
   return uv.y<.237-lift*.8||dotwork<.139;
 }
+// Two woven strands in metre UVs. Filter subpixel diamonds in the
+// colour and sun passes. Only the supporting rails survive edge-on.
+bool chainGap(vec2 metres){
+ vec2 strand=mat2(7.5,7.5,5.5,-5.5)*metres;
+ vec2 f=max(vec2(.002),fwidth(strand));
+ vec2 edge=abs(fract(strand)-.5);
+ vec2 cover=clamp((vec2(.038)-edge)/f+.5,0.,1.);
+ cover=min(cover,.076/f);
+ float ink=(cover.x+cover.y-cover.x*cover.y)*(1.-smoothstep(.49,1.37,max(f.x,f.y)));
+ float threshold=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.005837))));
+ return ink<=threshold;
+}
 bool ironGap(vec2 uv){
  float x=abs(fract(uv.x)-.5);
  float rail=min(abs(uv.y-.114),abs(uv.y-.789));
@@ -1330,6 +1342,7 @@ void main(){
  if(matID==91&&frondGap(st))discard;
  if((matID==84||matID==87||matID==89)&&reliefGap(matID,st))discard;
  if(matID==63&&ironGap(st))discard;
+ if(matID==${T.chainLink}&&chainGap(st))discard;
  if(matID>=76&&matID<=78&&trimGap(matID,st))discard;
  if(matID==51&&abs(fract(st.x)-.5)>.36)discard;
  if(matID==58||matID==59||matID==60||matID==104||matID==105)discard;
@@ -2570,6 +2583,12 @@ void main(){
    }
  }
  ${cityFinish}
+ if(m==${T.chainLink}){
+   if(chainGap(st))discard;
+   albedo=mix(albedo,vec3(.412,.265,.164),smoothstep(.48,.84,noise2(st*.86)));
+   ao*=.69+.31*smoothstep(.0,1.3,st.y);
+   spec=.32;
+ }
  if(m==63){
    if(ironGap(st))discard;
    float rust=smoothstep(.55,.79,noise2(st*vec2(.29,3.3)));
