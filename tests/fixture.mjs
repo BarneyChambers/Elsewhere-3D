@@ -1,9 +1,15 @@
 import {Game} from '../src/game.js'
+import {packing} from '../src/packing.js'
 import {SIZE,GRID,tileKey} from '../src/geo.js'
 export const input={w:false,a:false,s:false,d:false,jump:false,looking:false,hit:false,slow:false,run:false}
-// 169 kg in eight pockets. Keep room for four new stacks when testing
-// whether the last kilogram of a starter pack can take an exchange.
+// Leave a kilogram free and plenty of room for new stacks so the weight
+// limit decides whether a starter pack can take an exchange.
 export const heavyCargo=Object.freeze({found_eodSuit:7,found_spaceSuit:1})
+// Radios take one slot each and leave enough weight for ordinary pickups.
+export function fillPockets(g,free=0){
+  const {used,limit}=packing(g),n=limit-used-free
+  if(n<0||n>0&&!g.give('radio',n))throw new Error('Cannot prepare that many free inventory slots')
+}
 export function flat(i=0,j=0,solids=[]){
   return {key:tileKey(i,j),origin:[SIZE*i,SIZE*j],heights:new Float32Array((GRID+1)**2),features:[],
     rooms:[],solids,doors:[],spawns:[],containers:[],fixtures:[],vehicles:[],wrecks:[]}

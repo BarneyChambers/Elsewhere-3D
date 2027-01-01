@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {flat,world,advance} from './fixture.mjs'
+import {flat,world,advance,fillPockets} from './fixture.mjs'
 import {dist,heading,sub} from '../src/geo.js'
 import {roadAction,roadPanel} from '../src/road-recovery-panel.js'
 import {rescueTools} from '../src/road-rescue-panel.js'
@@ -122,7 +122,8 @@ test('quotes count stored tools, the scrap cost of a tin and the space needed be
   home.sealed=true
   assert.ok(recoveryNeeds(g,home).strip)
   home.sealed=false
-  g.cache[f.id]={};g.bag={water:33}
+  g.cache[f.id]={};g.bag={water:3}
+  fillPockets(g,1)
   const full=recoveryWalk(g,f)
   assert.equal(full.blocked,'wreck')
   assert.match(full.pack,/Weight|Pockets/)

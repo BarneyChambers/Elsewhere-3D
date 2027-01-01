@@ -63,7 +63,7 @@ test('bulk cooking prices the entire batch once and cannot mint food or skill fr
 })
 test('spoilage overflow still delivers a whole batch when it does not increase the excess',()=>{
   const g=world({testKit:false})
-  g.bag={water:30,berries:6,cloth:6}
+  g.bag={radio:108,water:30,berries:6,cloth:6}
   g.perishable.berries=g.clock+1
   g.advance(1)
   assert(!g.bag.berries)
@@ -78,13 +78,13 @@ test('rain barrels deliver the refill before decrementing stored water',()=>{
   const g=world({testKit:false})
   const barrel={id:'camp/1',type:'collector',litres:2,p:[0,-1],y:0}
   g.structures.push(barrel)
-  g.bag={radio:12,empty:1}
+  g.bag={radio:120,empty:1}
   g.useBuild(barrel)
-  assert.deepEqual(g.bag,{radio:12,water:1})
+  assert.deepEqual(g.bag,{radio:120,water:1})
   assert.equal(barrel.litres,1)
-  g.bag={radio:12,empty:2}
+  g.bag={radio:120,empty:2}
   g.useBuild(barrel)
-  assert.deepEqual(g.bag,{radio:12,empty:2})
+  assert.deepEqual(g.bag,{radio:120,empty:2})
   assert.equal(barrel.litres,1)
 })
 test('emptying a real bench leaves a crafting action, checking distance again at the moment of use',()=>{

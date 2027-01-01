@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {world,advance} from './fixture.mjs'
 import {controls,readControls,action,keyAction,menuAction,packAction} from '../src/server-actions.js'
 import {takeNearby,vicinity} from '../src/vicinity.js'
+import {packing,placeStack} from '../src/packing.js'
 import {makeFrame,encodeFrame,applyFrame,refreshAfterAction} from '../src/server-frame.js'
 import {recoverable} from '../src/wardrobe/ratings.js'
 import {infected} from '../src/horde.js'
@@ -63,6 +64,24 @@ test('holding breath sends only Shift and aim, with costs, recovery and sway con
   Object.assign(client,claimed)
   assert(applyFrame(client,wire(makeFrame(server,tx)),rx))
   verify(exhausted)
+})
+
+test('a dedicated inventory frame keeps an arranged stack in the last expedition slot',()=>{
+  const server=start('survival'),client=start('survival')
+  for(const id of ['jacket','cargo','ruck']){
+    assert.ok(server.give(id))
+    assert.ok(server.use(id))
+  }
+  const {order,limit}=packing(server)
+  assert.equal(limit,540)
+  const from=order.indexOf('water')
+  assert.ok(placeStack(server,'water',539,from))
+  assert.ok(applyFrame(client,JSON.parse(encodeFrame(server,{}).raw),{}))
+  const received=packing(client)
+  assert.equal(received.limit,540)
+  assert.equal(received.order[539],'water')
+  assert.equal(received.order[from],null)
+  assert.deepEqual(client.bag,server.bag)
 })
 
 test('take the camping wall once, spend it, replicate collision and remove it',()=>{

@@ -16,7 +16,7 @@ import {transferPlan} from '../src/transfer-plan.js'
 import {withinReach} from '../src/vicinity.js'
 import {applyCommand} from '../src/world-depth/host/contract.js'
 import {roomCampAction} from '../src/world-depth/host/owner/room-camp.js'
-import {heavyCargo} from './fixture.mjs'
+import {fillPockets,heavyCargo} from './fixture.mjs'
 
 const source='drop/camp-kit'
 const idle={w:false,s:false,a:false,d:false,jump:false,run:false}
@@ -286,7 +286,7 @@ function constrained(create){
   const game=shared.games.get('host')
   const drop=kit(game)
   approach(game)
-  for(let n=0;n<100;n++)if(!game.give('wood'))break
+  fillPockets(game)
   const take=marked(packAction('take','wall',drop))
   assert.equal(untouched(shared,'host',take).decision.result.reason,'capacity')
   same(untouched(shared,'host',marked(packAction('all','clothing'))),{ok:false})
@@ -311,7 +311,7 @@ function compareBulk(create){
       const site=kit(g),chest=g.cache[source]
       let command=packAction('all','supplies')
       if(mode==='weight'||mode==='search'){
-        // Leave one kilogram and four pockets. Timber alone fills the pockets first.
+        // Leave one kilogram free with space for more stacks.
         for(const [id,n] of Object.entries(g.bag))assert.ok(g.give(id,-n))
         assert.ok(g.exchange(heavyCargo))
         assert.equal(g.capacity-g.load,1)

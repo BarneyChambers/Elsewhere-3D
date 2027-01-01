@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {flat,heavyCargo,input,world} from './fixture.mjs'
+import {pockets} from '../src/packing.js'
 import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
@@ -116,12 +117,12 @@ test('an exhausted square still gives a fresh trail without making shopping or e
 
 test('full stacks send the walker to a smaller yield, and blocked picks never reserve the day',()=>{
   const g=field()
-  g.bag={seed:176,gravel:3}
+  g.bag={seed:16*(pockets-1),gravel:3}
   assert(editList(g,'item~gravel~0~4'))
   const plan=gatherWalk(g)
   assert.equal(plan.legs[0].square,'1:0')
   assert.equal(plan.legs[0].amount,1)
-  assert.equal(plan.slots,12)
+  assert.equal(plan.slots,pockets)
   g.space.remove('1:0')
   assert(!beginGatherWalk(g,plan))
   assert.match(gatherWalk(g).reason,/Pockets full/)
@@ -133,22 +134,22 @@ test('full stacks send the walker to a smaller yield, and blocked picks never re
 
 test('mixed-age fruit can fill the last pocket during work, so quote the split before spending time or using the square',()=>{
   const g=field(),app=desk(g),start=g.clock
-  g.bag={seed:160,apple:2}
+  g.bag={seed:16*(pockets-2),apple:2}
   g.perishable={apple:[[start+3,1],[start+70,1]]}
   const before=save(g)
   app.send('sand')
   assert.match(app.page(),/Food may spoil during the walk. Pockets full/)
   assert(!app.data.gather.legs.length)
   assert.deepEqual(save(g),before)
-  g.bag.seed=144
+  g.bag.seed=16*(pockets-3)
   app.send('sand')
   const quote=app.data.gather
   assert.deepEqual(quote.loss,{apple:1})
-  assert.equal(quote.slots,12)
+  assert.equal(quote.slots,pockets)
   assert.match(app.page(),/May spoil before the last pick · .* × 1/)
   assert.deepEqual(g.perishable.apple,[[start+3,1],[start+70,1]])
   app.pick()
-  assert.deepEqual(g.bag,{seed:144,apple:1,spoiled:1,sand:2})
+  assert.deepEqual(g.bag,{seed:16*(pockets-3),apple:1,spoiled:1,sand:2})
   assert.equal(g.perishable.apple,start+70)
   assert.equal(g.clock,start+10)
   assert.equal(app.saves,1)
@@ -157,7 +158,7 @@ test('mixed-age fruit can fill the last pocket during work, so quote the split b
 test('the spoilage forecast covers later legs and an expiry entering the current pick forces a fresh confirmation',()=>{
   const g=field(),app=desk(g),start=g.clock
   request(g,'brick')
-  g.bag={seed:144,apple:2}
+  g.bag={seed:16*(pockets-3),apple:2}
   g.perishable={apple:[[start+17,1],[start+70,1]]}
   app.send('list')
   assert.deepEqual(app.data.gather.legs.map(l=>l.id),['gravel'])
@@ -168,12 +169,12 @@ test('the spoilage forecast covers later legs and an expiry entering the current
   assert.equal(app.saves,0)
   assert.equal(g.clock,start+8)
   assert(!g.tradeskills)
-  assert.deepEqual(g.bag,{seed:144,apple:2})
+  assert.deepEqual(g.bag,{seed:16*(pockets-3),apple:2})
   assert.match(app.page(),/pick changed/)
   assert.match(app.page(),/May spoil before the last pick/)
   app.pick()
   assert.equal(app.saves,1)
-  assert.deepEqual(g.bag,{seed:144,apple:1,spoiled:1,gravel:2})
+  assert.deepEqual(g.bag,{seed:16*(pockets-3),apple:1,spoiled:1,gravel:2})
   assert.match(app.page(),/Pockets full/)
 })
 

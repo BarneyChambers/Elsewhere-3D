@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {world,flat,input} from './fixture.mjs'
+import {world,flat,input,fillPockets} from './fixture.mjs'
 import {vehicleFit} from '../src/vehicle-surface.js'
 import {clipWheel,restoreTyre,worstTyre,flatCount} from '../src/tyre-condition.js'
 import {roadSamples} from '../src/road-grip.js'
@@ -141,7 +141,7 @@ test('mirror swaps return the old charm once and a full car cannot swallow the r
   assert.ok(use('pine'));assert.equal(boot.dice,1);assert.equal(v.charm,'pine')
   assert.ok(use('pine'));assert.equal(boot.pine,1);assert.equal(v.charm,undefined)
   assert.ok(use('eightball'));assert.equal(v.charm,'eightball')
-  boot.scrap=300;g.bag.scrap=300
+  boot.scrap=300;fillPockets(g)
   assert.equal(use('eightball'),false)
   assert.equal(v.charm,'eightball');assert.ok(!boot.eightball&&!g.bag.eightball)
   delete boot.scrap
@@ -211,9 +211,9 @@ test('a reachable wreck yields one wheel across reloads, requires the jack and h
   g.equip={};g.bag={}
   assert.equal(nearbyWreck(g)?.id,'wreck')
   assert.equal(salvageWheel(g),false)
-  g.bag={jack:1,scrap:300}
+  g.bag={jack:1,radio:119}
   assert.equal(salvageWheel(g),false)
-  delete g.bag.scrap
+  delete g.bag.radio
   assert.equal(salvageWheel(g,'wrong'),false)
   g.use('jack')
   assert.equal(g.bag.spare,1)

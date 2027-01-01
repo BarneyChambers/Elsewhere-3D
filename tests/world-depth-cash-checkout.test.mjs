@@ -9,6 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {items} from '../src/items.js'
 import {packing,stackSize} from '../src/packing.js'
+import {fillPockets} from './fixture.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {restoreWorld} from '../Elsewhere/src/saves.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
@@ -873,7 +874,8 @@ function fullPackExpiry(seed){
     for(const id of ['thread','cell','matches','soap','rag','seed','scrap','bandage','tape','wire']){
       assert.ok(g.give(id))
     }
-    assert.equal(packing(g).used,12)
+    fillPockets(g)
+    assert.equal(packing(g).used,120)
     const price=costOf(item),purchase=stageLocalPurchase(g,f,ticket,item,1,price)
     assert.ok(purchase.ok)
     assert.equal(quote(g,ticket,item).error,'')

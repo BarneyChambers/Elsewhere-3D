@@ -31,6 +31,7 @@ import {stageLocalPurchase} from '../src/stock/counter-binding.js'
 import {editList} from '../src/shopping.js'
 import {counterOrder} from '../src/stock/checkout.js'
 import {packing} from '../src/packing.js'
+import {fillPockets} from './fixture.mjs'
 const options={cacheScale:.06}
 const atlasPin=checkBuildPin()
 const atlas=git(fileURLToPath(new URL('../Elsewhere/',import.meta.url)),'rev-parse','HEAD')
@@ -535,7 +536,8 @@ async function basketRoom(seed,files){
  // One free slot can fit either new stack. The group needs both.
  for(const id of ['thread','cell','matches','soap','rag','seed','scrap','bandage','wire','cloth'])
   assert.ok(g.give(id))
- assert.equal(packing(g).used,11)
+ fillPockets(g,1)
+ assert.equal(packing(g).used,119)
  assert.match(counterOrder(g,f).error,/Pockets full/)
  const before=persist(room)
  assert.equal(roomCounterAction(room,'host',order).ok,false)

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {flat,world} from './fixture.mjs'
+import {fillPockets,flat,world} from './fixture.mjs'
 import {outlookPanel,skipWarning} from '../src/outlook/panel.js'
 import {project,packedFood,forecastKeys} from '../src/outlook/projection.js'
 import {postAction,postDesk} from '../src/relief/work.js'
@@ -137,6 +137,7 @@ test('a signed post warns before advancing time and the counter works with no po
   g.health=88;g.water=10
   assert(postAction(g,signing.key))
   g.water=.004;g.bag={spoiled:45}
+  fillPockets(g)
   const panel=outlookPanel(g,'here')
   assert.match(panel,/outlookStores/)
   assert.match(panel,/Spoiled × 45/)
