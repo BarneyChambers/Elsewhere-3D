@@ -971,15 +971,18 @@ export class View {
         p=mod(p-cameraPosition,cell)-cell*vec3(.5,.3125,.5)+cameraPosition;
         float outside=exposed(p);
         if(canopyCount>0&&!leaf&&sheltered(p))outside=0.;
-        float len=leaf?.047:localRain?.136+.094*h:.28+.125*h;
+        // The same drops occupy the full weather volume. Shorter nearby
+        // streaks and a longer depth fade read as rain through a windscreen.
+        float len=leaf?.047:localRain?.078+.081*h:.16+.14*h;
         p.y+=a*len;
         p.xz-=a*windVelocity*(leaf?.008:len*.036);
         p.x-=a*(leaf?sin(time*7.+h)*.067:.0);
         float range=distance(p,cameraPosition);
-        float near=outside*(1.-smoothstep(9.,16.,range*(localRain?2.:1.)))*smoothstep(.46,1.44,range);
+        float depth=range*(localRain?2.:1.);
+        float near=outside*(1.-smoothstep(leaf?9.:12.4,16.,depth))*smoothstep(.46,1.44,range);
         float lit=.515+.485*day+.43*flash;
         color=leaf?vec4(vec3(1.,.69,.31)*lit,near*.75*(1.-rain)*step(flight,.1)):
-          vec4(vec3(.796,.882,.953)*lit,(.566+.14*storm)*(.687+.41*h)*(1.-.64*a)*near*max(.0,rain-snow));
+          vec4(vec3(.796,.882,.953)*lit,(.635+.094*storm)*(.71+.39*h)*(1.-.64*a)*near*max(.0,rain-snow));
         if(!leaf&&day<.92&&color.a>.0)color.rgb+=litRain(p)+vehicleScatter(p);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,fragmentShader:`varying vec4 color;void main(){gl_FragColor=color;}`})

@@ -11,6 +11,16 @@ vec3 airColor(vec3 r){
  if(strength!=0.)scatter=tintSun*pow(clamp(dot(r,sun),0.,1.),8.)*strength;
  return horizon*.946+scatter+vec3(.29,.375,.47)*flash;
 }
+// Mist below a storm deck receives cool skylight. Farther away the
+// same veil picks up the horizon colour. Visibility still controls the
+// fraction of lost contrast, including around silhouettes and roots.
+vec3 mistColour(vec3 r,float distance3D){
+ vec3 air=airColor(r);
+ float shade=twilight*rain*(1.-smoothstep(410.,3150.,distance3D));
+ float face=max(dot(r,sun),0.);
+ vec3 low=mix(vec3(.212,.217,.315),horizon*.67,.19+.23*face*face);
+ return mix(air,low+vec3(.29,.375,.47)*flash,min(.94,1.35*shade));
+}
 float worldVisibility(float horizontal,float distance3D,float rise){
  if(flight>.5)return airVisibility(horizontal,distance3D);
  float density=fog;
@@ -190,7 +200,7 @@ vec3 cumulus(vec3 col,vec3 r){
    scud=.56*low.r+.284*low.g+.156*low.a;
    d+=front*(scud-.39)*.521;
  }
- float skyHeight=smoothstep(.005,.112,r.y);
+ float skyHeight=smoothstep(.005,.112-.036*front*twilight,r.y);
  float overhead=smoothstep(.0,349.,height);
  float pin=1.-smoothstep(.0,195.,abs(height));
  float opacity=mix(smoothstep(-.09,.118,d),1.,front*.96)*skyHeight*overhead;
@@ -225,8 +235,13 @@ vec3 cumulus(vec3 col,vec3 r){
      vec2 uv=p/8192.+cloudUV.xy;
      vec4 lace=texture(weatherField,uv*11.+(v.gb-.5)*.17);
      folds+=dot(lace.ga-vec2(.5),vec2(.19,.14));
+     // The underside has depth. Project the lowest cuffs onto a curved
+     // sheet, avoiding the long horizontal smears of a flat cloud plane.
+     vec2 puff=(cameraPosition.xz+r.xz*height/(r.y+.285))/8192.+cloudUV.xy;
+     vec4 banklet=texture(weatherField,puff*6.+(lace.gr-.5)*.065);
+     folds+=dot(banklet.rg-vec2(.5),vec2(.39,.24));
    }
-   float cut=d-folds*.39+light*.153;
+   float cut=d-folds*.46+light*.17;
    float lining=1.-smoothstep(.021,.227,cut);
    float opening=1.-smoothstep(-.012,.088,cut);
    float direction=.39+.61*toward*toward;

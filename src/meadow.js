@@ -306,7 +306,7 @@ void main(){
  vec3 ray=p-cameraPosition;
  float distance3D=length(ray);
  float visibility=worldVisibility(length(ray.xz),distance3D,ray.y);
- bladeAir=airColor(ray/max(.001,distance3D))*(1.-visibility);
+ bladeAir=mistColour(ray/max(.001,distance3D),distance3D)*(1.-visibility);
  ao*=visibility;
  float scatter=.47+.14*dot(across,sun.xz)+h*.16;
  blade=dye*ao*(ambient+localLight(p)+vec3(.264,.398,.579)*flash);

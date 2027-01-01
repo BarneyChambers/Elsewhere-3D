@@ -491,7 +491,11 @@ float ridgeVisibility(float range,float d,float slope){
    return airVisibility(range-outer,d)*exp(-outer*(.00038+.00071*rain+.00072*mistLevel));
  }
  float nearPath=min(d,258.);
+ // Above the low rain sheet, distant slopes still catch the last
+ // light. Preserve the full local extinction through the loaded cells.
  float loss=.00052+max(0.,fog-.00273)*.43;
+ float lift=smoothstep(.0,.077,slope)*twilight*rain*(1.-storm);
+ loss=mix(loss,.00048+.0021*mistLevel,sat(1.39*lift));
  return worldVisibility(range,nearPath,slope*nearPath)*exp(-(d-nearPath)*loss);
 }
 void main(){
@@ -517,7 +521,7 @@ void main(){
    // two slope samples can disagree on range and both discard a pixel.
    if((built||canopy||d<drawLimit*.46||(flight<1.5&&abs(driftSurvey.w)>0.))&&fullDetail(worldPos))discard;
  }else if(range<drawLimit*(built?.88:.68)&&(flight<.5||built))discard;
- vec3 air=airColor(ray);
+ vec3 air=mistColour(ray,d);
  vec2 p=worldPos.xz+shift;
  float brightness=sat(dot(n,sun));
  vec3 base=groundColor;
@@ -3944,7 +3948,7 @@ void main(){
    float horizontal=length(vp.xz-cameraPosition.xz);
    float depthFog=1.-worldVisibility(horizontal,d,vp.y-cameraPosition.y);
    if(m==${T.harbourLamp})depthFog=1.-pow(sat(1.-depthFog),mix(.61,1.,day));
-   vec3 air=airColor(ray);
+   vec3 air=mistColour(ray,d);
    float haze=flight>.5?0.:(1.-detailFade)*smoothstep(drawLimit*.67,drawLimit,d);
    col=mix(col,air,max(depthFog,haze)*(1.-burial));
  }
