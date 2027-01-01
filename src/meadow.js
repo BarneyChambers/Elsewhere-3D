@@ -18,12 +18,15 @@ const minGreen=Math.floor(density*255)
 const plantable=new Uint8Array(256)
 // A normalized texture sample at a material boundary can round down.
 for(const k of kinds)plantable.fill(1,k*8,k*8+9)
-function grows(mask,size,stride,x,z){
+function grows(mask,size,stride,x,z,arid){
   // Include both neighbours of a boundary that float root jitter can reach.
   const left=Math.max(0,Math.floor(x*stride-.001)),right=Math.min(size,Math.ceil((x+1)*stride+.001))
   const bottom=Math.max(0,Math.floor(z*stride-.001)),top=Math.min(size,Math.ceil((z+1)*stride+.001))
   for(let j=bottom;j<top;j++){
     for(let k=(j*size+left)*4,end=(j*size+right)*4;k<end;k+=4){
+      // Dry pioneers only use the unmodified natural sand ink. Keep
+      // washes, salt flats, road shoulders and play areas out of the run.
+      if(arid&&mask[k]===60&&mask[k+1]===195&&mask[k+2]===128&&mask[k+3]===255)return true
       if(!plantable[mask[k]]||mask[k+1]<minGreen)continue
       const band=mask[k+3],code=mask[k+2]
       if((band===0||band>=211&&band<255)&&code>=216||band===1&&code>24||band===2&&(code&7)>=4)continue
@@ -34,7 +37,8 @@ function grows(mask,size,stride,x,z){
 }
 
 class GrassRuns{
-  constructor(d){
+  constructor(d,arid){
+    this.arid=arid
     this.mask=d.mask
     this.maskSize=Math.sqrt(d.mask.length/4)
     this.frustum=new THREE.Frustum()
@@ -79,7 +83,7 @@ class GrassRuns{
       let count=0
       for(let i=first;i<=last;i++){
         const k=i+j*side
-        if(!occupancy[k])occupancy[k]=grows(this.mask,this.maskSize,stride,i,j)?2:1
+        if(!occupancy[k])occupancy[k]=grows(this.mask,this.maskSize,stride,i,j,this.arid)?2:1
         if(occupancy[k]===2)row[count++]=i*block
       }
       // Emit the original row-major order across blocks, including seams.
@@ -101,7 +105,8 @@ class GrassRuns{
 }
 
 const vertex=fieldProfile+`
-uniform sampler2D splat,heights,cloud,weatherField,habitat;
+uniform sampler2D splat,heights,cloud,weatherField,habitat,sedimentMap;
+uniform vec4 sward;
 varying vec3 bladeKey,bladeLight,bladeAir;
 uniform vec4 patchGrid;
 attribute vec2 rowStart;
@@ -200,19 +205,39 @@ void main(){
             band==2.?smoothstep(.0,4.,mod(round(cover.b*255.),8.)):0.;
  if(rock>=1.||r.z<rock)return;
  int kind=int(floor(cover.r*255./8.));
- if(cover.g<${density} || !(${kinds.map(k=>'kind=='+k).join('||')}))return;
+ bool sand=sward.y>.5&&kind==7&&band==255.&&all(equal(round(cover.rgb*255.),vec3(60.,195.,128.)));
+ if(!sand&&(cover.g<${density} || !(${kinds.map(k=>'kind=='+k).join('||')})))return;
  vec2 mapXZ=root+modelMatrix[3].xz+shift;
  // Keep the dark grooves visible through the short, dry crop remains.
  int code=int(round(cover.b*255.));
  bool swath=kind==1&&band==255.&&code>=132&&code<140;
  bool farm=kind==10&&band==255.&&code>=112&&code<128;
  if(kind==10&&furrow(mapXZ,farm?code:128)<(farm?.18:.4)+.22*r.y)return;
- float zone=kind==19?textureLod(habitat,(root*.5+32.5)/65.,0.).r*255./64.:2.;
+ vec3 soil=kind==19?textureLod(habitat,(root*.5+32.5)/65.,0.).rgb:vec3(.5,0.,0.);
+ float zone=sand?0.:kind==19?soil.r*255./64.:2.;
  float growth=smoothstep(1.,2.,zone);
- if(growth<=.0)return;
+ bool natural=sward.x>.5&&!farm&&!swath&&(kind==1||kind==2||kind==18||kind==19||sand);
+ float pioneers=sand?1.:kind==19&&sward.y>.5?(1.-smoothstep(.0,.95,zone))*(1.-min(1.,soil.g+soil.b)):0.;
+ if(growth+pioneers<=.0)return;
  vec2 xz=root+salt;
  float patchy=textureLod(cloud,xz*.00096,0.).r*.69+textureLod(cloud,xz*.005,0.).g*.31;
  float tuft=smoothstep(.26,.711,patchy);
+ float parched=0.,shelter=.5;
+ if(natural){
+   // Use exactly the weathering samples that tint the ground. All
+   // channels are continuous at a sector boundary, including the halo.
+   vec4 field=textureLod(sedimentMap,(root/16.+4.5)/9.,0.);
+   shelter=smoothstep(.1,.9,field.b+.8*field.r);
+   parched=max(sward.w,field.a)*(.97-.72*field.r);
+   growth*=mix(.67,1.04,shelter)*(1.-.39*parched);
+   if(pioneers>.0){
+     float gravel=smoothstep(.071,.37,field.g)*(1.-smoothstep(.61,.95,field.g));
+     float seeds=smoothstep(.36,.92,tuft*.76+shelter*.51);
+     // Discrete clumps with much shorter and more widely spaced roots
+     // on sand. Match area per plant in mixed and single-cover sectors.
+     growth+=pioneers*min(1.,4.*patchGrid.w*patchGrid.w)*gravel*(.027+.84*seeds);
+   }
+ }
  if(r.z>(.427+.606*tuft)*growth)return;
  if(position.z>1.5&&tuft<.20&&kind!=10)return;
  float ice=0.;
@@ -232,14 +257,15 @@ void main(){
  if(kind==10)height=.078+.064*r.x;
  if(farm)height+=(.072+.277*tuft)*(.74+.37*r.y);
  if(kind==18)height*=1.66;
- if(kind==19)height*=(.32+.68*growth)*(1.+.66*smoothstep(3.,3.95,zone));
+ if(kind==19)height*=mix((.32+.68*growth)*(1.+.66*smoothstep(3.,3.95,zone)),1.,pioneers);
+ if(natural)height*=mix(.56+.31*sward.z+.29*shelter,(.53+.38*shelter)*(.81+.61*fract(19.43*r.y)),pioneers);
  if(kind==12)height*=.35;
  if(swath)height*=code<136?.303:.71+.31*tuft;
  float pressure=(1.-smoothstep(.12,.66,range))*stepWeight;
  height*=scale*(1.-.78*pressure)*(1.-.803*ice);
- vec2 site=root+across*.071;
+ vec2 site=root+across*mix(.071,.014+.015*r.x,pioneers);
  float y=ground(site)-.019-.025*r.z-.011*position.x*scale*sin(7.*id+cell.x);
- float width=kind==10?.075+.053*r.z:.149+.121*r.z;
+ float width=kind==10?.075+.053*r.z:(.149+.121*r.z)*(1.-.46*pioneers);
  vec2 offset=across*width*position.x*scale*(1.-ice*.38)*(.71+.29*h);
  offset+=h*h*height*(perp*(.19+.32*r.y)+sway*(.091+.102*rain));
  offset+=h*h*height*windVelocity*(.023+.009*sway.x);
@@ -259,10 +285,15 @@ void main(){
  float wilt=smoothstep(.51,1.,r.x*.36+r.y*.25+(1.-tuft)*.49);
  if(kind==2)wilt=.55+.23*r.z+.18*(1.-tuft);
  if(kind==19)wilt=mix(.96,mix(wilt,.57+.21*r.z,1.-smoothstep(.0,1.,abs(zone-3.))),growth);
+ if(natural){
+   green*=mix(vec3(.87,1.,1.04),vec3(1.04,.95,.79),parched);
+   straw*=mix(vec3(.97,.92,.89),vec3(1.34,1.14,.94),parched);
+   wilt=mix(wilt,1.,parched*(.62+.33*(1.-shelter)));
+ }
  vec3 dye=kind==10?straw*vec3(.88,.79,.74):mix(green,straw,wilt);
  if(farm)dye=code<120?mix(straw,vec3(.83,.692,.303),h*tuft):mix(green,vec3(.64,.713,.227),h*tuft);
  if(swath)dye=mix(green*vec3(.932,1.13,.831),straw,code<136?.057:wilt*(.28+.15*float(code-136)));
- keepTint=kind==10?1.:ice;
+ keepTint=kind==10?1.:max(ice,parched);
  if(kind==17&&r.x>.74&&h>.81)dye=vec3(.71,.48,.16);
  dye=mix(dye,vec3(.73,.807,.881),ice*.96);
  float ao=mix(.683,1.109,h)*cover.g*1.29;
@@ -301,11 +332,11 @@ void main(){
  gl_FragColor=vec4(bladeAir+mix(color.g*vec3(.806,.91,.703),color,max(keepTint,smoothstep(.0,.25,leaf.y))),1.);
 }`
 
-export function patchBounds(x,z,quality,powder=0){
+export function patchBounds(x,z,quality,powder=0,loose=false){
   if(quality<1||powder>=buriedAt)return null
   const reach=quality===2?highReach:15
   if(Math.hypot(Math.max(0,Math.abs(x)-HALF),Math.max(0,Math.abs(z)-HALF))>reach)return null
-  const step=quality===2?highStep:SIZE/340
+  const step=loose?SIZE/(quality===2?222:164):quality===2?highStep:SIZE/340
   const bounds=c=>[Math.floor(clamp(c+HALF-reach,0,SIZE)/step),Math.ceil(clamp(c+HALF+reach,0,SIZE)/step)]
   const [l,r]=bounds(x),[b,t]=bounds(z)
   if(l>=r||b>=t)return null
@@ -325,18 +356,39 @@ export class Meadow extends THREE.Mesh{
     geo.setIndex(idx)
     const d=tile.d,map=new THREE.DataTexture(d.heights,GRID+1,GRID+1,THREE.RedFormat,THREE.FloatType)
     map.needsUpdate=true
-    let layer
+    let layer,survey
+    const {biome,temperature=.5,moisture=.5}=d.env||{}
+    const arid=!!d.soil&&(biome==='desert'||biome==='dunes')
+    if(d.soil){
+      survey=new THREE.DataTexture(d.soil,9,9,THREE.RGBAFormat)
+      survey.minFilter=survey.magFilter=THREE.LinearFilter
+      survey.needsUpdate=true
+    }
     if(d.cover){
-      layer=new THREE.DataTexture(d.cover.subarray(0,coverSize),GRID+1,GRID+1,THREE.RedFormat)
+      const extra=arid&&d.cover.length===3*coverSize
+      // On a mixed dune both snow and bare rock also have zero turf.
+      // Preserve their independent exclusion weights at each root.
+      const pixels=extra?new Uint8Array(4*coverSize):d.cover.subarray(0,coverSize)
+      if(extra)for(let i=0;i<coverSize;i++){
+        pixels[i*4]=d.cover[i]
+        pixels[i*4+1]=d.cover[i+coverSize]
+        pixels[i*4+2]=d.cover[i+2*coverSize]
+        pixels[i*4+3]=255
+      }
+      layer=new THREE.DataTexture(pixels,GRID+1,GRID+1,extra?THREE.RGBAFormat:THREE.RedFormat)
       layer.minFilter=layer.magFilter=THREE.LinearFilter
       layer.needsUpdate=true
     }
     const salt=new THREE.Vector2((d.origin[0]+d.seed)%1781,(d.origin[1]+d.seed)%2091)
-    const runs=new GrassRuns(d)
+    const runs=new GrassRuns(d,arid)
+    const heat=clamp((temperature-.1)*1.51),stress=clamp((temperature+.08)*1.7)*clamp((.62-moisture)*3.15)
+    const sward=new THREE.Vector4(survey?1:0,arid?1:0,heat,stress)
     geo.setAttribute('rowStart',runs.attribute)
     const u={...view.uniforms,splat:{value:tile.texture},heights:{value:map},habitat:{value:layer||tile.texture},patchGrid:{value:new THREE.Vector4()},
+      sedimentMap:{value:survey||tile.texture},sward:{value:sward},
       stepWeight:{value:1},observer:{value:new THREE.Vector3()},salt:{value:salt},bladeFade:{value:new THREE.Vector3()}}
     super(geo,new THREE.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:fragment,side:THREE.DoubleSide}))
+    this.survey=survey;this.loose=arid&&!d.cover
     this.map=map;this.cover=layer;this.u=u;this.runs=runs;this.camera=view.cam
     this.renderOrder=2;this.frustumCulled=false
     tile.group.add(this)
@@ -351,6 +403,9 @@ export class Meadow extends THREE.Mesh{
   }
   update(bounds,x,y,z,hide){
     this.u.stepWeight.value=hide?0:1
+    // A homogeneous dune needs less than a fifth of a high-detail
+    // meadow's root sites. Reuse the culler, draw and visibility limits.
+    if(this.loose&&bounds)bounds=patchBounds(x,z,bounds.step===highStep?2:1,0,true)
     this.visible=!!bounds
     if(!bounds)return
     this.bounds=bounds
@@ -361,6 +416,7 @@ export class Meadow extends THREE.Mesh{
     this.u.bladeFade.value.set(.51*reach,.70*reach,.30*reach)
   }
   dispose(){
+    this.survey?.dispose()
     this.cover?.dispose()
     this.map.dispose();this.geometry.dispose();this.material.dispose();this.removeFromParent()
   }

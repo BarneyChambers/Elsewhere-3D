@@ -8,8 +8,8 @@ import {airPath} from '../src/sky.js'
 import {fasciaBeam} from '../src/shop-light.js'
 import {GRID,SIZE,HALF,random,surface} from '../src/geo.js'
 
-function field(side,paint,uniforms={}){
-  const d={origin:[0,0],seed:131,mask:new Uint8Array(side*side*4),heights:new Float32Array((GRID+1)**2)}
+function field(side,paint,uniforms={},scene={}){
+  const d={origin:[0,0],seed:131,mask:new Uint8Array(side*side*4),heights:new Float32Array((GRID+1)**2),...scene}
   for(let i=0;i<d.mask.length;i+=4){d.mask[i]=paint;d.mask[i+1]=196}
   for(let i=0;i<d.heights.length;i++)d.heights[i]=104+Math.sin(i*.315)*2.8
   const t={group:new THREE.Group(),texture:new THREE.DataTexture(d.mask,side,side),d}
@@ -47,6 +47,44 @@ test('a paved sector submits no grass and an unchanged view reuses its row list'
   meadow.draw(0,0,0)
   assert.equal(meadow.grass.visible,false)
   meadow.dispose()
+})
+
+test('pioneer roots use a sparse instanced grid only on clean arid sand and release the shared survey',()=>{
+  const soil=new Uint8Array(9*9*4).fill(127),env={biome:'desert',temperature:.68,moisture:.13}
+  const counts=[]
+  for(const [biome,blue,shade,paint,expected] of [
+    ['desert',128,195,60,true],['dunes',128,195,60,true],
+    ['desert',243,195,60,false],['desert',128,182,60,false],['desert',128,195,36,false],
+    ['ice',128,195,60,false],['grass',128,195,60,false]
+  ]){
+    const {grass,d,draw,dispose}=field(128,paint,{},{soil,env:{...env,biome}})
+    for(let k=0;k<d.mask.length;k+=4){
+      d.mask[k+1]=shade;d.mask[k+2]=blue;d.mask[k+3]=255
+    }
+    const bounds=draw(0,0,2)
+    const count=grass.geometry.instanceCount
+    assert.equal(count>0,expected,biome+'/'+blue+'/'+shade+'/'+paint)
+    assert.ok(count<bounds.cols*bounds.rows*.14)
+    if(expected)counts.push(count)
+    const survey=grass.u.sedimentMap.value
+    assert.equal(survey.image.width,9)
+    assert.equal(survey.image.data,soil)
+    let released=0
+    survey.addEventListener('dispose',()=>released++)
+    dispose()
+    assert.equal(released,1)
+  }
+  assert.equal(counts[0],counts[1])
+})
+test('mixed cover distinguishes rock and ice from loose sand at a grass margin',()=>{
+  const size=65*65,cover=new Uint8Array(size*3)
+  cover.set([255,201],size);cover.set([3,44],2*size)
+  const f=field(128,156,{},{cover,soil:new Uint8Array(9*9*4),env:{biome:'desert',temperature:.68,moisture:.13}})
+  const habitat=f.grass.u.habitat.value
+  assert.equal(habitat.format,THREE.RGBAFormat)
+  assert.deepEqual(Array.from(habitat.image.data.slice(0,8)),[0,255,3,255,0,201,44,255])
+  assert.deepEqual(Array.from(cover.slice(size,size+2)),[255,201])
+  f.dispose()
 })
 
 test('grass shares the moving mist layer, sky fill and shielded lamps without a fragment light loop',()=>{

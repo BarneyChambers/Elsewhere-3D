@@ -43,7 +43,7 @@ import {syncViewerModel} from './door-view/hardware.js'
 import {viewerCamera,restoreCamera} from './door-view/camera.js'
 import {geometry} from './actors.js'
 import {onObservationDeck} from './levels.js'
-import {soilVertices} from './sediment.js'
+import {soilVertices,sandWave} from './sediment.js'
 import {sectorGeometry,installSectorCulling} from './sector-culling.js'
 import {nearRange} from './sector-stream.js'
 import {islandCar} from './isle-carriages.js'
@@ -594,7 +594,7 @@ export class View {
       trains:U(Array.from({length:waveCount},()=>new V4())),
       bankRate:U(new V2()),
       book:U(null),poses:U(null),cloud:U(noiseTexture()),flight:U(0),loadedSectors:U(0),time:U(0),dialTime:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
-      waterStage:U(new V2()),sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),terrainPhase:U(new V2()),
+      waterStage:U(new V2()),sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),terrainPhase:U(new V2()),windRipples:U(new V2()),
       roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomSpan:U(new V4()),roomDepth:U(this.emptyShadow),
       lightMatrix:U(new M4()),shadowDepth:U(this.emptyShadow),shadowStep:U(new V2(1/2048,1/2048)),
       ...vehicleLampUniforms(),blastLight:U(new V4()),
@@ -1444,6 +1444,10 @@ export class View {
     u.loadedSectors.value=0
     u.shift.value.set(origin[0]%1024,origin[1]%1024)
     u.terrainPhase.value.set(origin[0]%8192,origin[1]%8192)
+    if(this.duneSeed!==g.seedInt){
+      this.duneSeed=g.seedInt
+      u.windRipples.value.set(...sandWave(g.seedInt))
+    }
     const lights=this.sources
     lights.length=0
     this.syncTiles(g,lights)
