@@ -142,8 +142,8 @@ test('forced rare drops survive a full bag, a partial transfer, a native save an
     const regular=outfits[key].loot.find(k=>loot[k])
     assert.equal(takeNearby(g,f.id,regular),1)
     for(const k of Object.keys(loot))if(items[k].slot==='blade')assert.equal(takeNearby(g,f.id,k),1)
-    g.bag={coins:99*12}
-    assert.equal(packing(g).used,12)
+    g.bag={radio:119,coins:99}
+    assert.equal(packing(g).used,120)
     assert.equal(takeNearby(g,f.id,id),0)
     assert.deepEqual(g.cache[f.id],{[id]:1})
     g.p=[0,25]
@@ -196,7 +196,7 @@ test('all eight finds have usable effects, with a saved tuning profile, a chime 
   const sounds=[]
   g.sound=(...a)=>sounds.push(a)
   assert(g.use('skylark')&&g.use('routezero'))
-  assert.equal(packing(g).limit,48)
+  assert.equal(packing(g).limit,480)
   g.marker=[0,-36];g.route=[[0,0],[0,-14],[0,-36]]
   assert(g.use('ridgeline'))
   assert.match(g.records.at(-1).text,/36 m/)

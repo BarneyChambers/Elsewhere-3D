@@ -52,8 +52,8 @@ test('a counter in reach changes the live offer with no trade, restock or imagin
 test('practical warnings and needs take precedence over price and compare with what is worn',()=>{
   const g=world(),view=id=>appraise(g,id,priceContext(g))
   g.bag={satchel:1};g.equip={back:'satchel'}
-  assert.equal(view('ruck').label,'+18 slots')
-  assert.equal(view('pack').label,'+12 slots')
+  assert.equal(view('ruck').label,'+180 slots')
+  assert.equal(view('pack').label,'+120 slots')
   assert.equal(view('camera').tone,'gold')
   assert.equal(view('cloth').label,'Low resale')
   assert.equal(view('scrap').label,'Repairs')

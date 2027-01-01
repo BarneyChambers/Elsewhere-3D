@@ -5,6 +5,7 @@ import {garments,materials} from './catalogue.js'
 // and external mounts. These are game balance coefficients, not PPE data.
 // Closure, coverage and protection come from the construction. Changing
 // the finish to steel in a preview does not turn a tie into a breastplate.
+const slotsPerPocket=10
 const cuts={
   headwear:[.12,.05,.002],helmet:[1.1,.1,.03,0,1],eyewear:[.06,.01,.002],
   faceCovering:[.08,.03,.005],respirator:[.46,.05,.04],neckwear:[.07,.025,.002],
@@ -122,7 +123,7 @@ export function properties(item){
     chemical:barrier*protection.chemical,fireResistance:barrier*protection.fire,
     noise:pair*m.noise*(.021+Math.min(.27,spec.mass*.049)),
     restriction:pair*spec.restriction,visibility:coverage*conspicuous,
-    storage:Math.floor(pair*spec.storage),attachments:Math.floor(pair*spec.attachments)
+    storage:slotsPerPocket*Math.floor(pair*spec.storage),attachments:Math.floor(pair*spec.attachments)
   }
 }
 const totals=['weight','storage','attachments']
@@ -226,7 +227,8 @@ for(const [cut,{id}] of recoverable){
     if(cut==='spaceSuit')gear.carry=90
   }
   if(slot==='undershirt'||slot==='socks')gear.insulation=Math.max(1,Math.round(gear.warmth*24))
-  if(slot==='backpack')gear.carry=cut==='eodPack'?80:10*Math.round(gear.storage/2)
+  // Derive load support from the physical pockets to keep the original kilogram rating.
+  if(slot==='backpack')gear.carry=cut==='eodPack'?80:10*Math.round(gear.storage/(2*slotsPerPocket))
   if(['roundShield','heaterShield','riotShield'].includes(cut))gear.mitigation=.1
 }
 // The heavy shell trades mobility and pocket space for greater protection.

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {flat,world,advance} from './fixture.mjs'
 import {dist,add} from '../src/geo.js'
 import {items,recipes,contents,weight} from '../src/items.js'
+import {packing} from '../src/packing.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {World} from '../Elsewhere/src/world.js'
 import {readLocation} from '../src/location.js'
@@ -90,6 +91,21 @@ test('doorway collision, jump, storage, board and unseal',()=>{
   assert.equal(g.transfer(b,'water',1),1)
   assert.equal(g.bag.water,n)
 })
+test('120 pocket slots still stack partial supplies and a worn satchel opens 60 more',()=>{
+  const g=world({testKit:false})
+  g.bag={satchel:1,water:2}
+  assert(g.give('radio',118))
+  assert.equal(packing(g).used,120)
+  assert.equal(packing(g).limit,120)
+  assert(g.give('water'))
+  assert(!g.give('water'))
+  assert(g.use('satchel'))
+  assert.equal(packing(g).limit,180)
+  assert(g.give('radio',61)) // The worn satchel frees its own slot, too.
+  assert.equal(packing(g).used,180)
+  assert(g.load<g.capacity)
+  assert(!g.give('radio'))
+})
 test('crafting and equipment enforce capacity and consume exactly the recipe',()=>{
   for(const r of recipes){
     const g=world()
@@ -111,7 +127,7 @@ test('crafting and equipment enforce capacity and consume exactly the recipe',()
     assert.equal(weight(g.bag),items[r.id].weight*r.n)
   }
   const g=world()
-  assert(!g.give('wood',90))
+  assert(!g.give('wood',300))
   g.give('pack');g.use('pack')
   assert.equal(g.capacity,250)
   g.drop('pack')

@@ -5,7 +5,7 @@ import {obstructingGear,packSlots} from './wardrobe/loadout.js'
 
 // Worn pieces, the lantern hook and both shoulder positions each reserve
 // one copy in the bag. Every additional stack occupies a grid cell.
-export const pockets=12
+export const pockets=120
 export const clothing=packSlots
 export const shoulder=['warden','grouse']
 const stacks={
