@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {flat,heavyCargo,world} from './fixture.mjs'
+import {validateSurvivor} from '../src/survivor-save.js'
 import {items,contents} from '../src/items.js'
 import {fits,incomingSpace,packing,roomFor,slotLimit,storedCount,placeStack} from '../src/packing.js'
 import {equipmentComparison} from '../src/equipment-comparison.js'
@@ -140,12 +141,45 @@ function place(g,id,p,loot){
 }
 test('new Survival starts with pockets and a separate shoulder position per long prop',()=>{
   const g=world(),layout=packing(g)
-  assert.equal(layout.limit,12)
+  assert.equal(layout.limit,120)
   assert.equal(layout.used,9)
   assert.equal(g.equip.back,undefined)
   assert(g.bag.warden&&g.bag.grouse)
   assert.equal(storedCount('warden',g.bag,g.equip),0)
   assert.equal(packing(world({testKit:false})).used,7)
+})
+test('compact pockets keep distant stacks visible and expand without moving anything',t=>{
+  const {g,app,click,html}=openPack(t,{water:1,radio:1,pack:1},g=>{
+    g.equip={back:'pack'}
+    g.order=['water']
+    g.order[299]='radio'
+  })
+  const cells=()=>[...html().matchAll(/data-cell="(\d+)"/g)].map(m=>Number(m[1]))
+  const before=g.order.slice()
+  assert.match(html(),/2 \/ 300 slots/)
+  assert.match(html(),/298 free/)
+  assert.match(html(),/data-cell="299"[^>]+data-held="radio"/)
+  assert.deepEqual(cells(),[0,1,2,3,4,5,120,121,122,123,124,125,294,295,296,297,298,299])
+  click('rows')
+  assert.deepEqual(cells(),Array.from({length:300},(_,i)=>i))
+  assert.match(html(),/aria-expanded="true"/)
+  click('rows')
+  assert.equal(cells().length,18)
+  assert.deepEqual(g.order,before)
+  assert.equal(app.packChanged,undefined)
+})
+test('a full twelve-slot save can take more loot without moving its old stacks',()=>{
+  const g=world({testKit:false})
+  g.bag={water:1,radio:11}
+  const old=JSON.parse(JSON.stringify(g.snapshot()))
+  old.order=packing(g).order.slice(0,12).reverse()
+  const h=world({saved:validateSurvivor(old)})
+  assert.equal(packing(h).used,12)
+  assert(h.give('radio',108))
+  assert.equal(packing(h).used,120)
+  assert.deepEqual(packing(h).order.slice(0,12),old.order)
+  assert.equal(packing(h).order[119],'radio:118')
+  assert(!h.give('radio'))
 })
 test('each wearable storage tier is obtainable in ordinary generated loot',()=>{
   const seen=new Set()
@@ -158,23 +192,23 @@ test('each wearable storage tier is obtainable in ordinary generated loot',()=>{
   for(const id of ['satchel','pack','ruck','cargo','coat','jacket','vest']){
     assert(seen.has(id))
     assert(g.give(id));assert(g.use(id))
-    assert.equal(packing(g).limit,12+items[id].slots)
+    assert.equal(packing(g).limit,120+items[id].slots)
     assert(g.drop(id))
   }
   assert(g.give('jacket'));assert(g.use('jacket'))
   assert(g.give('cargo'));assert(g.use('cargo'))
   assert(g.give('ruck'));assert(g.use('ruck'))
-  assert.equal(slotLimit(g.equip),54)
+  assert.equal(slotLimit(g.equip),540)
   assert.equal(g.capacity,290)
 })
 test('equip directly from Vicinity when full, never lose contents on downgrade, stow or drop',()=>{
   const g=world()
-  g.give('radio',3)
+  assert(g.give('radio',111))
   const f=place(g,'south',[0,1],{satchel:1,berries:2,vest:1})
-  assert.equal(packing(g).used,12)
+  assert.equal(packing(g).used,120)
   assert.equal(takeNearby(g,f.id,'satchel'),0)
   assert.equal(takeNearby(g,f.id,'satchel',1,true),1)
-  assert.equal(packing(g).limit,18)
+  assert.equal(packing(g).limit,180)
   assert.equal(takeNearby(g,f.id,'berries',2),2)
   assert.equal(g.use('satchel'),false)
   const store={id:'locker',storage:true}
@@ -224,14 +258,14 @@ test('nearby items respect walls, open and boarded doors, floors, elevation and 
 })
 test('Take all fills partial stacks without overfilling or destroying the remainder',()=>{
   const g=world()
-  g.give('radio',3)
+  assert(g.give('radio',111))
   const f=place(g,'x',[0,0],{water:5,beans:8,book:2})
   assert.equal(collectNearby(g),4)
   assert.equal(g.bag.water,3)
   assert.equal(g.bag.beans,4)
   assert.deepEqual(g.cache[f.id],{water:4,beans:5,book:2})
   assert.equal(collectNearby(g),0)
-  assert.equal(packing(g).used,12)
+  assert.equal(packing(g).used,120)
 })
 test('Take all counts units on the ground even if several share a stack',()=>{
   for(const n of [1,2]){
@@ -242,15 +276,15 @@ test('Take all counts units on the ground even if several share a stack',()=>{
   }
 })
 test('Search exposes the slot budget, compatible stacks and auto-wear before the first transfer',t=>{
-  const {g,html}=openPack(t,{water:2,radio:11})
+  const {g,html}=openPack(t,{water:2,radio:119})
   g.testKit=false
   g.equip={}
   const f=place(g,'x',[0,-1],{cell:1,water:1,boots:1,wire:2,empty:1,cloth:1,fuse:1})
   f.kind='dropped'
   const show=()=>panel({game:g,panelId:'loot',data:f})
   show()
-  assert.match(html(),/aria-valuetext="5\.62 of 170 kg"/)
-  assert.match(html(),/12 \/ 12 slots · 0 free/)
+  assert.match(html(),/aria-valuetext="50\.98 of 170 kg"/)
+  assert.match(html(),/120 \/ 120 slots · 0 free/)
   assert.match(html(),/7 stacks<span>More below ↓/)
   assert.match(html(),/data-do="take:cell"[^>]+disabled/)
   assert.match(html(),/Pockets full · free 1 slot/)
@@ -258,8 +292,8 @@ test('Search exposes the slot budget, compatible stacks and auto-wear before the
   assert.doesNotMatch(html(),/data-do="take:(water|boots)"[^>]+disabled/)
   assert.equal(g.give('radio',-1),true)
   show()
-  assert.match(html(),/aria-valuetext="5\.2 of 170 kg"/)
-  assert.match(html(),/11 \/ 12 slots · 1 free/)
+  assert.match(html(),/aria-valuetext="50\.56 of 170 kg"/)
+  assert.match(html(),/119 \/ 120 slots · 1 free/)
   assert.doesNotMatch(html(),/data-do="take:cell"[^>]+disabled/)
   g.cache[f.id]={cell:1}
   show()
@@ -322,20 +356,20 @@ test('using a final copy follows the next arranged pocket instead of acquisition
 })
 test('gear comparisons use the displaced piece, effective condition and actual post-swap capacity',()=>{
   const g=world({testKit:false})
-  g.bag={satchel:1,radio:12};g.equip={back:'satchel'}
+  g.bag={satchel:1,radio:120};g.equip={back:'satchel'}
   const before=structuredClone([g.bag,g.equip])
   const text=equipmentComparison(g,'ruck','source')
   assert.match(text,/Canvas satchel/)
-  assert.match(text,/\+18 slots · \+90 kg limit · 13 \/ 36 slots after/)
+  assert.match(text,/\+180 slots · \+90 kg limit · 121 \/ 360 slots after/)
   assert.match(equipmentComparison(g,'satchel'),/Pockets full/)
   assert.deepEqual([g.bag,g.equip],before)
   const f=place(g,'worn',[0,-1],{ruck:1})
   assert.equal(takeNearby(g,f.id,'ruck',1,true),1)
-  assert.equal(packing(g).used,13)
-  assert.equal(packing(g).limit,36)
+  assert.equal(packing(g).used,121)
+  assert.equal(packing(g).limit,360)
   assert.equal(g.capacity,290)
   g.equip.body='jacket';g.bag.jacket=1
-  assert.match(equipmentComparison(g,'coat','source'),/-6 slots · \+11 insulation/)
+  assert.match(equipmentComparison(g,'coat','source'),/-60 slots · \+11 insulation/)
   g.garments.jacket={wet:100,dirt:0,wear:0}
   assert.match(equipmentComparison(g,'coat','source'),/\+11.9 insulation/)
   assert.match(equipmentComparison(g,'vest','source'),/Infected damage reduction 0% → [1-9]/)
@@ -343,9 +377,9 @@ test('gear comparisons use the displaced piece, effective condition and actual p
 test('snapshot row quotes match live transactions for full, partial, hooked and legacy packs',()=>{
   const g=world({testKit:false})
   for(const [bag,equip,testKit] of [
-    [{},{},false],[{wire:7,radio:11},{},false],[{lantern:1,warden:1,radio:13},{},false],
+    [{},{},false],[{wire:7,radio:119},{},false],[{lantern:1,warden:1,radio:121},{},false],
     [{...heavyCargo,water:2,wire:2},{},false],[{...heavyCargo,water:3,wire:2},{},false],
-    [{satchel:1,radio:17,water:1},{back:'satchel'},false],
+    [{satchel:1,radio:179,water:1},{back:'satchel'},false],
     [{wire:2},{back:'ruck'},false],[{radio:8,ammo:50},{},true]
   ]){
     Object.assign(g,{bag,equip,testKit})
@@ -373,11 +407,11 @@ test('spare clothing leaves the worn item in place and reordering survives a sav
 })
 test('old weight-only saves expose overflow and can be repaired without losing any stack',()=>{
   const g=world()
-  g.bag={radio:15}
+  g.bag={radio:123}
   const before=structuredClone(g.snapshot())
   const h=world({saved:before})
   assert.equal(packing(h).groups.at(-1).id,'overflow')
-  assert.equal(h.bag.radio,15)
+  assert.equal(h.bag.radio,123)
   assert(!h.give('water'))
   assert(h.drop('radio',4))
   assert(h.give('water'))
@@ -385,12 +419,12 @@ test('old weight-only saves expose overflow and can be repaired without losing a
 })
 test('crafting checks the entire exchange, including slot capacity',()=>{
   const g=world()
-  g.bag={cloth:8,radio:11}
+  g.bag={cloth:8,radio:119}
   assert(!g.craft('thread'))
-  assert.deepEqual(g.bag,{cloth:8,radio:11})
+  assert.deepEqual(g.bag,{cloth:8,radio:119})
   g.bag.cloth=2
   assert(g.craft('thread'))
-  assert.deepEqual(g.bag,{thread:2,radio:11})
+  assert.deepEqual(g.bag,{thread:2,radio:119})
   assert(roomFor(g,{thread:-111}))
 })
 test('a full load keeps the empty bottle on drink, or places it at the feet when slots are exhausted',()=>{
@@ -398,7 +432,7 @@ test('a full load keeps the empty bottle on drink, or places it at the feet when
   g.bag={...heavyCargo,water:2}
   assert.equal(g.load,170)
   assert(g.use('water'));assert.equal(g.bag.empty,1)
-  g.water=40;g.bag={water:2,radio:11}
+  g.water=40;g.bag={water:2,radio:119}
   assert(g.use('water'))
   assert.equal(vicinity(g)[0].bag.empty,1)
 })
@@ -442,17 +476,18 @@ test('collecting with two slots left takes relay parts before mundane loot, even
   g.mission={cache:caseFile.id,phase:0}
   const nearer=place(g,'near',[.2,0],{soap:3})
   assert(g.give('rag'))
-  assert.equal(packing(g).used,10)
+  assert(g.give('radio',108))
+  assert.equal(packing(g).used,118)
   collectNearby(g)
   assert(g.bag.fuse&&g.bag.cell)
   assert.equal(g.cache[nearer.id].soap,3)
-  assert.equal(packing(g).used,12)
+  assert.equal(packing(g).used,120)
 })
 test('Exploration keeps camping materials by the start once and leaves the bag slot free',()=>{
   const g=world({mode:'explore'})
   g.readyAtSpawn()
   assert(!g.equip.back)
-  assert.equal(slotLimit(g.equip),12)
+  assert.equal(slotLimit(g.equip),120)
   const camp=g.drops.find(f=>f.name==='Camping supplies')
   assert(camp&&g.cache[camp.id].bedroll)
   g.readyAtSpawn(false,true)
@@ -464,17 +499,17 @@ test('stacks keep exact cells across empty spaces and saves, reflow after closin
   g.bag={satchel:1,water:4,radio:1}
   g.equip={back:'satchel'}
   g.order=packing(g).order
-  assert(placeStack(g,'water',17,1))
-  assert.equal(packing(g).groups[1].cells[5].n,1)
+  assert(placeStack(g,'water',179,1))
+  assert.equal(packing(g).groups[1].cells[59].n,1)
   assert.equal(packing(g).groups[0].cells[1],null)
   assert(g.give('scrap'))
   assert(placeStack(g,'scrap',9))
   assert(g.give('scrap'))
   assert(!placeStack(g,'scrap',11))
-  assert(!placeStack(g,'water',18,0))
-  const h=world({saved:structuredClone(g.snapshot())})
+  assert(!placeStack(g,'water',180,0))
+  const h=world({saved:validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))})
   assert.equal(packing(h).groups[0].cells[9].n,2)
-  assert.equal(packing(h).groups[1].cells[5].key,'water:1')
+  assert.equal(packing(h).groups[1].cells[59].key,'water:1')
   assert(h.use('satchel'))
   assert.equal(packing(h).groups.length,1)
   assert.equal(packing(h).used,5)
@@ -519,7 +554,7 @@ test('base clothes explain a visible slot without granting a droppable item or p
   const start=slotLimit(g.equip)
   click('take:0:found_jeans')
   assert.match(html(),/Trousers · Jeans/)
-  assert.equal(slotLimit(g.equip),start+2)
+  assert.equal(slotLimit(g.equip),start+20)
   click('use:found_jeans',1,800)
   assert.match(html(),/Trousers · Base outfit · Cargos/)
   assert.deepEqual(g.bag,{found_jeans:1})
@@ -533,7 +568,7 @@ test('cosmetic bags and coveralls are labelled without increasing capacity',t=>{
       g.equip={}
     })
     assert(html().includes((preset===5?'Bag':'Trousers')+' · Base outfit · '+cut))
-    assert.equal(slotLimit(g.equip),12)
+    assert.equal(slotLimit(g.equip),120)
     assert.deepEqual(g.bag,{})
   }
 })
@@ -574,7 +609,7 @@ test('a sealed outfit explains hidden gear without losing the item or its pocket
   assert.match(html(),/Mid layer · Hoodie · Hidden by Coveralls/)
   assert.match(html(),/<strong>Hidden by Coveralls<\/strong>/)
   assert.match(html(),/data-inv="use:found_hoodie"/)
-  assert.equal(slotLimit(g.equip),14)
+  assert.equal(slotLimit(g.equip),140)
 })
 
 test('Take all preserves two different dyes even before picking up the first pair',t=>{
@@ -651,7 +686,8 @@ test('Vicinity takes the two missing relay parts across different sources before
   const g=world()
   g.mission={phase:0,tower:[80,0]}
   assert(g.give('rag'))
-  assert.equal(packing(g).used,10)
+  assert(g.give('radio',108))
+  assert.equal(packing(g).used,118)
   const near=place(g,'near',[.2,0],{soap:2,cell:7})
   const far=place(g,'far',[1.9,0],{matches:1,fuse:1})
   assert.equal(collectNearby(g),7)
@@ -660,7 +696,7 @@ test('Vicinity takes the two missing relay parts across different sources before
   assert.equal(g.mission.phase,1)
   assert.deepEqual(g.cache[near.id],{soap:2,cell:2})
   assert.equal(g.cache[far.id],undefined)
-  assert.equal(packing(g).used,12)
+  assert.equal(packing(g).used,120)
   assert.equal(collectNearby(g),0)
 })
 
