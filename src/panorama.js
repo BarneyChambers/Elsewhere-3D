@@ -32,6 +32,7 @@ import {architecture,massing} from './regions.js'
 import {airfields,fieldHeight} from './airfield-grade.js'
 import {fieldPlan} from './airfield-plan.js'
 import {airportSkyline} from './airfield-skyline.js'
+import {fringeSkyline} from './outskirts/horizon.js'
 import {harbourSkyline} from './harbour-light.js'
 import {portSkyline} from './port.js'
 import {streetFeatures} from './street-lots.js'
@@ -348,6 +349,7 @@ export function panorama(land,origin,res=0,moved){
   for(const site of ghosts)ghostSkyline(site,origin,vertex,indices)
   if(reclaim)lowlandSkyline(reclaim,origin,vertex,indices)
   for(const dam of dams)hydroSkyline(dam,origin,vertex,indices)
+  fringeSkyline(fs,origin,elevation,vertex,indices,res)
   const treeStart=pos.length/3
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
   const tenants=tenantIndex(fs),detailVertex=shareRoofVertices(pos,colour,vertex),drives=new Set()
@@ -365,7 +367,7 @@ export function panorama(land,origin,res=0,moved){
     if(d>(res?1480:1180)**2)continue
     const regional=architecture(land.w,f,p)
     const {height,levels}=massing(f)
-    if(!res&&d>746**2&&height<6.1)continue
+    if(!res&&d>746**2&&height<6.1&&!f.fringe)continue
     const plan=cityRoof(f,p,regional,levels),venue=overviewVenue(f,plan,tenants.get(f.id),regional,land.w.s,res)
     const hall=civicBuilding(land.w,f,regional,plan,venue)
     const base=f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=hall?.finish.c??venue?.model.wall??plan.shire?.wall??regional?.c??side(f)

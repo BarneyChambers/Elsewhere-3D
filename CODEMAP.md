@@ -211,6 +211,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Board the canal boat | [Atlas · canals](https://github.com/BarneyChambers/Elsewhere/blob/main/src/canals.js) → [lowlands](src/lowlands.js) → [waterbus](src/waterbus.js) → [transit](src/transit.js) → [train-trip](src/train-trip.js) | [Atlas · lowlands](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/lowlands.test.js) · [lowlands](tests/lowlands.test.mjs) |
 | Find the cliff stair | [Atlas · abbey](https://github.com/BarneyChambers/Elsewhere/blob/main/src/abbey.js) → [abbey](src/abbey.js) → [levels](src/levels.js) → [inspection](src/inspection.js) → [map](src/map.js) | [abbey](tests/abbey.test.mjs) |
 | Walk through a ruined town | [Atlas · ghost](https://github.com/BarneyChambers/Elsewhere/blob/main/src/ghost.js) → [ghost](src/ghost.js) → [street-lots](src/street-lots.js) → [panorama](src/panorama.js) | [ghost](tests/ghost.test.mjs) |
+| Follow a driveway from town to a working yard or remote shelter | [Atlas · outskirts](https://github.com/BarneyChambers/Elsewhere/blob/main/src/outskirts.js) → [sector](src/tiles.js) → [outlying parcels](src/outskirts/build.js) → [horizon](src/outskirts/horizon.js) | [outskirts](tests/outskirts.test.mjs) |
 | Distinguish a farm store from the main workshop | [paired farm sheds](src/street-lots.js) → [site selection](src/venues/sites.js) → [field buildings](src/venues/field-stations.js) → [workshop bays](src/workshop-plan.js) → [storage racks](src/venues/field-fittings.js) | [paired holdings](tests/farm-stores.test.mjs) |
 | Visit a purpose-built landmark | [Building atlas](docs/Building-atlas.md) → [street visits](src/venues/visits.js) → [site selection](src/venues/sites.js) → [walkable buildings](src/buildings.js) · [distant view](src/panorama.js) | [model checks](tests/venues.test.mjs) · [civic](tests/venue-civic.test.mjs) · [services and industry](tests/venue-services.test.mjs) · [shops](tests/venue-shops.test.mjs) · [walk each visit](tools/venue-survey.mjs) |
 | Find a school or hospital in an Arabic-speaking city | [city](src/civic-buildings.js) → [courtyard and sunshades](src/venues/arabian-campuses.js) → [entrance](src/venues/arabian-campus-gates.js) · [opening door](src/venues/arabian-campus-door.js) → [roof landmarks](src/venues/arabian-campus-roofs.js) |
@@ -2389,6 +2390,13 @@ Build the cliff stair, cloister, hermitage and public interiors. Follow old road
 
 - **Source** [abbey](src/abbey.js) · [ghost](src/ghost.js)
 - **Tests** [abbey](tests/abbey.test.mjs) · [ghost](tests/ghost.test.mjs)
+
+### Settlement edges and remote sites
+
+Follow the atlas parcel from its road gate into the shared building and fuel systems. Sector ownership, water access, utility fixtures and distant silhouettes use the same parcel frame.
+
+- **Source** [parcel routing](src/outskirts/build.js) · [shared fittings and ownership](src/outskirts/site.js) · [power, water and communications](src/outskirts/installations.js) · [distant silhouettes](src/outskirts/horizon.js)
+- **Tests** [site access, supplies and replay](tests/outskirts.test.mjs)
 
 ### Passenger travel
 
