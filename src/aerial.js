@@ -6,6 +6,7 @@ import {roadEdge} from './road-edge.js'
 import {streetDistrict} from './regions.js'
 import {vegetation,plantingSpace} from './flora.js'
 import {paintAirfield} from './airfield-paint.js'
+import {paintHolding} from './outskirts/paint.js'
 import {canyonIn} from '../Elsewhere/src/canyons.js'
 import {sampleWaterscape} from '../Elsewhere/src/waterscapes.js'
 import {dryWash} from './shore.js'
@@ -111,6 +112,7 @@ export function survey(land,fs,o,res,trees,airports,sites=[]){
     if(f.isle&&(f.isle.role==='island'||f.tags.location==='underground'||+t.layer<0))continue
     if(f.port||f.hydro?.kind==='dam'||f.polder&&['waterbus','pipe','boat'].includes(f.polder.kind))continue
     if(f.kind==='area'){
+      if(f.fringe?.part==='yard'){paintHolding(c,f.fringe,o,mats,m=>tones[m],true);continue}
       if(t.building){structures.push(path(f,o));continue}
       const fill=colour(f)
       if(fill&&t.aeroway!=='aerodrome'){
@@ -126,6 +128,10 @@ export function survey(land,fs,o,res,trees,airports,sites=[]){
       }
     }else{
       if(t.aeroway)continue
+      if(f.fringe?.part==='trail'&&t.highway==='path'){
+        stroke(path(f,o),width(t),'#917958')
+        continue
+      }
       if(f.canyon){
         if(dryWash(f))stroke(path(f,o),width(t),'#c8a77a')
         else if(f.canyon.part==='trail')stroke(path(f,o),1.6,'#e0c296')

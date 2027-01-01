@@ -25,6 +25,7 @@ function roadMargin(f){
 export function plot(tile,door){
   const f=tile.ids.get(door.id)
   if(!f||!domestic.has(f.tags.building)||door.store)return
+  const parcel=f.fringe&&tile.ids.get(f.fringe.id)
   const {p:o,u,out}=door
   const along=p=>dot(sub(p,o),u),forward=p=>dot(sub(p,o),out)
   const q=(x,z)=>[o[0]+u[0]*x+out[0]*z,o[1]+u[1]*x+out[1]*z]
@@ -69,6 +70,7 @@ export function plot(tile,door){
   // side gardens do not fit. The gate is always left navigable.
   function clear(p,margin=.22,own=true){
     if(metroAccess(tile,p,margin))return false
+    if(parcel&&(!inShape(p,parcel)||boundaryDistance(p,parcel.p)<margin*margin))return false
     // Short fence runs can sample the same frontage hundreds of times.
     // Discard distant segments in the broad phase before any projection.
     const x0=p[0]-margin,x1=p[0]+margin,z0=p[1]-margin,z1=p[1]+margin
