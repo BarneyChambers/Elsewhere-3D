@@ -61,7 +61,17 @@ export function wildCover(env,kind,q,h){
   if(choice<chip)return make('chip',.07+.48*age**2,stone)
   const fringe=chip+.082*growth
   if(choice<fringe)return make('shrub',.25+.61*age,frozen?sage:scrub)
-  if(choice<fringe+(.011+.51*growth)*wind)return make('grass',.14+age*(.23+.24*growth),frozen?sage:straw)
+  const grass=fringe+(.011+.51*growth)*wind
+  if(choice<grass)return make('grass',.14+age*(.23+.24*growth),frozen?sage:straw)
+  // Gravel at the foot of a dune traps seed. Exposed crests and the
+  // beds of flood channels are swept clear of this short pioneer cover.
+  if(desert){
+    const contact=wind*clamp(q.stone*3.25)*clamp(.23+q.dune*4.4)*(1-.65*q.wash)
+    if(choice<grass+.42*contact){
+      const succulent=hot&&roll(h,24)<.156
+      return {...make('tuft',.16+age*(succulent?.51:.33),succulent?sage:straw),succulent}
+    }
+  }
 }
 
 // Young columnar cacti grow a single stem. Older specimens sprout
