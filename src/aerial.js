@@ -127,6 +127,10 @@ export function survey(land,fs,o,res,trees,airports,sites=[]){
       }
     }else{
       if(t.aeroway)continue
+      if(f.fringe?.part==='trail'&&t.highway==='path'){
+        stroke(path(f,o),width(t),'#917958')
+        continue
+      }
       if(f.canyon){
         if(dryWash(f))stroke(path(f,o),width(t),'#c8a77a')
         else if(f.canyon.part==='trail')stroke(path(f,o),1.6,'#e0c296')

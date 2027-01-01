@@ -17,6 +17,7 @@ import {buildUtilities} from './utilities.js'
 import {buildAbbey} from './abbey.js'
 import {buildGhostTown} from './ghost.js'
 import {buildHoldingPart} from './outskirts/build.js'
+import {holdingPopulation} from './outskirts/encounters.js'
 import {buildLowlands} from './lowlands.js'
 import {buildHydro} from './hydropower.js'
 import {canyonIn} from '../Elsewhere/src/canyons.js'
@@ -462,6 +463,7 @@ class Sector {
     this.banks=surveyBanks(this)
     if(this.signs)for(const sign of this.signs)placeSign(this,sign)
     streetPopulation(this)
+    holdingPopulation(this)
     if(this.metroSites?.length)populateUnderground(this)
     const yards=backyards(this)
     if(clumps&&!banks)vergeClumps(this,clumps,yards)

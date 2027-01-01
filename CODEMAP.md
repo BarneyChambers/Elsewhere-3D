@@ -2395,8 +2395,8 @@ Build the cliff stair, cloister, hermitage and public interiors. Follow old road
 Follow the atlas parcel from its road gate into the shared building and fuel systems. Sector ownership, water access, utility fixtures and distant silhouettes use the same parcel frame.
 
 - **Source** [parcel routing](src/outskirts/build.js) · [shared fittings and ownership](src/outskirts/site.js) · [power, water and communications](src/outskirts/installations.js) · [camp, ruins and lay-by](src/outskirts/shelters.js) · [homes, trade and road stops](src/outskirts/frontage.js) · [industrial yards and quarries](src/outskirts/industry.js) · [distant silhouettes](src/outskirts/horizon.js)
-- **Source** [ground wear, pads and wheel tracks](src/outskirts/paint.js) · [workshop cladding](src/outskirts/cladding.js)
-- **Tests** [site access, supplies and replay](tests/outskirts.test.mjs)
+- **Source** [ground wear, pads and wheel tracks](src/outskirts/paint.js) · [workshop cladding](src/outskirts/cladding.js) · [roaming infected and wildlife](src/outskirts/encounters.js)
+- **Tests** [site access, supplies and replay](tests/outskirts.test.mjs) · [population, wildlife and route clearance](tests/outskirts-population.test.mjs)
 
 ### Passenger travel
 
