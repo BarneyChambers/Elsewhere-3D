@@ -6,7 +6,7 @@ import {items,preparations} from '../src/items.js'
 import {carePlan,nextDressing,dressingOrder} from '../src/care.js'
 import {sourceIndex} from '../src/stock/sources.js'
 import {specialties} from '../src/stock/specialties.js'
-import {quickAid,bindAction,useAction} from '../src/action-bar.js'
+import {quickAid,bindAction,useAction,useHeld} from '../src/action-bar.js'
 import {personalAction} from '../src/wellbeing.js'
 import {conditionPanel} from '../src/wellbeing-panel.js'
 import {action} from '../src/server-actions.js'
@@ -125,14 +125,18 @@ test('bound field supplies and deliberate uses are capped and cannot be farmed f
   g.wellbeing.strain=9
   assert.ok(bindAction(g,0,'fieldTonic'))
   assert.ok(useAction(g,0))
+  assert.equal(g.warmth,98)
+  assert.ok(useHeld(g))
   assert.equal(g.warmth,100)
   assert.equal(g.energy,100)
   assert.equal(g.wellbeing.strain,0)
   assert.equal(g.bag.fieldTonic,1)
-  assert.ok(!useAction(g,0))
+  assert.ok(!useHeld(g))
   assert.ok(!g.use('fieldTonic')&&!g.use('coldPack')&&!action(g,{cmd:'use',k:'feverStrip'}))
   assert.equal(g.skills.care,2)
   g.infection=38
+  assert.ok(!action(g,{cmd:'use',k:'feverStrip'}))
+  assert.ok(g.holdItem('feverStrip'))
   assert.ok(action(g,{cmd:'use',k:'feverStrip'}))
   assert.equal(g.infection,10)
 })

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {pockets,stackSize} from '../src/packing.js'
 import {World} from '../Elsewhere/src/world.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
-import {actionKeys,keyCaps,binding,bindAction,validBar,useAction,quickAid} from '../src/action-bar.js'
+import {actionKeys,keyCaps,binding,bindAction,validBar,useAction,useHeld,quickAid} from '../src/action-bar.js'
 import {actionSlots,quietControls,wakeControls} from '../src/hud.js'
 import {bindNearby} from '../src/inventory.js'
 import {ammoReadout} from '../src/vitals.js'
@@ -62,6 +62,8 @@ test('manual moves swap occupied keys and clearing never discards the underlying
   assert.deepEqual(g.bag,bag)
   g.water=44
   assert(press(g,'Digit7'))
+  assert.equal(g.water,44)
+  assert(useHeld(g))
   assert.equal(g.water,82)
   assert(bindAction(g,12,'torch'))
   assert.equal(binding(g,'grenade'),'5')
@@ -193,36 +195,40 @@ test('only learned controls fade while on foot and a new choice, danger or input
 
 test('repeat taps keep a full survivor’s bandage and water, even after a fractional clock tick',()=>{
   const g=world({mode:'survival',testKit:false})
-  for(let i=0;i<2;i++)assert.equal(press(g,'Digit3'),false)
+  assert(press(g,'Digit3'))
+  for(let i=0;i<2;i++)assert.equal(useHeld(g),false)
   assert.match(g.messages.at(-1).text,/Sterile bandage kept/)
   assert.equal(g.bag.bandage,2)
   assert.equal(g.skills.care,undefined)
   assert.equal(press(g,'Digit1'),true)
+  assert(useHeld(g))
   assert.equal(g.water,100)
-  assert.equal(press(g,'Digit1'),false)
+  assert.equal(useHeld(g),false)
   g.advance(.5)
   assert.ok(g.water<100&&Math.round(g.water)===100)
-  assert.equal(press(g,'Digit1'),false)
+  assert.equal(useHeld(g),false)
   assert.match(g.messages.at(-1).text,/Already hydrated/)
   assert.equal(g.bag.water,1)
   assert.equal(g.bag.empty,1)
   g.water=99
-  assert.ok(press(g,'Digit1'))
+  assert.ok(useHeld(g))
   assert.equal(g.water,100)
   assert.equal(g.bag.empty,2)
 })
 
-test('a health deficit, bleeding or any injured area alone permits immediate first aid',()=>{
+test('a health deficit, bleeding or any injured area alone permits use of the held bandage',()=>{
   for(const reason of ['health','bleed','hands','legs','chest']){
     const g=world({mode:'survival',testKit:false})
     if(reason==='health')g.health=95
     else if(reason==='bleed')g.bleed=2
     else g.wellbeing[reason]=32
     assert.ok(press(g,'Digit3'),reason)
+    assert.equal(g.bag.bandage,2)
+    assert.ok(useHeld(g),reason)
     assert.equal(g.health,100)
     assert.equal(g.bleed,0)
     assert.equal(g.wellbeing.hands+g.wellbeing.legs+g.wellbeing.chest,0)
-    assert.equal(press(g,'Digit3'),false)
+    assert.equal(useHeld(g),false)
     assert.equal(g.bag.bandage,1)
     assert.equal(g.skills.care,2)
   }
@@ -255,13 +261,14 @@ test('rebound dressings remain available for each real injury and kits can relie
     const g=world({mode:'survival',testKit:false})
     g.bag[id]=2
     assert(bindAction(g,0,id))
-    assert(!press(g,'Digit1'))
+    assert(press(g,'Digit1'))
+    assert(!useHeld(g))
     if(reason==='health')g.health=97
     else if(reason==='bleed'||reason==='pain')g[reason]=1
     else g.wellbeing[reason]=.1
     const useful=reason!=='pain'||id==='kit'
-    assert.equal(press(g,'Digit1'),useful,id+' / '+reason)
-    assert(!press(g,'Digit1'))
+    assert.equal(useHeld(g),useful,id+' / '+reason)
+    assert(!useHeld(g))
     assert.equal(g.bag[id],useful?1:2)
     assert(g.use(id),'explicit backpack use')
   }

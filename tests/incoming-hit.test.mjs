@@ -11,7 +11,7 @@ import {recentHits,hurtSurvivor} from '../src/after-action.js'
 import {incomingHit,currentHits,impactFrame,validImpactFrame} from '../src/incoming-hit.js'
 import {impactGroups,showImpacts} from '../src/impact-view.js'
 import {activeDrains,damageAdvice,bleedingHint} from '../src/damage-guide.js'
-import {quickAid,quickAidItem,useAction} from '../src/action-bar.js'
+import {quickAid,quickAidItem,useAction,useHeld} from '../src/action-bar.js'
 import {bindings,keyName} from '../src/key-bindings.js'
 import {displayDefaults,loadDisplay} from '../src/display-options.js'
 import {settingsContent} from '../src/panels.js'
@@ -269,6 +269,8 @@ test('delayed drains use live survival limits, offer safe supplies and expire on
   g.health-=6;g.time+=9
   assert(ui.show())
   assert(useAction(g,0))
+  assert.equal(activeDrains(g),'Dehydration')
+  assert(useHeld(g))
   assert(!ui.show())
   assert.equal(ui.html.impactNotice,'')
   g.illness=45;g.infection=99.89

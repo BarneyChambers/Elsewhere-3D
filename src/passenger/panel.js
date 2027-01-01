@@ -2,6 +2,7 @@ import {dist,readableDistance} from '../geo.js'
 import {keyName} from '../control-labels.js'
 import {button,esc} from '../icons.js'
 import {items} from '../items.js'
+import {inHands,needsHands} from '../action-bar.js'
 import {together} from '../company.js'
 import {departureProblem} from '../reunion.js'
 import {carName,registration} from '../motor-record.js'
@@ -18,7 +19,8 @@ function supply(g,k){
     const n=Math.min(gain?100-g[key]:g[key],it[key]||0)
     if(n>0)parts.push((gain?'+':'−')+number(n)+' '+key)
   }
-  return button('use:'+k,'Use '+it.name+' × 1'+(parts.length?' · '+parts.join(' · '):''),it.icon)
+  const draw=needsHands(k)&&inHands(g)!==k
+  return button((draw?'hold:':'use:')+k,(draw?'Take in hands · ':'Use ')+it.name+' × 1'+(parts.length?' · '+parts.join(' · '):''),it.icon)
 }
 function reserve(g,s,key,label){
   const warn=key==='health'?s.health<g.health:key!=='energy'&&s[key]<18

@@ -122,7 +122,7 @@ import {breakoutLane,signalBreakout,interruptEscape,breakoutRide} from './horde-
 import {restoreMetro} from './population.js'
 import {profession} from './professions.js'
 import {restoredAttire} from './wardrobe/encounters.js'
-import {restoreBar} from './action-bar.js'
+import {restoreBar,handInput,validHeld} from './action-bar.js'
 import {findShelter} from './siege.js'
 import {driveStep,roadSpeed,withinBootSpeed,withinExitSpeed} from './chassis.js'
 import {updateLeaks,landProps} from './loose-props.js'
@@ -1443,6 +1443,8 @@ export class Game extends Survival{
     // The seat follows its driver's chassis. Only needs and world time run
     // for this survivor until the car stops and a safe exit is available.
     if(this.passenger)return
+    if(this.heldItem&&!validHeld(this.heldItem,this.bag,this.equip))this.clearHands()
+    if(!this.driving&&!this.helm&&!this.pilot)input=handInput(this,input,dt)
     this.damage=Math.max(0,this.damage-dt*1.9);this.stagger=Math.max(0,this.stagger-dt*2.3)
     this.cooldown=Math.max(0,this.cooldown-dt)
     this.effects.update(this,dt)

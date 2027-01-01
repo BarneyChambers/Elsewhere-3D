@@ -79,7 +79,7 @@ import {remoteSignal,retune} from './relay.js'
 import {showGarageStage} from './garage-stage.js'
 import {showPackStage,turnPackModel} from './pack-stage.js'
 import {switchGun} from './field-kit.js'
-import {actionKeys,useAction,quickAid,riskyShortcut} from './action-bar.js'
+import {actionKeys,useAction,readyAid,riskyShortcut,needsHands} from './action-bar.js'
 import {panelCommand,announceCommand,installPanelClicks} from './panel-command.js'
 import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel,watchOverflow} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
@@ -1720,9 +1720,13 @@ class App{
       else if(g.messages.at(-1)===prior)g.message('Supplies changed · check the recipe again')
       refreshRecipe(this,k.split('~',1)[0],$('panel'),panel)
     }
+    else if(cmd==='hold'&&this.panelId==='departures'){
+      if(g.holdItem(k))this.online?.command({cmd:'pack',kind:'hold',k,one:false})
+      panel(this)
+    }
     else if(cmd==='use'||cmd==='drop'){
       if(this.panelId==='departures')delete this.data.risk
-      const result=cmd==='use'?g.use(k):g.drop(k)
+      const result=cmd==='use'?g.useFromPack(k):g.drop(k)
       if(g.dead)return
       if(result&&g.structures.at(-1)?.type===k)this.resume()
       else panel(this)
@@ -2370,7 +2374,7 @@ class App{
       if(key==='KeyX')switchGun(g,key)
       if(key==='KeyR'){
         if(g.equip.gun&&!e.shiftKey&&!g.driving)reloadField(g)
-        else quickAid(g)
+        else readyAid(g)
       }
       if(key==='KeyL')this.cmd('inspect').catch(e=>this.error(e))
       if(key==='KeyH'){wakeControls(g);$('hud').hidden=!$('hud').hidden}
@@ -2457,7 +2461,7 @@ class App{
       }
       if(e.button===0){
         if(this.game.shots)this.input.shotAt=e.timeStamp
-        if(locked)this.input.primary=this.input.tap=true
+        if(locked||needsHands(this.game.heldItem))this.input.primary=this.input.tap=true
         else if(this.benchmark&&!this.benchmark.clicked)this.benchmark.clicked=true
         else this.input.maybeTap=true
       }

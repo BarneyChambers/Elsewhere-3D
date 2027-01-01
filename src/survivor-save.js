@@ -60,7 +60,7 @@ import {validPassbook} from './crew/passbook.js'
 import {validTickets} from './passenger/stubs.js'
 import {validAttire} from './wardrobe/encounters.js'
 import {ownsOutfit} from './wardrobe/costume-loot.js'
-import {validBar} from './action-bar.js'
+import {validBar,validHeld} from './action-bar.js'
 import {skies} from './climate.js'
 import {seasonalCrop} from './fieldwork.js'
 import {batteryMinutes,reserveBottles,stationLead,stationMinutes} from './household.js'
@@ -172,6 +172,7 @@ function checkInventory(s){
     check(Object.hasOwn(guns,gun)&&opticChoices(gun).includes(key),'weapon sights')
   check(record(s.equip),'equipment')
   const equip=separateLayers(s.equip)
+  if(s.heldItem!==undefined)check(validHeld(s.heldItem,s.bag,equip),'held item')
   for(const [slot,key] of entries(equip,'equipment')){
     const matches=slot==='pulse'?key==='pulse':typeof key==='string'&&Object.hasOwn(items,key)&&items[key].slot===slot
     check(matches&&Object.hasOwn(s.bag,key),'equipped items')
