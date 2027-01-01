@@ -113,7 +113,8 @@ export function personalAction(g,command){
   if(kind==='study')return known(skills,key)&&g.use('book',{skill:key})
   if(kind==='dress'){
     const choice=dressingChoice(g,command)
-    return !!choice&&g.use(choice.id,{area:key})
+    if(!choice)return false
+    return g.heldItem===choice.id?g.useFromPack(choice.id,{area:key}):g.holdItem(choice.id)
   }
   if(kind==='exercise'){
     const warning=exerciseWarning(g)

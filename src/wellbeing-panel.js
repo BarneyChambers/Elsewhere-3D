@@ -78,11 +78,12 @@ function injuries(g,treated){
     const alternatives=severity?dressingOptions(g,key,aid):''
     if(severity&&!aid&&!alternatives)uncovered=true
     const label=!severity?'Treated':aid?items[aid].name:alternatives?'Reserve only':'Needs dressing'
+    const verb=enabled?(g.heldItem===aid?'Apply':'Take in hands'):''
     const result=dressingInfo(g,enabled,treated?.get(key))
     const control='<button type="button" class="button" data-do="personal:dress/'+key+
-      '" aria-label="'+esc(label+' for '+name)+'" aria-describedby="injury-'+key+'"'+
+      '" aria-label="'+esc((verb?verb+' · ':'')+label+' for '+name)+'" aria-describedby="injury-'+key+'"'+
       (enabled?'':' aria-disabled="true"')+'>'+icon(severity?'cross':'check')+
-      '<span>'+esc(label)+'<span class="dressingInfo">'+esc(result)+'</span></span></button>'
+      '<span>'+esc(label)+'<span class="dressingInfo">'+esc(verb?verb+' · '+result:result)+'</span></span></button>'
     return '<div class="injuryRow"><div><strong>'+name+'</strong> <span id="injury-'+key+'">'+severity+'% severity'+
       (forecast?'<span class="srOnly"> · '+esc(forecast)+'</span>':'')+'</span>'+
       '<div class="note">'+(severity?effect:'Recovered')+'</div>'+

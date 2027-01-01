@@ -203,7 +203,7 @@ These are the default US keys. Open **Settings → Keyboard controls** to [chang
 | **WASD** · **Mouse** or **Arrow keys** | Move and look. Click the game to capture the mouse, or drag if capture is off. |
 | **Shift** · **C** · **Space** | Sprint, crouch, jump or vault. |
 | **E** · **F** | Interact or board a vehicle, toggle the torch. |
-| **Left mouse** or **T** · **R** | Attack, reload. |
+| **Left mouse** or **T** · **R** | Attack or hold to use a supply in Hands. **R** reloads a gun or readies first aid. |
 | **Right mouse** or **Y** | With a gun, tap to switch between third and first person. Hold to aim over the shoulder. |
 | **End** · **Page Down** | Toggle first person or shoulder aim directly with a gun. |
 | **Backquote** · **Backslash** | Dodge, shove with hands or a blade. |
@@ -211,6 +211,8 @@ These are the default US keys. Open **Settings → Keyboard controls** to [chang
 | **M** · **N** · **L** | Local map, world atlas, location details. |
 
 [All controls](docs/Play.md#controls) · [Bike controls](docs/Driving.md#riding-motorbikes-and-bicycles) · [Multiplayer setup](docs/Multiplayer.md) · [Troubleshooting saves](docs/Play.md#worlds-and-saves)
+
+Nearby shelves, bags and parked vehicles appear in **Vicinity** when you open the inventory. Drag a bottle into **Hands** or press its shortcut, then choose **Drink** or hold **left mouse** or **T**. A single hold uses one serving. Use **X** to stow it. [Inventory controls](docs/Play.md#looting-and-using-supplies) cover food, first aid and equipment.
 
 ## Development
 

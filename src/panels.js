@@ -745,6 +745,8 @@ export function panel(app,change){
         <h3 class="guideHeading">First objective</h3>
         <p style="margin-bottom:12px">Find the marked supplies, take a fuse and a battery to the mast and keep the signal alive. Infected follow sight and sound. Break their line of sight or throw a lure to slip away.</p>
         <p style="margin-bottom:12px">With empty hands, face the infected and raise your guard just before contact. Strike when the counter prompt appears. A shove makes space at the cost of stamina.</p>
+        <h3 class="guideHeading">Vicinity and Hands</h3>
+        <p style="margin-bottom:12px">Press ${cap('quickPack')} or ${cap('pack')} near a shelf, bag or parked vehicle to see the supplies you can reach. Drag a bottle into Hands or press its shortcut. Choose Drink, or hold the left mouse button or ${cap('attack')} in play. Release early to cancel. Food and first aid work the same way. Press ${cap('hands')} to stow the item.</p>
         <h3 class="guideHeading">Action bar</h3>
         <p style="margin-bottom:12px">Open your backpack with ${cap('quickPack')} to edit your action bar. Drag an item onto a slot or select it and press the slot key. Drag between slots to swap them. Right-click a slot to clear it or use its clear key listed under Controls. New weapon pickups fill empty slots from left to right. Dimmed items keep their keys until you clear them or restock.</p>
         <h3 class="guideHeading">Equipment</h3>

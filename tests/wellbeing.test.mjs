@@ -174,6 +174,9 @@ test('actual injuries affect the relevant activity, and targeted care spends exa
     const other=key==='legs'?'chest':'legs'
     w[other]=64
     press(g,'dress/'+key,conditionPanel(g))
+    assert.equal(g.heldItem,'bandage')
+    assert(w[key]>0)
+    press(g,'dress/'+key,conditionPanel(g))
     assert.equal(w[key],0)
     assert.equal(w[other],64)
     assert(!personalAction(g,'dress/'+key))
@@ -217,9 +220,13 @@ test('injuries precede meters and keep distinct named treatments and description
   assert.match(html,/Higher percentages mean worse injuries/)
   for(const [key,[label]] of Object.entries(areas)){
     assert.ok(html.indexOf('personal:dress/'+key)<html.indexOf('METERS'))
-    assert.ok(html.includes('aria-label="Sterile bandage for '+label+'" aria-describedby="injury-'+key+'"'))
+    assert.ok(html.includes('aria-label="Take in hands · Sterile bandage for '+label+'" aria-describedby="injury-'+key+'"'))
     assert.ok(html.includes('id="injury-'+key+'">'+g.wellbeing[key]+'% severity'))
   }
+  assert.match(html,/Take in hands/)
+  assert.ok(personalAction(g,'dress/hands'))
+  assert.equal(g.bag.bandage,5)
+  assert.match(conditionPanel(g),/Apply/)
   for(const left of [4,3]){
     assert.ok(personalAction(g,'dress/hands'))
     treated.set('hands','bandage')
@@ -247,12 +254,13 @@ test('the injury control stays in place through a fallback and the last dressing
   assert.match(conditionPanel(g),/1 available/)
   for(const id of ['bandage','wrap']){
     assert.equal(nextDressing(g),id)
+    assert.ok(g.holdItem(id))
     assert.ok(personalAction(g,'dress/hands'))
     treated.set('hands',id)
     const html=conditionPanel(g,'',treated)
     assert.equal(g.wellbeing.legs,64)
     if(id==='bandage'){
-      assert.match(html,/aria-label="Cloth wrap for Hands".*Bandage used · 0 left/)
+      assert.match(html,/aria-label="Take in hands · Cloth wrap for Hands".*Bandage used · 0 left/)
       assert.doesNotMatch(html,/Crafting → Care/)
     }else{
       assert.match(html,/data-do="personal:dress\/hands" aria-label="Needs dressing for Hands" aria-describedby="injury-hands" aria-disabled="true".*Cloth wrap used · 0 left/)

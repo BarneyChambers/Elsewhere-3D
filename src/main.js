@@ -1639,10 +1639,11 @@ class App{
     else if((cmd==='personal'||cmd==='select'&&this.group==='Skills')&&this.panelId==='journal'){
       const scroll=$('panel').querySelector('.journalPage').scrollTop
       const dressing=cmd==='personal'&&dressingChoice(g,k)
+      const applying=dressing&&g.heldItem===dressing.id
       if(cmd==='select')this.selected=k
       else{
         if(personalAction(g,k)){
-          if(dressing)(this.treated??=new Map()).set(dressing.key,dressing.id)
+          if(applying)(this.treated??=new Map()).set(dressing.key,dressing.id)
           if(k==='exercise')this.circuitResult=g.messages.at(-1)?.text
           this.save()
         }
