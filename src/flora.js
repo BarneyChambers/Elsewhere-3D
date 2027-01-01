@@ -10,7 +10,7 @@ import {canyonSample} from '../Elsewhere/src/canyons.js'
 import {formationCover} from './geomorphology.js'
 import {sampleWaterscape} from '../Elsewhere/src/waterscapes.js'
 import {ledges,buildLedges} from './ledges.js'
-import {rock,slab} from './talus.js'
+import {rock,slab,screePatch} from './talus.js'
 import {terrainField,wildCover,columnar} from './habitat.js'
 import {standProfile,windTuft,herbPatch} from './understory.js'
 import {roadSpace} from './roadside.js'
@@ -572,7 +572,14 @@ export function vegetation(tile,treesOnly=null,clumps){
       if(!tile.formations?.length&&(kind==='sand'||kind==='desert'||kind==='dunes'||kind==='bare_rock'||kind==='alpine'||kind==='scree')){
         field??=tile.habitat=terrainField(seed,origin)
         const plan=wildCover(env,kind,field(p[0],p[1],q),h)
-        if(!plan)continue
+        if(!plan){
+          // Do not advance the tree, loot or collision streams. Work only on
+          // vacant mineral sites that passed the same exclusions as roots.
+          if(!treesOnly&&(!area||area.surface==='cover')&&!tile.landingSites&&!tile.quayBridges&&
+            (kind==='scree'||kind==='bare_rock'||env.biome==='desert'||env.biome==='dunes'))
+            screePatch(tile,p,h,q)
+          continue
+        }
         const {type,height:s,colour}=plan
         if(type==='tree'){
           if(treesOnly)treesOnly(p,s,plan.style,h)

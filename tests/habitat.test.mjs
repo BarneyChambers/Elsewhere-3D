@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
+import {STRIDE,T} from '../src/mesh.js'
 import {Land} from '../src/tiles.js'
 import {canopy} from '../src/aerial.js'
 import {ground} from '../src/renderer.js'
@@ -154,4 +155,27 @@ test('rock and sand contact bands catch short tufts, windward crests stay open',
   }
   assert.ok(counts.band>550&&counts.band<1800)
   assert.ok((counts.crest||0)<counts.band*.05)
+})
+
+test('a paved desert approach carries broken stone patches without blocking lanes or changing streamed physics',()=>{
+  const land=new Land(new World('Halcyon'))
+  const generate=pass=>land.generate(14254,55755,0,'explore',pass)
+  const full=generate('full'),mesh=full.near.data
+  const occupied=new Set()
+  const highways=full.features.filter(f=>f.tags.highway==='unclassified')
+  assert.ok(highways.length)
+  for(let k=0;k<mesh.length;k+=STRIDE){
+    if(mesh[k+8]!==T.stone)continue
+    const x=mesh[k],z=mesh[k+2],p=[x+full.origin[0],z+full.origin[1]]
+    occupied.add(Math.floor(x/4)+','+Math.floor(z/4))
+    for(const f of highways)for(let j=1;j<f.p.length;j++)
+      assert.ok(segDist2(p,f.p[j-1],f.p[j])>=3.3**2,'stone in traffic lane')
+  }
+  assert.ok(occupied.size>=90&&occupied.size<550,'stone coverage in 4 m cells: '+occupied.size)
+  const coarse=generate('coarse')
+  assert.equal(full.solids.length,25,'preserve the original collision set')
+  assert.deepEqual(coarse.solids,full.solids)
+  assert.deepEqual(coarse.heights,full.heights)
+  assert.deepEqual(coarse.detailLayout,[mesh.length/STRIDE,full.near.indices.length])
+  assert.deepEqual(generate('near'),full.near)
 })
