@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {point,line,polygon,rect,centerBox,HALF} from '../src/geo.js'
+import {World} from '../Elsewhere/src/world.js'
+import {inventory} from '../Elsewhere/tools/feature-inventory.mjs'
 import {mapRecords} from '../src/tiles.js'
 import {compareGeometry,surveyPoint,tolerance,refits,rotating,seam} from '../tools/atlas-geometry.mjs'
 import {buildReport,changes,verifyCoverage} from '../tools/atlas-survey.mjs'
@@ -39,6 +41,22 @@ test('both camera and game surveys require explicit tag decisions with live sour
   for(const s of modified)delete s.values['building=house']
   assert.throws(()=>verifyCoverage(policy,modified,surveys),/Lost physical class/)
   assert.throws(()=>buildReport('x',{...baseline.review,windows:0},baseline.geometry,archive,policy),/cameras differ/)
+})
+
+test('the western approach records physical holdings, water and paths in the atlas survey',()=>{
+  const seed='Sorrel-1UOCYIS'
+  const features=new World(seed).query(centerBox([5191576,-9859460],422),19).filter(f=>f.fringe)
+  const sample=inventory([{features,seed}])
+  const decisions=verifyCoverage(policy,[sample])
+  assert.equal(sample.keys['elsewhere:site'],1)
+  assert.ok(sample.values['landuse=quarry']&&sample.values['access=destination'])
+  for(const [field,key] of [['keys','elsewhere:site'],['values','man_made=water_tower'],['values','highway=path']]){
+    assert.equal(sample[field][key],1,key)
+    const without=structuredClone(sample)
+    delete without[field][key]
+    assert.throws(()=>verifyCoverage(policy,[without],[sample]),/Lost physical class/)
+  }
+  assert.deepEqual(decisions,baseline.coverage)
 })
 
 test('a fresh cross of five tower sectors preserves the public lift, both orders and all four edges',()=>{
