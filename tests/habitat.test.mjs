@@ -8,8 +8,8 @@ import {gridHash,polygon,line,segDist2,centerBox,inside} from '../src/geo.js'
 
 const hot={biome:'desert',temperature:.74,moisture:.19,elevation:155}
 const ground=polygon('sand',[[-500,-500],[500,-500],[500,500],[-500,500]],{natural:'sand'})
-const pad=polygon('court',[[-38,-36],[15,-36],[15,-8],[-38,-8]],{landuse:'industrial'})
-pad.fringe={part:'yard'}
+const pad=polygon('court',[[-38,-36],[15,-36],[15,-8],[-38,-8]],{landuse:'industrial','elsewhere:site':'depot'})
+pad.fringe={id:pad.id,kind:'depot',part:'yard',centre:[-11.5,-22],w:53,d:28,u:[1,0],name:'Depot'}
 const road=line('road',[[-250,0],[250,0]],{highway:'primary',width:8})
 
 test('weathering samples join exactly at negative and rebased sector edges',()=>{
