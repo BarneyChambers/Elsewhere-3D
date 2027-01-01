@@ -452,10 +452,10 @@ vec3 sedimentColour(vec4 q,float fleck){
  float ridge=smoothstep(.08,.91,s+fleck*.33);
  float wash=smoothstep(.11,.74,q.r+fleck*.29);
  float runnel=smoothstep(.63,.99,q.r+fleck*.31);
- float patch=smoothstep(.13,.91,q.b+fleck*.29);
- vec3 ochre=mix(vec3(.519,.363,.225),vec3(.604,.469,.298),patch);
- vec3 stone=mix(vec3(.385,.262,.186),vec3(.314,.252,.211),patch);
- vec3 bank=mix(vec3(.401,.322,.221),vec3(.322,.282,.173),patch);
+ float mottling=smoothstep(.13,.91,q.b+fleck*.29);
+ vec3 ochre=mix(vec3(.519,.363,.225),vec3(.604,.469,.298),mottling);
+ vec3 stone=mix(vec3(.385,.262,.186),vec3(.314,.252,.211),mottling);
+ vec3 bank=mix(vec3(.401,.322,.221),vec3(.322,.282,.173),mottling);
  vec3 pigment=mix(ochre,vec3(.701,.561,.379),crest);
  pigment=mix(pigment,stone,ridge);
  pigment=mix(pigment,bank,wash);
