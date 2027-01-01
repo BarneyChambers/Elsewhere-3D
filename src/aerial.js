@@ -6,6 +6,7 @@ import {roadEdge} from './road-edge.js'
 import {streetDistrict} from './regions.js'
 import {vegetation,plantingSpace} from './flora.js'
 import {paintAirfield} from './airfield-paint.js'
+import {paintHolding} from './outskirts/paint.js'
 import {canyonIn} from '../Elsewhere/src/canyons.js'
 import {sampleWaterscape} from '../Elsewhere/src/waterscapes.js'
 import {dryWash} from './shore.js'
@@ -111,6 +112,7 @@ export function survey(land,fs,o,res,trees,airports,sites=[]){
     if(f.isle&&(f.isle.role==='island'||f.tags.location==='underground'||+t.layer<0))continue
     if(f.port||f.hydro?.kind==='dam'||f.polder&&['waterbus','pipe','boat'].includes(f.polder.kind))continue
     if(f.kind==='area'){
+      if(f.fringe?.part==='yard'){paintHolding(c,f.fringe,o,mats,m=>tones[m],true);continue}
       if(t.building){structures.push(path(f,o));continue}
       const fill=colour(f)
       if(fill&&t.aeroway!=='aerodrome'){

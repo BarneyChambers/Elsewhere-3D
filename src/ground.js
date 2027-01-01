@@ -1,4 +1,5 @@
 import {paintMilitary} from './military-ground.js'
+import {paintHolding} from './outskirts/paint.js'
 import {turfGrade} from './shire-landscape.js'
 import {area,hits,dist,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,random,add,sub,unit,normal,inside,inShape,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,basis} from './geo.js'
 import {blendApproaches,refuge} from './roundabout-paving.js'
@@ -40,6 +41,7 @@ const groundColor=(m,a=195,line=0)=>'rgb('+groundInk(m)+','+Math.round(a)+','+Ma
 export const roadInk=(t,surface)=>!street(t)&&t.highway!=='track'&&
   !(t['elsewhere:village']==='english'&&t.surface==='fine_gravel')?paving:roadMaterials[surface||roadSurface(t)]
 export function groundType(t){
+  if(t['elsewhere:site'])return soil
   if(t.water||t.natural==='water')return sea
   if(t.aeroway)return t.aeroway==='aerodrome'?grass:t.aeroway==='runway'?runway:concrete
   if(t.amenity==='parking')return asphalt
@@ -62,6 +64,7 @@ export function layer(f){
     if(f.delta)return f.delta.kind==='dune'||f.delta.kind==='levee'?4.7:4.6
     if(f.campus?.kind==='campus')return 2.8
     if(f.campus?.kind==='grove')return 3
+    if(f.fringe?.part==='yard')return 3.3
     if(f.yard)return f.yard.type==='lot'?3.2:4.1
     if(f.ghost)return f.ghost.kind==='town'?3:f.ghost.kind==='pit'?4.8:4
     if(t.building)return 14
@@ -917,7 +920,8 @@ export function paint(tile,res=1024) {
       beds=null
     }
     const t=f.tags,p=path(f,o)
-    if(f.yard&&!t.highway){
+    if(f.fringe?.part==='yard')paintHolding(ctx,f.fringe,o,mats,groundColor)
+    else if(f.yard&&!t.highway){
       if(f.kind!=='area')continue
       const {code,type}=f.yard
       const cover={wind:grass,pylons:grass,solar:grass,radio:grass,waste:mud,glass:soil}

@@ -350,7 +350,7 @@ export function panorama(land,origin,res=0,moved){
   for(const site of ghosts)ghostSkyline(site,origin,vertex,indices)
   if(reclaim)lowlandSkyline(reclaim,origin,vertex,indices)
   for(const dam of dams)hydroSkyline(dam,origin,vertex,indices)
-  fringeSkyline(fs,origin,elevation,vertex,indices,res)
+  fringeSkyline(fs,origin,elevation,vertex,indices,res,land.w.s)
   const treeStart=pos.length/3
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
   const tenants=tenantIndex(fs),detailVertex=shareRoofVertices(pos,colour,vertex),drives=new Set()

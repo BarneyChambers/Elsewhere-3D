@@ -59,6 +59,7 @@ import {facingBlock,officeFace,officeUV} from './office-windows.js'
 import {officeBays,officeWall} from './commercial-towers.js'
 import {exterior,projection} from './neighbourhood-walls.js'
 import {architecture,massing,wallSkin} from './regions.js'
+import {cladding} from './outskirts/cladding.js'
 import {ridge} from './chinese-roofs.js'
 import {civicBuilding} from './civic-buildings.js'
 import {fireWalls} from './chinese-gables.js'
@@ -486,6 +487,7 @@ export function building(tile,f){
   }
   const local=style.chinese||style.medina
   if(hall)Object.assign(style,hall.finish)
+  if(f.fringe&&style.industrial)cladding(tile,f,style,y,top,e)
   const finish=cottage&&cottageStyle(f,plan,style,business?.tags)
   const repeat=style.tex===T.limestone?1:2.55
   const c=style.c,trimColor=style.trim,storeColor=r.pick(shopColors)
