@@ -172,3 +172,19 @@ test('outlying compounds have reachable, useful stock in the actual collision wo
     assert.ok(!site.records('containers').some(c=>c.id.includes('/yard/')),kind)
   }
 })
+
+test('a distant relay keeps the open steel frame and height of the playable mast',()=>{
+  const origin=[1253,-777],u=[.8,-.6]
+  const tower={fringe:{part:'tower',kind:'relay',u},tags:{height:'42'},p:[origin]}
+  const v=[],indices=[]
+  fringeSkyline([tower],origin,()=>17,(x,y,z)=>v.push([x,y,z])-1,indices,1024,3)
+  assert.equal(Math.max(...v.map(p=>p[1])),59)
+  assert.ok(v.length<48&&indices.length>0)
+  for(let i=0;i<indices.length;i+=3){
+    const [a,b,c]=indices.slice(i,i+3).map(j=>v[j])
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2]
+    const x=c[0]-a[0],y=c[1]-a[1],z=c[2]-a[2]
+    const area=.5*Math.hypot(dy*z-dz*y,dz*x-dx*z,dx*y-dy*x)
+    assert.ok(area>0&&area<2,'oversized solid relay face in m²: '+area)
+  }
+})

@@ -12,12 +12,25 @@ export function fringeSkyline(fs,origin,elevation,vertex,indices,res,seed){
     if(part==='tower'){
       const p=f.p[0],y=elevation(p),top=y+Number(f.tags.height)
       if(kind==='relay'){
-        const lo=rect(p,u,3.3,3.3),hi=rect(p,u,.82,.82)
-        for(let i=0;i<4;i++){
-          const j=(i+1)%4,c=i%2?0xa77866:0x8a7c70
-          quad(put(lo[i],y-1,c),put(lo[j],y-1,c),put(hi[j],top-3,c),put(hi[i],top-3,c))
+        // Combine each two bays of installations.mast. The same inner
+        // and outer corners carry both the legs and diagonal braces.
+        // Leave the sky open between them, even in the farthest survey.
+        let last
+        for(let j=0;j<=4;j++){
+          const span=3.24-.666*j,h=j?y+.85+(top-y-4.85)*j/4:y-.3
+          const c=j%2?0xa34b38:0xb5ad9c
+          const ring=[span,span-.31].flatMap(w=>rect(p,u,w,w).map(q=>put(q,h,c)))
+          if(last)for(let i=0;i<4;i++){
+            const k=(i+1)%4
+            quad(last[i],last[i+4],ring[i+4],ring[i])
+            quad(last[i],last[i+4],ring[k+4],ring[k])
+          }
+          last=ring
         }
-        block(rect(p,u,.42,.42),top-3,top,0xa84b36)
+        const antenna=rect(p,u,.29,.29).slice(0,3)
+        const foot=antenna.map(q=>put(q,top-4.32,0x634135))
+        const tip=antenna.map(q=>put(q,top,0xc95231))
+        for(let i=0;i<3;i++)quad(foot[i],foot[(i+1)%3],tip[(i+1)%3],tip[i])
       }else{
         block(rect(p,u,2.5,2.5),y-1,top-4.5,0x59605b)
         block(rect(p,u,6.38,6.38),top-4.5,top,0x9fafaa,0x854837)
