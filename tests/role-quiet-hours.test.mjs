@@ -6,7 +6,7 @@ import {add,normal,lerp} from '../src/geo.js'
 import {carSpec} from '../src/range.js'
 import {recallNote} from '../src/field-log.js'
 import {validateSurvivor} from '../src/survivor-save.js'
-import {fits} from '../src/packing.js'
+import {fits,slotLimit,stackSize} from '../src/packing.js'
 import {spawnCar} from '../src/exploration-cars.js'
 import {handling} from '../src/tuning.js'
 import {setHome} from '../src/finds.js'
@@ -299,8 +299,9 @@ async function journey(seed){
  const collect=aim(g)
  assert.ok(collect)
  // A full legal pack must never consume a scheduled transfer.
- const room=fits(g,'coins',4096)
- assert.ok(room>=20&&room<4096)
+ const bound=(slotLimit(g.equip)+1)*stackSize('coins')
+ const room=fits(g,'coins',bound)
+ assert.ok(room>=20&&room<bound)
  assert.equal(g.give('coins',room),true)
  assert.equal(take(g,collect),true)
  assert.equal(g.bag.coins,initial+room)

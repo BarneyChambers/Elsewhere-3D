@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {flat,world} from './fixture.mjs'
+import {fillPockets,flat,world} from './fixture.mjs'
 import {garmentAction,garmentFit,garmentNote,garmentPanel,validGarments} from '../src/garment-care.js'
 import {exposureRates} from '../src/climate.js'
 import {exert} from '../src/pace.js'
@@ -45,12 +45,13 @@ test('washing needs clean water, soap and bottle space in one exchange, with sta
   const row=g.garments.boots={dirt:100,wet:0,wear:70}
   g.bag={boots:1,dirty:2,soap:2}
   assert(!garmentAction(g,'wash/boots'))
-  g.bag={boots:1,coat:10,water:2,soap:2}
+  g.bag={boots:1,water:2,soap:2}
+  fillPockets(g)
   const before={...g.bag}
   assert(!garmentAction(g,'wash/boots'))
   assert.deepEqual(g.bag,before)
   assert.equal(row.dirt,100)
-  delete g.bag.coat
+  delete g.bag.radio
   g.swimming=true
   assert(!garmentAction(g,'wash/boots'))
   g.swimming=false

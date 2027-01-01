@@ -179,7 +179,7 @@ test('outfit search and export cover locations, clothing, regular loot and exclu
   const rare=outfitFilter(rows,'rare','')
   assert.equal(rare.length,8)
   assert.equal(outfitFilter(rows,'rare','brass scope')[0].role,'Lighthouse keeper')
-  assert.equal(outfitFilter(rows,'rare','six extra pockets equip')[0].id,'MED-10')
+  assert.equal(outfitFilter(rows,'rare','60 extra slots equip')[0].id,'MED-10')
   assert.equal(outfitFilter(rows,'','routezero')[0].id,'PST-10')
   assert.equal(outfitFilter(rows,'rare','garage mechanic').length,0)
   assert.equal(outfitFilter(rows,'Hospitals and clinics','stethoscope doctor')[0].id,'MED-01')
