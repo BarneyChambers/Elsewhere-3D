@@ -171,6 +171,44 @@ test('weapon and infected shaders are linked before play without parallel shader
   assert.equal(scene.children.length,0)
 })
 
+test('an empty roadside spawn prepares the first batched car, glazing and both vehicle shadows',async()=>{
+  for(const parallel of [false,true]){
+    const {view,previous}=firstFrame(parallel)
+    const body=new MeshBasicMaterial(),glass=new MeshBasicMaterial(),depth=new MeshBasicMaterial()
+    view.fleet={bands:[{solid:{mesh:{material:body}},glass:{mesh:{material:glass}}}]}
+    view.depthMat=depth
+    const calls=[],disposed=new Set()
+    for(const pass of ['compile','render']){
+      const draw=view.gl[pass]
+      view.gl[pass]=function(root,...args){
+        const lit=root.children.some(m=>m.isHemisphereLight)
+        root.traverse(m=>{
+          if(![depth,glass,body].includes(m.material))return
+          const kind=m.material===depth?'shadow':m.material===glass?'glass':'body'
+          assert.equal(lit,kind!=='shadow',kind)
+          assert.equal(m.frustumCulled,false)
+          assert.equal(m.geometry.getAttribute('position'),undefined)
+          assert.ok(m.isBatchedMesh||m.isInstancedMesh&&m.instanceColor)
+          if(m.isBatchedMesh)assert.equal(m.instanceCount,0)
+          calls.push([pass,kind,m.isBatchedMesh?'batch':'colour'].join(' '))
+          if(pass==='render'){
+            if(m.isBatchedMesh)m.geometry.addEventListener('dispose',()=>disposed.add(m))
+            else m.addEventListener('dispose',()=>disposed.add(m))
+          }
+        })
+        draw.call(this,root,...args)
+      }
+    }
+    await view.preparePrograms(()=>true,'explore')
+    await view.preparePrograms(()=>true,'explore')
+    const variants=['body batch','glass batch','shadow batch','shadow colour']
+    assert.deepEqual(calls.sort(),(parallel?['compile','render']:['render']).flatMap(p=>variants.map(v=>p+' '+v)).sort())
+    assert.equal(disposed.size,4)
+    assert.equal(view.gl.target,previous)
+    assert.equal(view.scene.children.length,0)
+  }
+})
+
 function firstFrame(parallel){
   const frame={},previous={},compiled=[],rendered=[],disposed=[]
   const gl={
