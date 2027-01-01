@@ -60,7 +60,7 @@ const size=axis.length
 // of mesh even on perfectly level ground.
 const terrain={
   ocean:0x4a7480,water:0x53747b,lake:0x47777c,grass:0x787649,wood:0x46523c,
-  taiga:0x364a3e,forest:0x4c5b3e,rainforest:0x3f5940,desert:0xb7a57b,dunes:0xcab487,
+  taiga:0x364a3e,forest:0x4c5b3e,rainforest:0x3f5940,desert:0x855e42,dunes:0x98704d,
   tundra:0x887451,alpine:0x858581,upland:0x777145,steppe:0x836d42,
   savanna:0x93804d,ice:0xedefed,glacier:0xdaddd8,scrub:0x826e46
 }
@@ -334,13 +334,13 @@ export function panorama(land,origin,res=0,moved){
     return a+b<=1?pos[k]+a*(pos[k+3]-pos[k])+b*(pos[u]-pos[k]):
       pos[u+3]+(1-a)*(pos[u]-pos[u+3])+(1-b)*(pos[k+3]-pos[u+3])
   }
-  const stems=[],rocks=[]
+  const stems=[],rocks=[],fades=[]
   const trees=res&&!islandArea?canopy(land,fs,origin,res>=1024?1408:544,stems,rocks):[]
   const airports=fields.map(f=>fieldPlan(land.w,f.site)).filter(Boolean)
   const chart=waterscapes.filter(site=>hits(site.box,centerBox(origin,halfSpan)))
   const sheet=res?survey(land,fs,origin,res,trees,airports,chart):null
-  if(rocks.length)skyLedges(rocks,origin,elevation,vertex,indices)
-  if(stems.length)addBrush(stems,origin,vertex,indices,elevation)
+  if(rocks.length)skyLedges(rocks,origin,elevation,vertex,indices,fades)
+  if(stems.length)addBrush(stems,origin,vertex,indices,elevation,fades)
   if(res)fieldSkyline(fs,origin,elevation,vertex,indices)
   harbourSkyline(fs,land.w.s,origin,centerBox(origin,1640),p=>elevation(p)+(res?0:.65),vertex,indices)
   for(const plan of airports)airportSkyline(plan,origin,vertex,indices,moved)
@@ -418,6 +418,10 @@ export function panorama(land,origin,res=0,moved){
   }
   const slope=reliefLight(pos,xs.row,zs.row)
   applyWindows(slope,windows)
+  // Static silhouettes share the shaded roof path. A negative spare
+  // slope byte supplies their individual end distance in nine metres.
+  for(const [base,count,limit] of fades)
+    for(let i=base;i<base+count;i++)slope[4*i+3]=-limit
   // Billboard corners share the same fade distance in 9 m units.
   for(let i=0;i<trees.length;i++){
     const k=4*treeStart+16*i

@@ -79,3 +79,24 @@ test('distant outcrops survive chart replacement and planting avoids their footp
   assert.deepEqual(near(a),near(b))
   for(const [p] of trees)for(const q of a)assert.ok(dist2(p,q.p)>q.r*q.r)
 })
+
+test('each rock fades outside the near ring before its cached footprint can be evicted',()=>{
+  const plan=Array.from({length:30},(_,seed)=>ledges(sample(0,0,seed,[sand]))).find(group=>group.length)
+  const scene=origin=>{
+    const times=[],vertices=[],faces=[]
+    skyLedges(plan,origin,()=>50,(x,y,z)=>vertices.push([x+origin[0],y,z+origin[1]])-1,faces,times)
+    return {times,vertices}
+  }
+  const {times,vertices}=scene([0,0])
+  let count=0
+  assert.equal(times.length,plan.length*3)
+  for(const [base,length,limit] of times){
+    assert.equal(base,count)
+    assert.ok(limit*9-146>=258)
+    assert.ok(limit*9+316<=1408)
+    count+=length
+  }
+  assert.equal(vertices.length,count)
+  assert.deepEqual(scene([256,0]).times,times)
+  assert.equal(scene([1460,0]).vertices.length,0)
+})

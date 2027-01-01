@@ -1,5 +1,5 @@
 import {terrainField} from './habitat.js'
-import {SIZE,HALF,gridHash,roll,random,scale,add,at,dir,normal,basis,noise,prevailingWind,inShape,inside,segDist2,width,pad,hits} from './geo.js'
+import {SIZE,HALF,dist2,gridHash,roll,random,scale,add,at,dir,normal,basis,noise,prevailingWind,inShape,inside,segDist2,width,pad,hits} from './geo.js'
 import {T} from './mesh.js'
 import {slab} from './talus.js'
 
@@ -115,12 +115,17 @@ export function buildLedges(tile,groups){
     }
   }
 }
-export function skyLedges(plan,origin,ground,vertex,indices){
+export function skyLedges(plan,origin,ground,vertex,indices,fades){
   const draw=(p,y,c)=>vertex(p[0]-origin[0],y,p[1]-origin[1],c,4)
   for(const group of plan)for(const block of group.blocks){
     const {p,rim,colour}=block
+    // Keep neighbouring surveys overlapped by the maximum diagonal
+    // camera offset. Only tall, coherent silhouettes reach a kilometre.
+    const limit=46+Math.round(Math.min(74,block.h*12))
+    if(dist2(p,origin)>(limit*9+325)**2)continue
     const {floor,base,lip,top}=profile(block,ground)
     const cap=draw(p,top[1],scale(colour,1.04))
+    if(fades)fades.push([cap,1+2*rim.length,limit])
     for(let i=0;i<rim.length;i++){
       draw(rim[i],Math.min(floor,base[i])-.24,scale(colour,.57))
       draw([lip[i][0],lip[i][2]],lip[i][1],colour)

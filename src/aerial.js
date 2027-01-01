@@ -253,8 +253,8 @@ export function canopy(land,fs,origin,radius=704,stems,ledges){
 // Slender bare forks and cactus arms need open space between the stems.
 // Use tapered three-sided branches instead of an opaque deciduous crown.
 // These share the skyline buffer and its full-detail coverage mask.
-export function addBrush(stems,origin,vertex,indices,elevation){
-  for(const [p,h,form,c] of stems){
+export function addBrush(stems,origin,vertex,indices,elevation,fades){
+  for(const [p,h,form,c,limit] of stems){
     const x=p[0]-origin[0],z=p[1]-origin[1],y=elevation(p)
     const spin=gridHash(297,Math.floor(p[0]*2),Math.floor(p[1]*2))*.000012
     const spiny=form===9,w=spiny?.055+h*.045:.037*h
@@ -265,6 +265,7 @@ export function addBrush(stems,origin,vertex,indices,elevation){
         const a0=vertex(x+r*Math.cos(theta),y+a,z+r*Math.sin(theta),c,4)
         if(!i)k=a0
       }
+      fades.push([k,t?6:4,limit])
       if(t){
         for(let i=0;i<3;i++){
           const theta=spin+2.094395*i
