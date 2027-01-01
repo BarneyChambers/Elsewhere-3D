@@ -9,7 +9,8 @@ import {depositAt} from '../Elsewhere/src/sediment.js'
 import {canyonSample} from '../Elsewhere/src/canyons.js'
 import {formationCover} from './geomorphology.js'
 import {sampleWaterscape} from '../Elsewhere/src/waterscapes.js'
-import {rock} from './talus.js'
+import {rock,slab} from './talus.js'
+import {terrainField,wildCover,columnar} from './habitat.js'
 import {roadSpace} from './roadside.js'
 import { BatchLayout,T,plus,norm,cross3,minus } from './mesh.js'
 import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,mix,TAU,noise,contains,inShape,inside,segments,segDist2,width,water,street,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
@@ -346,7 +347,7 @@ function narrowLeaves(n,c,end,w,r,tint,floor,top){
   start[1]=clamp(start[1],floor,top)
   leafFan(n,start,d,w*.856,scale(tint,r(.86,1.2)),r(-2,2),floor,top)
 }
-export function weeds(tile,p,r,h=.48,w=.87,count=2,clumps){
+export function weeds(tile,p,r,h=.48,w=.87,count=2,clumps,colour){
   const sand=tile.playAreas?.some(f=>inShape(p,f))
   // Shared garden and verge streams must consume the same draws when a
   // plant is omitted. The jittered vegetation grid has one seed per site.
@@ -355,13 +356,13 @@ export function weeds(tile,p,r,h=.48,w=.87,count=2,clumps){
     tile.homeCourts?.some(f=>inShape(p,f))
   for(let i=0;i<count;i++){
     const u=dir(r(0,TAU))
-    const width=w*r(.84,1.3),height=h*r(.8,1.34),ink=r.pick([0x777644,0x616a43,0x777d46,0x9d8959,0x8d8254])
+    const width=w*r(.84,1.3),height=h*r(.8,1.34),ink=colour??r.pick([0x777644,0x616a43,0x777d46,0x9d8959,0x8d8254])
     if(hidden||sand)continue
     if(clumps)clumps.push({p,u,y,width,height,ink})
     else tile.near.panel(p,u,y-.08,width,height,ink,T.weeds)
   }
 }
-export function bush(tile,p,r,h,solid=false,canopy,sprays){
+export function bush(tile,p,r,h,solid=false,canopy,sprays,colour){
   const y=tile.h(p),m=tile.base
   h=Math.min(h,clearance(tile,p,h*1.72)*.581)
   if(h<.18)return
@@ -372,7 +373,7 @@ export function bush(tile,p,r,h,solid=false,canopy,sprays){
   // A river landing is fitted after the foraging pass. Defer the leaf
   // fans only, keeping the draws and fruit positions of every wild bush.
   const leaves=(tile.landingSites||tile.quayBridges)&&sprays&&!solid?[]:null
-  const c=r.pick([0x777438,0x625b2e,0x7e4828,0x535e32,0x5b663c]),hidden=!h||onApron(tile,p,h*1.42)
+  const c=colour??r.pick([0x777438,0x625b2e,0x7e4828,0x535e32,0x5b663c]),hidden=!h||onApron(tile,p,h*1.42)
   for(let i=0;i<7;i++){
     const d=dir(i*2.399),end=at(add(p,d,h*r(.18,.76)),y+h*r(.68,1.26))
     const ink=scale(c,r(.75,1.2))
@@ -475,7 +476,7 @@ export function vegetation(tile,treesOnly=null,clumps){
       const yard=rearYard(f)
       if(yard)(tile.houseYards??=[]).push(yard)
     }
-    if(t.building||f.shire||f.yard||f.abbey||f.ghost||f.hydro||f.polder&&f.polder.kind!=='dunes'||t.amenity==='parking'||t.landuse==='religious'&&(t['elsewhere:village']==='english'||['paved','paving_stones','cobblestone','concrete'].includes(t.surface))
+    if(t.building||f.shire||f.yard||f.fringe?.part==='yard'||f.abbey||f.ghost||f.hydro||f.polder&&f.polder.kind!=='dunes'||t.amenity==='parking'||t.landuse==='religious'&&(t['elsewhere:village']==='english'||['paved','paving_stones','cobblestone','concrete'].includes(t.surface))
       ||t.aeroway||water(t)||t.leisure==='pitch'||t['area:highway'])occupied.push(plantingArea(f,tile.box))
     else if(t.landuse||t.natural||t.leisure)layers.push(plantingArea(f,tile.box))
   }
@@ -489,6 +490,8 @@ export function vegetation(tile,treesOnly=null,clumps){
   }
   const needles=['taiga','tundra','upland','alpine'].includes(env.biome)
   const arid=['desert','dunes','steppe','savanna','scrub'].includes(env.biome)
+  const q={}
+  let field
   const pick=plantCover(tile)
   const maxDensity=.22*(arid?.35:1)
   const spacing=4
@@ -554,6 +557,30 @@ export function vegetation(tile,treesOnly=null,clumps){
           kind=copse?'wood':arid?'scrub':'meadow'
           rangeDensity=copse?.11:scrub?.034:.004
         }
+      }
+      if(!tile.formations?.length&&(kind==='sand'||kind==='desert'||kind==='dunes'||kind==='bare_rock'||kind==='alpine'||kind==='scree')){
+        field??=terrainField(seed,origin)
+        const plan=wildCover(env,kind,field(p[0],p[1],q),h)
+        if(!plan)continue
+        const {type,height:s,colour}=plan
+        if(type==='tree'){
+          if(treesOnly)treesOnly(p,s,plan.style,h)
+          else tree(tile,p,'thorn/'+x+'/'+z,s,plan.style,true)
+        }else if(type==='cactus'||type==='shrub'){
+          if(treesOnly){
+            if(s>=.93)treesOnly(p,s,type,h,colour)
+          }else if(type==='cactus')columnar(tile,p,plan,r)
+          else bush(tile,p,r,s,false,null,null,colour)
+        }else if(!treesOnly){
+          if(type==='grass')weeds(tile,p,r,s,s*2.4,2,clumps,colour)
+          else{
+            const y=tile.h(p),rise=s*r(.36,.8)
+            slab(s<.24?tile.near:tile.base,p,y,r,dir(r(0,TAU)),s,rise,colour,true)
+            if(s>.24)tile.shadows.push([p,s*1.32,s*.91,0])
+            if(rise>.31)tile.solid(p,p,y,rise,null,s*.76)
+          }
+        }
+        continue
       }
       const dry=arid||kind==='steppe'
       const woods=['wood','forest','taiga','rainforest'].includes(kind)

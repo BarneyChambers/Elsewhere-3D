@@ -181,7 +181,7 @@ export function survey(land,fs,o,res,trees,airports,sites=[]){
 // Cache the world-space trunk list, never a previous camera's projection.
 const species={date:4,palm:5,umbrella:6,cypress:7}
 const broad=[0x995b39,0xb27634,0x965330,0xb68846,0x727037,0x927935,0xb48b38]
-export function canopy(land,fs,origin,radius=704){
+export function canopy(land,fs,origin,radius=704,stems){
   const list=[],cache=land.crowns??=new Map(),w=land.w
   const sites=w.waterscapesIn?.(centerBox(origin,radius+208))??[]
   for(let i=tile(origin[0]-radius);i<=tile(origin[0]+radius);i++){
@@ -201,10 +201,17 @@ export function canopy(land,fs,origin,radius=704){
         if(sites.length)tileData.waterscapes=sites.filter(s=>hits(s.box,halo))
         tileData.formations=w.formationsIn?.(box)
         tileData.cover=groundCover(tileData)
-        const emit=(p,h,style,id)=>{
+        const emit=(p,h,style,id,ink)=>{
+          if(style==='shrub'||style==='cactus'){
+            trees.push([p,h,style==='shrub'?8:9,ink,46+Math.floor(19*(id>>>16)/65536)])
+            return
+          }
           if(!plantingSpace(tileData,p,h))return
           const tree=planting(env,city,p,w.s,style)
-          if(tree==='bare')return
+          if(tree==='bare'){
+            trees.push([p,h,10,0x6a5746,51+Math.floor(38*(id>>>16)/65536)])
+            return
+          }
           const palette=leaves[tree]||broad
           const local=city?.lang==='zh'&&tree!=='shireWillow'&&plantedTree(tileData,p,tree)
           const color=local?.colour??(tree==='pine'?0x48553b:palette[(id>>>0)%palette.length])
@@ -231,11 +238,45 @@ export function canopy(land,fs,origin,radius=704){
       // beyond every fade so a change of origin never cuts a visible row.
       for(const crown of trees){
         const reach=Math.min(radius,crown[4]*9+328)
-        if(dist2(crown[0],origin)<=reach*reach)list.push(crown)
+        if(dist2(crown[0],origin)<=reach*reach)(stems&&crown[2]>=9?stems:list).push(crown)
       }
     }
   }
   return list
+}
+// Slender bare forks and cactus arms need open space between the stems.
+// Use tapered three-sided branches instead of an opaque deciduous crown.
+// These share the skyline buffer and its full-detail coverage mask.
+export function addBrush(stems,origin,vertex,indices,elevation){
+  for(const [p,h,form,c] of stems){
+    const x=p[0]-origin[0],z=p[1]-origin[1],y=elevation(p)
+    const spin=gridHash(297,Math.floor(p[0]*2),Math.floor(p[1]*2))*.000012
+    const spiny=form===9,w=spiny?.055+h*.045:.037*h
+    function fork(a,b,u,v,r,t){
+      let k
+      for(let i=0;i<3;i++){
+        const theta=spin+2.094395*i
+        const a0=vertex(x+r*Math.cos(theta),y+a,z+r*Math.sin(theta),c,4)
+        if(!i)k=a0
+      }
+      if(t){
+        for(let i=0;i<3;i++){
+          const theta=spin+2.094395*i
+          vertex(x+u+t*Math.cos(theta),y+b,z+v+t*Math.sin(theta),c,4)
+        }
+        indices.push(k,k+3,k+1,k+1,k+3,k+4,k+1,k+4,k+2,k+2,k+4,k+5,k+2,k+5,k,k,k+5,k+3)
+      }else{
+        vertex(x+u,y+b,z+v,c,4)
+        indices.push(k+3,k+1,k,k+3,k+2,k+1,k+3,k,k+2)
+      }
+    }
+    fork(-.26,h,0,0,w,spiny?w*.83:0)
+    if(h<1.5)continue
+    for(let i=0;i<2;i++){
+      const a=spin+2.74*i,reach=spiny?w*3:.34*h
+      fork(h*(.31+i*.19),h*(.69+i*.16),Math.cos(a)*reach,Math.sin(a)*reach,w*.73,spiny?w*.53:0)
+    }
+  }
 }
 // Each of two atlas layers supplies four silhouettes and their mirrors,
 // with four elevation angles per tree.
@@ -245,10 +286,11 @@ export function addCrowns(trees,origin,vertex,indices,elevation){
   for(const [p,h,variant,c] of trees){
     const x=p[0]-origin[0],z=p[1]-origin[1],floor=elevation(p)
     const id=gridHash(677,Math.floor(p[0]*8),Math.floor(p[1]*8))
-    const column=variant>=4?variant-4:variant+(id&1)
-    const kind=8+4*(column+((id>>>4)&4))+(variant>=4?32:0)
+    const shrub=variant===8
+    const column=shrub?id&1:variant>=4?variant-4:variant+(id&1)
+    const kind=8+4*(column+((id>>>4)&4))+(variant>=4&&!shrub?32:0)
     const tint=(c>>8&0xf800)|(c>>5&0x7e0)|(c>>3&0x1f)
-    const encoded=(Math.min(255,Math.max(1,Math.round(h*8)))<<16)|tint
+    const encoded=(Math.min(255,Math.max(1,Math.round(h*(shrub?11:8))))<<16)|tint
     const a=vertex(x,floor,z,encoded,kind)
     for(let i=1;i<4;i++)vertex(x,floor,z,encoded,kind+i)
     indices.push(a,a+1,a+2,a,a+2,a+3)
