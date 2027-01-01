@@ -1,9 +1,9 @@
 import {paintMilitary} from './military-ground.js'
 import {paintHolding} from './outskirts/paint.js'
 import {turfGrade} from './shire-landscape.js'
-import {area,hits,dist,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,random,add,sub,unit,normal,inside,inShape,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,basis} from './geo.js'
+import {area,hits,dist,noise,clamp,dot,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,random,add,sub,unit,normal,inside,inShape,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,basis} from './geo.js'
 import {blendApproaches,refuge} from './roundabout-paving.js'
-import {roadEdge,gravelPixels} from './road-edge.js'
+import {roadEdge,gravelPixels,openVerge} from './road-edge.js'
 import {parkPaving} from './park-courts.js'
 import {pavedWell} from './chinese-court-roofs.js'
 import {paveYard} from './chinese-rear-plan.js'
@@ -112,6 +112,33 @@ function laneDividers(f,o,offset){
   }
   return [left,right]
 }
+// Track the surveyed edge with one pair of strokes per sector. Half-metre
+// stations share a global tangent phase even when the road is clipped.
+function wornShoulder(ctx,f,o,half){
+  const trace=new Path2D()
+  segments(f,centerBox(o,HALF+half+3),(a,b,u,v,s,e,len)=>{
+    const origin=dot(a,u),first=Math.floor((origin+s)*2),last=Math.ceil((origin+e)*2)
+    for(const side of [-1,1]){
+      for(let j=first;j<=last;j++){
+        const q=add(a,u,clamp(j*.5-origin,0,len))
+        const [x,z]=add(q,v,side*half)
+        const bank=noise(11381,x/6,z/6),chips=noise(11382,x*1.61,z*1.61)
+        const d=side*clamp(.19+.29*bank+.16*chips,-.08,.43)
+        const p=x-o[0]+v[0]*d,r=z-o[1]+v[1]*d
+        if(j===first)trace.moveTo(p,r)
+        else trace.lineTo(p,r)
+      }
+    }
+  })
+  // Fade into the existing soil. Antialias only occlusion, never the
+  // numeric material or paint channels (sand mixed with mud reads as ice).
+  ctx.save()
+  ctx.globalCompositeOperation='multiply'
+  ctx.setLineDash([])
+  ctx.strokeStyle='#ffdfff';ctx.lineWidth=1.04;ctx.stroke(trace)
+  ctx.strokeStyle='#ffc9ff';ctx.lineWidth=.51;ctx.stroke(trace)
+  ctx.restore()
+}
 function curve(ctx,f,p,stage,o){
   const t=f.tags,w=width(t)
   if(f.fringe?.part==='trail'){
@@ -177,9 +204,13 @@ function curve(ctx,f,p,stage,o){
       stroke(ctx,p,paving,w+.65,247)
       stroke(ctx,p,paving,w+.25,103)
     }else if(lane(t)&&!t.bridge&&!edge.gravel&&edge.margin){
-      stroke(ctx,p,soil,w+2*(edge.margin+.285),169)
-      stroke(ctx,p,mud,w+2*(edge.margin-.04),181)
-      stroke(ctx,p,mud,w+.26,117)
+      if(openVerge(f)){
+        wornShoulder(ctx,f,o,w*.5)
+      }else{
+        stroke(ctx,p,soil,w+2*(edge.margin+.285),169)
+        stroke(ctx,p,mud,w+2*(edge.margin-.04),181)
+        stroke(ctx,p,mud,w+.26,117)
+      }
     }
     return
   }
@@ -671,7 +702,7 @@ export function finishJoints(mask,joints){
 function dryRoadEdges(tile,res,base,roads,features){
   if(base===sea||tile.canyonBeds?.length)return
   const edges=[],streams=[],pools=[]
-  for(const [f] of roads)if(roadEdge(f).gravel||villageLane(f.tags)){
+  for(const [f] of roads)if(roadEdge(f).gravel||villageLane(f.tags)||openVerge(f)){
     const half=width(f.tags)*.5,ink=groundInk(roadInk(f.tags,f.roadSurface))
     segments(f,pad(tile.box,half+1),(a,b)=>edges.push({a,b,half,ink}))
   }
@@ -1176,4 +1207,3 @@ export function paint(tile,res=1024) {
   finishJoints(mask,joints)
   return mask
 }
-

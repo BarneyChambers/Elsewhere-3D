@@ -1745,7 +1745,7 @@ void main(){
  uint other=hardSide?looseMask:(surfaceBit&looseMask)!=0u?sealedMask:0u;
  bool walk=m<=4||m==19||m==27||abs(inkCell.b-129./255.)<.001;
  int original=m,earth=-1;
- float jointCoverage=1.;
+ float jointCoverage=1.,fracture=0.;
  if(d<42.&&band==255.&&!river&&!underBridge&&!riverCut&&
     (walk||other!=0u)&&(subcell<3||subcell>4||abs(mask.r-inkCell.r)>.0009)){
    int neighbour;
@@ -1828,14 +1828,36 @@ void main(){
      float wear=float(subcell<3?subcell+4:subcell-4)/6.;
      albedo=mix(albedo,aggregate,wear);
    }
+   bool bitumen=m==4||(m>=20&&m<=23);
+   if(bitumen&&!laneTar&&d<68.&&quality>0){
+     // A cyclic shear and a broad weathering field break up the repeat.
+     // Keep hairlines below fresh sealant faint and out of concrete.
+     vec2 seams=mat2(89.,53.,-53.,89.)*(uv/1024.)+vec2(.18*broad,.041*coarse.r);
+     float splits=texture(book,vec3(seams,11.)).a;
+     float fade=1.-smoothstep(24.,68.,d);
+     fracture=sat(1.52*splits)*fade*(m==20?.14:m==21?1.:.81)*smoothstep(.10,.29,broad);
+     float gritLight=(fine.g-.23)*.91+(tar.b-.26)*.59+(grit-.07)*.84;
+     albedo*=clamp(1.+fade*gritLight,.68,1.45)*(1.-.69*fracture);
+   }
    float pool=noise2(macroUV*.21875)*.49+noise2(macroUV*.6875)*.21+noise2(macroUV*1.84375)*.17+grit*.5+fine.g*.12;
    float film=smoothstep(.57-surfaceWet*.11,.62-surfaceWet*.118,pool);
    float spots=m==14?.0:(film*.71+.055+.15*surfaceWet)*(m==20?1.12:m==23?.65:1.);
+   if(bitumen&&!laneTar){
+     // Ponded water bridges the coarse aggregate. Exposed tar between
+     // pools stays rough, especially across a cracked or sloping surface.
+     float level=smoothstep(.953,.998,n.y);
+     float water=smoothstep(.535,.633,pool-.038+.068*surfaceWet);
+     float pond=level*water*(1.-.91*fracture);
+     spots=mix(spots,.045+.93*pond,surfaceWet);
+     n=normalize(mix(n,vec3(0.,1.,0.),.54*surfaceWet*pond));
+   }
    spec=(.1+spots)*surfaceWet;
    albedo*=1.-spots*(laneTar?.076+.254*surfaceWet:.33*surfaceWet);
    vec2 warp=(fine.rg-vec2(.25,.208))*.025+(textureLod(cloud,uv*(49./1024.),0.).xy-.5)*(.005+.009*rain);
    n=normalize(n+vec3(warp.x,0.,warp.y)*(laneTar?3.18:6.));
-   reflectivity=spots*(.08+.92*pow(1.-sat(dot(-ray,n)),3.1))*surfaceWet;
+   float grazing=1.-sat(dot(-ray,n));
+   reflectivity=spots*(.08+.92*pow(grazing,3.1))*surfaceWet;
+   if(bitumen&&!laneTar)reflectivity+=spots*surfaceWet*(.093+.19*grazing)*(1.-fracture);
  }else if(m==3||m==13||m==11){
    spec=surfaceWet*.12;
    reflectivity=surfaceWet*.07;
@@ -2389,6 +2411,7 @@ void main(){
    float line=mix(abs(marking),smoothstep(.218,.56,abs(marking)),close);
    float paint=line*(.818+close*(.44*smoothstep(.268,.493,chip)-.353));
    vec3 ink=marking>0.?vec3(.932,.682,.225):vec3(.925,.89,.766);
+   paint*=1.-.81*fracture;
    albedo=mix(albedo,ink,paint);
    reflectivity*=1.-paint*.39;
  }

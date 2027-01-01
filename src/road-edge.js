@@ -39,6 +39,15 @@ export function roadEdge(f){
   return plain
 }
 
+// A soft verge on two-lane open roads. Keep hard motorway shoulders
+// and authored approaches, sidewalks and village cross sections intact.
+export function openVerge(f){
+  const t=f.tags
+  return linedRoute(t)&&t.highway!=='motorway'&&!(+t.lanes>2)&&!t.bridge&&!t.tunnel&&
+    !f.atGrade&&!f.pass&&!f.isle&&!f.ghost&&!f.polder&&!f.abbey&&!f.hydro&&!f.port&&
+    !villageLane(t)&&!roadEdge(f).walk&&roadEdge(f).margin>0&&roadMaterials[f.roadSurface||roadSurface(t)]<24
+}
+
 // Break the stone margin into long banks and shorter exposed chips.
 // Anchor the samples at integer metres along the WORLD tangent. A tile
 // clip, a reversed feature or a split segment retains the same pattern.

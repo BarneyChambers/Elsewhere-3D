@@ -220,3 +220,22 @@ test('recovery sheets preserve the detail normal centre of gravel and tarmac',()
     assert.ok(Math.hypot(x*scale-r,z*scale-b)<.005,name)
   }
 })
+
+test('asphalt has repeatable hairlines and intact aggregate even without downloaded colour sheets',async t=>{
+  const {flags}=sheets(t)
+  flags.noCanvas=true
+  const n=256,bytes=4*n*n
+  const take=async()=>{
+    const tex=await loadTextures(n)
+    const surface=tex.image.data.slice(11*bytes,12*bytes)
+    tex.dispose()
+    return surface
+  }
+  const a=await take()
+  assert.deepEqual(a,await take())
+  const alpha=a.filter((_,i)=>i%4===3)
+  const broken=alpha.filter(x=>x>48).length/alpha.length
+  assert.ok(broken>.008&&broken<.24,'fracture coverage '+broken)
+  assert.ok(new Set(alpha).size>35,'graded fissure widths')
+  assert.deepEqual(a.filter((_,i)=>i%4!==3),plainSheet('road',n).filter((_,i)=>i%4!==3))
+})

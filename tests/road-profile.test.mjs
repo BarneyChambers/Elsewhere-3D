@@ -103,6 +103,16 @@ test('four lane roads have continuous shoulders, a double centre and two dashed 
     paint({origin,box,fs,shadows:[],env:{biome:'grass'}},4)
     return strokes.slice()
   }
+  const highway=line('rural',[[-201,0],[201,0]],{highway:'secondary',width:7,maxspeed:80})
+  const edges=x=>render(x,highway).flatMap(s=>s.points.map(([u,v])=>[u+x,v])).filter(([u,v])=>u>=62&&u<=66&&Math.abs(v)>3.5)
+  // A partly covered soil ink can decode as cobbles or water on
+  // diagonal seams. Darken the existing substrate, preserving its ID.
+  const verge=render(0,highway).filter(s=>s.points.length>100)
+  assert.ok(verge.length>=2&&verge.every(s=>/^#ff..ff$/.test(s.ink)))
+  const apron=edges(0)
+  assert.ok(apron.length>=8,'both aggregate margins cross the seam')
+  assert.ok(new Set(apron.map(([,v])=>Math.abs(v))).size>4,'irregular edge')
+  assert.deepEqual(edges(128),apron)
   const motorway=line('motorway',path,{highway:'motorway',lanes:'4',surface:'fresh_asphalt'})
   const a=render(0,motorway),b=render(128,motorway)
   assert.ok(a.some(s=>s.width===18))

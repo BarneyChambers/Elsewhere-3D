@@ -157,6 +157,35 @@ function grime(c,r){
 // duplicate at 23 for the fir mask, keeping the 32-layer GPU allocation.
 const layers=['brick','tarmac','concrete','paving','gravel','metal','wood','roof','bark','cloth','grass','road','slab','plaster','branch','windows',weedPatch,ivy,litter,notice,knit,plaid,door,firSpray,grime,'poster','clay','siding','tar','crowns','murals','coastal']
 
+// The opaque road sheet has a spare alpha channel. Grow branching
+// fractures once, with wrapped brush stamps so mipmaps stay seamless.
+// The paths are independent of texture quality and decoded RGB pixels.
+function fractures(data,n){
+  const r=random(922381),layer=11*n*n*4
+  for(let i=layer+3;i<layer+4*n*n;i+=4)data[i]=0
+  function line(x,y,heading,steps,width,depth){
+    let angle=heading
+    for(let i=0;i<steps;i++){
+      angle+=r(-.68,.68)+.26*(heading-angle)
+      const dx=Math.cos(angle)*r(.004,.014),dy=Math.sin(angle)*r(.004,.014)
+      const taps=Math.ceil(n*Math.hypot(dx,dy)*1.6)
+      const span=n*width*(1-.79*i/steps)*r(.64,1.31)
+      const radius=span+.83
+      for(let j=0;j<taps;j++){
+        const u=(x+dx*j/taps)*n,v=(y+dy*j/taps)*n
+        for(let b=Math.ceil(v-radius);b<=v+radius;b++)for(let a=Math.ceil(u-radius);a<=u+radius;a++){
+          const k=layer+4*(((b%n+n)%n)*n+(a%n+n)%n)+3
+          const weight=clamp((radius-Math.hypot(u-a,v-b))*1.15)*Math.min(1,span*2.6)
+          data[k]=Math.max(data[k],Math.round(255*weight))
+        }
+      }
+      x+=dx;y+=dy
+      if(depth&&i>1&&r()<.083)line(x,y,angle+r.pick([-1,1])*r(.64,1.34),r.int(5,22),width*.65,depth-1)
+    }
+  }
+  for(let i=0;i<17;i++)line(r(),r(),r(0,TAU),r.int(22,72),r(.0011,.0031),2)
+}
+
 export async function loadTextures(size=768){
   const bytes=size*size*4
   const data=new Uint8Array(bytes*layers.length)
@@ -188,6 +217,7 @@ export async function loadTextures(size=768){
   })()
   const [missing,failed]=await Promise.all([raster,painted])
   villageRelief(data,size)
+  fractures(data,size)
   const texture=new THREE.DataArrayTexture(data,size,size,layers.length)
   texture.userData.missing=[...missing,...failed]
   texture.wrapS=texture.wrapT=THREE.RepeatWrapping
@@ -410,4 +440,3 @@ export function makeLabels(labels){
   const t=new THREE.CanvasTexture(c)
   t.anisotropy=4;return t
 }
-
