@@ -324,6 +324,7 @@ label.setting+.note{margin-top:9px}
    grid-template-rows:auto auto auto;grid-template-areas:"near carried" "survivor carried" "inspect carried"
  }
  .locker .turntable,.locker .invBottom>span:last-child{display:none}
+ .locker .mannequin{max-height:none;overflow:visible}
  .locker .invHead h2{font-size:18px}
  .locker .barEditor{grid-template-columns:1fr auto;gap:7px 12px}
  .locker .barKeys{grid-column:1/-1;grid-row:2}
