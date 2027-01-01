@@ -25,6 +25,26 @@ test('distant terrain is stable after a sector change at large negative coordina
   const lookup=indices(mesh)
   for(const [k,y] of indices(next))if(lookup.has(k))assert.equal(y,lookup.get(k))
 })
+
+test('long flights recycle a bounded survey and retain the most recent overlap at large signed coordinates',()=>{
+  let calls=0
+  const land={w:{terrainAt(x,z){
+    calls++
+    return {elevation:133+x/65000-z/82000,biome:'upland'}
+  },query(){return []}},relief:{sample:(x,z,t)=>t.elevation}}
+  const origin=panoramaOrigin([-18_702_433,15_107_371])
+  const first=panorama(land,origin),cold=calls
+  for(const point of [[0,0],[1_580_544,-1_597_440],[17_040_128,9_482_496],[-18_906_112,14_493_184]]){
+    panorama(land,point)
+    const before=calls
+    panorama(land,[point[0]+256,point[1]-256])
+    assert.ok(calls-before<cold*.47)
+  }
+  const before=calls,again=panorama(land,origin)
+  assert.equal(calls-before,cold)
+  for(const name of ['position','colour','slope','indices'])assert.deepEqual(first[name],again[name])
+})
+
 test('a distant street follows its source footprint and retains courtyard holes',()=>{
   const area={id:'test/7',kind:'area',tags:{building:'office',height:'34'},
     p:[[327,20],[347,20],[347,45],[327,45]],holes:[[[333,26],[333,35],[341,35],[341,26]]]}

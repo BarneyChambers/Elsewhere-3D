@@ -187,7 +187,13 @@ function reliefLight(pos,xs,zs){
 export function panorama(land,origin,res=0,moved){
   const pos=[],colour=[],indices=[]
   const [x0,z0]=origin,r=land.relief
+  // Rebuilding the chart probes more than ten thousand signed locations.
+  // Pack whole atlas metres into a safe integer and retire the oldest
+  // sample by its ring slot. Starting a Map iterator for every eviction
+  // repeatedly scans the same deleted entries during a long flight.
   const cache=land.horizonSamples??=new Map()
+  const ring=land.horizonKeys??={keys:[],next:0}
+  const packed=Number.isInteger(x0)&&Number.isInteger(z0)&&Math.max(Math.abs(x0),Math.abs(z0))+axis.at(-1)<33554432
   const fs=streetFeatures(land.w,centerBox(origin,res?halfSpan:1190),res?16:14)
   const islandArea=onIslandShelf(land.w,centerBox(origin,halfSpan))
   const regions=islandArea?islandsIn(land.w,centerBox(origin,4992)):[]
@@ -220,14 +226,16 @@ export function panorama(land,origin,res=0,moved){
   }
   if(!islandArea)for(let j=0;j<size;j++)for(let i=0;i<size;i++){
     const x=x0+axis[i],z=z0+axis[j]
-    const key=x+':'+z
+    const key=packed?x+z*67108864:x+':'+z
     let sample=cache.get(key)
     if(!sample){
       const t=land.w.terrainAt(x,z)
       const h=r.sample(x,z,t)
       const c=t.ocean?terrain.ocean:t.exposed?0x9e9b8c:terrain[t.biome]||terrain.grass
       sample={h,c,water:t.ocean||t.tidal||t.biome==='lake'}
-      if(cache.size>=31000)cache.delete(cache.keys().next().value)
+      if(cache.size>=31000)cache.delete(ring.keys[ring.next])
+      ring.keys[ring.next]=key
+      if(++ring.next===31000)ring.next=0
       cache.set(key,sample)
     }
     coarse[i+j*size]=sample

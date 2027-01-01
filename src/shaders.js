@@ -465,7 +465,9 @@ vec3 sedimentColour(vec4 q,float fleck){
 }
 vec3 soilMoisture(vec4 q){
  float deposit=q.r*(.46+.54*q.b);
- return vec3(1.)+vec3(.108,.087,.058)*(q.b-.5)-vec3(.142,.087,.07)*deposit;
+ float withered=q.a*(1.-deposit)*(.83-.35*q.b);
+ return vec3(1.)+vec3(.108,.087,.058)*(q.b-.5)-vec3(.142,.087,.07)*deposit
+        +withered*vec3(.196,.043,-.136);
 }
 `
 export const horizonFragment=globals+weatheredSurface+`
@@ -2059,12 +2061,23 @@ void main(){
        float chip=(broad-.23)*2.85+(grit-.07)*2.7;
        vec3 bed=sedimentColour(sediment,chip);
        // Gravel lenses on a rock pavement, rippled fines on the lee face.
-       float grain=tex(4,macroUV*.75+vec2(.21)*broad).g-.375;
        float scarp=smoothstep(.28,.88,sediment.g+chip*.21);
        float fines=smoothstep(.0,.42,.553-sediment.g);
-       float wind=sin(dot(macroUV,vec2(.625,.90625))*6.2831853+14.*broad);
-       bed*=1.+chip*.233+.49*grain+.076*wind*fines*(1.-smoothstep(7.,26.,d));
-       bed*=1.-.19*dryRock*(.23+.77*scarp);
+       bed*=1.+chip*.233-.19*dryRock*(.23+.77*scarp);
+       // Drift lines, exposed fissures and pale gravel. Both repeat
+       // vectors close on the same world period as the coarse material.
+       if(d<80.){
+         float wind=sin(dot(macroUV,vec2(1.875,2.71875))*6.2831853+22.*broad+3.*grit);
+         float flecks=tex(1,macroUV*.375+vec2(.14)*broad).r-.258;
+         float detail=flecks*(.62+.89*scarp)+.114*wind*fines*(1.-smoothstep(5.,20.,d));
+         if(quality>0){
+           vec2 bedUV=mat2(.1875,.125,-.125,.1875)*macroUV+vec2(broad*.51,grit*.36);
+           float crust=tex(12,bedUV).g;
+           float pockets=smoothstep(.13,.67,scarp+.27*chip+.29*sediment.r);
+           detail+=pockets*(1.17*(crust-.717)-.21*(1.-smoothstep(.39,.62,crust)));
+         }
+         bed*=1.+clamp(detail,-.47,.68)*(1.-smoothstep(12.,80.,d));
+       }
        vec3 mineral=mix(bed,albedo*vec3(.8,.72,.61),.103+.14*scarp);
        albedo=mix(albedo,mineral,coat);
      }
