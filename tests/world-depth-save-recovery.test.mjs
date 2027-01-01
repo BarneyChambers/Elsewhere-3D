@@ -18,8 +18,11 @@ import {Land} from '../src/tiles.js'
 import {tile} from '../src/geo.js'
 import {inspect} from '../src/inspection.js'
 
+import {recordedLink,replaySurvey} from './survey-replay.mjs'
+
 const fixture=new URL('./fixtures/world-depth-roundtrip.json',import.meta.url)
-const load=()=>JSON.parse(readFileSync(fixture,'utf8'))
+const archive=()=>JSON.parse(readFileSync(fixture,'utf8'))
+const load=()=>replaySurvey(archive())
 const digest=text=>createHash('sha256').update(text).digest('hex')
 const group=values=>digest(values.join('\n'))
 const active=()=>true
@@ -61,7 +64,7 @@ async function create(row){
   const snapshot=JSON.parse(JSON.stringify(game.snapshot()))
   const fresh=await exportRun({...snapshot,planKey:spawn.planKey,objective})
   assert.equal(fresh,JSON.stringify(row.pin),row.id+' map export')
-  return url
+  return recordedLink(url)
 }
 
 async function resume(row){
@@ -134,7 +137,7 @@ async function resume(row){
   assert.equal(shared.url,share(seed,{x:objective.point[0],y:objective.point[1],z:16}).url)
   assert.deepEqual(pinned.saved.fieldNotes,next.fieldNotes)
   assert.equal(JSON.stringify(row.backup),backup)
-  return url
+  return recordedLink(url)
 }
 
 async function rejectStage(document){
@@ -153,7 +156,7 @@ async function rejectStage(document){
 }
 
 test('the 80-unit export retains its checksum and rejects a single-unit change',async()=>{
-  const {worlds,stages,previous}=load()
+  const {worlds,stages,previous}=archive()
   const documents=[...worlds.flatMap(row=>[row.pin,row.backup]),...stages,previous]
   assert.equal(group(documents.map(doc=>JSON.stringify(doc))),
     '5b5b14d6fa940d02d8a7f6048ecf0aa4c861e685090080b7ff3b5477335f3f02')
@@ -161,7 +164,11 @@ test('the 80-unit export retains its checksum and rejects a single-unit change',
   const raw=JSON.stringify(pin)
   assert.equal(Buffer.byteLength(raw),3114)
   assert.equal(digest(raw),'4b8226a90a16103d53e8df4b133b15d57a4dcf271b7f27a8f15e0ea23b49ad0c')
-  assert.equal((await readWorldSave(raw)).seed,'A'.repeat(80))
+  await assert.rejects(readWorldSave(raw),{code:'DIFFERENT_GENERATOR'})
+  const current=load().worlds.find(row=>row.id==='CP13').pin
+  assert.equal((await readWorldSave(JSON.stringify(current))).seed,'A'.repeat(80))
+  current.world.seed='A'.repeat(79)+'B'
+  await assert.rejects(restoreWorld(JSON.stringify(current),options),{code:'DAMAGED_SAVE'})
   pin.world.seed='A'.repeat(79)+'B'
   await assert.rejects(restoreWorld(JSON.stringify(pin),options),{code:'DAMAGED_SAVE'})
   await assert.rejects(restoreWorld(JSON.stringify(previous),options),{code:'DIFFERENT_GENERATOR'})

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {viewWorldKey} from '../Elsewhere/app/view-link.js'
 import {World} from '../Elsewhere/src/world.js'
 import {seedToken,fromSeedToken} from '../Elsewhere/src/world-depth/seed.js'
-import archive from '../src/world-depth/direct/examples.json' with {type:'json'}
+import {liveExample} from './survey-replay.mjs'
+import original from '../src/world-depth/direct/examples.json' with {type:'json'}
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {activateScene} from '../src/world-depth/direct/contract.js'
 import {stationBinding,saveStation} from '../src/world-depth/id/client/station.js'
@@ -20,6 +21,7 @@ import {changeLevel,departures,arrival,canTravel} from '../src/transit.js'
 import {chooseSpawn} from '../src/spawn.js'
 import {saveWorld,restoreWorld} from '../Elsewhere/src/saves.js'
 
+const archive=liveExample(original)
 const pair={game:gameFormat,atlas:GENERATOR_ID,pin:GENERATOR_ID,generator:GENERATOR_ID}
 const xyz=(p,y)=>[p[0],y,p[1]]
 const copy=x=>JSON.parse(JSON.stringify(x))

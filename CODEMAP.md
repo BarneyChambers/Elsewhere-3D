@@ -1783,6 +1783,7 @@ Game rules and checks for public seaplane access.
 Game rules and checks for portable save links.
 
 - **Tests** [world depth roundtrip](tests/fixtures/world-depth-roundtrip.json)
+- **Tests** [Replay recorded save and station checks across world revisions](tests/survey-replay.mjs)
 - **Tests** [world depth save recovery.test](tests/world-depth-save-recovery.test.mjs)
 ### World depth resident visibility and handoffs
 
