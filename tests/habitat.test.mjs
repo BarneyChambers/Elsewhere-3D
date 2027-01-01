@@ -179,3 +179,29 @@ test('a paved desert approach carries broken stone patches without blocking lane
   assert.deepEqual(coarse.detailLayout,[mesh.length/STRIDE,full.near.indices.length])
   assert.deepEqual(generate('near'),full.near)
 })
+
+test('open verges collect chips at the lane and taller clumps behind them across both sector owners',()=>{
+  const fs=[sand,road,line('track',[[32,-50],[32,50]],{highway:'service',service:'driveway',width:4,surface:'gravel'})]
+  const world=new World('Arid highway')
+  world.query=()=>fs
+  world.terrainAt=()=>hot
+  const land=new Land(world)
+  for(const i of [0,1]){
+    // Explore omits Survival debris, which deliberately grows through cracks in the lane.
+    const sector=land.generate(i,0,0,'explore')
+    const a=sector.near.data
+    const chip=new Set(),tuft=new Set()
+    for(let k=0;k<a.length;k+=STRIDE){
+      const x=i*128+a[k],z=a[k+2],m=a[k+8]
+      if(Math.abs(z)>6.9||Math.abs(x-32)<6||m!==T.stone&&m!==T.weeds)continue
+      assert.ok(Math.abs(z)>=4,'roadside cover crossed the lane at '+[x,z])
+      const cell=Math.floor(x)+(z<0?1000:0)
+      if(m===T.stone&&Math.abs(z)<5.2)chip.add(cell)
+      if(m===T.weeds&&Math.abs(z)>4.8)tuft.add(cell)
+    }
+    assert.ok(chip.size>=50&&chip.size<245,'chipped metres: '+chip.size)
+    assert.ok(tuft.size>=26&&tuft.size<180,'tussock metres: '+tuft.size)
+    assert.ok([...chip].some(x=>Math.abs(x%1000-64)<4),'no gap at 64 m')
+    assert.ok(a.length/STRIDE<48000,'bounded near mesh')
+  }
+})

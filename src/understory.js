@@ -100,3 +100,23 @@ export function herbPatch(tile,p,biome,r,profile){
     }
   }
 }
+
+// A tight root and a flared crown. Tilt the outer fans away from one
+// another so the whole tuft keeps a silhouette from road and aerial views.
+// Existing cutouts supply the fine blades, wind, snow and depth shadows.
+const gold=[0xddba82,0xbf9561,0xdab881,0xb89665]
+const saltbush=[0x899476,0x747c59,0x899071,0xa2976e]
+export function bunchGrass(tile,p,h,r,dry=true){
+  const colour=r.pick(dry?r()<.56?gold:saltbush:communities[tile.env.biome].slice(0,3))
+  const y=tile.h(p),phase=r(0,TAU),spread=r(.77,1.33)
+  const n=tile.near
+  for(let j=0;j<6;j++){
+    const u=dir(phase+2.4*j),v=normal(u)
+    const root=add(p,u,h*(j?.16:0)),low=Math.min(y,tile.h(root))-.052
+    const crown=add(p,u,h*spread*(j?r(.4,.84):.07))
+    const top=y+h*(j?r(.69,1.19):1.32),w=h*r(.47,.81)
+    n.quad(at(add(root,v,-w*.4),low),at(add(root,v,w*.4),low),
+      at(add(crown,v,w),top),at(add(crown,v,-w),top),scale(colour,r(.82,1.29)),T.weeds)
+  }
+  tile.shadows.push([p,h*.85,h*.67,phase])
+}

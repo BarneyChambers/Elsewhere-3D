@@ -17,6 +17,7 @@ import {roadSpace} from './roadside.js'
 import { BatchLayout,T,plus,norm,cross3,minus } from './mesh.js'
 import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,mix,TAU,noise,contains,inShape,inside,segments,segDist2,width,water,street,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
 import {russianTree} from './russian-trees.js'
+import {vergeCover} from './verge-cover.js'
 import {roadEdge} from './road-edge.js'
 import {pavedGarden} from './park-plans.js'
 import {pavedWell} from './chinese-court-roofs.js'
@@ -488,9 +489,14 @@ export function vegetation(tile,treesOnly=null,clumps){
     const gap=width(f.tags)/2+(f.abbey?4.6:street(f.tags)?roadEdge(f).planting:.56)
     segments(f,pad(tile.box,gap+4),(a,b,u,v,s,e)=>{
       const p=add(a,u,s),q=add(a,u,e)
-      paths.push({a:p,b:q,rr:gap*gap,x0:Math.min(p[0],q[0])-gap,x1:Math.max(p[0],q[0])+gap,
+      paths.push({a:p,b:q,channel:!!(f.tags.waterway||f.tags.aeroway),rr:gap*gap,x0:Math.min(p[0],q[0])-gap,x1:Math.max(p[0],q[0])+gap,
         z0:Math.min(p[1],q[1])-gap,z1:Math.max(p[1],q[1])+gap})
     })
+  }
+  if(!treesOnly&&tile.paths?.length){
+    const reserved=paths.filter(q=>q.channel)
+    const details=tile.exteriorDetails??=[]
+    details.push(t=>vergeCover(t,p=>freeSite(t,p,occupied,reserved)&&!onApron(t,p,.82,true)&&!surveyedPlanting(t,p)))
   }
   const needles=['taiga','tundra','upland','alpine'].includes(env.biome)
   const arid=['desert','dunes','steppe','savanna','scrub'].includes(env.biome)

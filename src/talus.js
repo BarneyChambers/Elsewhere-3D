@@ -1,5 +1,6 @@
 import {add,normal,at,dir,scale,TAU,hash,random,clamp,roll} from './geo.js'
 import {T,norm,plus,faceNormal} from './mesh.js'
+import {bunchGrass} from './understory.js'
 import {runoutClasts} from '../Elsewhere/src/mass-movement.js'
 
 // A broken slab has one dominant bedding plane, a few fractured faces and
@@ -49,7 +50,7 @@ export function slab(m,p,y,r,axis,s,h,c,small,bed){
 // each chip, including in the layout-only pass. Small pieces have no
 // collision proxy and never enter the distant crown survey.
 const rim=[[1,.14],[.28,.86],[-.79,.57],[-.94,-.51],[.57,-.78]]
-function looseStone(tile,p,u,radius,r,tint){
+export function looseStone(tile,p,u,radius,r,tint){
   const m=tile.near,v=normal(u),y=tile.h(p),start=m.n
   const rise=radius*r(.32,.72),aspect=r(.61,1.06)
   for(const [x,z] of rim){
@@ -72,8 +73,10 @@ export function screePatch(tile,p,id,q){
   // the mineral pavement breaks through, with gaps between exposures.
   const dry=tile.env.biome==='desert'||tile.env.biome==='dunes'
   const exposure=clamp(.16+q.stone*.84+(.53-q.patch)*.56)
-  const density=(.084+.69*exposure*exposure)*(1-.97*q.dune)*(1-.87*q.wash)
-  if(roll(id,731)>=density)return
+  const density=((dry?.157:.084)+.69*exposure*exposure)*(1-.97*q.dune**2)*(1-.87*q.wash)
+  const stone=roll(id,731)<density
+  const mat=dry&&roll(id,736)<(.093+q.patch*.41)*(1-q.dune**2)*(1-q.wash)*(1-.7*q.stone)
+  if(!stone&&!mat)return
   // Append after trees, forage and breakable props. Preserve their vertex
   // offsets and the shadow survey that determines forest-floor gaps.
   if(!tile.screeSites){
@@ -81,9 +84,15 @@ export function screePatch(tile,p,id,q){
     const details=tile.exteriorDetails??=[]
     details.push(t=>{for(const site of t.screeSites)drawScree(t,site)})
   }
-  tile.screeSites.push({p,id,dry})
+  tile.screeSites.push({p,id,dry,stone,mat})
 }
-function drawScree(tile,{p,id,dry}){
+function drawScree(tile,{p,id,dry,stone,mat}){
+  if(mat){
+    const rand=random(id^342741)
+    const q=stone?add(p,dir(rand(0,TAU)),.31):p
+    bunchGrass(tile,q,.24+.56*rand()**1.37,rand)
+  }
+  if(!stone)return
   const r=random(id^488791),angle=r(0,TAU),u=dir(angle)
   const tint=r.pick(dry?iron:shale),radius=.084+.32*r()**1.7
   looseStone(tile,p,u,radius,r,tint)
