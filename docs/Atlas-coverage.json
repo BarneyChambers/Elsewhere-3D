@@ -32,6 +32,7 @@
         "building=detached",
         "building=dormitory",
         "building=farm",
+        "building=guardhouse",
         "building=hangar",
         "building=hospital",
         "building=hotel",
@@ -44,6 +45,7 @@
         "building=retail",
         "building=school",
         "building=semidetached_house",
+        "building=service",
         "building=shed",
         "building=temple",
         "building=theatre",
@@ -86,6 +88,7 @@
         "highway=living_street",
         "highway=motorway",
         "highway=motorway_link",
+        "highway=path",
         "highway=primary",
         "highway=residential",
         "highway=secondary",
@@ -115,6 +118,7 @@
         "surface=asphalt",
         "surface=compacted",
         "surface=concrete",
+        "surface=dirt",
         "surface=earth",
         "surface=grass",
         "surface=gravel",
@@ -463,6 +467,7 @@
       "values": [
         "access=agricultural",
         "access=customers",
+        "access=destination",
         "access=permissive",
         "access=private",
         "access=yes",
@@ -677,6 +682,50 @@
       ],
       "source": "src/map.js",
       "scope": "Walking, step-free and bicycle directions use the access rules from the atlas planner. They constrain the suggested route. Riders can still steer away from a signed path."
+    },
+    {
+      "mode": "physical",
+      "keys": [
+        "elsewhere:site"
+      ],
+      "values": [
+        "amenity=fuel",
+        "historic=ruins",
+        "tourism=camp_site"
+      ],
+      "source": "src/outskirts/build.js",
+      "scope": "The atlas supplies the matching fringe plan. The holding selects a yard, shelter or ruin with contact edges and supply points. The petrol forecourt hands off to the motor site for pumps."
+    },
+    {
+      "mode": "physical",
+      "values": [
+        "man_made=mast",
+        "man_made=water_tower",
+        "man_made=water_well"
+      ],
+      "source": "src/outskirts/installations.js",
+      "scope": "The tower and well anchors own their foundations and obstacle edges. Water sites provide a tap. Radio masts serve as landmarks."
+    },
+    {
+      "mode": "visual",
+      "values": [
+        "landuse=brownfield",
+        "landuse=construction",
+        "landuse=highway",
+        "landuse=quarry",
+        "landuse=utility"
+      ],
+      "source": "src/outskirts/paint.js",
+      "scope": "The parcel plan supplies local ground wear and vehicle tracks to both close and distant views. Highway land here denotes a checkpoint or lay-by off the carriageway."
+    },
+    {
+      "mode": "inspection",
+      "values": [
+        "office=logistics",
+        "shop=hardware"
+      ],
+      "source": "src/inspection.js",
+      "scope": "The shop or depot office exposes the business tag and name. The parent building determines the usable doorway and floor plan."
     },
     {
       "mode": "unsupported",
