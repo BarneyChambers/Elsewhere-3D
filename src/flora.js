@@ -12,6 +12,7 @@ import {sampleWaterscape} from '../Elsewhere/src/waterscapes.js'
 import {ledges,buildLedges} from './ledges.js'
 import {rock,slab} from './talus.js'
 import {terrainField,wildCover,columnar} from './habitat.js'
+import {standProfile,windTuft,herbPatch} from './understory.js'
 import {roadSpace} from './roadside.js'
 import { BatchLayout,T,plus,norm,cross3,minus } from './mesh.js'
 import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,mix,TAU,noise,contains,inShape,inside,segments,segDist2,width,water,street,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
@@ -357,7 +358,8 @@ export function weeds(tile,p,r,h=.48,w=.87,count=2,clumps,colour){
     tile.homeCourts?.some(f=>inShape(p,f))
   for(let i=0;i<count;i++){
     const u=dir(r(0,TAU))
-    const width=w*r(.84,1.3),height=h*r(.8,1.34),ink=colour??r.pick([0x777644,0x616a43,0x777d46,0x9d8959,0x8d8254])
+    const width=w*r(.84,1.3),height=h*r(.8,1.34),tint=r.pick([0x777644,0x616a43,0x777d46,0x9d8959,0x8d8254])
+    const ink=colour??tint
     if(hidden||sand)continue
     if(clumps)clumps.push({p,u,y,width,height,ink})
     else tile.near.panel(p,u,y-.08,width,height,ink,T.weeds)
@@ -374,7 +376,8 @@ export function bush(tile,p,r,h,solid=false,canopy,sprays,colour){
   // A river landing is fitted after the foraging pass. Defer the leaf
   // fans only, keeping the draws and fruit positions of every wild bush.
   const leaves=(tile.landingSites||tile.quayBridges)&&sprays&&!solid?[]:null
-  const c=colour??r.pick([0x777438,0x625b2e,0x7e4828,0x535e32,0x5b663c]),hidden=!h||onApron(tile,p,h*1.42)
+  const tint=r.pick([0x777438,0x625b2e,0x7e4828,0x535e32,0x5b663c])
+  const c=colour??tint,hidden=!h||onApron(tile,p,h*1.42)
   for(let i=0;i<7;i++){
     const d=dir(i*2.399),end=at(add(p,d,h*r(.18,.76)),y+h*r(.68,1.26))
     const ink=scale(c,r(.75,1.2))
@@ -497,7 +500,7 @@ export function vegetation(tile,treesOnly=null,clumps){
     for(const group of groups)if(dist2(group.p,p)<group.r*group.r)return true
     return false
   }
-  const q={}
+  const q={},profile={}
   let field=tile.habitat
   const pick=plantCover(tile)
   const maxDensity=.22*(arid?.35:1)
@@ -580,7 +583,8 @@ export function vegetation(tile,treesOnly=null,clumps){
           }else if(type==='cactus')columnar(tile,p,plan,r)
           else bush(tile,p,r,s,false,null,null,colour)
         }else if(!treesOnly){
-          if(type==='grass')weeds(tile,p,r,s,s*2.4,2,clumps,colour)
+          if(type==='tuft')windTuft(tile,p,plan,r)
+          else if(type==='grass')weeds(tile,p,r,s,s*2.4,2,clumps,colour)
           else{
             const y=tile.h(p),rise=s*r(.36,.8)
             slab(s<.24?tile.near:tile.base,p,y,r,dir(r(0,TAU)),s,rise,colour,true)
@@ -603,13 +607,20 @@ export function vegetation(tile,treesOnly=null,clumps){
       const green=village&&area.tags.landuse==='grass'
       const tended=green||grazed||village&&kind==='residential'
       const local=rangeDensity??(grazed?.0022:green?.021:woods?.22:park?.071:kind==='residential'?.026:.013)
-      const density=local*(dry?.35:1)
+      let stand
+      if(!village&&!hard&&!boulders&&rangeDensity===undefined&&
+        (!area||area.tags.natural||area.tags.landuse==='meadow'||area.tags.landuse==='forest')){
+        field??=tile.habitat=terrainField(seed,origin)
+        stand=standProfile(env,kind,field(p[0],p[1],q),h,profile)
+      }
+      const potential=local*(dry?.35:1)
+      const density=potential*(stand?.density??1)
       // A mapped wood can straddle a dry sector and a taiga sector.
       // Keep the survey species on both sides, including in the panorama.
       const conifers=woods&&area?.tags.leaf_type==='needleleaved'
       const style=village&&!conifers?(grazed||h%3===1?'shireOak':'shireBroad'):needles||conifers?'pine':dry?'bare':'broad'
       if(treesOnly){
-        if(!boulders&&v<density)treesOnly(p,mix(5.3,woods?16:11,roll(h,4)),style,h)
+        if(!boulders&&v<density)treesOnly(p,mix(5.3,woods?16:11,roll(h,4))*(stand?.height??1),style,h)
         continue
       }
       const choice=r()
@@ -630,19 +641,23 @@ export function vegetation(tile,treesOnly=null,clumps){
           }
         }else if(!hard&&choice<.14&&kind!=='alpine')weeds(tile,p,r,.28,.87,2,clumps)
       }else if(!hard&&choice<density){
-        tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11),style,true)
+        tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11)*(stand?.height??1),style,true)
       }else if(tended){
         // Greens are kept mown around the seats and pump. Taller meadow
         // flowers grow in loose drifts, without dry roadside shrubbery.
         if(!hard&&choice<(grazed?.068:green?.032:.072))weeds(tile,p,r,r(.157,grazed?.36:.237),r(.53,1.05),2,clumps)
-      }else if(!hard&&choice<(woods?.31:park?.144:.084)){
-        const sprays=[],visible=bush(tile,p,r,r(.45,1.54),false,null,sprays)
+      }else if(!hard&&choice>=potential&&choice<(woods?.31:park?.144:.084)){
+        const sprays=[],visible=bush(tile,p,r,r(.45,1.54),false,null,sprays,stand?.leaf)
         if(r()<.12&&visible){
           const id='bush/'+x+'/'+z,y=tile.h(p)
           tile.loot(id,p,y+.45,'berry','Gather wild fruit',null,
             {gathering:bushHarvest(id,seed,env,kind),sprays})
         }
-      }else if(choice<.16+(noise(seed+551,p[0]/21,p[1]/21)*.35+.52))weeds(tile,p,r,r(.22,.81),r(.6,1.62),2,clumps)
+      }else if(!hard&&choice<.16+(noise(seed+551,p[0]/21,p[1]/21)*.35+.52)){
+        weeds(tile,p,r,stand?r(.58,1.24)*stand.ground:r(.22,.81),r(.6,1.62),2,clumps,stand?.tuft)
+        if(stand&&stand.under>.2&&!clumps&&roll(h,523)<(env.biome==='wetland'?.096:env.biome==='rainforest'?.054:.032)&&
+          !onApron(tile,p,1.2,true)&&!pavedGarden(tile,p))herbPatch(tile,p,env.biome,r,stand)
+      }
       // Keep a sample of unoccupied woodland sites without advancing
       // any of the streams for trees, fruit or the aerial survey.
       if(woods&&choice>=.31&&roll(h,95)<.19)gaps.push({p,h,x,z})

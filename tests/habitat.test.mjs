@@ -5,6 +5,7 @@ import {Land} from '../src/tiles.js'
 import {canopy} from '../src/aerial.js'
 import {ground} from '../src/renderer.js'
 import {soilGrid,soilChart} from '../src/sediment.js'
+import {standProfile} from '../src/understory.js'
 import {terrainField,wildCover} from '../src/habitat.js'
 import {gridHash,polygon,line,segDist2,centerBox,inside} from '../src/geo.js'
 
@@ -87,4 +88,40 @@ test('the horizon and cut terrain use the same four sediment weights after a sur
   assert.ok(a[x-32+3]>190&&a[x+32+3]<60)
   assert.deepEqual(a,soilChart({w},[0,0],384))
   mesh.dispose()
+})
+
+test('native stands sort themselves by wind, moisture and exposure without altering managed plots',()=>{
+  const deep={wash:.52,stone:.12,dune:0,patch:.92}
+  const scarp={wash:0,stone:.93,dune:.1,patch:.095}
+  const kinds={tundra:'heath',taiga:'taiga',forest:'wood',grass:'grassland',rainforest:'wood',upland:'heath',
+    wetland:'wetland',scrub:'scrub',savanna:'grassland',steppe:'steppe'}
+  const tones=new Set()
+  for(const [biome,kind] of Object.entries(kinds)){
+    const env={biome,moisture:.43,temperature:.47}
+    assert.equal(standProfile({biome},kind,deep,803),null)
+    const band=standProfile(env,kind,deep,803),rim=standProfile(env,kind,scarp,803)
+    assert.ok(band.density>rim.density&&band.density<=1)
+    assert.ok(band.height>rim.height)
+    assert.ok(rim.height>=.42)
+    tones.add(band.tuft)
+    assert.equal(standProfile(env,'residential',deep,803),null)
+    assert.equal(standProfile(env,'park',deep,803),null)
+    assert.equal(standProfile(env,'orchard',deep,803),null)
+  }
+  assert.ok(tones.size>=7)
+  assert.ok(standProfile({...hot,biome:'tundra'},'heath',scarp,1).height<standProfile({...hot,biome:'taiga'},'taiga',scarp,1).height)
+})
+
+test('rock and sand contact bands catch short tufts, windward crests stay open',()=>{
+  const counts={}
+  const band={wash:0,stone:.38,dune:.31,patch:.23}
+  const crest={...band,stone:.01,dune:.93}
+  for(const [name,site] of Object.entries({band,crest})){
+    for(let i=0;i<4096;i++){
+      const h=gridHash(991,i,81),sample=wildCover(hot,'sand',site,h)
+      if(sample?.type==='tuft')counts[name]=(counts[name]||0)+1
+    }
+  }
+  assert.ok(counts.band>550&&counts.band<1800)
+  assert.ok((counts.crest||0)<counts.band*.05)
 })
