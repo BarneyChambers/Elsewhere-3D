@@ -1488,7 +1488,7 @@ uniform sampler2D signs;
  uniform highp sampler2D vehicleGrid;
  uniform vec3 vehicleOrigin;
  vec4 vehicleData(int id){return texelFetch(vehicleGrid,ivec2(id&31,id>>5),0);}
- uniform vec2 terrainPhase;
+ uniform vec2 terrainPhase,windRipples;
  uniform int pavement;
  uniform vec3 reveal;
  uniform float inWater;
@@ -2080,9 +2080,11 @@ void main(){
        // Drift lines, exposed fissures and pale gravel. Both repeat
        // vectors close on the same world period as the coarse material.
        if(d<80.){
-         float wind=sin(dot(macroUV,vec2(1.875,2.71875))*6.2831853+22.*broad+3.*grit);
+         float eddy=noise2(macroUV*.71875);
+         float drift=6.2831853*fract(dot(macroUV,windRipples))+34.*broad+3.5*grit+7.3*eddy;
+         float wind=(sin(drift)+.29*sin(2.*drift-.79))*smoothstep(.02,.54,eddy);
          float flecks=tex(1,macroUV*.375+vec2(.14)*broad).r-.258;
-         float detail=flecks*(.62+.89*scarp)+.114*wind*fines*(1.-smoothstep(5.,20.,d));
+         float detail=flecks*(.62+.89*scarp)+.071*wind*fines*(1.-smoothstep(4.,16.,d));
          if(quality>0){
            vec2 bedUV=mat2(.1875,.125,-.125,.1875)*macroUV+vec2(broad*.51,grit*.36);
            float crust=tex(12,bedUV).g;

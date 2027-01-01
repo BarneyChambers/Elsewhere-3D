@@ -4,16 +4,29 @@ import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {canopy} from '../src/aerial.js'
 import {ground} from '../src/renderer.js'
-import {soilGrid,soilChart} from '../src/sediment.js'
+import {soilGrid,soilChart,sandWave} from '../src/sediment.js'
 import {standProfile} from '../src/understory.js'
 import {terrainField,wildCover} from '../src/habitat.js'
-import {gridHash,polygon,line,segDist2,centerBox,inside} from '../src/geo.js'
+import {prevailingWind,gridHash,polygon,line,segDist2,centerBox,inside} from '../src/geo.js'
 
 const hot={biome:'desert',temperature:.74,moisture:.19,elevation:155}
 const sand=polygon('sand',[[-500,-500],[500,-500],[500,500],[-500,500]],{natural:'sand'})
 const pad=polygon('court',[[-38,-36],[15,-36],[15,-8],[-38,-8]],{landuse:'industrial','elsewhere:site':'depot'})
 pad.fringe={id:pad.id,kind:'depot',part:'yard',centre:[-11.5,-22],w:53,d:28,u:[1,0],name:'Depot'}
 const road=line('road',[[-250,0],[250,0]],{highway:'primary',width:8})
+
+test('dune ripples face the prevailing wind and close over the floating origin in both directions',()=>{
+  const directions=new Set()
+  for(const seed of [31,379931,721889,0xffffffff]){
+    const [x,z]=sandWave(seed),a=prevailingWind(seed)
+    assert.ok(Math.abs(x*Math.sin(a)-z*Math.cos(a))<.0001)
+    assert.ok(x*Math.cos(a)+z*Math.sin(a)>3)
+    assert.ok(Number.isInteger(x*8192)&&Number.isInteger(z*8192))
+    assert.deepEqual(sandWave(seed),[x,z])
+    directions.add(x)
+  }
+  assert.equal(directions.size,4)
+})
 
 test('weathering samples join exactly at negative and rebased sector edges',()=>{
   for(const s of [456,873580,0xffffffff]){

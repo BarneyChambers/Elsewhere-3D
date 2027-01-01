@@ -1,6 +1,13 @@
-import {SIZE,HALF,tile,tileKey,clamp,mix} from './geo.js'
+import {SIZE,HALF,tile,tileKey,clamp,mix,prevailingWind} from './geo.js'
 import {STRIDE} from './mesh.js'
 import {terrainField} from './habitat.js'
+
+// Round cycles instead of positions. The phase repeats exactly when
+// the camera crosses either end of the 8192 m material reference frame.
+export function sandWave(seed){
+  const theta=prevailingWind(seed)
+  return [Math.round(Math.cos(theta)*26146)/8192,Math.round(Math.sin(theta)*26146)/8192]
+}
 
 // Weather dyes the natural surface only. Tyre grip, fire, footsteps,
 // collision and the map keep the original ground material and elevation.

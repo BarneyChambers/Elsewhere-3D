@@ -258,12 +258,12 @@ void main(){
  if(farm)height+=(.072+.277*tuft)*(.74+.37*r.y);
  if(kind==18)height*=1.66;
  if(kind==19)height*=mix((.32+.68*growth)*(1.+.66*smoothstep(3.,3.95,zone)),1.,pioneers);
- if(natural)height*=mix(.56+.31*sward.z+.29*shelter,.47+.38*shelter,pioneers);
+ if(natural)height*=mix(.56+.31*sward.z+.29*shelter,(.53+.38*shelter)*(.81+.61*fract(19.43*r.y)),pioneers);
  if(kind==12)height*=.35;
  if(swath)height*=code<136?.303:.71+.31*tuft;
  float pressure=(1.-smoothstep(.12,.66,range))*stepWeight;
  height*=scale*(1.-.78*pressure)*(1.-.803*ice);
- vec2 site=root+across*.071;
+ vec2 site=root+across*mix(.071,.014+.015*r.x,pioneers);
  float y=ground(site)-.019-.025*r.z-.011*position.x*scale*sin(7.*id+cell.x);
  float width=kind==10?.075+.053*r.z:(.149+.121*r.z)*(1.-.46*pioneers);
  vec2 offset=across*width*position.x*scale*(1.-ice*.38)*(.71+.29*h);
@@ -381,7 +381,7 @@ export class Meadow extends THREE.Mesh{
     }
     const salt=new THREE.Vector2((d.origin[0]+d.seed)%1781,(d.origin[1]+d.seed)%2091)
     const runs=new GrassRuns(d,arid)
-    const heat=clamp((temperature-.1)*1.51),stress=heat*clamp((.57-moisture)*2.52)
+    const heat=clamp((temperature-.1)*1.51),stress=clamp((temperature+.08)*1.7)*clamp((.62-moisture)*3.15)
     const sward=new THREE.Vector4(survey?1:0,arid?1:0,heat,stress)
     geo.setAttribute('rowStart',runs.attribute)
     const u={...view.uniforms,splat:{value:tile.texture},heights:{value:map},habitat:{value:layer||tile.texture},patchGrid:{value:new THREE.Vector4()},
